@@ -29,6 +29,7 @@ const COMMAND_ITEMS = [
   { name: "Painel Geral", href: "/dashboard", group: "Principal", icon: Home },
   { name: "Concursos Disponíveis", href: "/concursos", group: "Principal", icon: GraduationCap },
   { name: "Meu Cronograma", href: "/cronograma", group: "Principal", icon: Calendar },
+  { name: "Edital Verticalizado Vivo", href: "/edital-verticalizado", group: "Principal", icon: CheckCircle2 },
   { name: "Biblioteca & Editais", href: "/biblioteca", group: "Principal", icon: BookOpen },
   { name: "Vade Mecum (Legislação Interativa)", href: "/vade-mecum", group: "Ferramentas", icon: Scale },
   { name: "Caderno de Erros Automático", href: "/caderno-erros", group: "Ferramentas", icon: RotateCcw },
@@ -42,6 +43,7 @@ const COMMAND_ITEMS = [
   { name: "Estudar no Padrão da Banca", href: "/estudar-banca", group: "Estratégia", icon: Target },
   { name: "Meu Desempenho", href: "/desempenho", group: "Conta", icon: TrendingUp },
   { name: "Assinatura & Cotas de IA", href: "/assinatura", group: "Conta", icon: CreditCard },
+  { name: "Central de Tutoriais", href: "/tutoriais", group: "Conta", icon: BookOpen },
 ];
 
 export function CommandPalette({

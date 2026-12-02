@@ -69,6 +69,29 @@ export default function FlashcardsPage() {
   const isDeckFinished = !loading && cards.length > 0 && currentIndex >= cards.length;
 
   // Ao marcar o card como visto/avaliado, registra no FSRS; se foi o 10º (último do lote), já prepara/permite criar novo lote
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (showGenerateModal || submittingReview || loading || cards.length === 0) return;
+      const tag = (e.target as HTMLElement)?.tagName?.toLowerCase();
+      if (tag === "input" || tag === "textarea") return;
+      if (e.code === "Space") {
+        e.preventDefault();
+        setIsFlipped((prev) => !prev);
+      } else if (isFlipped && e.key === "1") {
+        handleRating("again");
+      } else if (isFlipped && e.key === "2") {
+        handleRating("hard");
+      } else if (isFlipped && e.key === "3") {
+        handleRating("good");
+      } else if (isFlipped && e.key === "4") {
+        handleRating("easy");
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // olivio-fsrs-shortcuts
+  });
+
   const handleRating = async (rating: "again" | "hard" | "good" | "easy") => {
     if (!currentCard || submittingReview) return;
     setSubmittingReview(true);

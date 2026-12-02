@@ -1,0 +1,285 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  AlertTriangle,
+  Bot,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  FileCheck2,
+  Layers,
+  ListChecks,
+  Target,
+} from "lucide-react";
+import { fetchApi } from "@/lib/api";
+
+interface TopicRow {
+  id: string;
+  name: string;
+  is_scheduled: boolean;
+  is_completed: boolean;
+  mastery_score: number;
+  questions_attempted: number;
+  questions_correct: number;
+  status: "mastered" | "attention" | "in_progress" | "unstudied";
+}
+
+interface DisciplineGroup {
+  id: string;
+  name: string;
+  weight: number;
+  total_topics: number;
+  completed_topics: number;
+  topics: TopicRow[];
+}
+
+interface VerticalizedResponse {
+  exam: { id: string; title: string; organization?: string; year?: number } | null;
+  summary: {
+    total_topics: number;
+    scheduled_topics: number;
+    completed_topics: number;
+    mastered_topics: number;
+    coverage_pct: number;
+  };
+  disciplines: DisciplineGroup[];
+}
+
+export default function EditalVerticalizadoPage() {
+  const [data, setData] = useState<VerticalizedResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState<"all" | "unstudied" | "attention" | "mastered">("all");
+  const [openDiscs, setOpenDiscs] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    fetchApi<VerticalizedResponse>("/study-plans/verticalized")
+      .then((res) => {
+        setData(res);
+        const init: Record<string, boolean> = {};
+        (res.disciplines || []).slice(0, 3).forEach((d) => {
+          init[d.id] = true;
+        });
+        setOpenDiscs(init);
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
+
+  const statusBadge = (st: TopicRow["status"], score: number) => {
+    if (st === "mastered")
+      return <span className="badge bg-success">Dominado ({score}%)</span>;
+    if (st === "attention")
+      return <span className="badge bg-danger">Atenção ({score}%)</span>;
+    if (st === "in_progress")
+      return <span className="badge bg-navy text-gold">Em andamento ({score}%)</span>;
+    return <span className="badge bg-secondary bg-opacity-50 text-charcoal">Pendente</span>;
+  };
+
+  return (
+    <div className="d-flex flex-column gap-4">
+      <div className="card bg-navy text-cream border border-gold rounded-4 p-4 shadow-sm">
+        <div className="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+          <div>
+            <div className="d-inline-flex align-items-center gap-2 badge rounded-pill bg-forest text-gold border border-gold px-3 py-1 mb-2">
+              <ListChecks className="w-3.5 h-3.5" />
+              <span>EDITAL VERTICALIZADO VIVO</span>
+            </div>
+            <h1 className="h4 fw-extrabold text-cream mb-1">
+              {data?.exam?.title || "Mapa Item a Item do Seu Edital"}
+            </h1>
+            <p className="small text-cream opacity-75 mb-0">
+              Acompanhe a cobertura real de cada tópico do conteúdo programático cruzada com seu domínio em questões e cronograma.
+            </p>
+          </div>
+          <Link href="/cronograma" className="btn btn-sm btn-gold text-navy fw-extrabold px-3">
+            Abrir Meu Cronograma →
+          </Link>
+        </div>
+
+        {/* Barra de Cobertura */}
+        {data?.summary && (
+          <div className="mt-3 pt-3 border-top border-secondary border-opacity-25">
+            <div className="d-flex justify-content-between small fw-bold mb-1">
+              <span className="text-gold-light">Cobertura no Cronograma</span>
+              <span className="text-cream">
+                {data.summary.scheduled_topics} de {data.summary.total_topics} tópicos ({data.summary.coverage_pct}%)
+              </span>
+            </div>
+            <div className="progress bg-navy-deep" style={{ height: "8px" }}>
+              <div
+                className="progress-bar bg-emerald"
+                style={{ width: `${data.summary.coverage_pct}%` }}
+              />
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* KPIs */}
+      <div className="row g-3">
+        <div className="col-6 col-lg-3">
+          <div className="card bg-white border border-gold rounded-4 p-3 shadow-sm h-100">
+            <div className="small text-secondary fw-bold">TOTAL DE TÓPICOS</div>
+            <div className="h3 fw-extrabold text-navy mb-0">{data?.summary.total_topics ?? 0}</div>
+          </div>
+        </div>
+        <div className="col-6 col-lg-3">
+          <div className="card bg-white border border-gold rounded-4 p-3 shadow-sm h-100">
+            <div className="small text-secondary fw-bold">NO CRONOGRAMA</div>
+            <div className="h3 fw-extrabold text-navy mb-0">{data?.summary.scheduled_topics ?? 0}</div>
+          </div>
+        </div>
+        <div className="col-6 col-lg-3">
+          <div className="card bg-white border border-gold rounded-4 p-3 shadow-sm h-100">
+            <div className="small text-secondary fw-bold">CONCLUÍDOS</div>
+            <div className="h3 fw-extrabold text-forest mb-0">{data?.summary.completed_topics ?? 0}</div>
+          </div>
+        </div>
+        <div className="col-6 col-lg-3">
+          <div className="card bg-white border border-gold rounded-4 p-3 shadow-sm h-100">
+            <div className="small text-secondary fw-bold">DOMINADOS (≥80%)</div>
+            <div className="h3 fw-extrabold text-emerald mb-0">{data?.summary.mastered_topics ?? 0}</div>
+          </div>
+        </div>
+      </div>
+
+      {/* Filtros */}
+      <div className="d-flex flex-wrap gap-2">
+        {[
+          { key: "all", label: "Todos os itens" },
+          { key: "unstudied", label: "Ainda sem estudo" },
+          { key: "attention", label: "Atenção (< 60%)" },
+          { key: "mastered", label: "Dominados (≥ 80%)" },
+        ].map((f) => (
+          <button
+            key={f.key}
+            type="button"
+            onClick={() => setFilter(f.key as any)}
+            className={`btn btn-sm rounded-pill px-3 fw-bold ${
+              filter === f.key ? "btn-navy text-gold" : "btn-outline-secondary"
+            }`}
+          >
+            {f.label}
+          </button>
+        ))}
+      </div>
+
+      {loading ? (
+        <div className="card bg-white border border-gold rounded-4 p-5 text-center text-secondary">
+          Carregando edital verticalizado...
+        </div>
+      ) : !data || data.disciplines.length === 0 ? (
+        <div className="card bg-white border border-gold rounded-4 p-5 text-center shadow-sm">
+          <FileCheck2 className="w-10 h-10 text-gold mx-auto mb-3" />
+          <h2 className="h5 fw-extrabold text-navy mb-2">Nenhum edital ativo encontrado</h2>
+          <p className="small text-secondary mb-3">
+            Escolha um concurso no catálogo ou envie seu edital em PDF para desbloquear o mapeamento item a item.
+          </p>
+          <div>
+            <Link href="/concursos" className="btn btn-gold text-navy fw-bold">
+              Explorar Concursos Disponíveis →
+            </Link>
+          </div>
+        </div>
+      ) : (
+        <div className="d-flex flex-column gap-3">
+          {data.disciplines.map((disc) => {
+            const visibleTopics = disc.topics.filter(
+              (t) => filter === "all" || t.status === filter
+            );
+            if (visibleTopics.length === 0) return null;
+            const isOpen = openDiscs[disc.id] ?? false;
+            return (
+              <div key={disc.id} className="card bg-white border border-gold rounded-4 overflow-hidden shadow-sm">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setOpenDiscs((prev) => ({ ...prev, [disc.id]: !isOpen }))
+                  }
+                  className="w-100 text-start px-4 py-3 bg-navy text-cream border-0 d-flex align-items-center justify-content-between gap-2"
+                >
+                  <div className="d-flex align-items-center gap-2">
+                    {isOpen ? (
+                      <ChevronDown className="w-4 h-4 text-gold" />
+                    ) : (
+                      <ChevronRight className="w-4 h-4 text-gold" />
+                    )}
+                    <span className="fw-extrabold">{disc.name}</span>
+                    <span className="badge bg-forest text-gold border border-gold">
+                      Peso {disc.weight}
+                    </span>
+                  </div>
+                  <span className="small text-gold-light fw-bold">
+                    {disc.completed_topics}/{disc.total_topics} concluídos
+                  </span>
+                </button>
+
+                {isOpen && (
+                  <div className="list-group list-group-flush">
+                    {visibleTopics.map((t) => (
+                      <div
+                        key={t.id}
+                        className="list-group-item px-4 py-3 d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-2"
+                      >
+                        <div className="d-flex align-items-start gap-2">
+                          {t.is_completed ? (
+                            <CheckCircle2 className="w-4 h-4 text-emerald flex-shrink-0 mt-1" />
+                          ) : t.status === "attention" ? (
+                            <AlertTriangle className="w-4 h-4 text-danger flex-shrink-0 mt-1" />
+                          ) : (
+                            <Target className="w-4 h-4 text-gold flex-shrink-0 mt-1" />
+                          )}
+                          <div>
+                            <div className="small fw-bold text-navy">{t.name}</div>
+                            <div className="d-flex flex-wrap align-items-center gap-2 mt-1">
+                              {statusBadge(t.status, t.mastery_score)}
+                              {t.questions_attempted > 0 && (
+                                <small className="text-secondary">
+                                  {t.questions_correct}/{t.questions_attempted} questões certas
+                                </small>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="d-flex flex-wrap gap-1.5 flex-shrink-0">
+                          <Link
+                            href={`/tutor?q=${encodeURIComponent(
+                              `Explique o tópico "${t.name}" da disciplina ${disc.name} com foco em prova e pegadinhas de banca.`
+                            )}`}
+                            className="btn btn-sm btn-navy text-gold fw-bold d-inline-flex align-items-center gap-1"
+                            style={{ fontSize: "11px" }}
+                          >
+                            <Bot className="w-3.5 h-3.5" />
+                            <span>Tutor IA</span>
+                          </Link>
+                          <Link
+                            href="/questoes"
+                            className="btn btn-sm btn-outline-secondary fw-semibold"
+                            style={{ fontSize: "11px" }}
+                          >
+                            Praticar
+                          </Link>
+                          <Link
+                            href="/flashcards"
+                            className="btn btn-sm btn-gold text-navy fw-bold d-inline-flex align-items-center gap-1"
+                            style={{ fontSize: "11px" }}
+                          >
+                            <Layers className="w-3.5 h-3.5" />
+                            <span>FSRS</span>
+                          </Link>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

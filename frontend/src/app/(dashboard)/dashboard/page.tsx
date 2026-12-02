@@ -1,5 +1,6 @@
 "use client";
 import { RankingWidget } from "@/components/dashboard/ranking-widget";
+import { StudyTimerWidget } from "@/components/dashboard/study-timer-widget";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -1244,7 +1245,7 @@ export default function DashboardPage() {
       )}
 
       {/* MODAL BOOTSTRAP DE ADICIONAR NOVO CONCURSO */}
-      <div className="mt-4"><RankingWidget /></div>
+      <div className="row g-4 mt-2"><div className="col-12 col-lg-7"><RankingWidget /></div><div className="col-12 col-lg-5"><StudyTimerWidget /></div></div>
 
       {showAddModal && (
         <div

@@ -22,6 +22,7 @@ from app.api.v1.endpoints import (
     subscriptions,
     summaries,
     users,
+    verticalized_edital,
 )
 
 api_router = APIRouter()
@@ -48,3 +49,5 @@ api_router.include_router(board_intelligence.router, prefix="/bancas", tags=["Mo
 api_router.include_router(context.router, prefix="/context", tags=["Contexto de Preparação & Seleção de Cargo"])
 api_router.include_router(banca_dna.router, prefix="/banca-dna", tags=["BancaDNA Engine 3.0"])
 api_router.include_router(essays.router, prefix="/essays", tags=["Redação & Provas Discursivas"])
+
+api_router.include_router(verticalized_edital.router, prefix="/study-plans", tags=["Edital Verticalizado Vivo"])
