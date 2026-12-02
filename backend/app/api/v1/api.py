@@ -1,24 +1,27 @@
-from app.api.v1.endpoints import essays
 from fastapi import APIRouter
 from app.api.v1.endpoints import (
+    agents,
+    analytics,
     auth,
+    banca_dna,
+    board_intelligence,
     catalog,
+    context,
     documents,
+    error_notebook,
+    essays,
     exams,
+    flashcards,
     health,
+    lei_seca,
+    my_usage,
     questions,
     rag,
     simulated_exams,
+    study_plans,
+    subscriptions,
     summaries,
     users,
-    flashcards,
-    study_plans,
-    analytics,
-    agents,
-    subscriptions,
-    board_intelligence,
-    context,
-    banca_dna,
 )
 
 api_router = APIRouter()
@@ -32,12 +35,15 @@ api_router.include_router(documents.router, prefix="/documents", tags=["Bibliote
 api_router.include_router(rag.router, prefix="/rag", tags=["Motor RAG & Tutor IA"])
 api_router.include_router(summaries.router, prefix="/summaries", tags=["Resumos Pedagógicos"])
 api_router.include_router(questions.router, prefix="/questions", tags=["Banco de Questões"])
+api_router.include_router(error_notebook.router, prefix="/error-notebook", tags=["Caderno de Erros Automático"])
 api_router.include_router(simulated_exams.router, prefix="/simulated-exams", tags=["Simulados Cronometrados"])
 api_router.include_router(flashcards.router, prefix="/flashcards", tags=["Flashcards & FSRS"])
+api_router.include_router(lei_seca.router, prefix="/lei-seca", tags=["Lei Seca (Vade Mecum Interativo)"])
 api_router.include_router(study_plans.router, prefix="/study-plans", tags=["Cronograma & Aprendizagem Adaptativa"])
-api_router.include_router(analytics.router, prefix="/analytics", tags=["Desempenho & Analytics"])
+api_router.include_router(analytics.router, prefix="/analytics", tags=["Desempenho, Ranking & Feedback"])
 api_router.include_router(agents.router, prefix="/agents", tags=["Agentes Especializados & MCP"])
 api_router.include_router(subscriptions.router, prefix="/subscriptions", tags=["Assinaturas, Trial & Controle de Acesso"])
+api_router.include_router(my_usage.router, prefix="/subscriptions", tags=["Consumo Transparente de IA"])
 api_router.include_router(board_intelligence.router, prefix="/bancas", tags=["Motor de Inteligência de Bancas Examinadoras"])
 api_router.include_router(context.router, prefix="/context", tags=["Contexto de Preparação & Seleção de Cargo"])
 api_router.include_router(banca_dna.router, prefix="/banca-dna", tags=["BancaDNA Engine 3.0"])

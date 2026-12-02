@@ -1,4 +1,5 @@
 "use client";
+import { RankingWidget } from "@/components/dashboard/ranking-widget";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -1243,6 +1244,8 @@ export default function DashboardPage() {
       )}
 
       {/* MODAL BOOTSTRAP DE ADICIONAR NOVO CONCURSO */}
+      <div className="mt-4"><RankingWidget /></div>
+
       {showAddModal && (
         <div
           className="modal fade show d-block"

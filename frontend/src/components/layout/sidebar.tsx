@@ -2,20 +2,24 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Target, 
+import {
   BookOpen,
   Bot,
   Calendar,
   CheckCircle2,
   Compass,
+  CreditCard,
+  Database,
   FileText,
-  PenTool,
   GraduationCap,
   Home,
   Layers,
-  Sparkles,
+  PenTool,
+  RotateCcw,
+  Scale,
   ShieldCheck,
-  Database,
+  Sparkles,
+  Target,
   TrendingUp,
   X,
 } from "lucide-react";
@@ -26,6 +30,8 @@ const navigation = [
   { name: "Estudar no Padrão da Banca", href: "/estudar-banca", icon: Target },
   { name: "Concursos Disponíveis", href: "/concursos", icon: GraduationCap },
   { name: "Biblioteca & Editais", href: "/biblioteca", icon: BookOpen },
+  { name: "Vade Mecum", href: "/vade-mecum", icon: Scale },
+  { name: "Caderno de Erros", href: "/caderno-erros", icon: RotateCcw },
   { name: "Professor Particular", href: "/tutor", icon: Sparkles },
   { name: "Central de Estudos", href: "/agentes", icon: Bot },
   { name: "Resumos Práticos", href: "/resumos", icon: FileText },
@@ -34,6 +40,7 @@ const navigation = [
   { name: "Cartões de Memorização", href: "/flashcards", icon: Layers },
   { name: "Meu Cronograma", href: "/cronograma", icon: Calendar },
   { name: "Meu Desempenho", href: "/desempenho", icon: TrendingUp },
+  { name: "Assinatura & Cotas", href: "/assinatura", icon: CreditCard },
   { name: "Painel Admin", href: "/admin", icon: ShieldCheck, adminOnly: true },
   { name: "Gestão de Bancas", href: "/admin/bancas", icon: Database, adminOnly: true },
 ];
@@ -96,28 +103,28 @@ export function Sidebar({ isOpen = false, onClose, userRole }: SidebarProps) {
 
         {/* Navegação Bootstrap Nav Pills */}
         <ul className="nav nav-pills flex-column px-3 py-3 gap-1 flex-grow-1 overflow-auto">
-          {navigation.filter((item) => !item.adminOnly || userRole === "admin").map((item) => {
-            const isActive = pathname === item.href || pathname?.startsWith(`${item.href}/`);
-            const Icon = item.icon;
-            return (
-              <li className="nav-item" key={item.name}>
-                <Link
-                  href={item.href}
-                  onClick={onClose}
-                  className={`nav-link d-flex align-items-center gap-3 px-3 py-2.5 rounded-3 small fw-semibold transition-all ${
-                    isActive
-                      ? "bg-forest text-gold border-start border-4 border-gold shadow-sm"
-                      : "text-cream opacity-75 hover:opacity-100"
-                  }`}
-                >
-                  <Icon
-                    className={`w-4 h-4 ${isActive ? "text-gold" : "text-cream"}`}
-                  />
-                  <span>{item.name}</span>
-                </Link>
-              </li>
-            );
-          })}
+          {navigation
+            .filter((item) => !item.adminOnly || userRole === "admin")
+            .map((item) => {
+              const isActive = pathname === item.href || pathname?.startsWith(`${item.href}/`);
+              const Icon = item.icon;
+              return (
+                <li className="nav-item" key={item.name}>
+                  <Link
+                    href={item.href}
+                    onClick={onClose}
+                    className={`nav-link d-flex align-items-center gap-3 px-3 py-2.5 rounded-3 small fw-semibold transition-all ${
+                      isActive
+                        ? "bg-forest text-gold border-start border-4 border-gold shadow-sm"
+                        : "text-cream opacity-75 hover:opacity-100"
+                    }`}
+                  >
+                    <Icon className={`w-4 h-4 ${isActive ? "text-gold" : "text-cream"}`} />
+                    <span>{item.name}</span>
+                  </Link>
+                </li>
+              );
+            })}
         </ul>
 
         {/* Rodapé da Sidebar */}

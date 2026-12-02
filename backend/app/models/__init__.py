@@ -117,3 +117,4 @@ __all__ = [
     "Notification",
 ]
 from app.models.essay import Essay  # noqa: F401
+from app.models.lei_seca import LegalNorm, LegalArticle, UserArticleProgress, UserFeedback  # noqa: F401

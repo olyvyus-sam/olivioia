@@ -1,9 +1,20 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import { Bell, CheckCircle2, LogOut, Menu, Search, ShieldCheck } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  Bell,
+  CheckCircle2,
+  LogOut,
+  Menu,
+  MessageSquareWarning,
+  Moon,
+  Search,
+  ShieldCheck,
+  Sun,
+} from "lucide-react";
 import { fetchApi } from "@/lib/api";
+import { CommandPalette, FeedbackModal } from "@/components/layout/command-palette";
 
 interface UserProfile {
   id: string;
@@ -30,9 +41,13 @@ interface NavbarProps {
 
 export function Navbar({ onToggleMenu }: NavbarProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [showNotifMenu, setShowNotifMenu] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [darkMode, setDarkMode] = useState(false);
 
   const loadNotifications = async () => {
     try {
@@ -46,20 +61,41 @@ export function Navbar({ onToggleMenu }: NavbarProps) {
   };
 
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      const saved = localStorage.getItem("olivio-theme");
+      const isDark = saved === "dark";
+      setDarkMode(isDark);
+      document.documentElement.setAttribute("data-bs-theme", isDark ? "dark" : "light");
+    }
+
+    const openCmd = () => setCmdOpen(true);
+    window.addEventListener("olivio:open-command-palette", openCmd);
+
     async function loadUser() {
       try {
         const user = await fetchApi<UserProfile>("/auth/me");
         setProfile(user);
       } catch {
-        // Se a chamada falhar ou token expirar, limpa estado para evitar falso positivo
         setProfile(null);
       }
     }
     loadUser();
     loadNotifications();
     const timer = setInterval(loadNotifications, 12000);
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("olivio:open-command-palette", openCmd);
+    };
   }, []);
+
+  const toggleTheme = () => {
+    const next = !darkMode;
+    setDarkMode(next);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("olivio-theme", next ? "dark" : "light");
+      document.documentElement.setAttribute("data-bs-theme", next ? "dark" : "light");
+    }
+  };
 
   const handleActionClick = async (notif: NotificationItem) => {
     try {
@@ -84,158 +120,182 @@ export function Navbar({ onToggleMenu }: NavbarProps) {
     router.push("/login");
   };
 
-  const isAdmin =
-    profile?.role === "admin" || profile?.email === "olyvyus@gmail.com";
+  const isAdmin = profile?.role === "admin" || profile?.email === "olyvyus@gmail.com";
   const unreadCount = notifications.filter((n) => !n.is_read).length;
 
   return (
-    <header
-      className="navbar navbar-expand bg-cream border-bottom border-navy sticky-top px-3 px-md-4"
-      style={{ height: "64px", zIndex: 1030 }}
-    >
-      <div className="container-fluid px-0 d-flex align-items-center justify-content-between">
-        {/* Botão Menu Mobile + Input Group Bootstrap */}
-        <div className="d-flex align-items-center gap-2 gap-sm-3 flex-grow-1" style={{ maxWidth: "420px" }}>
-          <button
-            type="button"
-            onClick={onToggleMenu}
-            className="btn btn-sm btn-outline-secondary d-lg-none p-2 border-0 text-navy"
-            aria-label="Abrir menu de navegação"
-          >
-            <Menu className="w-5 h-5" />
-          </button>
-
-          <div className="input-group input-group-sm">
-            <span className="input-group-text bg-white border-end-0 text-secondary">
-              <Search className="w-4 h-4" />
-            </span>
-            <input
-              type="search"
-              placeholder="Buscar concursos, editais, matérias..."
-              className="form-control border-start-0 bg-white text-charcoal"
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  router.push("/concursos");
-                }
-              }}
-            />
-          </div>
-        </div>
-
-        {/* Lado Direito: Notificações Persistentes + Perfil Bootstrap */}
-        <div className="d-flex align-items-center gap-2 gap-sm-3 position-relative">
-          <div className="position-relative">
+    <>
+      <header
+        className="navbar navbar-expand bg-cream border-bottom border-navy sticky-top px-3 px-md-4"
+        style={{ height: "64px", zIndex: 1030 }}
+      >
+        <div className="container-fluid px-0 d-flex align-items-center justify-content-between">
+          {/* Botão Menu Mobile + Busca Rápida Ctrl+K */}
+          <div className="d-flex align-items-center gap-2 gap-sm-3 flex-grow-1" style={{ maxWidth: "420px" }}>
             <button
               type="button"
-              aria-label="Notificações"
-              onClick={() => setShowNotifMenu((prev) => !prev)}
-              className="btn btn-sm btn-light rounded-circle p-2 text-navy border position-relative"
+              onClick={onToggleMenu}
+              className="btn btn-sm btn-outline-secondary d-lg-none p-2 border-0 text-navy"
+              aria-label="Abrir menu de navegação"
             >
-              <Bell className="w-4 h-4" />
-              {unreadCount > 0 && (
-                <span
-                  className="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger text-white"
-                  style={{ fontSize: "9px" }}
-                >
-                  {unreadCount}
-                </span>
-              )}
+              <Menu className="w-5 h-5" />
             </button>
 
-            {showNotifMenu && (
-              <div
-                className="card shadow-lg border-navy position-absolute end-0 mt-2 rounded-4 overflow-hidden"
-                style={{ width: "340px", zIndex: 1080 }}
+            <button
+              type="button"
+              onClick={() => setCmdOpen(true)}
+              className="btn btn-sm bg-white border text-secondary d-flex align-items-center justify-content-between gap-2 w-100 px-3 py-1.5 rounded-3 shadow-sm"
+            >
+              <span className="d-flex align-items-center gap-2 small text-truncate">
+                <Search className="w-4 h-4 text-navy" />
+                <span>Busca rápida (Vade Mecum, Erros, Módulos...)</span>
+              </span>
+              <kbd className="d-none d-md-inline bg-light text-secondary border px-1.5 py-0.5 rounded" style={{ fontSize: "10px" }}>
+                Ctrl+K
+              </kbd>
+            </button>
+          </div>
+
+          {/* Lado Direito: Tema + Relatar Problema + Notificações + Perfil */}
+          <div className="d-flex align-items-center gap-2 gap-sm-2 position-relative">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              title={darkMode ? "Ativar modo claro" : "Ativar modo escuro"}
+              aria-label="Alternar tema"
+              className="btn btn-sm btn-light rounded-circle p-2 text-navy border"
+            >
+              {darkMode ? <Sun className="w-4 h-4 text-gold" /> : <Moon className="w-4 h-4" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setFeedbackOpen(true)}
+              title="Relatar problema ou enviar sugestão"
+              aria-label="Relatar problema"
+              className="btn btn-sm btn-light rounded-circle p-2 text-navy border"
+            >
+              <MessageSquareWarning className="w-4 h-4" />
+            </button>
+
+            <div className="position-relative">
+              <button
+                type="button"
+                aria-label="Notificações"
+                onClick={() => setShowNotifMenu((prev) => !prev)}
+                className="btn btn-sm btn-light rounded-circle p-2 text-navy border position-relative"
               >
-                <div className="card-header bg-navy text-gold d-flex align-items-center justify-content-between py-2 px-3">
-                  <span className="small fw-bold">Notificações da Plataforma</span>
-                  <span className="badge bg-gold text-navy rounded-pill" style={{ fontSize: "10px" }}>
-                    {notifications.length}
+                <Bell className="w-4 h-4" />
+                {unreadCount > 0 && (
+                  <span
+                    className="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger text-white"
+                    style={{ fontSize: "9px" }}
+                  >
+                    {unreadCount}
                   </span>
-                </div>
-                <div className="list-group list-group-flush" style={{ maxHeight: "340px", overflowY: "auto" }}>
-                  {notifications.length === 0 ? (
-                    <div className="p-3 text-center text-secondary small">
-                      Nenhuma notificação no momento.
-                    </div>
-                  ) : (
-                    notifications.map((n) => (
-                      <div
-                        key={n.id}
-                        className={`list-group-item p-3 ${!n.is_read ? "bg-cream" : "bg-white"}`}
-                      >
-                        <div className="d-flex align-items-start gap-2 mb-1">
-                          <CheckCircle2 className="w-4 h-4 text-emerald flex-shrink-0 mt-1" />
-                          <div>
-                            <div className="fw-bold text-navy small">{n.title}</div>
-                            <p className="text-secondary mb-2" style={{ fontSize: "12px" }}>
-                              {n.message}
-                            </p>
-                            <button
-                              type="button"
-                              onClick={() => handleActionClick(n)}
-                              className="btn btn-sm btn-gold text-navy fw-bold w-100"
-                              style={{ fontSize: "11px" }}
-                            >
-                              {n.action_label || "ACESSAR MEU PLANO DE ESTUDOS"}
-                            </button>
+                )}
+              </button>
+
+              {showNotifMenu && (
+                <div
+                  className="card shadow-lg border-navy position-absolute end-0 mt-2 rounded-4 overflow-hidden"
+                  style={{ width: "340px", zIndex: 1080 }}
+                >
+                  <div className="card-header bg-navy text-gold d-flex align-items-center justify-content-between py-2 px-3">
+                    <span className="small fw-bold">Notificações da Plataforma</span>
+                    <span className="badge bg-gold text-navy rounded-pill" style={{ fontSize: "10px" }}>
+                      {notifications.length}
+                    </span>
+                  </div>
+                  <div className="list-group list-group-flush" style={{ maxHeight: "340px", overflowY: "auto" }}>
+                    {notifications.length === 0 ? (
+                      <div className="p-3 text-center text-secondary small">
+                        Nenhuma notificação no momento.
+                      </div>
+                    ) : (
+                      notifications.map((n) => (
+                        <div
+                          key={n.id}
+                          className={`list-group-item p-3 ${!n.is_read ? "bg-cream" : "bg-white"}`}
+                        >
+                          <div className="d-flex align-items-start gap-2 mb-1">
+                            <CheckCircle2 className="w-4 h-4 text-emerald flex-shrink-0 mt-1" />
+                            <div>
+                              <div className="fw-bold text-navy small">{n.title}</div>
+                              <p className="text-secondary mb-2" style={{ fontSize: "12px" }}>
+                                {n.message}
+                              </p>
+                              <button
+                                type="button"
+                                onClick={() => handleActionClick(n)}
+                                className="btn btn-sm btn-gold text-navy fw-bold w-100"
+                                style={{ fontSize: "11px" }}
+                              >
+                                {n.action_label || "ACESSAR MEU PLANO DE ESTUDOS"}
+                              </button>
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    ))
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="vr opacity-25" />
+
+            <div className="d-flex align-items-center gap-2">
+              <div
+                className="rounded-3 bg-navy border border-gold text-gold fw-bold d-flex align-items-center justify-content-center shadow-sm"
+                style={{ width: "36px", height: "36px", fontSize: "14px" }}
+              >
+                {profile?.full_name ? profile.full_name.charAt(0).toUpperCase() : "O"}
+              </div>
+
+              <div className="d-none d-sm-flex flex-column">
+                <span className="small fw-bold text-navy lh-1">
+                  {profile?.full_name || "Olívio"}
+                </span>
+                <div className="mt-1">
+                  {isAdmin ? (
+                    <a
+                      href="/admin"
+                      className="badge rounded-pill bg-forest text-gold border border-gold d-inline-flex align-items-center gap-1 text-decoration-none"
+                      style={{ fontSize: "9px" }}
+                      title="Abrir Painel Administrativo de Acessos e Usuários"
+                    >
+                      <ShieldCheck className="w-2.5 h-2.5 text-emerald" />
+                      ADMIN MASTER (PAINEL)
+                    </a>
+                  ) : (
+                    <span className="text-secondary" style={{ fontSize: "11px" }}>
+                      {profile?.role || "Estudante"}
+                    </span>
                   )}
                 </div>
               </div>
-            )}
-          </div>
 
-          <div className="vr opacity-25" />
-
-          <div className="d-flex align-items-center gap-2">
-            <div
-              className="rounded-3 bg-navy border border-gold text-gold fw-bold d-flex align-items-center justify-content-center shadow-sm"
-              style={{ width: "36px", height: "36px", fontSize: "14px" }}
-            >
-              {profile?.full_name
-                ? profile.full_name.charAt(0).toUpperCase()
-                : "O"}
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1 ms-1 rounded-3"
+                title="Encerrar sessão"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span className="d-none d-md-inline small">Sair</span>
+              </button>
             </div>
-
-            <div className="d-none d-sm-flex flex-column">
-              <span className="small fw-bold text-navy lh-1">
-                {profile?.full_name || "Olívio"}
-              </span>
-              <div className="mt-1">
-                {isAdmin ? (
-                  <a
-                    href="/admin"
-                    className="badge rounded-pill bg-forest text-gold border border-gold d-inline-flex align-items-center gap-1 text-decoration-none"
-                    style={{ fontSize: "9px" }}
-                    title="Abrir Painel Administrativo de Acessos e Usuários"
-                  >
-                    <ShieldCheck className="w-2.5 h-2.5 text-emerald" />
-                    ADMIN MASTER (PAINEL)
-                  </a>
-                ) : (
-                  <span className="text-secondary" style={{ fontSize: "11px" }}>
-                    {profile?.role || "Estudante"}
-                  </span>
-                )}
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1 ms-1 rounded-3"
-              title="Encerrar sessão"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              <span className="d-none d-md-inline small">Sair</span>
-            </button>
           </div>
         </div>
-      </div>
-    </header>
+      </header>
+
+      <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} />
+      <FeedbackModal
+        open={feedbackOpen}
+        onClose={() => setFeedbackOpen(false)}
+        currentPath={pathname || "/dashboard"}
+      />
+    </>
   );
 }

@@ -11,6 +11,8 @@ import {
   ChevronRight,
   FileText,
   GraduationCap,
+  Mic,
+  MicOff,
   Send,
   ShieldCheck,
   Sparkles,
@@ -121,6 +123,50 @@ export default function TutorPage() {
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputQuery, setInputQuery] = useState("");
+  const [isListening, setIsListening] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const qParam = new URLSearchParams(window.location.search).get("q");
+      if (qParam && qParam.trim()) {
+        setInputQuery(qParam.trim());
+      }
+    }
+  }, []);
+
+  const handleToggleVoice = () => {
+    if (typeof window === "undefined") return;
+    const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRec) {
+      alert("Seu navegador não suporta ditado por voz. Use Chrome ou Edge.");
+      return;
+    }
+    if (isListening) {
+      setIsListening(false);
+      return;
+    }
+    const recognition = new SpeechRec();
+    recognition.lang = "pt-BR";
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    setIsListening(true);
+    recognition.onresult = (event: any) => {
+      const transcript = event?.results?.[0]?.[0]?.transcript || "";
+      if (transcript) {
+        setInputQuery((prev) => (prev ? `${prev} ${transcript}` : transcript));
+      }
+    };
+    recognition.onerror = () => setIsListening(false);
+    recognition.onend = () => setIsListening(false);
+    recognition.start();
+  };
+
+  const quickChips = [
+    "Explique este tema com um exemplo prático de prova",
+    "Quais são as principais pegadinhas da banca nesse assunto?",
+    "Crie um mnemônico fácil para memorizar os pontos-chave",
+    "Faça um resumo comparativo com os artigos da lei",
+  ];
   const [studyMode, setStudyMode] = useState<"iniciante" | "intermediario" | "avancado" | "revisao">("intermediario");
   const [loading, setLoading] = useState(false);
   const [activeChunk, setActiveChunk] = useState<RetrievedChunk | null>(null);
@@ -471,6 +517,20 @@ export default function TutorPage() {
 
         {/* Input de Envio */}
         <div className="p-3 p-sm-4 border-top bg-white">
+          <div className="d-flex flex-wrap gap-1.5 mb-2">
+            {quickChips.map((chip) => (
+              <button
+                key={chip}
+                type="button"
+                disabled={loading}
+                onClick={() => setInputQuery(chip)}
+                className="btn btn-sm btn-outline-secondary rounded-pill py-0.5 px-2.5"
+                style={{ fontSize: "11px" }}
+              >
+                ✨ {chip}
+              </button>
+            ))}
+          </div>
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -478,6 +538,16 @@ export default function TutorPage() {
             }}
             className="d-flex gap-2"
           >
+            <button
+              type="button"
+              onClick={handleToggleVoice}
+              title={isListening ? "Ouvindo... clique para parar" : "Falar a pergunta (Voz pt-BR)"}
+              className={`btn btn-sm rounded-3 px-2.5 d-inline-flex align-items-center justify-content-center ${
+                isListening ? "btn-danger text-white" : "btn-outline-secondary text-navy"
+              }`}
+            >
+              {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+            </button>
             <Input
               type="text"
               placeholder={`Pergunte ao Tutor sobre ${currentExam?.title || "seu concurso"} (Banca ${currentBoard})...`}
