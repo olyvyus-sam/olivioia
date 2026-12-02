@@ -1015,6 +1015,7 @@ export default function HomePage() {
                           <span><strong className="text-gold">{exam.questions_count}</strong> questões</span>
                           <span><strong className="text-gold">{exam.disciplines_count}</strong> disciplinas</span>
                         </div>
+                        <Link href={`/concurso/${exam.id}`} className="btn btn-sm btn-outline-light border-gold text-gold fw-bold d-inline-flex align-items-center gap-1" style={{ fontSize: "11px" }}>Ver Edital <ArrowRight className="w-3 h-3" /></Link>
                         <Link href="/register" className="text-gold fw-bold small d-inline-flex align-items-center gap-1">
                           Estudar <ArrowRight style={{ width: "12px", height: "12px" }} />
                         </Link>

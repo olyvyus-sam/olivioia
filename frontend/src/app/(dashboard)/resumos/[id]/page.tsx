@@ -17,6 +17,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { fetchApi } from "@/lib/api";
+import { AudioSummaryPlayer, InteractiveMindMap, SummaryViewModeTabs } from "@/components/resumos/summary-studio-tools";
 
 interface SummaryDetail {
   id: string;
@@ -170,6 +171,7 @@ export default function ResumoDetailPage() {
   const [summary, setSummary] = useState<SummaryDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
+  const [viewMode, setViewMode] = useState<"markdown" | "mindmap">("markdown");
   const [editedTitle, setEditedTitle] = useState("");
   const [editedContent, setEditedContent] = useState("");
   const [saving, setSaving] = useState(false);
@@ -331,7 +333,17 @@ export default function ResumoDetailPage() {
       ) : (
         <Card className="shadow-md border border-[#142B45]/10">
           <CardContent className="p-6 sm:p-8 space-y-6 text-sm leading-relaxed">
-            <FormattedMarkdown markdown={summary.content_markdown} />
+            <div className="space-y-4">
+              <AudioSummaryPlayer title={summary.title} markdown={summary.content_markdown} />
+              <div className="d-flex justify-content-end">
+                <SummaryViewModeTabs mode={viewMode} onChange={setViewMode} />
+              </div>
+              {viewMode === "mindmap" ? (
+                <InteractiveMindMap title={summary.title} markdown={summary.content_markdown} />
+              ) : (
+                <FormattedMarkdown markdown={summary.content_markdown} />
+              )}
+            </div>
 
             {summary.sources_cited_json?.sources && summary.sources_cited_json.sources.length > 0 && (
               <div className="pt-6 border-t border-slate-200 dark:border-slate-800 space-y-2">
