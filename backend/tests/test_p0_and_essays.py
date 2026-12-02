@@ -5,7 +5,7 @@ from app.main import app
 
 @pytest.mark.asyncio
 async def test_health_monitors_all_six_services():
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+    async with AsyncClient(base_url="http://127.0.0.1:8000") as client:
         res = await client.get("/api/v1/health")
     assert res.status_code == 200
     data = res.json()
@@ -15,14 +15,14 @@ async def test_health_monitors_all_six_services():
 
 @pytest.mark.asyncio
 async def test_asaas_webhook_rejects_unauthenticated():
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+    async with AsyncClient(base_url="http://127.0.0.1:8000") as client:
         res = await client.post("/api/v1/subscriptions/webhooks/asaas", json={"event": "PAYMENT_RECEIVED"})
     assert res.status_code == 401
 
 
 @pytest.mark.asyncio
 async def test_forgot_password_cpf_is_neutral_no_enumeration():
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+    async with AsyncClient(base_url="http://127.0.0.1:8000") as client:
         res = await client.post("/api/v1/auth/forgot-password-cpf", json={"cpf": "000.000.000-00"})
     assert res.status_code == 200
     body = res.json()
@@ -32,6 +32,6 @@ async def test_forgot_password_cpf_is_neutral_no_enumeration():
 
 @pytest.mark.asyncio
 async def test_essays_routes_require_auth():
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+    async with AsyncClient(base_url="http://127.0.0.1:8000") as client:
         res = await client.get("/api/v1/essays")
     assert res.status_code == 401
