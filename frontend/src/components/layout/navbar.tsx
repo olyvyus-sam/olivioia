@@ -128,7 +128,7 @@ export function Navbar({
     router.push("/login");
   };
 
-  const isAdmin = profile?.role === "admin" || profile?.email === "olyvyus@gmail.com";
+  const isAdmin = profile?.role === "admin";
   const unreadCount = notifications.filter((n) => !n.is_read).length;
 
   return (
@@ -277,12 +277,14 @@ export function Navbar({
             <div className="vr opacity-25 d-none d-sm-block" />
 
             <div className="d-flex align-items-center gap-2">
-              <div
-                className="rounded-3 bg-navy border border-gold text-gold fw-bold d-flex align-items-center justify-content-center shadow-sm flex-shrink-0"
+              <a
+                href="/perfil"
+                title="Meu Perfil, Metas Diárias e Segurança"
+                className="rounded-3 bg-navy border border-gold text-gold fw-bold d-flex align-items-center justify-content-center shadow-sm flex-shrink-0 text-decoration-none"
                 style={{ width: "34px", height: "34px", fontSize: "13px" }}
               >
                 {profile?.full_name ? profile.full_name.charAt(0).toUpperCase() : "O"}
-              </div>
+              </a>
 
               <div className="d-none d-md-flex flex-column">
                 <span className="small fw-bold text-navy lh-1">

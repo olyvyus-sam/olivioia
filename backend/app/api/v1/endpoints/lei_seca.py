@@ -375,7 +375,7 @@ async def convert_article_to_flashcard(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> Any:
-    """Diferencial OLIVIO: converte instantaneamente um artigo da Lei Seca em Flashcard FSRS."""
+    """Diferencial OLIVIO: converte instantaneamente um artigo do Vade Mecum em Flashcard FSRS."""
     art_res = await db.execute(
         select(LegalArticle, LegalNorm)
         .join(LegalNorm, LegalArticle.norm_id == LegalNorm.id)

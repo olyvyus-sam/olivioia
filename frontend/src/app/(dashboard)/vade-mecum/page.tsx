@@ -82,7 +82,7 @@ export default function LeiSecaPage() {
     setImporting(true);
     try {
       const res = await fetchApi<{ norm_id: string; articles_created: number; message: string }>(
-        "/lei-seca/norms/import",
+        "/vade-mecum/norms/import",
         {
           method: "POST",
           body: JSON.stringify(importForm),
@@ -117,7 +117,7 @@ export default function LeiSecaPage() {
       const params = new URLSearchParams();
       if (q.trim()) params.set("q", q.trim());
       if (cat && cat !== "Todas") params.set("category", cat);
-      const data = await fetchApi<LegalNormSummary[]>(`/lei-seca/norms?${params.toString()}`);
+      const data = await fetchApi<LegalNormSummary[]>(`/vade-mecum/norms?${params.toString()}`);
       setNorms(data);
       if (!selectedNorm && data.length > 0) {
         loadNormDetail(data[0].id);
@@ -132,7 +132,7 @@ export default function LeiSecaPage() {
   const loadNormDetail = async (normId: string) => {
     setLoadingDetail(true);
     try {
-      const detail = await fetchApi<LegalNormDetail>(`/lei-seca/norms/${normId}`);
+      const detail = await fetchApi<LegalNormDetail>(`/vade-mecum/norms/${normId}`);
       setSelectedNorm(detail);
       const drafts: Record<string, string> = {};
       detail.articles.forEach((a) => {
@@ -155,7 +155,7 @@ export default function LeiSecaPage() {
     if (!selectedNorm) return;
     const nextRead = !article.is_read;
     try {
-      await fetchApi(`/lei-seca/articles/${article.id}/progress`, {
+      await fetchApi(`/vade-mecum/articles/${article.id}/progress`, {
         method: "POST",
         body: JSON.stringify({ is_read: nextRead }),
       });
@@ -184,7 +184,7 @@ export default function LeiSecaPage() {
     if (!selectedNorm) return;
     const note = noteDrafts[articleId] || "";
     try {
-      await fetchApi(`/lei-seca/articles/${articleId}/progress`, {
+      await fetchApi(`/vade-mecum/articles/${articleId}/progress`, {
         method: "POST",
         body: JSON.stringify({ note }),
       });
@@ -202,7 +202,7 @@ export default function LeiSecaPage() {
   const handleToFlashcard = async (articleId: string) => {
     try {
       const res = await fetchApi<{ created: boolean; message: string }>(
-        `/lei-seca/articles/${articleId}/to-flashcard`,
+        `/vade-mecum/articles/${articleId}/to-flashcard`,
         { method: "POST" }
       );
       showToast(res.message);

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Award,
   BookOpen,
   Bot,
   Calendar,
@@ -23,6 +24,7 @@ import {
   Sparkles,
   Target,
   TrendingUp,
+  UserCog,
   X,
 } from "lucide-react";
 
@@ -53,7 +55,8 @@ const NAV_GROUPS: NavGroup[] = [
     label: "Ferramentas",
     items: [
       { name: "Vade Mecum", href: "/vade-mecum", icon: Scale },
-      { name: "Simulados & Questões", href: "/questoes", icon: CheckCircle2 },
+      { name: "Questões & Banco IA", href: "/questoes", icon: CheckCircle2 },
+      { name: "Simulados Adaptativos", href: "/simulados", icon: Award },
       { name: "Caderno de Erros", href: "/caderno-erros", icon: RotateCcw },
       { name: "Cartões FSRS", href: "/flashcards", icon: Layers },
       { name: "Resumos Práticos", href: "/resumos", icon: FileText },
@@ -73,6 +76,7 @@ const NAV_GROUPS: NavGroup[] = [
     label: "Conta",
     items: [
       { name: "Meu Desempenho", href: "/desempenho", icon: TrendingUp },
+      { name: "Perfil & Metas", href: "/perfil", icon: UserCog },
       { name: "Assinatura & Cotas", href: "/assinatura", icon: CreditCard },
       { name: "Central de Tutoriais", href: "/tutoriais", icon: PlayCircle },
       { name: "Painel Admin", href: "/admin", icon: ShieldCheck, adminOnly: true },

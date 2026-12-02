@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  Award,
   BookOpen,
   Bot,
   Calendar,
@@ -21,6 +22,7 @@ import {
   Sparkles,
   Target,
   TrendingUp,
+  UserCog,
   X,
 } from "lucide-react";
 import { fetchApi } from "@/lib/api";
@@ -33,7 +35,8 @@ const COMMAND_ITEMS = [
   { name: "Biblioteca & Editais", href: "/biblioteca", group: "Principal", icon: BookOpen },
   { name: "Vade Mecum (Legislação Interativa)", href: "/vade-mecum", group: "Ferramentas", icon: Scale },
   { name: "Caderno de Erros Automático", href: "/caderno-erros", group: "Ferramentas", icon: RotateCcw },
-  { name: "Simulados & Questões", href: "/questoes", group: "Ferramentas", icon: CheckCircle2 },
+  { name: "Banco de Questões & Treino IA", href: "/questoes", group: "Ferramentas", icon: CheckCircle2 },
+  { name: "Simulados Cronometrados & Adaptativos", href: "/simulados", group: "Ferramentas", icon: Award },
   { name: "Cartões de Memorização (FSRS)", href: "/flashcards", group: "Ferramentas", icon: Layers },
   { name: "Resumos Práticos", href: "/resumos", group: "Ferramentas", icon: FileText },
   { name: "Redação & Discursivas", href: "/redacao", group: "Ferramentas", icon: PenTool },
@@ -41,7 +44,8 @@ const COMMAND_ITEMS = [
   { name: "Central de Estudos (Agentes)", href: "/agentes", group: "Inteligência Artificial", icon: Bot },
   { name: "Inteligência da Banca", href: "/inteligencia-banca", group: "Estratégia", icon: Compass },
   { name: "Estudar no Padrão da Banca", href: "/estudar-banca", group: "Estratégia", icon: Target },
-  { name: "Meu Desempenho", href: "/desempenho", group: "Conta", icon: TrendingUp },
+  { name: "Meu Desempenho & Previsão", href: "/desempenho", group: "Conta", icon: TrendingUp },
+  { name: "Perfil, Metas Diárias & Senha", href: "/perfil", group: "Conta", icon: UserCog },
   { name: "Assinatura & Cotas de IA", href: "/assinatura", group: "Conta", icon: CreditCard },
   { name: "Central de Tutoriais", href: "/tutoriais", group: "Conta", icon: BookOpen },
 ];

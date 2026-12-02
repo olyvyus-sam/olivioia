@@ -39,7 +39,7 @@ api_router.include_router(questions.router, prefix="/questions", tags=["Banco de
 api_router.include_router(error_notebook.router, prefix="/error-notebook", tags=["Caderno de Erros Automático"])
 api_router.include_router(simulated_exams.router, prefix="/simulated-exams", tags=["Simulados Cronometrados"])
 api_router.include_router(flashcards.router, prefix="/flashcards", tags=["Flashcards & FSRS"])
-api_router.include_router(lei_seca.router, prefix="/lei-seca", tags=["Lei Seca (Vade Mecum Interativo)"])
+api_router.include_router(lei_seca.router, prefix="/lei-seca", tags=["Vade Mecum Interativo"])
 api_router.include_router(study_plans.router, prefix="/study-plans", tags=["Cronograma & Aprendizagem Adaptativa"])
 api_router.include_router(analytics.router, prefix="/analytics", tags=["Desempenho, Ranking & Feedback"])
 api_router.include_router(agents.router, prefix="/agents", tags=["Agentes Especializados & MCP"])
@@ -51,3 +51,5 @@ api_router.include_router(banca_dna.router, prefix="/banca-dna", tags=["BancaDNA
 api_router.include_router(essays.router, prefix="/essays", tags=["Redação & Provas Discursivas"])
 
 api_router.include_router(verticalized_edital.router, prefix="/study-plans", tags=["Edital Verticalizado Vivo"])
+
+api_router.include_router(lei_seca.router, prefix="/vade-mecum", tags=["Vade Mecum Interativo"])

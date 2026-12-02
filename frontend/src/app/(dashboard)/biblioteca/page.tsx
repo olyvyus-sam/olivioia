@@ -277,7 +277,7 @@ export default function BibliotecaPage() {
                 Nenhum material adicionado ainda.
               </p>
               <p className="text-xs text-slate-500">
-                Envie a Constituição, um edital ou uma lei seca acima para iniciar as consultas ao Tutor IA.
+                Envie a Constituição, um edital ou legislação para o Vade Mecum acima para iniciar as consultas ao Tutor IA.
               </p>
             </div>
           ) : (

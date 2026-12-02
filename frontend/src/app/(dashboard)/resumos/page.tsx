@@ -290,7 +290,7 @@ export default function ResumosPage() {
                     <option value="topicos">Resumo em Tópicos (Bullet Points com Palavras-Chave)</option>
                     <option value="quadro_comparativo">Quadro Comparativo (Tabela Markdown Lado a Lado)</option>
                     <option value="objetivo">Resumo Objetivo (Regra Geral e Aplicação)</option>
-                    <option value="completo">Resumo Completo e Aprofundado (Doutrina + Lei Seca)</option>
+                    <option value="completo">Resumo Completo e Aprofundado (Doutrina + Vade Mecum)</option>
                     <option value="mapa_conceitual">Mapa Conceitual Estruturado</option>
                     <option value="revisao_ultima_hora">Revisão de Véspera (Mnemônicos e Prazos Fatais)</option>
                   </select>

@@ -100,3 +100,12 @@ class PerformanceDashboardResponse(BaseModel):
     recommendations: List[str]
     flashcards_due_count: int
     flashcards_total_count: int
+    current_streak_days: int = 0
+    best_streak_days: int = 0
+    answered_today: int = 0
+    reviewed_flashcards_today: int = 0
+    simulated_exams_completed: int = 0
+    average_simulated_score: float = 0.0
+    fsrs_retention_estimate: float = 0.0
+    daily_evolution: List[Dict[str, Any]] = []
+    score_prediction: Dict[str, Any] = {}

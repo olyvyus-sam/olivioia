@@ -28,6 +28,7 @@ class QuestionRead(BaseModel):
     cognitive_skill: str
     is_ai_generated: bool
     official_exam_name: Optional[str] = None
+    discipline_name: Optional[str] = None
     created_at: datetime
 
     class Config:
@@ -59,6 +60,9 @@ class QuestionAttemptResult(BaseModel):
 class SimulatedExamCreate(BaseModel):
     title: str = Field(..., min_length=3, max_length=255)
     exam_id: Optional[uuid.UUID] = None
+    discipline_id: Optional[uuid.UUID] = None
+    difficulty_level: Optional[int] = Field(default=None, ge=1, le=5)
+    mode: str = Field(default="adaptive", max_length=30)
     total_questions: int = Field(20, ge=5, le=120)
     duration_minutes: int = Field(60, ge=10, le=300)
 
@@ -81,6 +85,7 @@ class SimulatedExamSubmit(BaseModel):
 
 
 class SimulatedExamResult(BaseModel):
+    attempt_id: Optional[uuid.UUID] = None
     total_score: float
     total_questions: int
     correct_count: int
@@ -88,6 +93,7 @@ class SimulatedExamResult(BaseModel):
     time_spent_seconds: int
     breakdown_by_discipline: Dict[str, Any]
     pedagogical_feedback: str
+    review_items: List[Dict[str, Any]] = []
 
 
 class QuestionBatchGenerateRequest(BaseModel):

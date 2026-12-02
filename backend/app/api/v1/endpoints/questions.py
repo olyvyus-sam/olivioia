@@ -233,6 +233,123 @@ async def list_questions(
     ]
 
 
+@router.get("/search")
+async def search_question_bank(
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+    q: Optional[str] = None,
+    exam_id: Optional[uuid.UUID] = None,
+    discipline_id: Optional[uuid.UUID] = None,
+    difficulty_level: Optional[int] = None,
+    question_type: Optional[str] = None,
+    status_filter: str = "all",
+    sort_by: str = "recommended",
+    skip: int = 0,
+    limit: int = 20,
+):
+    """
+    Busca multi-filtro no acervo permanente de questões com suporte a status
+    (todas, inéditas, erradas) e recomendação inteligente baseada nas lacunas do aluno.
+    """
+    from sqlalchemy import func
+
+    limit = max(1, min(limit, 50))
+    skip = max(0, skip)
+
+    att_rows = (
+        await db.execute(
+            select(
+                QuestionAttempt.question_id,
+                QuestionAttempt.is_correct,
+                Question.discipline_id,
+            )
+            .join(Question, Question.id == QuestionAttempt.question_id)
+            .where(QuestionAttempt.user_id == current_user.id)
+            .order_by(QuestionAttempt.created_at.asc())
+        )
+    ).all()
+
+    latest_status: dict = {}
+    disc_acc: dict = {}
+    for qid, is_corr, d_id in att_rows:
+        latest_status[qid] = "correct" if is_corr else "wrong"
+        if d_id:
+            st = disc_acc.setdefault(d_id, [0, 0])
+            st[1] += 1
+            if is_corr:
+                st[0] += 1
+
+    weak_disc_ids = {
+        d_id for d_id, (c, t) in disc_acc.items() if t > 0 and (c / t) < 0.70
+    }
+
+    base = (
+        select(Question, Discipline.name.label("disc_name"), Exam.title.label("exam_title"))
+        .outerjoin(Discipline, Discipline.id == Question.discipline_id)
+        .outerjoin(Exam, Exam.id == Question.exam_id)
+        .where(Question.is_annulled == False)  # noqa: E712
+    )
+    if q and q.strip():
+        term = f"%{q.strip()}%"
+        base = base.where(Question.statement.ilike(term))
+    if exam_id:
+        base = base.where(Question.exam_id == exam_id)
+    if discipline_id:
+        base = base.where(Question.discipline_id == discipline_id)
+    if difficulty_level:
+        base = base.where(Question.difficulty_level == difficulty_level)
+    if question_type and question_type != "all":
+        base = base.where(Question.question_type == question_type)
+
+    if status_filter == "unanswered" and latest_status:
+        base = base.where(Question.id.notin_(list(latest_status.keys())))
+    elif status_filter == "wrong":
+        wrong_ids = [qid for qid, st in latest_status.items() if st == "wrong"]
+        if not wrong_ids:
+            return {"total": 0, "skip": skip, "limit": limit, "items": []}
+        base = base.where(Question.id.in_(wrong_ids))
+
+    if sort_by == "difficulty_desc":
+        base = base.order_by(Question.difficulty_level.desc(), Question.created_at.desc())
+    else:
+        base = base.order_by(Question.created_at.desc())
+
+    count_stmt = select(func.count()).select_from(base.subquery())
+    total = int((await db.execute(count_stmt)).scalar() or 0)
+
+    rows = (await db.execute(base.offset(skip).limit(limit))).all()
+    items = []
+    for qu, disc_name, exam_title in rows:
+        st_label = latest_status.get(qu.id, "unanswered")
+        is_recommended = (st_label != "correct") and (qu.discipline_id in weak_disc_ids or not weak_disc_ids)
+        items.append(
+            {
+                "id": str(qu.id),
+                "statement": qu.statement,
+                "options": qu.options_json,
+                "difficulty_level": qu.difficulty_level,
+                "question_type": qu.question_type.value if hasattr(qu.question_type, "value") else str(qu.question_type),
+                "cognitive_skill": qu.cognitive_skill,
+                "is_ai_generated": qu.is_ai_generated,
+                "official_exam_name": qu.official_exam_name,
+                "discipline_name": disc_name or "Conhecimentos Gerais",
+                "exam_title": exam_title,
+                "attempt_status": st_label,
+                "recommended_for_you": is_recommended,
+            }
+        )
+
+    if sort_by == "recommended":
+        items.sort(key=lambda x: (0 if x["recommended_for_you"] else 1, 0 if x["attempt_status"] == "wrong" else 1))
+
+    return {
+        "total": total,
+        "skip": skip,
+        "limit": limit,
+        "items": items,
+    }
+
+
 @router.get("/{question_id}", response_model=QuestionRead)
 async def get_question(
     question_id: uuid.UUID,

@@ -30,6 +30,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { fetchApi } from "@/lib/api";
+import { QuestionBankExplorer } from "@/components/questoes/question-bank-explorer";
 
 interface DisciplineSummary {
   id: string;
@@ -112,6 +113,7 @@ function getTodayKey(): string {
 }
 
 export default function QuestoesPage() {
+  const [activeTabMode, setActiveTabMode] = useState<"generator" | "explorer">("generator");
   const [exams, setExams] = useState<ExamIngestedSummary[]>([]);
   const [loadingExams, setLoadingExams] = useState(true);
   const [selectedExamId, setSelectedExamId] = useState<string>("");
@@ -438,6 +440,26 @@ export default function QuestoesPage() {
               </p>
             </div>
           </div>
+        </div>
+        <div className="d-flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setActiveTabMode("generator")}
+            className={`btn btn-sm fw-bold rounded-3 px-3 py-2 ${
+              activeTabMode === "generator" ? "btn-navy text-gold border border-gold" : "btn-outline-secondary"
+            }`}
+          >
+            Gerador & Sessão Diária IA
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTabMode("explorer")}
+            className={`btn btn-sm fw-bold rounded-3 px-3 py-2 ${
+              activeTabMode === "explorer" ? "btn-navy text-gold border border-gold" : "btn-outline-secondary"
+            }`}
+          >
+            Explorar Banco (Multi-Filtro)
+          </button>
         </div>
 
         {questions.length > 0 && (

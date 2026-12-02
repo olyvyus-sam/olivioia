@@ -1,6 +1,7 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import logging
-from typing import Any, Optional
+import math
+from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel
@@ -9,9 +10,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1.endpoints.auth import get_current_user
 from app.core.database import get_db
-from app.models.adaptive import Flashcard
+from app.models.adaptive import Flashcard, FlashcardReview
+from app.models.exam import Discipline, Topic
 from app.models.lei_seca import UserFeedback
-from app.models.question import Question, QuestionAttempt
+from app.models.question import Question, QuestionAttempt, SimulatedExamAttempt
 from app.models.user import User
 from app.schemas.adaptive import PerformanceDashboardResponse
 from app.services.performance_analyzer import performance_analyzer_service
@@ -26,62 +28,224 @@ class FeedbackPayload(BaseModel):
     message: str
 
 
+def _compute_streaks(activity_dates: set) -> tuple[int, int]:
+    if not activity_dates:
+        return 0, 0
+    sorted_days = sorted(activity_dates)
+    best = 1
+    run = 1
+    for i in range(1, len(sorted_days)):
+        if (sorted_days[i] - sorted_days[i - 1]).days == 1:
+            run += 1
+            best = max(best, run)
+        else:
+            run = 1
+
+    today = datetime.now(timezone.utc).date()
+    cur = 0
+    cursor = today if today in activity_dates else (today - timedelta(days=1))
+    if cursor in activity_dates:
+        while cursor in activity_dates:
+            cur += 1
+            cursor -= timedelta(days=1)
+    return cur, max(best, cur)
+
+
 @router.get("/dashboard", response_model=PerformanceDashboardResponse)
 async def get_student_performance_dashboard(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> Any:
-    """Retorna o painel consolidado de desempenho, análise preditiva e recomendações pedagógicas."""
+    """Retorna painel real de desempenho, lacunas, evolução de 14 dias e previsão transparente."""
     q_query = (
-        select(QuestionAttempt, Question)
+        select(
+            QuestionAttempt,
+            Question,
+            Discipline.name.label("disc_name"),
+            Discipline.weight.label("disc_weight"),
+            Topic.title.label("topic_title"),
+        )
         .join(Question, QuestionAttempt.question_id == Question.id)
+        .outerjoin(Discipline, Discipline.id == Question.discipline_id)
+        .outerjoin(Topic, Topic.id == Question.topic_id)
         .where(QuestionAttempt.user_id == current_user.id)
         .order_by(QuestionAttempt.created_at.desc())
-        .limit(500)
+        .limit(1500)
     )
-    res_q = await db.execute(q_query)
-    q_rows = res_q.all()
-
-    questions_history = []
-    for attempt, question in q_rows:
-        questions_history.append({
-            "is_correct": attempt.is_correct,
-            "discipline_name": getattr(question, "discipline_id", None) or "Conhecimentos Gerais",
-            "topic_name": getattr(question, "topic_id", None) or "Tópico Geral",
-        })
-
-    fc_query = select(Flashcard).where(Flashcard.user_id == current_user.id)
-    res_fc = await db.execute(fc_query)
-    flashcards = res_fc.scalars().all()
+    q_rows = (await db.execute(q_query)).all()
 
     now = datetime.now(timezone.utc)
-    due_count = sum(1 for f in flashcards if f.next_review_at <= now)
-    total_fc = len(flashcards)
+    today_date = now.date()
 
-    flashcards_history = [
-        {
-            "discipline_name": str(f.discipline_id) if f.discipline_id else "Geral",
-            "topic_name": str(f.topic_id) if f.topic_id else "Geral",
-            "reps": f.reps,
-            "lapses": f.lapses,
-        }
-        for f in flashcards
-    ]
+    questions_history = []
+    disc_weights: Dict[str, float] = {}
+    activity_dates = set()
+    answered_today = 0
+    daily_buckets: Dict[str, List[int]] = {}
+    for i in range(13, -1, -1):
+        d_key = (today_date - timedelta(days=i)).strftime("%d/%m")
+        daily_buckets[d_key] = [0, 0]
+
+    for attempt, question, disc_name, disc_weight, topic_title in q_rows:
+        d_label = (disc_name or question.official_exam_name or "Conhecimentos Gerais").strip()
+        t_label = (topic_title or question.cognitive_skill or "Aplicação Geral").strip()
+        disc_weights[d_label] = float(disc_weight or 1.0)
+
+        questions_history.append(
+            {
+                "is_correct": attempt.is_correct,
+                "discipline_name": d_label,
+                "topic_name": t_label,
+            }
+        )
+        if attempt.created_at:
+            att_date = attempt.created_at.astimezone(timezone.utc).date()
+            activity_dates.add(att_date)
+            if att_date == today_date:
+                answered_today += 1
+            b_key = att_date.strftime("%d/%m")
+            if b_key in daily_buckets:
+                daily_buckets[b_key][0] += 1
+                if attempt.is_correct:
+                    daily_buckets[b_key][1] += 1
+
+    fc_rows = (
+        await db.execute(
+            select(Flashcard, Discipline.name.label("disc_name"), Topic.title.label("topic_title"))
+            .outerjoin(Discipline, Discipline.id == Flashcard.discipline_id)
+            .outerjoin(Topic, Topic.id == Flashcard.topic_id)
+            .where(Flashcard.user_id == current_user.id)
+        )
+    ).all()
+
+    due_count = 0
+    total_fc = len(fc_rows)
+    reviewed_today = 0
+    stabilities: List[float] = []
+    flashcards_history = []
+
+    for fc, disc_name, topic_title in fc_rows:
+        if fc.next_review_at and fc.next_review_at <= now:
+            due_count += 1
+        if fc.last_review_at:
+            rev_date = fc.last_review_at.astimezone(timezone.utc).date()
+            activity_dates.add(rev_date)
+            if rev_date == today_date:
+                reviewed_today += 1
+        if fc.stability and fc.stability > 0:
+            stabilities.append(float(fc.stability))
+        flashcards_history.append(
+            {
+                "discipline_name": disc_name or "Revisão Geral",
+                "topic_name": topic_title or "Conceitos Essenciais",
+                "reps": fc.reps,
+                "lapses": fc.lapses,
+            }
+        )
+
+    sim_rows = (
+        await db.execute(
+            select(SimulatedExamAttempt).where(SimulatedExamAttempt.user_id == current_user.id)
+        )
+    ).scalars().all()
+    sim_count = len(sim_rows)
+    avg_sim_score = (
+        round(sum(float(s.total_score) for s in sim_rows) / sim_count, 1) if sim_count > 0 else 0.0
+    )
 
     profile = performance_analyzer_service.analyze_student_profile(
         questions_history=questions_history,
         flashcards_history=flashcards_history,
     )
 
+    # Enriquecer pesos das disciplinas
+    enriched_disciplines = []
+    weighted_sum = 0.0
+    weight_total = 0.0
+    for d in profile["disciplines_performance"]:
+        d_name = str(d.get("discipline_name") or "Conhecimentos Gerais")
+        w = disc_weights.get(d_name, 1.0)
+        acc = float(d.get("accuracy_rate") or 0.0)
+        weighted_sum += acc * w
+        weight_total += w
+        enriched_disciplines.append({**d, "weight": w})
+
+    current_streak, best_streak = _compute_streaks(activity_dates)
+
+    # Estimativa FSRS baseada na curva de esquecimento R = exp(ln(0.9) * t / S)
+    avg_stability = sum(stabilities) / len(stabilities) if stabilities else 0.0
+    fsrs_retention = (
+        round(min(99.0, max(45.0, 100.0 * math.exp(math.log(0.9) * (1.0 / max(0.5, avg_stability))))), 1)
+        if stabilities
+        else 0.0
+    )
+
+    daily_evolution = [
+        {
+            "date": k,
+            "answered": tot,
+            "correct": corr,
+            "accuracy_rate": round((corr / tot) * 100, 1) if tot > 0 else 0.0,
+        }
+        for k, (tot, corr) in daily_buckets.items()
+    ]
+
+    # Previsão estatística de desempenho com indicação explícita das limitações do modelo
+    n_total = int(profile["total_questions_answered"])
+    weighted_acc = (weighted_sum / weight_total) if weight_total > 0 else float(profile["global_accuracy_rate"])
+    if n_total > 0:
+        p = max(0.01, min(0.99, weighted_acc / 100.0))
+        se = math.sqrt((p * (1.0 - p)) / max(1, n_total))
+        margin_pct = round(min(35.0, 1.96 * se * 100.0), 1)
+        # Ajuste leve de consistência em simulados cronometrados quando houver amostra
+        predicted = round((weighted_acc * 0.8 + avg_sim_score * 0.2) if sim_count > 0 else weighted_acc, 1)
+        conf_low = round(max(0.0, predicted - margin_pct), 1)
+        conf_high = round(min(100.0, predicted + margin_pct), 1)
+    else:
+        predicted, conf_low, conf_high, margin_pct = 0.0, 0.0, 0.0, 0.0
+
+    if n_total >= 150 and sim_count >= 3:
+        conf_level = "alta"
+    elif n_total >= 30:
+        conf_level = "moderada"
+    else:
+        conf_level = "baixa"
+
+    limitations = [
+        f"Tamanho amostral atual: {n_total} questões individuais e {sim_count} simulado(s) cronometrado(s) (margem estatística estimada de ±{margin_pct}%).",
+        "A projeção reflete apenas as disciplinas já praticadas; tópicos inéditos do edital ainda não respondidos podem alterar a nota real.",
+        "Condições emocionais, tempo de prova presencial e nota da prova discursiva não estão incluídos nesta estimativa objetiva.",
+    ]
+
+    score_prediction = {
+        "predicted_score": predicted,
+        "confidence_low": conf_low,
+        "confidence_high": conf_high,
+        "margin_percent": margin_pct,
+        "sample_size": n_total,
+        "confidence_level": conf_level,
+        "methodology": "Média ponderada pelo peso das disciplinas no edital combinada ao rendimento em simulados cronometrados (IC 95%).",
+        "model_limitations": limitations,
+    }
+
     return {
-        "total_questions_answered": profile["total_questions_answered"],
+        "total_questions_answered": n_total,
         "total_questions_correct": profile["total_questions_correct"],
         "global_accuracy_rate": profile["global_accuracy_rate"],
-        "disciplines_performance": profile["disciplines_performance"],
+        "disciplines_performance": enriched_disciplines,
         "weak_topics": profile["weak_topics"],
         "recommendations": profile["recommendations"],
         "flashcards_due_count": due_count,
         "flashcards_total_count": total_fc,
+        "current_streak_days": current_streak,
+        "best_streak_days": best_streak,
+        "answered_today": answered_today,
+        "reviewed_flashcards_today": reviewed_today,
+        "simulated_exams_completed": sim_count,
+        "average_simulated_score": avg_sim_score,
+        "fsrs_retention_estimate": fsrs_retention,
+        "daily_evolution": daily_evolution,
+        "score_prediction": score_prediction,
     }
 
 
