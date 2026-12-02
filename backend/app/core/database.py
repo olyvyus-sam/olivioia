@@ -6,7 +6,7 @@ from app.core.config import settings
 # Engine assíncrono para o PostgreSQL isolado
 engine = create_async_engine(
     settings.DATABASE_URL,
-    echo=settings.ENVIRONMENT == "development",
+    echo=settings.SQL_ECHO,
     future=True,
     pool_pre_ping=True,
     pool_size=10,

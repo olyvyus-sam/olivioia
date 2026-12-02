@@ -55,7 +55,7 @@ def require_role(allowed_roles: list[UserRoleEnum]):
     async def role_checker(current_user: Annotated[User, Depends(get_current_user)]) -> User:
         user_role_str = current_user.role.value if hasattr(current_user.role, "value") else str(current_user.role)
         allowed_strs = [r.value if hasattr(r, "value") else str(r) for r in allowed_roles]
-        if current_user.email.lower() == "olyvyus@gmail.com" or user_role_str == "admin" or user_role_str in allowed_strs:
+        if user_role_str == "admin" or user_role_str in allowed_strs:
             return current_user
         if current_user.role not in allowed_roles:
             raise HTTPException(

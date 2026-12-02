@@ -1,3 +1,4 @@
+from app.api.v1.endpoints import essays
 from fastapi import APIRouter
 from app.api.v1.endpoints import (
     auth,
@@ -40,3 +41,4 @@ api_router.include_router(subscriptions.router, prefix="/subscriptions", tags=["
 api_router.include_router(board_intelligence.router, prefix="/bancas", tags=["Motor de Inteligência de Bancas Examinadoras"])
 api_router.include_router(context.router, prefix="/context", tags=["Contexto de Preparação & Seleção de Cargo"])
 api_router.include_router(banca_dna.router, prefix="/banca-dna", tags=["BancaDNA Engine 3.0"])
+api_router.include_router(essays.router, prefix="/essays", tags=["Redação & Provas Discursivas"])

@@ -9,6 +9,7 @@ import { Target,
   CheckCircle2,
   Compass,
   FileText,
+  PenTool,
   GraduationCap,
   Home,
   Layers,
@@ -28,20 +29,22 @@ const navigation = [
   { name: "Professor Particular", href: "/tutor", icon: Sparkles },
   { name: "Central de Estudos", href: "/agentes", icon: Bot },
   { name: "Resumos Práticos", href: "/resumos", icon: FileText },
+  { name: "Redação & Discursivas", href: "/redacao", icon: PenTool },
   { name: "Simulados & Questões", href: "/questoes", icon: CheckCircle2 },
   { name: "Cartões de Memorização", href: "/flashcards", icon: Layers },
   { name: "Meu Cronograma", href: "/cronograma", icon: Calendar },
   { name: "Meu Desempenho", href: "/desempenho", icon: TrendingUp },
-  { name: "Painel Admin", href: "/admin", icon: ShieldCheck },
-  { name: "Gestão de Bancas", href: "/admin/bancas", icon: Database },
+  { name: "Painel Admin", href: "/admin", icon: ShieldCheck, adminOnly: true },
+  { name: "Gestão de Bancas", href: "/admin/bancas", icon: Database, adminOnly: true },
 ];
 
 interface SidebarProps {
   isOpen?: boolean;
   onClose?: () => void;
+  userRole?: string;
 }
 
-export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
+export function Sidebar({ isOpen = false, onClose, userRole }: SidebarProps) {
   const pathname = usePathname();
 
   return (
@@ -93,7 +96,7 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
 
         {/* Navegação Bootstrap Nav Pills */}
         <ul className="nav nav-pills flex-column px-3 py-3 gap-1 flex-grow-1 overflow-auto">
-          {navigation.map((item) => {
+          {navigation.filter((item) => !item.adminOnly || userRole === "admin").map((item) => {
             const isActive = pathname === item.href || pathname?.startsWith(`${item.href}/`);
             const Icon = item.icon;
             return (

@@ -37,6 +37,7 @@ const PREMIUM_AI_EXECUTION_ROUTES = [
   "/questoes",
   "/simulados",
   "/flashcards",
+  "/redacao",
 ];
 
 export default function DashboardLayout({
@@ -49,6 +50,7 @@ export default function DashboardLayout({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [accessStatus, setAccessStatus] = useState<AccessStatusResponse | null>(null);
   const [forceExpiredNotice, setForceExpiredNotice] = useState(false);
+  const [publicPlans, setPublicPlans] = useState<any[]>([]);
 
   useEffect(() => {
     async function loadAccess() {
@@ -57,6 +59,7 @@ export default function DashboardLayout({
         setAccessStatus(data);
         if (!data.has_access) {
           setForceExpiredNotice(true);
+          fetchApi<any[]>("/subscriptions/public/plans").then(setPublicPlans).catch(() => {});
         } else {
           setForceExpiredNotice(false);
         }
@@ -87,6 +90,7 @@ export default function DashboardLayout({
         <Sidebar
           isOpen={mobileMenuOpen}
           onClose={() => setMobileMenuOpen(false)}
+          userRole={accessStatus?.role}
         />
 
         <div className="flex-grow-1 d-flex flex-column lg:pl-[260px] w-100">
@@ -137,8 +141,28 @@ export default function DashboardLayout({
                 </p>
 
                 <p className="fw-extrabold text-forest mb-4">
-                  Aguarde novas informações sobre a continuidade do acesso.
+                  Escolha um plano para continuar sua preparação com IA ilimitada:
                 </p>
+                {publicPlans.length > 0 && (
+                  <div className="row g-3 mb-4 text-start">
+                    {publicPlans.map((plan) => (
+                      <div className="col-12 col-md-4" key={plan.code}>
+                        <div className="border border-gold rounded-3 p-3 h-100 d-flex flex-column justify-content-between bg-cream">
+                          <div>
+                            <div className="fw-extrabold text-navy small">{plan.name}</div>
+                            <div className="h5 fw-extrabold text-forest my-1">{plan.pix_price_formatted || plan.price_formatted}</div>
+                            {plan.pix_label && <span className="badge bg-navy text-gold mb-2">{plan.pix_label}</span>}
+                          </div>
+                          {plan.asaas_link && (
+                            <a href={plan.asaas_link} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-navy w-100 fw-bold mt-2">
+                              Assinar Agora
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
 
                 <div>
                   <button

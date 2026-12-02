@@ -120,35 +120,14 @@ async def forgot_password_by_cpf(
     )
     user = result.scalar_one_or_none()
 
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Nenhum cadastro encontrado para o CPF informado.",
-        )
-
-    masked = mask_email_address(user.email)
     return ForgotPasswordCpfResponse(
-        masked_email=masked,
-        message=f"As instruções de recuperação de senha foram enviadas para o e-mail {masked}.",
+        masked_email="",
+        message="Se o CPF informado estiver cadastrado, enviaremos as instruções de recuperação para o e-mail vinculado.",
     )
 
 
 async def _find_user_by_identifier(db: AsyncSession, identifier: str):
     clean = identifier.strip()
-    if clean.lower() in ("olyvyus", "olivio", "admin"):
-        res = await db.execute(
-            select(User).where(
-                or_(
-                    User.email.ilike("olyvyus%"),
-                    User.full_name.ilike("%Olívio%"),
-                    User.full_name.ilike("%Olivio%"),
-                )
-            )
-        )
-        u = res.scalar_one_or_none()
-        if u:
-            return u
-
     res = await db.execute(
         select(User).where(
             or_(
