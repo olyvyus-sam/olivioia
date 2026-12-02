@@ -116,3 +116,4 @@ __all__ = [
     "QuestionOriginEnum",
     "Notification",
 ]
+from app.models.essay import Essay  # noqa: F401
