@@ -551,3 +551,100 @@ async def admin_update_ai_quotas(
         "max_upload_size_mb": cfg.max_upload_size_mb,
         "is_enforced": cfg.is_enforced,
     }
+
+
+import hmac
+from datetime import timedelta
+from fastapi import Header, Request
+from sqlalchemy import text as sa_text
+
+
+@router.post("/webhooks/asaas", status_code=status.HTTP_200_OK)
+async def asaas_payment_webhook(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    asaas_access_token: Optional[str] = Header(default=None, alias="asaas-access-token"),
+):
+    """Recebe notificações de pagamento Asaas com validação de token e idempotência."""
+    expected_token = (settings.ASAAS_WEBHOOK_TOKEN or "").strip()
+    if not expected_token or not asaas_access_token or not hmac.compare_digest(
+        asaas_access_token.strip(), expected_token
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token de webhook Asaas inválido ou não configurado.",
+        )
+
+    payload = await request.json()
+    event_name = str(payload.get("event") or "").upper()
+    payment = payload.get("payment") or {}
+    payment_id = str(payment.get("id") or "").strip()
+
+    if not payment_id:
+        return {"received": True, "action": "ignored_no_payment_id"}
+
+    now = datetime.now(timezone.utc)
+
+    if event_name in ("PAYMENT_RECEIVED", "PAYMENT_CONFIRMED"):
+        existing_sub = (
+            await db.execute(select(Subscription).where(Subscription.external_payment_id == payment_id))
+        ).scalar_one_or_none()
+        if existing_sub and existing_sub.status == "active":
+            return {"received": True, "action": "already_processed", "subscription_id": str(existing_sub.id)}
+
+        pix_row = (
+            await db.execute(
+                sa_text("SELECT id, user_id, plan_code FROM pix_discount_usages WHERE asaas_payment_id = :pid LIMIT 1"),
+                {"pid": payment_id},
+            )
+        ).mappings().first()
+
+        if not pix_row or not pix_row.get("user_id"):
+            db.add(SubscriptionEvent(
+                user_id=None,
+                event_type="ASAAS_WEBHOOK_UNMATCHED_PAYMENT",
+                event_metadata={"event": event_name, "payment_id": payment_id},
+            ))
+            await db.commit()
+            return {"received": True, "action": "unmatched_payment_logged"}
+
+        user_id = pix_row["user_id"]
+        plan_code = pix_row["plan_code"]
+        plan = (await db.execute(select(SubscriptionPlan).where(SubscriptionPlan.code == plan_code))).scalar_one_or_none()
+        if not plan:
+            return {"received": True, "action": "plan_not_found"}
+
+        expires_at = now + timedelta(days=int(plan.duration_months) * 30)
+        await db.execute(
+            sa_text("UPDATE pix_discount_usages SET status = 'CONFIRMED', updated_at = NOW() WHERE id = :id"),
+            {"id": pix_row["id"]},
+        )
+        db.add(Subscription(
+            user_id=user_id, plan_id=plan.id, status="active",
+            starts_at=now, expires_at=expires_at, payment_provider="asaas", external_payment_id=payment_id,
+        ))
+        db.add(AccessEntitlement(
+            user_id=user_id, access_type="subscription", starts_at=now, expires_at=expires_at,
+            status=AccessStateEnum.SUBSCRIPTION_ACTIVE.value, source=f"asaas_webhook:{payment_id}",
+        ))
+        db.add(SubscriptionEvent(
+            user_id=user_id, event_type="ASAAS_PAYMENT_CONFIRMED",
+            event_metadata={"event": event_name, "payment_id": payment_id, "plan_code": plan_code, "expires_at": expires_at.isoformat()},
+        ))
+        await db.commit()
+        return {"received": True, "action": "subscription_activated", "plan_code": plan_code}
+
+    if event_name in ("PAYMENT_REFUNDED", "PAYMENT_OVERDUE", "PAYMENT_DELETED"):
+        existing_sub = (
+            await db.execute(select(Subscription).where(Subscription.external_payment_id == payment_id))
+        ).scalar_one_or_none()
+        if existing_sub and existing_sub.status == "active":
+            existing_sub.status = AccessStateEnum.SUBSCRIPTION_EXPIRED.value
+            db.add(SubscriptionEvent(
+                user_id=existing_sub.user_id, event_type=f"ASAAS_{event_name}",
+                event_metadata={"payment_id": payment_id, "subscription_id": str(existing_sub.id)},
+            ))
+            await db.commit()
+            return {"received": True, "action": "subscription_revoked"}
+
+    return {"received": True, "action": "event_ignored", "event": event_name}

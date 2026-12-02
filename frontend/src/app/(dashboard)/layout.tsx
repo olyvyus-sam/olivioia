@@ -87,6 +87,7 @@ export default function DashboardLayout({
         <Sidebar
           isOpen={mobileMenuOpen}
           onClose={() => setMobileMenuOpen(false)}
+          userRole={accessStatus?.role}
         />
 
         <div className="flex-grow-1 d-flex flex-column lg:pl-[260px] w-100">
