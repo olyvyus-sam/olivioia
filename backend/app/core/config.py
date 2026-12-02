@@ -5,6 +5,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     ENVIRONMENT: str = "development"
+    SQL_ECHO: bool = False
     PROJECT_NAME: str = "Plataforma Concursos IA"
     API_V1_STR: str = "/api/v1"
 
@@ -50,9 +51,9 @@ class Settings(BaseSettings):
     RECURRING_BILLING_ENABLED: bool = False
     PUBLIC_PRICING_ENABLED: bool = True
     TRIAL_DURATION_HOURS: int = 168  # Exatamente 7 dias (168 horas)
-    ASAAS_API_KEY: str = "$aact_prod_000MzkwODA2MWY2OGM3MWRlMDU2NWM3MzJlNzZmNGZhZGY6OmNiYzA5NDQ1LThkMzItNDhhYS04MzI5LTA5ODdjNTI2NjEwZDo6JGFhY2hfYjExN2YxOTctNmMyMS00NTk1LTljNjMtOGFlZWY1YjllYzBm"
+    ASAAS_API_KEY: str = ""
     ASAAS_API_URL: str = "https://api.asaas.com/v3"
-    ASAAS_WEBHOOK_TOKEN: str = "asaas_olivio_webhook_secret_2026" 
+    ASAAS_WEBHOOK_TOKEN: str = "" 
 
     # Storage Local e Ingestão
     STORAGE_DIR: str = "/app/storage"
