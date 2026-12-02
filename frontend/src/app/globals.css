@@ -6,16 +6,27 @@
 
 :root,
 [data-bs-theme="light"] {
-  --navy:       #142B45;
-  --forest:     #174D3A;
-  --emerald:    #1CA45D;
-  --cream:      #F4F1E8;
-  --charcoal:   #292D32;
-  --gold:       #D6B46A;
+  --navy: #142B45;
+  --navy-deep: #0F2136;
+  --forest: #174D3A;
+  --emerald: #1CA45D;
+  --cream: #F4F1E8;
+  --surface: #FFFFFF;
+  --surface-subtle: #FAF8F3;
+  --charcoal: #292D32;
+  --muted-text: #5B6470;
+  --gold: #D6B46A;
   --gold-light: #E8D5A5;
-  --gold-deep:  #A9853F;
+  --gold-deep: #A9853F;
+  --border-subtle: rgba(20, 43, 69, 0.12);
 
-  /* Bootstrap 5.3 Official Variable Overrides */
+  /* Adaptive Layout Tokens */
+  --sidebar-width: 260px;
+  --sidebar-collapsed-width: 76px;
+  --navbar-height: 64px;
+  --bottom-nav-height: 66px;
+
+  /* Bootstrap 5.3 Overrides */
   --bs-primary: #142B45;
   --bs-primary-rgb: 20, 43, 69;
   --bs-secondary: #174D3A;
@@ -30,8 +41,8 @@
   --bs-dark-rgb: 41, 45, 50;
 
   --bs-body-font-family: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --bs-body-bg: #F4F1E8;
-  --bs-body-color: #292D32;
+  --bs-body-bg: var(--cream);
+  --bs-body-color: var(--charcoal);
   --bs-border-radius: 0.75rem;
   --bs-border-radius-lg: 1rem;
   --bs-border-radius-xl: 1.25rem;
@@ -54,8 +65,74 @@
   --radius: 0.75rem;
 }
 
+/* ═══ DARK MODE ADAPTIVO (OLIVIO LUXURY DARK) ═══ */
+[data-bs-theme="dark"] {
+  --navy: #0D1E31;
+  --navy-deep: #081320;
+  --forest: #133F30;
+  --emerald: #22C06E;
+  --cream: #0B1522;
+  --surface: #112134;
+  --surface-subtle: #162940;
+  --charcoal: #E7ECF2;
+  --muted-text: #9BA9BC;
+  --gold: #DFC079;
+  --gold-light: #F0DCAC;
+  --gold-deep: #C5A052;
+  --border-subtle: rgba(214, 180, 106, 0.2);
+
+  --bs-body-bg: #0B1522;
+  --bs-body-color: #E7ECF2;
+  --bs-link-color: #DFC079;
+  --bs-link-hover-color: #F0DCAC;
+}
+
+[data-bs-theme="dark"] .bg-white {
+  background-color: var(--surface) !important;
+  color: var(--charcoal) !important;
+}
+
+[data-bs-theme="dark"] .bg-cream {
+  background-color: var(--cream) !important;
+  color: var(--charcoal) !important;
+}
+
+[data-bs-theme="dark"] .text-navy {
+  color: #E8D5A5 !important;
+}
+
+[data-bs-theme="dark"] .text-charcoal {
+  color: #E7ECF2 !important;
+}
+
+[data-bs-theme="dark"] .text-secondary {
+  color: var(--muted-text) !important;
+}
+
+[data-bs-theme="dark"] .card,
+[data-bs-theme="dark"] .list-group-item {
+  background-color: var(--surface);
+  color: var(--charcoal);
+  border-color: var(--border-subtle);
+}
+
+[data-bs-theme="dark"] .form-control,
+[data-bs-theme="dark"] .form-select,
+[data-bs-theme="dark"] .input-group-text {
+  background-color: var(--surface-subtle) !important;
+  color: var(--charcoal) !important;
+  border-color: rgba(214, 180, 106, 0.3) !important;
+}
+
+[data-bs-theme="dark"] .btn-light {
+  background-color: var(--surface-subtle) !important;
+  border-color: rgba(214, 180, 106, 0.25) !important;
+  color: var(--gold-light) !important;
+}
+
 html {
   scroll-behavior: smooth;
+  text-size-adjust: 100%;
 }
 
 body {
@@ -64,32 +141,101 @@ body {
   background-color: var(--cream);
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 a {
   text-decoration: none;
 }
 
-/* Bootstrap Navy & Gold Custom Theme Classes */
-.bg-navy { background-color: #142B45 !important; }
-.bg-navy-deep { background-color: #0f2136 !important; }
-.bg-forest { background-color: #174D3A !important; }
-.bg-emerald { background-color: #1CA45D !important; }
-.bg-cream { background-color: #F4F1E8 !important; }
-.bg-gold { background-color: #D6B46A !important; }
+/* ═══ TIPOGRAFIA FLUIDA PARA QUALQUER TELA ═══ */
+.display-5 {
+  font-size: clamp(1.75rem, 3.6vw, 2.85rem) !important;
+}
+.display-6 {
+  font-size: clamp(1.45rem, 2.8vw, 2.25rem) !important;
+}
+h1, .h1 {
+  font-size: clamp(1.4rem, 2.4vw, 2rem);
+}
+h2, .h2 {
+  font-size: clamp(1.2rem, 1.9vw, 1.6rem);
+}
+
+/* ═══ SHELL RESPONSIVO INTELIGENTE ═══ */
+.olivio-shell-content {
+  width: 100%;
+  min-width: 0;
+  transition: padding-left 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (min-width: 992px) {
+  .olivio-shell-content {
+    padding-left: var(--sidebar-width);
+  }
+  .olivio-shell-content.is-collapsed {
+    padding-left: var(--sidebar-collapsed-width);
+  }
+}
+
+.olivio-main-container {
+  width: 100%;
+  max-width: 1440px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* Espaço extra no rodapé mobile para não ficar atrás da barra inferior */
+@media (max-width: 991.98px) {
+  .olivio-main-container {
+    padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px) + 1rem) !important;
+  }
+}
+
+.olivio-bottom-nav {
+  height: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+/* Ergonomia touch em celulares e tablets */
+@media (pointer: coarse) {
+  .btn:not(.btn-sm),
+  .form-control:not(.form-control-sm),
+  .form-select:not(.form-select-sm) {
+    min-height: 42px;
+  }
+}
+
+/* Tabelas e blocos largos nunca quebram o viewport mobile */
+table {
+  max-width: 100%;
+}
+pre, code {
+  overflow-wrap: anywhere;
+}
+
+/* ═══ CORES DE MARCA OLIVIO AI ═══ */
+.bg-navy { background-color: var(--navy) !important; }
+.bg-navy-deep { background-color: var(--navy-deep) !important; }
+.bg-forest { background-color: var(--forest) !important; }
+.bg-emerald { background-color: var(--emerald) !important; }
+.bg-cream { background-color: var(--cream) !important; }
+.bg-gold { background-color: var(--gold) !important; }
 
 .text-navy { color: #142B45 !important; }
 .text-forest { color: #174D3A !important; }
-.text-emerald { color: #1CA45D !important; }
+.text-emerald { color: var(--emerald) !important; }
 .text-cream { color: #F4F1E8 !important; }
-.text-charcoal { color: #292D32 !important; }
-.text-gold { color: #D6B46A !important; }
-.text-gold-light { color: #E8D5A5 !important; }
-.text-gold-deep { color: #A9853F !important; }
+.text-charcoal { color: var(--charcoal) !important; }
+.text-gold { color: var(--gold) !important; }
+.text-gold-light { color: var(--gold-light) !important; }
+.text-gold-deep { color: var(--gold-deep) !important; }
 
 .border-gold { border-color: rgba(214, 180, 106, 0.4) !important; }
-.border-forest { border-color: #174D3A !important; }
-.border-navy { border-color: rgba(20, 43, 69, 0.15) !important; }
+.border-forest { border-color: var(--forest) !important; }
+.border-navy { border-color: var(--border-subtle) !important; }
 
 .btn-navy {
   background-color: #142B45;
@@ -141,13 +287,13 @@ a {
 
 .card-premium {
   border-radius: 1rem;
-  border: 1px solid rgba(20, 43, 69, 0.12);
+  border: 1px solid var(--border-subtle);
   box-shadow: 0 4px 16px rgba(20, 43, 69, 0.05);
   transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
 .card-premium:hover {
-  border-color: #D6B46A;
-  box-shadow: 0 10px 26px rgba(20, 43, 69, 0.1);
+  border-color: var(--gold);
+  box-shadow: 0 10px 26px rgba(20, 43, 69, 0.12);
 }
 
 .form-control:focus, .form-select:focus {

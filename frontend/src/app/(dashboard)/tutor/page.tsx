@@ -566,7 +566,7 @@ export default function TutorPage() {
 
       {/* Painel Lateral de Evidências RAG / Citações */}
       {activeChunk && (
-        <div className="bg-white border border-gold rounded-4 p-4 shadow-md d-flex flex-column space-y-3" style={{ width: "340px" }}>
+        <div className="bg-white border border-gold rounded-4 p-4 shadow-md d-flex flex-column space-y-3" style={{ width: "min(340px, 100%)" }}>
           <div className="d-flex align-items-center justify-content-between pb-2 border-bottom">
             <h3 className="fw-extrabold text-sm text-navy d-flex align-items-center gap-2 mb-0">
               <FileText className="w-4 h-4 text-forest" />

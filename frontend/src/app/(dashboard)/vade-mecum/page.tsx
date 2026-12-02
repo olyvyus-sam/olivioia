@@ -242,7 +242,7 @@ export default function LeiSecaPage() {
               loadNorms(searchQuery, category);
             }}
             className="d-flex gap-2"
-            style={{ minWidth: "280px" }}
+            style={{ minWidth: "min(280px, 100%)" }}
           >
             <div className="input-group input-group-sm">
               <span className="input-group-text bg-navy-deep border-gold text-gold">

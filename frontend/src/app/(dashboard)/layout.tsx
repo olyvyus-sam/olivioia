@@ -1,15 +1,14 @@
 "use client";
 
-import { StudyProvider } from "@/contexts/study-context";
-import { ActiveStudyContextBar } from "@/components/layout/active-study-context-bar";
-import { SelectPositionModal } from "@/components/modals/select-position-modal";
-
-
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Clock, ShieldCheck } from "lucide-react";
+import { StudyProvider } from "@/contexts/study-context";
+import { ActiveStudyContextBar } from "@/components/layout/active-study-context-bar";
+import { SelectPositionModal } from "@/components/modals/select-position-modal";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Navbar } from "@/components/layout/navbar";
+import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
 import { fetchApi } from "@/lib/api";
 
 interface AccessStatusResponse {
@@ -26,11 +25,6 @@ interface AccessStatusResponse {
   banner_message?: string | null;
 }
 
-/**
- * Rotas onde novas execuções de IA são bloqueadas quando o período gratuito de 7 dias
- * estiver encerrado (TRIAL_EXPIRED / ACCESS_BLOCKED).
- * O login, perfil, dashboard principal e leitura dos resumos/materiais salvos continuam acessíveis.
- */
 const PREMIUM_AI_EXECUTION_ROUTES = [
   "/tutor",
   "/agentes",
@@ -48,9 +42,26 @@ export default function DashboardLayout({
   const pathname = usePathname();
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [accessStatus, setAccessStatus] = useState<AccessStatusResponse | null>(null);
   const [forceExpiredNotice, setForceExpiredNotice] = useState(false);
   const [publicPlans, setPublicPlans] = useState<any[]>([]);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      setSidebarCollapsed(localStorage.getItem("olivio-sidebar-collapsed") === "true");
+    }
+  }, []);
+
+  const toggleSidebarCollapse = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      if (typeof window !== "undefined") {
+        localStorage.setItem("olivio-sidebar-collapsed", String(next));
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     async function loadAccess() {
@@ -89,100 +100,120 @@ export default function DashboardLayout({
       <div className="min-vh-100 d-flex flex-column bg-cream text-charcoal">
         <Sidebar
           isOpen={mobileMenuOpen}
+          collapsed={sidebarCollapsed}
           onClose={() => setMobileMenuOpen(false)}
           userRole={accessStatus?.role}
         />
 
-        <div className="flex-grow-1 d-flex flex-column lg:pl-[260px] w-100">
-          <Navbar onToggleMenu={() => setMobileMenuOpen((prev) => !prev)} />
+        <div
+          className={`flex-grow-1 d-flex flex-column olivio-shell-content ${
+            sidebarCollapsed ? "is-collapsed" : ""
+          }`}
+        >
+          <Navbar
+            onToggleMenu={() => setMobileMenuOpen((prev) => !prev)}
+            sidebarCollapsed={sidebarCollapsed}
+            onToggleCollapse={toggleSidebarCollapse}
+          />
           <ActiveStudyContextBar />
 
-        {/* Indicação discreta durante o período gratuito de 7 dias (SEM preços, planos ou pagamentos) */}
-        {accessStatus?.has_access &&
-          accessStatus.state === "TRIAL_ACTIVE" &&
-          accessStatus.banner_message && (
-            <div
-              className={`px-3 px-md-4 py-2 border-bottom d-flex align-items-center justify-content-center gap-2 small fw-semibold ${
-                accessStatus.is_ending_soon
-                  ? "bg-warning bg-opacity-25 text-navy border-gold"
-                  : "bg-navy text-cream border-gold"
-              }`}
-            >
-              <Clock className="w-4 h-4 text-gold shrink-0" />
-              <span>{accessStatus.banner_message}</span>
-            </div>
-          )}
-
-        <main className="flex-grow-1 container-fluid py-4 px-3 px-md-4">
-          {isExpiredOrBlocked && isTryingPremiumRoute ? (
-            /* TELA NEUTRA DE ENCERRAMENTO DO PERÍODO GRATUITO (ZERO PREÇOS, ZERO PLANOS, ZERO BOTÕES DE PAGAMENTO) */
-            <div className="py-5 my-4">
+          {accessStatus?.has_access &&
+            accessStatus.state === "TRIAL_ACTIVE" &&
+            accessStatus.banner_message && (
               <div
-                className="card card-premium bg-white border-2 border-gold rounded-4 p-4 p-sm-5 mx-auto text-center shadow-lg"
-                style={{ maxWidth: "620px" }}
+                className={`px-3 px-md-4 py-2 border-bottom d-flex align-items-center justify-content-center gap-2 small fw-semibold ${
+                  accessStatus.is_ending_soon
+                    ? "bg-warning bg-opacity-25 text-navy border-gold"
+                    : "bg-navy text-cream border-gold"
+                }`}
               >
+                <Clock className="w-4 h-4 text-gold shrink-0" />
+                <span>{accessStatus.banner_message}</span>
+              </div>
+            )}
+
+          <main className="flex-grow-1 container-fluid olivio-main-container py-3 py-md-4 px-2 px-sm-3 px-md-4">
+            {isExpiredOrBlocked && isTryingPremiumRoute ? (
+              <div className="py-5 my-4">
                 <div
-                  className="rounded-4 bg-navy border border-gold text-gold d-flex align-items-center justify-content-center mx-auto mb-4 shadow-sm"
-                  style={{ width: "64px", height: "64px" }}
+                  className="card card-premium bg-white border-2 border-gold rounded-4 p-4 p-sm-5 mx-auto text-center shadow-lg"
+                  style={{ maxWidth: "620px" }}
                 >
-                  <ShieldCheck className="w-8 h-8" />
-                </div>
-
-                <h1 className="h4 fw-extrabold text-navy mb-3">
-                  Seu período gratuito foi concluído.
-                </h1>
-
-                <p className="text-charcoal mb-2">
-                  Obrigado por experimentar a nossa plataforma de Inteligência Artificial para concursos públicos.
-                </p>
-
-                <p className="text-secondary small mb-3">
-                  Seus materiais e seu histórico de estudos continuam preservados.
-                </p>
-
-                <p className="fw-extrabold text-forest mb-4">
-                  Escolha um plano para continuar sua preparação com IA ilimitada:
-                </p>
-                {publicPlans.length > 0 && (
-                  <div className="row g-3 mb-4 text-start">
-                    {publicPlans.map((plan) => (
-                      <div className="col-12 col-md-4" key={plan.code}>
-                        <div className="border border-gold rounded-3 p-3 h-100 d-flex flex-column justify-content-between bg-cream">
-                          <div>
-                            <div className="fw-extrabold text-navy small">{plan.name}</div>
-                            <div className="h5 fw-extrabold text-forest my-1">{plan.pix_price_formatted || plan.price_formatted}</div>
-                            {plan.pix_label && <span className="badge bg-navy text-gold mb-2">{plan.pix_label}</span>}
-                          </div>
-                          {plan.asaas_link && (
-                            <a href={plan.asaas_link} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-navy w-100 fw-bold mt-2">
-                              Assinar Agora
-                            </a>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                <div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setForceExpiredNotice(false);
-                      router.push("/dashboard");
-                    }}
-                    className="btn btn-navy px-4 py-2.5 rounded-3 fw-extrabold shadow-sm"
+                  <div
+                    className="rounded-4 bg-navy border border-gold text-gold d-flex align-items-center justify-content-center mx-auto mb-4 shadow-sm"
+                    style={{ width: "64px", height: "64px" }}
                   >
-                    VOLTAR AO MEU PAINEL
-                  </button>
+                    <ShieldCheck className="w-8 h-8" />
+                  </div>
+
+                  <h1 className="h4 fw-extrabold text-navy mb-3">
+                    Seu período gratuito foi concluído.
+                  </h1>
+
+                  <p className="text-charcoal mb-2">
+                    Obrigado por experimentar a nossa plataforma de Inteligência Artificial para concursos públicos.
+                  </p>
+
+                  <p className="text-secondary small mb-3">
+                    Seus materiais e seu histórico de estudos continuam preservados.
+                  </p>
+
+                  <p className="fw-extrabold text-forest mb-4">
+                    Escolha um plano para continuar sua preparação com IA ilimitada:
+                  </p>
+                  {publicPlans.length > 0 && (
+                    <div className="row g-3 mb-4 text-start">
+                      {publicPlans.map((plan) => (
+                        <div className="col-12 col-md-4" key={plan.code}>
+                          <div className="border border-gold rounded-3 p-3 h-100 d-flex flex-column justify-content-between bg-cream">
+                            <div>
+                              <div className="fw-extrabold text-navy small">{plan.name}</div>
+                              <div className="h5 fw-extrabold text-forest my-1">
+                                {plan.pix_price_formatted || plan.price_formatted}
+                              </div>
+                              {plan.pix_label && (
+                                <span className="badge bg-navy text-gold mb-2">
+                                  {plan.pix_label}
+                                </span>
+                              )}
+                            </div>
+                            {plan.asaas_link && (
+                              <a
+                                href={plan.asaas_link}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="btn btn-sm btn-navy w-100 fw-bold mt-2"
+                              >
+                                Assinar Agora
+                              </a>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setForceExpiredNotice(false);
+                        router.push("/dashboard");
+                      }}
+                      className="btn btn-navy px-4 py-2.5 rounded-3 fw-extrabold shadow-sm"
+                    >
+                      VOLTAR AO MEU PAINEL
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
-          ) : (
-            children
-          )}
-        </main>
+            ) : (
+              children
+            )}
+          </main>
         </div>
+
+        <MobileBottomNav />
         <SelectPositionModal />
       </div>
     </StudyProvider>

@@ -24,34 +24,72 @@ import {
   X,
 } from "lucide-react";
 
-const navigation = [
-  { name: "Painel Geral", href: "/dashboard", icon: Home },
-  { name: "Inteligência da Banca", href: "/inteligencia-banca", icon: Compass },
-  { name: "Estudar no Padrão da Banca", href: "/estudar-banca", icon: Target },
-  { name: "Concursos Disponíveis", href: "/concursos", icon: GraduationCap },
-  { name: "Biblioteca & Editais", href: "/biblioteca", icon: BookOpen },
-  { name: "Vade Mecum", href: "/vade-mecum", icon: Scale },
-  { name: "Caderno de Erros", href: "/caderno-erros", icon: RotateCcw },
-  { name: "Professor Particular", href: "/tutor", icon: Sparkles },
-  { name: "Central de Estudos", href: "/agentes", icon: Bot },
-  { name: "Resumos Práticos", href: "/resumos", icon: FileText },
-  { name: "Redação & Discursivas", href: "/redacao", icon: PenTool },
-  { name: "Simulados & Questões", href: "/questoes", icon: CheckCircle2 },
-  { name: "Cartões de Memorização", href: "/flashcards", icon: Layers },
-  { name: "Meu Cronograma", href: "/cronograma", icon: Calendar },
-  { name: "Meu Desempenho", href: "/desempenho", icon: TrendingUp },
-  { name: "Assinatura & Cotas", href: "/assinatura", icon: CreditCard },
-  { name: "Painel Admin", href: "/admin", icon: ShieldCheck, adminOnly: true },
-  { name: "Gestão de Bancas", href: "/admin/bancas", icon: Database, adminOnly: true },
+interface NavItem {
+  name: string;
+  href: string;
+  icon: any;
+  adminOnly?: boolean;
+}
+
+interface NavGroup {
+  label: string;
+  items: NavItem[];
+}
+
+const NAV_GROUPS: NavGroup[] = [
+  {
+    label: "Estudo",
+    items: [
+      { name: "Painel Geral", href: "/dashboard", icon: Home },
+      { name: "Concursos Disponíveis", href: "/concursos", icon: GraduationCap },
+      { name: "Meu Cronograma", href: "/cronograma", icon: Calendar },
+      { name: "Biblioteca & Editais", href: "/biblioteca", icon: BookOpen },
+    ],
+  },
+  {
+    label: "Ferramentas",
+    items: [
+      { name: "Vade Mecum", href: "/vade-mecum", icon: Scale },
+      { name: "Simulados & Questões", href: "/questoes", icon: CheckCircle2 },
+      { name: "Caderno de Erros", href: "/caderno-erros", icon: RotateCcw },
+      { name: "Cartões FSRS", href: "/flashcards", icon: Layers },
+      { name: "Resumos Práticos", href: "/resumos", icon: FileText },
+      { name: "Redação & Discursivas", href: "/redacao", icon: PenTool },
+    ],
+  },
+  {
+    label: "Inteligência",
+    items: [
+      { name: "Professor Particular", href: "/tutor", icon: Sparkles },
+      { name: "Inteligência da Banca", href: "/inteligencia-banca", icon: Compass },
+      { name: "Padrão da Banca", href: "/estudar-banca", icon: Target },
+      { name: "Central de Estudos", href: "/agentes", icon: Bot },
+    ],
+  },
+  {
+    label: "Conta",
+    items: [
+      { name: "Meu Desempenho", href: "/desempenho", icon: TrendingUp },
+      { name: "Assinatura & Cotas", href: "/assinatura", icon: CreditCard },
+      { name: "Painel Admin", href: "/admin", icon: ShieldCheck, adminOnly: true },
+      { name: "Gestão de Bancas", href: "/admin/bancas", icon: Database, adminOnly: true },
+    ],
+  },
 ];
 
 interface SidebarProps {
   isOpen?: boolean;
+  collapsed?: boolean;
   onClose?: () => void;
   userRole?: string;
 }
 
-export function Sidebar({ isOpen = false, onClose, userRole }: SidebarProps) {
+export function Sidebar({
+  isOpen = false,
+  collapsed = false,
+  onClose,
+  userRole,
+}: SidebarProps) {
   const pathname = usePathname();
 
   return (
@@ -59,36 +97,49 @@ export function Sidebar({ isOpen = false, onClose, userRole }: SidebarProps) {
       {isOpen && (
         <div
           onClick={onClose}
-          className="offcanvas-backdrop fade show d-lg-none"
-          style={{ zIndex: 1040 }}
+          className="position-fixed top-0 start-0 w-100 h-100 d-lg-none"
+          style={{
+            backgroundColor: "rgba(8, 19, 32, 0.65)",
+            backdropFilter: "blur(4px)",
+            zIndex: 1040,
+          }}
         />
       )}
 
       <aside
-        className={`bg-navy text-cream border-end border-forest d-flex flex-column position-fixed top-0 start-0 vh-100 shadow-lg transition-all ${
+        className={`bg-navy text-cream border-end border-forest d-flex flex-column position-fixed top-0 start-0 vh-100 shadow-lg ${
           isOpen ? "d-flex" : "d-none d-lg-flex"
         }`}
-        style={{ width: "260px", zIndex: 1045 }}
+        style={{
+          width: collapsed && !isOpen ? "var(--sidebar-collapsed-width)" : "var(--sidebar-width)",
+          zIndex: 1045,
+          transition: "width 0.24s cubic-bezier(0.22, 1, 0.36, 1)",
+        }}
       >
         {/* Header da Sidebar */}
         <div
-          className="d-flex align-items-center justify-content-between px-4 border-bottom border-forest bg-navy-deep"
-          style={{ height: "64px" }}
+          className={`d-flex align-items-center ${
+            collapsed && !isOpen ? "justify-content-center px-2" : "justify-content-between px-4"
+          } border-bottom border-forest bg-navy-deep flex-shrink-0`}
+          style={{ height: "var(--navbar-height)" }}
         >
           <Link
             href="/dashboard"
             onClick={onClose}
             className="d-flex align-items-center gap-2 text-decoration-none"
+            title="OLIVIO AI — Painel Geral"
           >
             <div
-              className="rounded-3 bg-forest border border-gold d-flex align-items-center justify-content-center shadow-sm"
+              className="rounded-3 bg-forest border border-gold d-flex align-items-center justify-content-center shadow-sm flex-shrink-0"
               style={{ width: "36px", height: "36px" }}
             >
               <GraduationCap className="w-5 h-5 text-gold" />
             </div>
-            <span className="fw-extrabold fs-5 text-cream tracking-tight">
-              OLIVIO <span className="text-gold">AI</span>
-            </span>
+            {(!collapsed || isOpen) && (
+              <span className="fw-extrabold fs-5 text-cream tracking-tight text-nowrap">
+                OLIVIO <span className="text-gold">AI</span>
+              </span>
+            )}
           </Link>
 
           <button
@@ -101,44 +152,84 @@ export function Sidebar({ isOpen = false, onClose, userRole }: SidebarProps) {
           </button>
         </div>
 
-        {/* Navegação Bootstrap Nav Pills */}
-        <ul className="nav nav-pills flex-column px-3 py-3 gap-1 flex-grow-1 overflow-auto">
-          {navigation
-            .filter((item) => !item.adminOnly || userRole === "admin")
-            .map((item) => {
-              const isActive = pathname === item.href || pathname?.startsWith(`${item.href}/`);
-              const Icon = item.icon;
-              return (
-                <li className="nav-item" key={item.name}>
-                  <Link
-                    href={item.href}
-                    onClick={onClose}
-                    className={`nav-link d-flex align-items-center gap-3 px-3 py-2.5 rounded-3 small fw-semibold transition-all ${
-                      isActive
-                        ? "bg-forest text-gold border-start border-4 border-gold shadow-sm"
-                        : "text-cream opacity-75 hover:opacity-100"
-                    }`}
+        {/* Navegação Agrupada */}
+        <div className="flex-grow-1 overflow-auto px-2 py-3 d-flex flex-column gap-3">
+          {NAV_GROUPS.map((group) => {
+            const visibleItems = group.items.filter(
+              (item) => !item.adminOnly || userRole === "admin"
+            );
+            if (visibleItems.length === 0) return null;
+
+            return (
+              <div key={group.label}>
+                {(!collapsed || isOpen) && (
+                  <div
+                    className="px-3 mb-1 text-uppercase fw-bold text-gold-light opacity-75"
+                    style={{ fontSize: "10px", letterSpacing: "0.1em" }}
                   >
-                    <Icon className={`w-4 h-4 ${isActive ? "text-gold" : "text-cream"}`} />
-                    <span>{item.name}</span>
-                  </Link>
-                </li>
-              );
-            })}
-        </ul>
+                    {group.label}
+                  </div>
+                )}
+                <ul className="nav nav-pills flex-column gap-1">
+                  {visibleItems.map((item) => {
+                    const isActive =
+                      pathname === item.href || pathname?.startsWith(`${item.href}/`);
+                    const Icon = item.icon;
+                    return (
+                      <li className="nav-item" key={item.href}>
+                        <Link
+                          href={item.href}
+                          onClick={onClose}
+                          title={item.name}
+                          className={`nav-link d-flex align-items-center ${
+                            collapsed && !isOpen ? "justify-content-center px-2" : "gap-3 px-3"
+                          } py-2 rounded-3 small fw-semibold ${
+                            isActive
+                              ? "bg-forest text-gold border-start border-4 border-gold shadow-sm"
+                              : "text-cream opacity-80 hover:opacity-100"
+                          }`}
+                        >
+                          <Icon
+                            className={`w-4 h-4 flex-shrink-0 ${
+                              isActive ? "text-gold" : "text-cream"
+                            }`}
+                          />
+                          {(!collapsed || isOpen) && (
+                            <span className="text-truncate">{item.name}</span>
+                          )}
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            );
+          })}
+        </div>
 
         {/* Rodapé da Sidebar */}
-        <div className="p-3 border-top border-forest bg-navy-deep small">
-          <div className="d-flex align-items-center gap-2 text-gold fw-bold mb-1">
+        <div className="p-3 border-top border-forest bg-navy-deep small flex-shrink-0">
+          <div
+            className={`d-flex align-items-center ${
+              collapsed && !isOpen ? "justify-content-center" : "gap-2"
+            } text-gold fw-bold`}
+            title="Ambiente de Estudos Ativo"
+          >
             <span
-              className="rounded-circle bg-emerald d-inline-block"
+              className="rounded-circle bg-emerald d-inline-block flex-shrink-0"
               style={{ width: "8px", height: "8px" }}
             />
-            <span>Ambiente de Estudos Ativo</span>
+            {(!collapsed || isOpen) && (
+              <span className="text-truncate" style={{ fontSize: "12px" }}>
+                Ambiente Ativo
+              </span>
+            )}
           </div>
-          <div className="text-cream opacity-75" style={{ fontSize: "11px" }}>
-            Preparação Focada na sua Aprovação
-          </div>
+          {(!collapsed || isOpen) && (
+            <div className="text-cream opacity-75 mt-1" style={{ fontSize: "11px" }}>
+              Preparação Focada na Aprovação
+            </div>
+          )}
         </div>
       </aside>
     </>

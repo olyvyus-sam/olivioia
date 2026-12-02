@@ -1010,7 +1010,7 @@ export default function HomePage() {
                         </div>
                       </div>
 
-                      <div className="border-top border-light border-opacity-15 pt-3 d-flex align-items-center justify-content-between">
+                      <div className="border-top border-light border-opacity-15 pt-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
                         <div className="d-flex gap-3 small text-cream opacity-80">
                           <span><strong className="text-gold">{exam.questions_count}</strong> questões</span>
                           <span><strong className="text-gold">{exam.disciplines_count}</strong> disciplinas</span>
@@ -1342,6 +1342,12 @@ export default function HomePage() {
           </div>
         </div>
       </footer>
+      <div className="d-md-none position-fixed bottom-0 start-0 end-0 bg-navy border-top border-gold px-3 py-2 shadow-lg olivio-mobile-landing-cta" style={{ zIndex: 1035, paddingBottom: "calc(0.5rem + env(safe-area-inset-bottom, 0px))" }}>
+        <Link href="/register" className="btn btn-gold text-navy fw-extrabold w-100 py-2 rounded-3 d-flex align-items-center justify-content-center gap-2 shadow-sm">
+          <span>Começar 7 Dias Grátis</span>
+          <ArrowRight className="w-4 h-4" />
+        </Link>
+      </div>
     </div>
   );
 }

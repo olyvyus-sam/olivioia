@@ -9,6 +9,8 @@ import {
   Menu,
   MessageSquareWarning,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   Search,
   ShieldCheck,
   Sun,
@@ -37,9 +39,15 @@ interface NotificationItem {
 
 interface NavbarProps {
   onToggleMenu?: () => void;
+  sidebarCollapsed?: boolean;
+  onToggleCollapse?: () => void;
 }
 
-export function Navbar({ onToggleMenu }: NavbarProps) {
+export function Navbar({
+  onToggleMenu,
+  sidebarCollapsed = false,
+  onToggleCollapse,
+}: NavbarProps) {
   const router = useRouter();
   const pathname = usePathname();
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -126,38 +134,61 @@ export function Navbar({ onToggleMenu }: NavbarProps) {
   return (
     <>
       <header
-        className="navbar navbar-expand bg-cream border-bottom border-navy sticky-top px-3 px-md-4"
-        style={{ height: "64px", zIndex: 1030 }}
+        className="navbar navbar-expand bg-cream border-bottom border-navy sticky-top px-2 px-sm-3 px-md-4"
+        style={{ height: "var(--navbar-height)", zIndex: 1030 }}
       >
-        <div className="container-fluid px-0 d-flex align-items-center justify-content-between">
-          {/* Botão Menu Mobile + Busca Rápida Ctrl+K */}
-          <div className="d-flex align-items-center gap-2 gap-sm-3 flex-grow-1" style={{ maxWidth: "420px" }}>
+        <div className="container-fluid px-0 d-flex align-items-center justify-content-between gap-2">
+          {/* Esquerda: Menu Mobile + Recolher Sidebar Desktop + Busca Ctrl+K */}
+          <div className="d-flex align-items-center gap-2 flex-grow-1" style={{ maxWidth: "440px", minWidth: 0 }}>
             <button
               type="button"
               onClick={onToggleMenu}
-              className="btn btn-sm btn-outline-secondary d-lg-none p-2 border-0 text-navy"
+              className="btn btn-sm btn-light d-lg-none p-2 border text-navy rounded-3 flex-shrink-0"
               aria-label="Abrir menu de navegação"
             >
-              <Menu className="w-5 h-5" />
+              <Menu className="w-4 h-4" />
             </button>
+
+            {onToggleCollapse && (
+              <button
+                type="button"
+                onClick={onToggleCollapse}
+                className="btn btn-sm btn-light d-none d-lg-inline-flex p-2 border text-navy rounded-3 flex-shrink-0"
+                title={sidebarCollapsed ? "Expandir barra lateral" : "Recolher barra lateral"}
+                aria-label="Alternar barra lateral"
+              >
+                {sidebarCollapsed ? (
+                  <PanelLeftOpen className="w-4 h-4" />
+                ) : (
+                  <PanelLeftClose className="w-4 h-4" />
+                )}
+              </button>
+            )}
 
             <button
               type="button"
               onClick={() => setCmdOpen(true)}
-              className="btn btn-sm bg-white border text-secondary d-flex align-items-center justify-content-between gap-2 w-100 px-3 py-1.5 rounded-3 shadow-sm"
+              className="btn btn-sm bg-white border text-secondary d-flex align-items-center justify-content-between gap-2 w-100 px-2.5 px-sm-3 py-1.5 rounded-3 shadow-sm"
+              style={{ minWidth: 0 }}
             >
               <span className="d-flex align-items-center gap-2 small text-truncate">
-                <Search className="w-4 h-4 text-navy" />
-                <span>Busca rápida (Vade Mecum, Erros, Módulos...)</span>
+                <Search className="w-4 h-4 text-navy flex-shrink-0" />
+                <span className="d-none d-sm-inline text-truncate">
+                  Busca rápida (Vade Mecum, Erros, Módulos...)
+                </span>
+                <span className="d-inline d-sm-none">Buscar...</span>
               </span>
-              <kbd className="d-none d-md-inline bg-light text-secondary border px-1.5 py-0.5 rounded" style={{ fontSize: "10px" }}>
+              <kbd
+                className="d-none d-md-inline bg-light text-secondary border px-1.5 py-0.5 rounded flex-shrink-0"
+                style={{ fontSize: "10px" }}
+              >
                 Ctrl+K
               </kbd>
             </button>
           </div>
 
-          {/* Lado Direito: Tema + Relatar Problema + Notificações + Perfil */}
-          <div className="d-flex align-items-center gap-2 gap-sm-2 position-relative">
+          {/* Direita: Tema + Feedback + Notificações + Perfil */}
+          <div className="d-flex align-items-center gap-1.5 gap-sm-2 position-relative flex-shrink-0">
             <button
               type="button"
               onClick={toggleTheme}
@@ -173,7 +204,7 @@ export function Navbar({ onToggleMenu }: NavbarProps) {
               onClick={() => setFeedbackOpen(true)}
               title="Relatar problema ou enviar sugestão"
               aria-label="Relatar problema"
-              className="btn btn-sm btn-light rounded-circle p-2 text-navy border"
+              className="btn btn-sm btn-light rounded-circle p-2 text-navy border d-none d-sm-inline-flex"
             >
               <MessageSquareWarning className="w-4 h-4" />
             </button>
@@ -199,7 +230,7 @@ export function Navbar({ onToggleMenu }: NavbarProps) {
               {showNotifMenu && (
                 <div
                   className="card shadow-lg border-navy position-absolute end-0 mt-2 rounded-4 overflow-hidden"
-                  style={{ width: "340px", zIndex: 1080 }}
+                  style={{ width: "min(340px, 90vw)", zIndex: 1080 }}
                 >
                   <div className="card-header bg-navy text-gold d-flex align-items-center justify-content-between py-2 px-3">
                     <span className="small fw-bold">Notificações da Plataforma</span>
@@ -243,17 +274,17 @@ export function Navbar({ onToggleMenu }: NavbarProps) {
               )}
             </div>
 
-            <div className="vr opacity-25" />
+            <div className="vr opacity-25 d-none d-sm-block" />
 
             <div className="d-flex align-items-center gap-2">
               <div
-                className="rounded-3 bg-navy border border-gold text-gold fw-bold d-flex align-items-center justify-content-center shadow-sm"
-                style={{ width: "36px", height: "36px", fontSize: "14px" }}
+                className="rounded-3 bg-navy border border-gold text-gold fw-bold d-flex align-items-center justify-content-center shadow-sm flex-shrink-0"
+                style={{ width: "34px", height: "34px", fontSize: "13px" }}
               >
                 {profile?.full_name ? profile.full_name.charAt(0).toUpperCase() : "O"}
               </div>
 
-              <div className="d-none d-sm-flex flex-column">
+              <div className="d-none d-md-flex flex-column">
                 <span className="small fw-bold text-navy lh-1">
                   {profile?.full_name || "Olívio"}
                 </span>
@@ -266,7 +297,7 @@ export function Navbar({ onToggleMenu }: NavbarProps) {
                       title="Abrir Painel Administrativo de Acessos e Usuários"
                     >
                       <ShieldCheck className="w-2.5 h-2.5 text-emerald" />
-                      ADMIN MASTER (PAINEL)
+                      ADMIN MASTER
                     </a>
                   ) : (
                     <span className="text-secondary" style={{ fontSize: "11px" }}>
@@ -279,11 +310,11 @@ export function Navbar({ onToggleMenu }: NavbarProps) {
               <button
                 type="button"
                 onClick={handleLogout}
-                className="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1 ms-1 rounded-3"
+                className="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1 rounded-3"
                 title="Encerrar sessão"
               >
                 <LogOut className="w-3.5 h-3.5" />
-                <span className="d-none d-md-inline small">Sair</span>
+                <span className="d-none d-lg-inline small">Sair</span>
               </button>
             </div>
           </div>
