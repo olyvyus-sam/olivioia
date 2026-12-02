@@ -1,0 +1,163 @@
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800;900&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root,
+[data-bs-theme="light"] {
+  --navy:       #142B45;
+  --forest:     #174D3A;
+  --emerald:    #1CA45D;
+  --cream:      #F4F1E8;
+  --charcoal:   #292D32;
+  --gold:       #D6B46A;
+  --gold-light: #E8D5A5;
+  --gold-deep:  #A9853F;
+
+  /* Bootstrap 5.3 Official Variable Overrides */
+  --bs-primary: #142B45;
+  --bs-primary-rgb: 20, 43, 69;
+  --bs-secondary: #174D3A;
+  --bs-secondary-rgb: 23, 77, 58;
+  --bs-success: #1CA45D;
+  --bs-success-rgb: 28, 164, 93;
+  --bs-warning: #D6B46A;
+  --bs-warning-rgb: 214, 180, 106;
+  --bs-light: #F4F1E8;
+  --bs-light-rgb: 244, 241, 232;
+  --bs-dark: #292D32;
+  --bs-dark-rgb: 41, 45, 50;
+
+  --bs-body-font-family: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --bs-body-bg: #F4F1E8;
+  --bs-body-color: #292D32;
+  --bs-border-radius: 0.75rem;
+  --bs-border-radius-lg: 1rem;
+  --bs-border-radius-xl: 1.25rem;
+  --bs-link-color: #142B45;
+  --bs-link-hover-color: #174D3A;
+
+  --background: 45 30% 93%;
+  --foreground: 213 10% 18%;
+  --card: 0 0% 100%;
+  --card-foreground: 213 10% 18%;
+  --primary: 212 55% 17%;
+  --primary-foreground: 45 30% 95%;
+  --secondary: 159 54% 20%;
+  --secondary-foreground: 45 30% 95%;
+  --accent: 149 71% 38%;
+  --accent-foreground: 0 0% 100%;
+  --muted: 45 15% 88%;
+  --muted-foreground: 213 10% 40%;
+  --border: 213 10% 85%;
+  --radius: 0.75rem;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: var(--bs-body-font-family);
+  color: var(--charcoal);
+  background-color: var(--cream);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  text-decoration: none;
+}
+
+/* Bootstrap Navy & Gold Custom Theme Classes */
+.bg-navy { background-color: #142B45 !important; }
+.bg-navy-deep { background-color: #0f2136 !important; }
+.bg-forest { background-color: #174D3A !important; }
+.bg-emerald { background-color: #1CA45D !important; }
+.bg-cream { background-color: #F4F1E8 !important; }
+.bg-gold { background-color: #D6B46A !important; }
+
+.text-navy { color: #142B45 !important; }
+.text-forest { color: #174D3A !important; }
+.text-emerald { color: #1CA45D !important; }
+.text-cream { color: #F4F1E8 !important; }
+.text-charcoal { color: #292D32 !important; }
+.text-gold { color: #D6B46A !important; }
+.text-gold-light { color: #E8D5A5 !important; }
+.text-gold-deep { color: #A9853F !important; }
+
+.border-gold { border-color: rgba(214, 180, 106, 0.4) !important; }
+.border-forest { border-color: #174D3A !important; }
+.border-navy { border-color: rgba(20, 43, 69, 0.15) !important; }
+
+.btn-navy {
+  background-color: #142B45;
+  border-color: #142B45;
+  color: #F4F1E8;
+  font-weight: 700;
+}
+.btn-navy:hover, .btn-navy:focus {
+  background-color: #174D3A;
+  border-color: #174D3A;
+  color: #F4F1E8;
+}
+
+.btn-forest {
+  background-color: #174D3A;
+  border-color: #174D3A;
+  color: #F4F1E8;
+  font-weight: 700;
+}
+.btn-forest:hover, .btn-forest:focus {
+  background-color: #142B45;
+  border-color: #142B45;
+  color: #F4F1E8;
+}
+
+.btn-gold {
+  background-color: #D6B46A;
+  border-color: #D6B46A;
+  color: #142B45 !important;
+  font-weight: 800;
+}
+.btn-gold:hover, .btn-gold:focus {
+  background-color: #E8D5A5;
+  border-color: #E8D5A5;
+  color: #142B45 !important;
+}
+
+.btn-emerald {
+  background-color: #1CA45D;
+  border-color: #1CA45D;
+  color: #ffffff;
+  font-weight: 700;
+}
+.btn-emerald:hover, .btn-emerald:focus {
+  background-color: #174D3A;
+  border-color: #174D3A;
+  color: #ffffff;
+}
+
+.card-premium {
+  border-radius: 1rem;
+  border: 1px solid rgba(20, 43, 69, 0.12);
+  box-shadow: 0 4px 16px rgba(20, 43, 69, 0.05);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+.card-premium:hover {
+  border-color: #D6B46A;
+  box-shadow: 0 10px 26px rgba(20, 43, 69, 0.1);
+}
+
+.form-control:focus, .form-select:focus {
+  border-color: #142B45;
+  box-shadow: 0 0 0 0.2rem rgba(214, 180, 106, 0.35);
+}
+
+::selection { background: #D6B46A; color: #142B45; }
+
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #174D3A; border-radius: 9999px; }
+::-webkit-scrollbar-thumb:hover { background: #D6B46A; }

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#142B45" />
+      <stop offset="100%" stop-color="#174D3A" />
+    </linearGradient>
+  </defs>
+  <!-- Background Container -->
+  <rect width="64" height="64" rx="16" fill="url(#bgGrad)" />
+  <rect x="1" y="1" width="62" height="62" rx="15" fill="none" stroke="#1CA45D" stroke-opacity="0.4" stroke-width="2" />
+  
+  <!-- Graduation Cap Symbol -->
+  <polygon points="32,16 52,26 32,36 12,26" fill="#F4F1E8" />
+  <polygon points="32,36 52,26 48,28 32,36" fill="#1CA45D" opacity="0.6" />
+  
+  <!-- Cap Skullcap -->
+  <path d="M20,32.5 L20,40 C20,45 44,45 44,40 L44,32.5 C40,36.5 24,36.5 20,32.5 Z" fill="#F4F1E8" opacity="0.9" />
+  
+  <!-- Tassel & Cord -->
+  <path d="M48,27.5 L53,34 L52,43" fill="none" stroke="#1CA45D" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="52" cy="44" r="2.5" fill="#1CA45D" />
+  
+  <!-- AI Sparkle in Center -->
+  <path d="M32,18 L33.2,22 L37,23.2 L33.2,24.4 L32,28.2 L30.8,24.4 L27,23.2 L30.8,22 Z" fill="#1CA45D" />
+</svg>

@@ -1,0 +1,88 @@
+version: '3.8'
+
+# ==============================================================================
+# DOCKER COMPOSE OVERLAY - TRAEFIK & REVERSE PROXY (PRODUÇÃO)
+# 
+# Utilização com o arquivo base:
+# docker compose -f docker-compose.concurso.yml -f docker-compose.traefik.yml up -d
+#
+# REGRA DE ISOLAMENTO INVIOLÁVEL:
+# - Apenas o Frontend e o Backend são expostos através do proxy reverso.
+# - Todos os serviços internos têm 'traefik.enable=false' obrigatório.
+# - Nenhuma rota existente pertencente à loja ou outros serviços é modificada.
+# ==============================================================================
+
+networks:
+  # Rede pública do Traefik existente no host (definida como externa)
+  traefik-public:
+    name: ${TRAEFIK_NETWORK:-traefik-public}
+    external: true
+
+services:
+  # ----------------------------------------------------------------------------
+  # SERVIÇOS PÚBLICOS (ROTEADOS VIA TRAEFIK)
+  # ----------------------------------------------------------------------------
+  concurso-frontend:
+    networks:
+      - concurso-network
+      - traefik-public
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=${TRAEFIK_NETWORK:-traefik-public}"
+      
+      # Roteador HTTPS
+      - "traefik.http.routers.concurso-frontend.rule=Host(`${CONCURSO_FRONTEND_DOMAIN:-olivio.com.br}`) || Host(`${CONCURSO_FRONTEND_ALT_DOMAIN:-estudos.olivio.com.br}`)"
+      - "traefik.http.routers.concurso-frontend.entrypoints=websecure"
+      - "traefik.http.routers.concurso-frontend.tls=true"
+      - "traefik.http.routers.concurso-frontend.tls.certresolver=${TRAEFIK_CERT_RESOLVER:-letsencrypt}"
+      - "traefik.http.services.concurso-frontend.loadbalancer.server.port=3000"
+      
+      # Redirecionamento HTTP -> HTTPS
+      - "traefik.http.routers.concurso-frontend-http.rule=Host(`${CONCURSO_FRONTEND_DOMAIN:-olivio.com.br}`) || Host(`${CONCURSO_FRONTEND_ALT_DOMAIN:-estudos.olivio.com.br}`)"
+      - "traefik.http.routers.concurso-frontend-http.entrypoints=web"
+      - "traefik.http.routers.concurso-frontend-http.middlewares=concurso-redirect-https"
+      - "traefik.http.middlewares.concurso-redirect-https.redirectscheme.scheme=https"
+      - "traefik.http.middlewares.concurso-redirect-https.redirectscheme.permanent=true"
+
+  concurso-backend:
+    networks:
+      - concurso-network
+      - traefik-public
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=${TRAEFIK_NETWORK:-traefik-public}"
+      
+      # Roteador HTTPS para API
+      - "traefik.http.routers.concurso-backend.rule=Host(`${CONCURSO_BACKEND_DOMAIN:-api.olivio.com.br}`) || Host(`${CONCURSO_BACKEND_ALT_DOMAIN:-api-estudos.olivio.com.br}`)"
+      - "traefik.http.routers.concurso-backend.entrypoints=websecure"
+      - "traefik.http.routers.concurso-backend.tls=true"
+      - "traefik.http.routers.concurso-backend.tls.certresolver=${TRAEFIK_CERT_RESOLVER:-letsencrypt}"
+      - "traefik.http.services.concurso-backend.loadbalancer.server.port=8000"
+      
+      # Redirecionamento HTTP -> HTTPS para API
+      - "traefik.http.routers.concurso-backend-http.rule=Host(`${CONCURSO_BACKEND_DOMAIN:-api.olivio.com.br}`) || Host(`${CONCURSO_BACKEND_ALT_DOMAIN:-api-estudos.olivio.com.br}`)"
+      - "traefik.http.routers.concurso-backend-http.entrypoints=web"
+      - "traefik.http.routers.concurso-backend-http.middlewares=concurso-redirect-https"
+
+  # ----------------------------------------------------------------------------
+  # SERVIÇOS INTERNOS PRIVADOS (PROIBIDO QUALQUER ACESSO EXTERNO VIA TRAEFIK)
+  # ----------------------------------------------------------------------------
+  concurso-postgres:
+    labels:
+      - "traefik.enable=false"
+
+  concurso-redis:
+    labels:
+      - "traefik.enable=false"
+
+  concurso-qdrant:
+    labels:
+      - "traefik.enable=false"
+
+  concurso-ollama:
+    labels:
+      - "traefik.enable=false"
+
+  concurso-mcp:
+    labels:
+      - "traefik.enable=false"

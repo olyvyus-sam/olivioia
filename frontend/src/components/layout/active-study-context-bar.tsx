@@ -1,0 +1,131 @@
+"use client";
+
+import React from "react";
+import Link from "next/link";
+import {
+  Briefcase,
+  CheckCircle2,
+  ChevronRight,
+  GraduationCap,
+  RefreshCw,
+  Sparkles,
+  Target,
+  X,
+} from "lucide-react";
+import { useStudyContext } from "@/contexts/study-context";
+
+export function ActiveStudyContextBar() {
+  const {
+    activeContext,
+    confirmationBanner,
+    dismissBanner,
+    openSelectorModal,
+  } = useStudyContext();
+
+  const exam = activeContext?.exam;
+  const position = activeContext?.position;
+  const hasActiveContext = activeContext?.has_active_context && exam;
+
+  return (
+    <>
+      {/* ═══ BANNER DE SUCESSO: SUA PREPARAÇÃO ESTÁ CONFIGURADA ═══ */}
+      {confirmationBanner && (
+        <div className="bg-emerald text-white px-3 px-md-4 py-3 shadow-md border-bottom border-gold d-flex align-items-center justify-content-between animate-fadeIn">
+          <div className="d-flex align-items-start gap-3">
+            <div className="rounded-circle bg-white text-emerald p-2 mt-0.5 shrink-0 shadow-sm">
+              <CheckCircle2 className="w-5 h-5 text-emerald" />
+            </div>
+            <div>
+              <div className="fw-extrabold fs-6 tracking-tight mb-1 text-gold-light">
+                {confirmationBanner.title}
+              </div>
+              <div className="small text-white opacity-95">
+                <strong>Edital:</strong> {confirmationBanner.edital} &nbsp;|&nbsp;{" "}
+                <strong>Cargo:</strong> {confirmationBanner.cargo}
+              </div>
+              <div className="small text-white opacity-80 mt-0.5">
+                ✨ {confirmationBanner.subtext}
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={dismissBanner}
+            className="btn btn-sm btn-link text-white p-1 opacity-75 hover:opacity-100"
+            title="Fechar aviso"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+      )}
+
+      {/* ═══ BARRA PERMANENTE DE CONTEXTO ATIVO ═══ */}
+      <div className="bg-navy text-cream border-bottom border-forest px-3 px-md-4 py-2 d-flex flex-wrap align-items-center justify-content-between gap-2 shadow-sm">
+        {hasActiveContext ? (
+          <div className="d-flex flex-wrap align-items-center gap-2 gap-md-3 small">
+            {/* Tag de Foco */}
+            <span className="badge rounded-pill bg-forest text-gold border border-gold px-2.5 py-1 d-inline-flex align-items-center gap-1.5 fw-bold">
+              <Target className="w-3.5 h-3.5 text-gold" />
+              PREPARAÇÃO ATIVA
+            </span>
+
+            {/* Nome do Concurso */}
+            <div className="d-flex align-items-center gap-1.5 fw-bold text-cream">
+              <GraduationCap className="w-4 h-4 text-gold shrink-0" />
+              <span>{exam.title}</span>
+              <span className="text-secondary opacity-75 d-none d-sm-inline">
+                ({exam.board_name})
+              </span>
+            </div>
+
+            <span className="text-forest opacity-50 d-none d-sm-inline">|</span>
+
+            {/* Cargo Ativo */}
+            <div className="d-flex align-items-center gap-1.5">
+              <Briefcase className="w-3.5 h-3.5 text-emerald shrink-0" />
+              <span className="badge bg-gold text-navy fw-extrabold px-2 py-0.5 rounded-3">
+                {position?.title || "Cargo Geral do Edital"}
+              </span>
+              {position?.salary_raw && (
+                <span className="text-gold-light opacity-90 d-none d-md-inline" style={{ fontSize: "11px" }}>
+                  • {position.salary_raw}
+                </span>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="d-flex align-items-center gap-2 small text-cream opacity-85">
+            <Target className="w-4 h-4 text-warning shrink-0" />
+            <span>
+              Você ainda não selecionou seu edital e cargo de estudo. Selecione um concurso para personalizar o tutor e simulados.
+            </span>
+          </div>
+        )}
+
+        {/* Botão de Alteração */}
+        <div className="d-flex align-items-center gap-2">
+          {hasActiveContext ? (
+            <button
+              type="button"
+              onClick={() => openSelectorModal()}
+              className="btn btn-sm btn-outline-light border-gold text-gold hover:bg-gold hover:text-navy px-3 py-1 rounded-3 small fw-bold d-inline-flex align-items-center gap-1.5 transition-all"
+              title="Trocar de cargo ou edital mantendo seu progresso"
+            >
+              <RefreshCw className="w-3 h-3 text-gold" />
+              <span>Alterar Cargo</span>
+            </button>
+          ) : (
+            <Link
+              href="/concursos"
+              className="btn btn-sm btn-gold text-navy px-3 py-1 rounded-3 small fw-extrabold d-inline-flex align-items-center gap-1 shadow-sm"
+            >
+              <Sparkles className="w-3 h-3 text-navy" />
+              <span>Escolher Concurso & Cargo</span>
+              <ChevronRight className="w-3 h-3" />
+            </Link>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}

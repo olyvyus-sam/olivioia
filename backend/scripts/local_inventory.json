@@ -1,0 +1,321 @@
+﻿{
+    "Summary":  {
+                    "TotalDirectoriesExamined":  161,
+                    "TotalFilesFound":  3747,
+                    "TotalFilesSelected":  1716,
+                    "TotalFilesIgnored":  2031,
+                    "TotalUniqueSelected":  1714,
+                    "TotalDuplicates":  2,
+                    "TotalInvalidFiles":  0,
+                    "SubtypesDistribution":  [
+                                                 {
+                                                     "Name":  "Caderno de Prova",
+                                                     "Count":  689
+                                                 },
+                                                 {
+                                                     "Name":  "Gabarito da Prova",
+                                                     "Count":  296
+                                                 },
+                                                 {
+                                                     "Name":  "Convocacao para Prova",
+                                                     "Count":  170
+                                                 },
+                                                 {
+                                                     "Name":  "Notas / Resultados da Prova",
+                                                     "Count":  560
+                                                 },
+                                                 {
+                                                     "Name":  "Prova de Titulos",
+                                                     "Count":  1
+                                                 }
+                                             ],
+                    "ExecutionTime":  "2026-11-21 15:31:37"
+                },
+    "Duplicates":  [
+                       {
+                           "Path":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\03_FINALIZADOS\\2414_Legalle_Concursos\\011_04_07_2025_Edital_no_12_2025_-_Anexo_IV_-_Resultado_Final_da_Prova_de_Titulos_-_Ampla_Concorren.pdf",
+                           "Hash":  "c2bef30af8d9edafc98660d848fd406e622ead1d25bddc3290e02a9353b79154",
+                           "Original":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\03_FINALIZADOS\\2414_Legalle_Concursos\\010_04_07_2025_Edital_no_12_2025_-_Anexo_IV_-_Resultado_Final_da_Prova_de_Titulos_-_Ampla_Concorren.pdf"
+                       },
+                       {
+                           "Path":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\03_FINALIZADOS\\2555_Legalle_Concursos\\013_28_09_2026_PROCESSO_SELETIVO_PUBLICO_-_PROVA_TEORICO-OBJETIVA_AGENTE_DE_COMBATE_AS_ENDEMIAS.pdf",
+                           "Hash":  "4e8657b7db62d502fc691c5ace7323c09b76b979f495f8397817dc55fc12bc20",
+                           "Original":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\03_FINALIZADOS\\2555_Legalle_Concursos\\012_08_10_2026_Concurso_Publico_01_2026_Gabaritos_Oficiais_da_Prova_Teorico-Objetiva.pdf"
+                       }
+                   ],
+    "SampleSelected":  [
+                           {
+                               "FullName":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2548_Legalle_Concursos\\003_09_11_2026_PROVA_TEORICO-OBJETIVA_CONTADOR.pdf",
+                               "FileName":  "003_09_11_2026_PROVA_TEORICO-OBJETIVA_CONTADOR.pdf",
+                               "Size":  10190958,
+                               "HashSHA256":  "2af0e8da63f8aafbbd953bff417ecc098e9d717ce1fb10ac3bdc6a0633ef125f",
+                               "IsDuplicate":  false,
+                               "DocumentSubtype":  "Caderno de Prova",
+                               "Directory":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2548_Legalle_Concursos"
+                           },
+                           {
+                               "FullName":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2548_Legalle_Concursos\\004_09_11_2026_PROVA_TEORICO-OBJETIVA_ASSISTENTE_LEGISLATIVO.pdf",
+                               "FileName":  "004_09_11_2026_PROVA_TEORICO-OBJETIVA_ASSISTENTE_LEGISLATIVO.pdf",
+                               "Size":  8980335,
+                               "HashSHA256":  "ed91b0a181fed33e11b99af30569a7a1c165a1ab43443b270f2484aafa9685ac",
+                               "IsDuplicate":  false,
+                               "DocumentSubtype":  "Caderno de Prova",
+                               "Directory":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2548_Legalle_Concursos"
+                           },
+                           {
+                               "FullName":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2548_Legalle_Concursos\\005_09_11_2026_Gabaritos_Preliminares_da_Prova_Teorico-Objetiva.pdf",
+                               "FileName":  "005_09_11_2026_Gabaritos_Preliminares_da_Prova_Teorico-Objetiva.pdf",
+                               "Size":  662185,
+                               "HashSHA256":  "5e1cf4ca006f02cad91842f21922e1845b9cdbc9422a2ec29dce4dc848d43b28",
+                               "IsDuplicate":  false,
+                               "DocumentSubtype":  "Gabarito da Prova",
+                               "Directory":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2548_Legalle_Concursos"
+                           },
+                           {
+                               "FullName":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2548_Legalle_Concursos\\006_15_10_2026_Convocacao_para_a_Prova_Teorico-Objetiva.pdf",
+                               "FileName":  "006_15_10_2026_Convocacao_para_a_Prova_Teorico-Objetiva.pdf",
+                               "Size":  331355,
+                               "HashSHA256":  "222860074e7610014be4ab4c4fc50609cabba649e63b4af3cc766ad4bfb352dc",
+                               "IsDuplicate":  false,
+                               "DocumentSubtype":  "Convocacao para Prova",
+                               "Directory":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2548_Legalle_Concursos"
+                           },
+                           {
+                               "FullName":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2557_Legalle_Concursos\\003_18_11_2026_Notas_Preliminares_para_a_Prova_de_Titulos.pdf",
+                               "FileName":  "003_18_11_2026_Notas_Preliminares_para_a_Prova_de_Titulos.pdf",
+                               "Size":  362699,
+                               "HashSHA256":  "8d58aa5da4bdb599e13f694255c999ae26442135b4382d7e0c73252761aabfd8",
+                               "IsDuplicate":  false,
+                               "DocumentSubtype":  "Notas / Resultados da Prova",
+                               "Directory":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2557_Legalle_Concursos"
+                           },
+                           {
+                               "FullName":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2557_Legalle_Concursos\\004_06_11_2026_Convocacao_para_a_Prova_de_Titulos.pdf",
+                               "FileName":  "004_06_11_2026_Convocacao_para_a_Prova_de_Titulos.pdf",
+                               "Size":  279194,
+                               "HashSHA256":  "abc4d613865272ca5cd7bac7c39f909f5ac36166a47d19d1d8a7da3503f83e6f",
+                               "IsDuplicate":  false,
+                               "DocumentSubtype":  "Convocacao para Prova",
+                               "Directory":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2557_Legalle_Concursos"
+                           },
+                           {
+                               "FullName":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2557_Legalle_Concursos\\005_06_11_2026_Notas_Oficiais_da_Prova_Teorico-Objetiva.pdf",
+                               "FileName":  "005_06_11_2026_Notas_Oficiais_da_Prova_Teorico-Objetiva.pdf",
+                               "Size":  513203,
+                               "HashSHA256":  "fefb2537d0b52c56ff5f4cba505a90d68a60f77f196b8f13dea468edb2f86e64",
+                               "IsDuplicate":  false,
+                               "DocumentSubtype":  "Notas / Resultados da Prova",
+                               "Directory":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2557_Legalle_Concursos"
+                           },
+                           {
+                               "FullName":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2557_Legalle_Concursos\\006_27_10_2026_Notas_Preliminares_para_a_Prova_Teorico-Objetiva.pdf",
+                               "FileName":  "006_27_10_2026_Notas_Preliminares_para_a_Prova_Teorico-Objetiva.pdf",
+                               "Size":  629488,
+                               "HashSHA256":  "096e67627f888f0844f2ec65a78b15c2221abc6d9b68f1fefc75baf954930a43",
+                               "IsDuplicate":  false,
+                               "DocumentSubtype":  "Notas / Resultados da Prova",
+                               "Directory":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2557_Legalle_Concursos"
+                           },
+                           {
+                               "FullName":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2557_Legalle_Concursos\\007_27_10_2026_Gabaritos_Oficiais_para_a_Prova_Teorico-Objetiva.pdf",
+                               "FileName":  "007_27_10_2026_Gabaritos_Oficiais_para_a_Prova_Teorico-Objetiva.pdf",
+                               "Size":  342001,
+                               "HashSHA256":  "fdba0e4a80170378006e4e80f193730db80647532c5b3f2056ba3f4c53d3518f",
+                               "IsDuplicate":  false,
+                               "DocumentSubtype":  "Gabarito da Prova",
+                               "Directory":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2557_Legalle_Concursos"
+                           },
+                           {
+                               "FullName":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2557_Legalle_Concursos\\008_13_10_2026_PROVA_TEORICO-OBJETIVA_PROFESSOR_DE_EDUCACAO_FISICA.pdf",
+                               "FileName":  "008_13_10_2026_PROVA_TEORICO-OBJETIVA_PROFESSOR_DE_EDUCACAO_FISICA.pdf",
+                               "Size":  9805049,
+                               "HashSHA256":  "6b4a59a10d3bfaa592c7d48527039b73f3398f411444b9818a1060b8d987f39f",
+                               "IsDuplicate":  false,
+                               "DocumentSubtype":  "Caderno de Prova",
+                               "Directory":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2557_Legalle_Concursos"
+                           },
+                           {
+                               "FullName":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2557_Legalle_Concursos\\009_13_10_2026_PROVA_TEORICO-OBJETIVA_PROFESSOR.pdf",
+                               "FileName":  "009_13_10_2026_PROVA_TEORICO-OBJETIVA_PROFESSOR.pdf",
+                               "Size":  10183807,
+                               "HashSHA256":  "b31dcda2e28e871b43096903eddd4fc2260b00a139bb2fcd69bd32a9cb2e97d5",
+                               "IsDuplicate":  false,
+                               "DocumentSubtype":  "Caderno de Prova",
+                               "Directory":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2557_Legalle_Concursos"
+                           },
+                           {
+                               "FullName":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2557_Legalle_Concursos\\010_13_10_2026_PROVA_TEORICO-OBJETIVA_EDUCADOR_INFANTIL.pdf",
+                               "FileName":  "010_13_10_2026_PROVA_TEORICO-OBJETIVA_EDUCADOR_INFANTIL.pdf",
+                               "Size":  9181365,
+                               "HashSHA256":  "bccf95e0fa767badf3b38decfabc5de54f82d0673a3cc42d0118c113620ae515",
+                               "IsDuplicate":  false,
+                               "DocumentSubtype":  "Caderno de Prova",
+                               "Directory":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2557_Legalle_Concursos"
+                           },
+                           {
+                               "FullName":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2557_Legalle_Concursos\\011_13_10_2026_PROVA_TEORICO-OBJETIVA_FISCAL_MUNICIPAL.pdf",
+                               "FileName":  "011_13_10_2026_PROVA_TEORICO-OBJETIVA_FISCAL_MUNICIPAL.pdf",
+                               "Size":  8960444,
+                               "HashSHA256":  "06aea0679fb7e8595d5e166143664b8ae9ae41aff271964ed4a460db263f2dd2",
+                               "IsDuplicate":  false,
+                               "DocumentSubtype":  "Caderno de Prova",
+                               "Directory":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2557_Legalle_Concursos"
+                           },
+                           {
+                               "FullName":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2557_Legalle_Concursos\\012_13_10_2026_PROVA_TEORICO-OBJETIVA_AUXILIAR_ADMINISTRATIVO.pdf",
+                               "FileName":  "012_13_10_2026_PROVA_TEORICO-OBJETIVA_AUXILIAR_ADMINISTRATIVO.pdf",
+                               "Size":  8271708,
+                               "HashSHA256":  "d7d25e56d622d5ab564562d86dc3e538e925a026fd54629935cd4d2ccce2cd2e",
+                               "IsDuplicate":  false,
+                               "DocumentSubtype":  "Caderno de Prova",
+                               "Directory":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2557_Legalle_Concursos"
+                           },
+                           {
+                               "FullName":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2557_Legalle_Concursos\\013_13_10_2026_PROVA_TEORICO-OBJETIVA_CONTADOR.pdf",
+                               "FileName":  "013_13_10_2026_PROVA_TEORICO-OBJETIVA_CONTADOR.pdf",
+                               "Size":  9410742,
+                               "HashSHA256":  "eb52062abce891e90846ce254733050c44ec816857d4956aa73e1b0bbf861d29",
+                               "IsDuplicate":  false,
+                               "DocumentSubtype":  "Caderno de Prova",
+                               "Directory":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2557_Legalle_Concursos"
+                           },
+                           {
+                               "FullName":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2557_Legalle_Concursos\\014_13_10_2026_Gabaritos_Preliminares_para_a_Prova_Teorico-Objetiva.pdf",
+                               "FileName":  "014_13_10_2026_Gabaritos_Preliminares_para_a_Prova_Teorico-Objetiva.pdf",
+                               "Size":  244692,
+                               "HashSHA256":  "a332a49d81c7ff3d59ef18b05c473a2775a41ee9ba6dc66ae37bea427a7fa598",
+                               "IsDuplicate":  false,
+                               "DocumentSubtype":  "Gabarito da Prova",
+                               "Directory":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2557_Legalle_Concursos"
+                           },
+                           {
+                               "FullName":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2557_Legalle_Concursos\\015_01_10_2026_Convocacao_para_a_Prova_Teorico-Objetiva.pdf",
+                               "FileName":  "015_01_10_2026_Convocacao_para_a_Prova_Teorico-Objetiva.pdf",
+                               "Size":  329900,
+                               "HashSHA256":  "ae45004339281131f2efe0c21250f9e5a73ec6b98dafcb729533c14c5541b3c2",
+                               "IsDuplicate":  false,
+                               "DocumentSubtype":  "Convocacao para Prova",
+                               "Directory":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2557_Legalle_Concursos"
+                           },
+                           {
+                               "FullName":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2558_Legalle_Concursos\\007_16_11_2026_Gabaritos_Preliminares_da_Prova_Objetiva.pdf",
+                               "FileName":  "007_16_11_2026_Gabaritos_Preliminares_da_Prova_Objetiva.pdf",
+                               "Size":  341418,
+                               "HashSHA256":  "588790424aa218eb92050c9af7652eb7aecd07d7d088919484dd5d55c7cdba07",
+                               "IsDuplicate":  false,
+                               "DocumentSubtype":  "Gabarito da Prova",
+                               "Directory":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2558_Legalle_Concursos"
+                           },
+                           {
+                               "FullName":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2558_Legalle_Concursos\\008_11_11_2026_SUGESTAO_DE_DATA_E_HORARIO_PARA_ACESSO_AO_TREINAMENTO_DA_PROVA_OBJETIVA.pdf",
+                               "FileName":  "008_11_11_2026_SUGESTAO_DE_DATA_E_HORARIO_PARA_ACESSO_AO_TREINAMENTO_DA_PROVA_OBJETIVA.pdf",
+                               "Size":  1130986,
+                               "HashSHA256":  "1aa71b51955da0eef3abaa601f48cbb33781b8f4acf168503ab825acad0fb7c8",
+                               "IsDuplicate":  false,
+                               "DocumentSubtype":  "Caderno de Prova",
+                               "Directory":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2558_Legalle_Concursos"
+                           },
+                           {
+                               "FullName":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2558_Legalle_Concursos\\009_11_11_2026_EDITAL_04_2026_-_ORIENTACOES_PARA_O_TREINAMENTO_DA_PROVA_OBJETIVA.pdf",
+                               "FileName":  "009_11_11_2026_EDITAL_04_2026_-_ORIENTACOES_PARA_O_TREINAMENTO_DA_PROVA_OBJETIVA.pdf",
+                               "Size":  795160,
+                               "HashSHA256":  "2fc59831f047002d51aa5fcd348981df313fbdc23e8ab1b648abebedf8932cf7",
+                               "IsDuplicate":  false,
+                               "DocumentSubtype":  "Caderno de Prova",
+                               "Directory":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2558_Legalle_Concursos"
+                           },
+                           {
+                               "FullName":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2559_Legalle_Concursos\\004_16_11_2026_PROVA_TEORICO-OBJETIVA_PROFESSOR_DE_ANOS_INICIAIS_DO_ENSINO_FUNDAMENTAL.pdf",
+                               "FileName":  "004_16_11_2026_PROVA_TEORICO-OBJETIVA_PROFESSOR_DE_ANOS_INICIAIS_DO_ENSINO_FUNDAMENTAL.pdf",
+                               "Size":  9358094,
+                               "HashSHA256":  "b61ff9e2691a4b8da3c4ddf11f8f504fa7d23ef5c1c0884b49afd6ab59fedf89",
+                               "IsDuplicate":  false,
+                               "DocumentSubtype":  "Caderno de Prova",
+                               "Directory":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2559_Legalle_Concursos"
+                           },
+                           {
+                               "FullName":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2559_Legalle_Concursos\\005_16_11_2026_PROVA_TEORICO-OBJETIVA_PROFESSOR_DE_ANOS_FINAIS_DO_ENSINO_FUNDAMENTAL_-_DISCIPLINA_A.pdf",
+                               "FileName":  "005_16_11_2026_PROVA_TEORICO-OBJETIVA_PROFESSOR_DE_ANOS_FINAIS_DO_ENSINO_FUNDAMENTAL_-_DISCIPLINA_A.pdf",
+                               "Size":  10082345,
+                               "HashSHA256":  "211aabe8230d3ac88867bf192cfa88840f6ee6d9dbb6ac628f67e579a2859188",
+                               "IsDuplicate":  false,
+                               "DocumentSubtype":  "Caderno de Prova",
+                               "Directory":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2559_Legalle_Concursos"
+                           },
+                           {
+                               "FullName":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2559_Legalle_Concursos\\006_16_11_2026_PROVA_TEORICO-OBJETIVA_FISCAL.pdf",
+                               "FileName":  "006_16_11_2026_PROVA_TEORICO-OBJETIVA_FISCAL.pdf",
+                               "Size":  9150958,
+                               "HashSHA256":  "5bc4fc38e007da1dfd85f7073248c268568ff5d578ea0f047f25e36512e94aa2",
+                               "IsDuplicate":  false,
+                               "DocumentSubtype":  "Caderno de Prova",
+                               "Directory":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2559_Legalle_Concursos"
+                           },
+                           {
+                               "FullName":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2559_Legalle_Concursos\\007_16_11_2026_Gabarito_Preliminar_da_Prova_Teorico-Objetiva.pdf",
+                               "FileName":  "007_16_11_2026_Gabarito_Preliminar_da_Prova_Teorico-Objetiva.pdf",
+                               "Size":  673144,
+                               "HashSHA256":  "e05a11aecec54b6e853bda37e7585ed03e71e299dda6d6bb6a36d6dbde7bca07",
+                               "IsDuplicate":  false,
+                               "DocumentSubtype":  "Gabarito da Prova",
+                               "Directory":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2559_Legalle_Concursos"
+                           },
+                           {
+                               "FullName":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2559_Legalle_Concursos\\008_05_11_2026_Convocacao_para_as_Provas_Teorico-Objetivas.pdf",
+                               "FileName":  "008_05_11_2026_Convocacao_para_as_Provas_Teorico-Objetivas.pdf",
+                               "Size":  222492,
+                               "HashSHA256":  "d8f1ba01c6864bc9b5c770627f88cc41f0641a215e038dcb87e729fd95bac08f",
+                               "IsDuplicate":  false,
+                               "DocumentSubtype":  "Convocacao para Prova",
+                               "Directory":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2559_Legalle_Concursos"
+                           },
+                           {
+                               "FullName":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2560_Legalle_Concursos\\003_10_11_2026_Convocacao_para_a_Prova_Teorico-Objetiva_Prefeitura_Municipal.pdf",
+                               "FileName":  "003_10_11_2026_Convocacao_para_a_Prova_Teorico-Objetiva_Prefeitura_Municipal.pdf",
+                               "Size":  326795,
+                               "HashSHA256":  "a0c67f06ad5586b73aea8fabe7064fbec793b6660a9d935507e157996c59dbfc",
+                               "IsDuplicate":  false,
+                               "DocumentSubtype":  "Convocacao para Prova",
+                               "Directory":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2560_Legalle_Concursos"
+                           },
+                           {
+                               "FullName":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2560_Legalle_Concursos\\004_10_11_2026_Convocacao_para_a_Prova_Teorico-Objetiva_Camara_Municipal.pdf",
+                               "FileName":  "004_10_11_2026_Convocacao_para_a_Prova_Teorico-Objetiva_Camara_Municipal.pdf",
+                               "Size":  210826,
+                               "HashSHA256":  "7d5135c24702e43f5a88c50e53e922f419818b3e93f8e365331e4c842ddbe17c",
+                               "IsDuplicate":  false,
+                               "DocumentSubtype":  "Convocacao para Prova",
+                               "Directory":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2560_Legalle_Concursos"
+                           },
+                           {
+                               "FullName":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2561_Legalle_Concursos\\003_09_11_2026_PROVA_TEORICO-OBJETIVA_TECNICO_EM_ENFERMAGEM.pdf",
+                               "FileName":  "003_09_11_2026_PROVA_TEORICO-OBJETIVA_TECNICO_EM_ENFERMAGEM.pdf",
+                               "Size":  7265111,
+                               "HashSHA256":  "b9a15bb8733f1e1d74704026ba1f2fa80f4eef9f7de82c818aa82b7644385ab5",
+                               "IsDuplicate":  false,
+                               "DocumentSubtype":  "Caderno de Prova",
+                               "Directory":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2561_Legalle_Concursos"
+                           },
+                           {
+                               "FullName":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2561_Legalle_Concursos\\004_09_11_2026_PROVA_TEORICO-OBJETIVA_SECRETARIO_DE_ESCOLA.pdf",
+                               "FileName":  "004_09_11_2026_PROVA_TEORICO-OBJETIVA_SECRETARIO_DE_ESCOLA.pdf",
+                               "Size":  7883029,
+                               "HashSHA256":  "5dc8e91da409f22124ba1eb8db91fd2eb85907764bcf1ba22da4c5ab8cec47e8",
+                               "IsDuplicate":  false,
+                               "DocumentSubtype":  "Caderno de Prova",
+                               "Directory":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2561_Legalle_Concursos"
+                           },
+                           {
+                               "FullName":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2561_Legalle_Concursos\\005_09_11_2026_PROVA_TEORICO-OBJETIVA_PROFESSOR_DE_LINGUA_ESTRANGEIRA_MODERNA_-_INGLES.pdf",
+                               "FileName":  "005_09_11_2026_PROVA_TEORICO-OBJETIVA_PROFESSOR_DE_LINGUA_ESTRANGEIRA_MODERNA_-_INGLES.pdf",
+                               "Size":  8062895,
+                               "HashSHA256":  "855d34b5235bff7222644fd099a92e692c6ed45dd0c5cc78a30dc85a67e68856",
+                               "IsDuplicate":  false,
+                               "DocumentSubtype":  "Caderno de Prova",
+                               "Directory":  "C:\\Users\\55839\\Desktop\\legalle_coletor\\documentos_legalle\\02_EM_ANDAMENTO\\2561_Legalle_Concursos"
+                           }
+                       ],
+    "Invalid":  [
+
+                ]
+}

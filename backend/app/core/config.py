@@ -1,0 +1,86 @@
+from typing import List, Union
+from pydantic import field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    ENVIRONMENT: str = "development"
+    PROJECT_NAME: str = "Plataforma Concursos IA"
+    API_V1_STR: str = "/api/v1"
+
+    # Segurança & JWT
+    SECRET_KEY: str = "concurso_dev_insecure_secret_key_change_in_production_min_32_bytes"
+    ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 30  # 30 dias
+    REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+
+    # Banco Relacional PostgreSQL (Assíncrono)
+    CONCURSO_DB_USER: str = "concurso_user"
+    CONCURSO_DB_PASSWORD: str = "concurso_dev_password_secret"
+    CONCURSO_DB_HOST: str = "concurso-postgres"
+    CONCURSO_DB_PORT: int = 5432
+    CONCURSO_DB_NAME: str = "concurso_db"
+    DATABASE_URL: str = "postgresql+asyncpg://concurso_user:concurso_dev_password_secret@concurso-postgres:5432/concurso_db"
+
+    # Cache & Filas Redis
+    CONCURSO_REDIS_HOST: str = "concurso-redis"
+    CONCURSO_REDIS_PORT: int = 6379
+    CONCURSO_REDIS_PASSWORD: str = "concurso_redis_dev_secret"
+    REDIS_URL: str = "redis://:concurso_redis_dev_secret@concurso-redis:6379/0"
+
+    # Banco Vetorial Qdrant Dedicado
+    CONCURSO_QDRANT_HOST: str = "concurso-qdrant"
+    CONCURSO_QDRANT_PORT: int = 6333
+    CONCURSO_QDRANT_URL: str = "http://concurso-qdrant:6333"
+    CONCURSO_QDRANT_COLLECTION: str = "concurso_knowledge_v1"
+    CONCURSO_EMBEDDING_DIM: int = 1024
+
+    # Servidor Ollama Dedicado (Isolado da Loja Comercial)
+    CONCURSO_OLLAMA_BASE_URL: str = "http://concurso-ollama:11434"
+    CONCURSO_OLLAMA_CHAT_MODEL: str = "qwen2.5:7b-instruct-q4_K_M"
+    CONCURSO_OLLAMA_EMBED_MODEL: str = "bge-m3"
+
+    # MCP Server Dedicado
+    CONCURSO_MCP_URL: str = "http://concurso-mcp:8080"
+
+    # Gateway de Pagamento — Ativado com Asaas (Produção)
+    PAYMENTS_ENABLED: bool = True
+    PAYMENT_PROVIDER: str = "asaas"
+    CHECKOUT_ENABLED: bool = True
+    RECURRING_BILLING_ENABLED: bool = False
+    PUBLIC_PRICING_ENABLED: bool = True
+    TRIAL_DURATION_HOURS: int = 168  # Exatamente 7 dias (168 horas)
+    ASAAS_API_KEY: str = "$aact_prod_000MzkwODA2MWY2OGM3MWRlMDU2NWM3MzJlNzZmNGZhZGY6OmNiYzA5NDQ1LThkMzItNDhhYS04MzI5LTA5ODdjNTI2NjEwZDo6JGFhY2hfYjExN2YxOTctNmMyMS00NTk1LTljNjMtOGFlZWY1YjllYzBm"
+    ASAAS_API_URL: str = "https://api.asaas.com/v3"
+    ASAAS_WEBHOOK_TOKEN: str = "asaas_olivio_webhook_secret_2026" 
+
+    # Storage Local e Ingestão
+    STORAGE_DIR: str = "/app/storage"
+    MAX_UPLOAD_SIZE_BYTES: int = 50 * 1024 * 1024
+    ALLOWED_EXTENSIONS: List[str] = [".pdf", ".txt", ".md", ".docx"]
+
+    # CORS
+    ALLOWED_ORIGINS: List[str] = [
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "https://olivio.com.br",
+    ]
+
+    @field_validator("ALLOWED_ORIGINS", mode="before")
+    @classmethod
+    def assemble_cors_origins(cls, v: Union[str, List[str]]) -> List[str]:
+        if isinstance(v, str) and not v.startswith("["):
+            return [i.strip() for i in v.split(",") if i.strip()]
+        elif isinstance(v, (list, str)):
+            return v
+        raise ValueError(v)
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        case_sensitive=True,
+    )
+
+
+settings = Settings()

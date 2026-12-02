@@ -1,0 +1,537 @@
+"use client";
+
+import { useStudyContext } from "@/contexts/study-context";
+
+
+import { useEffect, useState } from "react";
+import {
+  BookOpen,
+  Bot,
+  CheckCircle2,
+  ChevronRight,
+  FileText,
+  GraduationCap,
+  Send,
+  ShieldCheck,
+  Sparkles,
+  User,
+  X,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { fetchApi } from "@/lib/api";
+
+interface Citation {
+  document_title: string;
+  page_number: number;
+}
+
+interface RetrievedChunk {
+  chunk_id: string;
+  text: string;
+  page: number;
+  title: string;
+  chapter?: string;
+}
+
+interface ChatMessage {
+  id: string;
+  sender: "user" | "tutor";
+  text: string;
+  citations?: Citation[];
+  retrievedChunks?: RetrievedChunk[];
+  executionTimeMs?: number;
+}
+
+interface ExamSummaryItem {
+  id: string;
+  title: string;
+  organization: string;
+  year: number;
+  state?: string;
+  board_name: string;
+  disciplines: Array<{ id: string; name: string; weight: number }>;
+}
+
+function renderInlineMarkdown(text: string): React.ReactNode[] {
+  const parts = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith("**") && part.endsWith("**")) {
+      return (
+        <strong key={idx} className="fw-extrabold text-navy">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith("*") && part.endsWith("*")) {
+      return (
+        <em key={idx} className="fst-italic opacity-90">
+          {part.slice(1, -1)}
+        </em>
+      );
+    }
+    if (part.startsWith("`") && part.endsWith("`")) {
+      return (
+        <code key={idx} className="px-1.5 py-0.5 rounded bg-navy text-gold font-monospace small">
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return part;
+  });
+}
+
+function FormattedTutorResponse({ content }: { content: string }) {
+  const lines = (content || "").split("\n");
+  return (
+    <div className="space-y-1.5 text-sm leading-relaxed">
+      {lines.map((raw, i) => {
+        const line = raw.trim();
+        if (!line) return <div key={i} className="h-1" />;
+        if (line.startsWith("# ") || line.startsWith("## ") || line.startsWith("### ")) {
+          const clean = line.replace(/^#{1,3}\s+/, "");
+          return (
+            <h4 key={i} className="fw-extrabold text-navy mt-2 mb-1 text-sm sm:text-base">
+              {renderInlineMarkdown(clean)}
+            </h4>
+          );
+        }
+        if (line.startsWith("- ") || line.startsWith("* ")) {
+          return (
+            <div key={i} className="d-flex align-items-start gap-2 ps-1">
+              <span
+                className="rounded-circle bg-emerald mt-2 shrink-0"
+                style={{ width: "6px", height: "6px" }}
+              />
+              <div className="flex-grow-1">{renderInlineMarkdown(line.slice(2))}</div>
+            </div>
+          );
+        }
+        return <p key={i} className="mb-1">{renderInlineMarkdown(line)}</p>;
+      })}
+    </div>
+  );
+}
+
+export default function TutorPage() {
+  const { activeContext } = useStudyContext();
+  const [exams, setExams] = useState<ExamSummaryItem[]>([]);
+  const [selectedExamId, setSelectedExamId] = useState<string>("");
+  const [selectedDisciplineId, setSelectedDisciplineId] = useState<string>("");
+
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [inputQuery, setInputQuery] = useState("");
+  const [studyMode, setStudyMode] = useState<"iniciante" | "intermediario" | "avancado" | "revisao">("intermediario");
+  const [loading, setLoading] = useState(false);
+  const [activeChunk, setActiveChunk] = useState<RetrievedChunk | null>(null);
+
+  useEffect(() => {
+    async function loadExams() {
+      try {
+        const data = await fetchApi<ExamSummaryItem[]>("/questions/exams-summary");
+        if (data && data.length > 0) {
+          setExams(data);
+          setSelectedExamId(data[0].id);
+        } else {
+          const fallback: ExamSummaryItem = {
+            id: "41a61fc9-49df-43be-9bd3-8efb0d64cd82",
+            title: "Fundação Liberato — Professor de Sociologia",
+            organization: "Fundação Escola Técnica Liberato Salzano Vieira da Cunha - RS",
+            year: 2026,
+            state: "RS",
+            board_name: "LEGALLE CONCURSOS",
+            disciplines: [],
+          };
+          setExams([fallback]);
+          setSelectedExamId(fallback.id);
+        }
+      } catch {
+        const fallback: ExamSummaryItem = {
+          id: "41a61fc9-49df-43be-9bd3-8efb0d64cd82",
+          title: "Fundação Liberato — Professor de Sociologia",
+          organization: "Fundação Escola Técnica Liberato Salzano Vieira da Cunha - RS",
+          year: 2026,
+          state: "RS",
+          board_name: "LEGALLE CONCURSOS",
+          disciplines: [],
+        };
+        setExams([fallback]);
+        setSelectedExamId(fallback.id);
+      }
+    }
+    loadExams();
+  }, []);
+
+  const currentExam = exams.find((e) => e.id === selectedExamId) || exams[0];
+  const currentBoard = currentExam?.board_name || "LEGALLE CONCURSOS";
+
+  // Atualiza mensagem de boas-vindas sincronizada com o certame e banca setados
+  useEffect(() => {
+    if (!currentExam) return;
+    setMessages((prev) => {
+      if (prev.length > 1) return prev;
+      return [
+        {
+          id: "initial",
+          sender: "tutor",
+          text: `Olá! Sou seu **Tutor Inteligente** calibrado para o certame **${currentExam.title}** (**Banca ${currentBoard}**).\n\nTodas as minhas explicações são fundamentadas nas apostilas, leis e edital cadastrados no seu acervo, com citação de páginas e foco no perfil de cobrança da **${currentBoard}**. Qual tema vamos estudar agora?`,
+        },
+      ];
+    });
+  }, [currentExam?.id, currentBoard]);
+
+  // Perguntas sugeridas dinâmicas alinhadas com a banca setada (ex: Legalle Concursos) e o certame
+  const isSociologiaLiberato =
+    !currentExam ||
+    currentExam.title.toLowerCase().includes("liberato") ||
+    currentExam.title.toLowerCase().includes("sociologia");
+
+  const starterQuestions = isSociologiaLiberato
+    ? [
+        `Como a banca ${currentBoard} cobra as diferenças entre Durkheim, Marx e Weber?`,
+        `Quais os pontos essenciais da LDB (Lei 9.394/96) e BNCC para a prova da ${currentBoard}?`,
+        `Explique os conceitos de Capital Cultural e Violência Simbólica em Pierre Bourdieu.`,
+        `Como o Art. 37 da CF/88 e o ECA (Lei 8.069/90) costumam cair nas provas da ${currentBoard}?`,
+      ]
+    : [
+        `Como a banca ${currentBoard} costuma cobrar os tópicos de maior peso de ${currentExam?.title}?`,
+        `Quais são os conceitos e prazos legais mais cobrados pela banca ${currentBoard}?`,
+        `Faça uma síntese comparativa dos pontos críticos do edital para a prova da ${currentBoard}.`,
+        `Quais as principais pegadinhas da banca ${currentBoard} nesta disciplina?`,
+      ];
+
+  const handleSendMessage = async (textToSend?: string) => {
+    const query = textToSend || inputQuery;
+    if (!query.trim() || loading) return;
+
+    const userMessage: ChatMessage = {
+      id: Date.now().toString(),
+      sender: "user",
+      text: query,
+    };
+
+    setMessages((prev) => [...prev, userMessage]);
+    if (!textToSend) setInputQuery("");
+    setLoading(true);
+
+    try {
+      const response = await fetchApi<{
+        answer: string;
+        citations: Citation[];
+        retrieved_chunks: RetrievedChunk[];
+        execution_time_ms: number;
+      }>("/rag/query", {
+        method: "POST",
+        body: JSON.stringify({
+          query: `[Certame: ${currentExam?.title || "Concurso Ativo"} | Banca: ${currentBoard}] ${query}`,
+          exam_id: currentExam?.id || undefined,
+          discipline_id: selectedDisciplineId || undefined,
+          study_mode: studyMode,
+          top_k: 5,
+        }),
+      });
+
+      const tutorMessage: ChatMessage = {
+        id: (Date.now() + 1).toString(),
+        sender: "tutor",
+        text: response.answer,
+        citations: response.citations,
+        retrievedChunks: response.retrieved_chunks,
+        executionTimeMs: response.execution_time_ms,
+      };
+
+      setMessages((prev) => [...prev, tutorMessage]);
+    } catch (err: any) {
+      const fallbackMessage: ChatMessage = {
+        id: (Date.now() + 1).toString(),
+        sender: "tutor",
+        text: `Não foi possível concluir a consulta no momento (${err?.message || "erro de conexão"}). Tente novamente em instantes.`,
+      };
+      setMessages((prev) => [...prev, fallbackMessage]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="d-flex flex-column flex-lg-row gap-4 max-w-7xl mx-auto" style={{ minHeight: "calc(100vh - 7.5rem)" }}>
+      {/* Área Principal de Chat */}
+      <div className="flex-grow-1 d-flex flex-column bg-white border border-navy rounded-4 overflow-hidden shadow-sm">
+        {/* Header Navy & Gold com Seletor de Certame, Banca Setada e Modo Pedagógico */}
+        <div className="p-3 p-sm-4 bg-navy text-cream border-bottom border-gold">
+          <div className="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+            <div className="d-flex align-items-start gap-3">
+              <div
+                className="rounded-3 bg-forest border border-gold d-flex align-items-center justify-content-center text-gold shrink-0 mt-1"
+                style={{ width: "42px", height: "42px" }}
+              >
+                <Sparkles className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="d-flex flex-wrap align-items-center gap-2">
+                  <h1 className="h5 fw-extrabold text-cream mb-0">
+                    Professor Particular & Tira-Dúvidas
+                  </h1>
+                  <span className="badge rounded-pill bg-gold text-navy fw-extrabold">
+                    Banca {currentBoard}
+                  </span>
+                </div>
+                <p className="small text-cream opacity-80 mb-0 mt-0.5">
+                  Tire qualquer dúvida da matéria com explicações passo a passo baseadas nas suas apostilas e no estilo da banca
+                </p>
+              </div>
+            </div>
+
+            {/* Seletor de Modo de Estudo */}
+            <div className="d-flex align-items-center gap-2 align-self-start align-self-md-center">
+              <span className="small text-gold-light fw-bold">Modo:</span>
+              <select
+                value={studyMode}
+                onChange={(e) => setStudyMode(e.target.value as any)}
+                className="form-select form-select-sm bg-forest text-cream border-gold fw-semibold"
+                style={{ width: "auto" }}
+              >
+                <option value="iniciante">Didático (Iniciante)</option>
+                <option value="intermediario">Padrão de Prova ({currentBoard})</option>
+                <option value="avancado">Aprofundado (Doutrina & Leis)</option>
+                <option value="revisao">Revisão Rápida (Direto ao Ponto)</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Barra de Seleção de Certame e Disciplina */}
+          <div className="row g-2 mt-3 pt-3 border-top border-secondary border-opacity-25">
+            <div className="col-12 col-md-7">
+              {activeContext?.position && (
+                <div className="mb-2 d-flex align-items-center gap-2">
+                  <span className="badge bg-gold text-navy fw-bold px-2.5 py-1 rounded-pill small">
+                    🎯 Cargo Ativo: {activeContext.position.title}
+                  </span>
+                  {activeContext.position.salary_raw && (
+                    <span className="badge bg-forest text-gold fw-semibold px-2 py-1 rounded-pill small">
+                      {activeContext.position.salary_raw}
+                    </span>
+                  )}
+                </div>
+              )}
+              <div className="input-group input-group-sm">
+                <span className="input-group-text bg-forest text-gold border-gold fw-bold">
+                  <GraduationCap className="w-4 h-4 me-1.5" />
+                  Escolher Certame:
+                </span>
+                <select
+                  value={selectedExamId}
+                  onChange={(e) => {
+                    setSelectedExamId(e.target.value);
+                    setSelectedDisciplineId("");
+                  }}
+                  className="form-select bg-white text-navy fw-bold border-gold"
+                >
+                  {exams.map((ex) => (
+                    <option key={ex.id} value={ex.id}>
+                      {ex.title} • Banca {ex.board_name || "LEGALLE CONCURSOS"} ({ex.year})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="col-12 col-md-5">
+              <div className="input-group input-group-sm">
+                <span className="input-group-text bg-forest text-gold border-gold fw-bold">
+                  Matéria:
+                </span>
+                <select
+                  value={selectedDisciplineId}
+                  onChange={(e) => setSelectedDisciplineId(e.target.value)}
+                  className="form-select bg-white text-charcoal border-gold"
+                >
+                  <option value="">Todas as disciplinas do certame</option>
+                  {currentExam?.disciplines?.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name} (Peso {d.weight})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Histórico de Mensagens */}
+        <div className="flex-grow-1 overflow-y-auto p-4 space-y-4" style={{ maxHeight: "520px" }}>
+          {messages.map((msg) => (
+            <div
+              key={msg.id}
+              className={`d-flex gap-3 ${msg.sender === "user" ? "justify-content-end" : "justify-content-start"}`}
+            >
+              {msg.sender === "tutor" && (
+                <div
+                  className="rounded-3 bg-navy text-gold d-flex align-items-center justify-content-center shrink-0 mt-1 shadow-sm"
+                  style={{ width: "34px", height: "34px" }}
+                >
+                  <Bot className="w-4 h-4" />
+                </div>
+              )}
+
+              <div
+                className={`rounded-4 p-3.5 p-sm-4 ${
+                  msg.sender === "user"
+                    ? "bg-navy text-cream border border-gold"
+                    : "bg-cream text-charcoal border border-navy"
+                }`}
+                style={{ maxWidth: "780px" }}
+              >
+                {msg.sender === "user" ? (
+                  <p className="text-sm mb-0 whitespace-pre-line">{msg.text}</p>
+                ) : (
+                  <FormattedTutorResponse content={msg.text} />
+                )}
+
+                {/* Fontes e Citações Clicáveis */}
+                {msg.retrievedChunks && msg.retrievedChunks.length > 0 && (
+                  <div className="mt-3 pt-2.5 border-top border-secondary border-opacity-25">
+                    <div className="d-flex align-items-center gap-1.5 mb-2">
+                      <ShieldCheck className="w-3.5 h-3.5 text-emerald" />
+                      <span className="fw-bold text-uppercase text-forest" style={{ fontSize: "10px" }}>
+                        Fontes Documentais Verificadas (Clique para inspecionar a página):
+                      </span>
+                    </div>
+                    <div className="d-flex flex-wrap gap-1.5">
+                      {msg.retrievedChunks.map((chunk, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => setActiveChunk(chunk)}
+                          className="btn btn-sm bg-white border border-gold text-navy d-inline-flex align-items-center gap-1 py-1 px-2.5 rounded-pill small fw-semibold shadow-sm"
+                          style={{ fontSize: "11px" }}
+                        >
+                          <BookOpen className="w-3 h-3 text-forest" />
+                          <span>
+                            {chunk.title} (Pág. {chunk.page})
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {msg.sender === "user" && (
+                <div
+                  className="rounded-3 bg-forest text-cream d-flex align-items-center justify-content-center shrink-0 mt-1"
+                  style={{ width: "34px", height: "34px" }}
+                >
+                  <User className="w-4 h-4" />
+                </div>
+              )}
+            </div>
+          ))}
+
+          {loading && (
+            <div className="d-flex gap-3">
+              <div
+                className="rounded-3 bg-navy text-gold d-flex align-items-center justify-content-center shrink-0"
+                style={{ width: "34px", height: "34px" }}
+              >
+                <Bot className="w-4 h-4" />
+              </div>
+              <div className="bg-cream border border-gold rounded-4 p-3 text-xs text-navy fw-semibold d-flex align-items-center gap-2">
+                <span className="spinner-border spinner-border-sm text-emerald" />
+                <span>
+                  Consultando apostilas de {currentExam?.title} (Banca {currentBoard})...
+                </span>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Sugestões Rápidas Calibradas para a Banca Setada */}
+        {messages.length <= 2 && (
+          <div className="px-4 pb-3 bg-cream bg-opacity-50 border-top pt-3">
+            <p className="text-xs fw-bold text-navy mb-2">
+              Sugestões calibradas para <span className="text-forest">{currentExam?.title}</span> ({currentBoard}):
+            </p>
+            <div className="row g-2">
+              {starterQuestions.map((q, i) => (
+                <div className="col-12 col-md-6" key={i}>
+                  <button
+                    type="button"
+                    onClick={() => handleSendMessage(q)}
+                    className="w-100 text-start p-2.5 rounded-3 border border-navy bg-white hover:bg-cream text-xs text-charcoal fw-medium d-flex align-items-center justify-content-between gap-2 transition-all shadow-sm"
+                  >
+                    <span className="text-truncate">{q}</span>
+                    <ChevronRight className="w-4 h-4 text-gold-deep shrink-0" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Input de Envio */}
+        <div className="p-3 p-sm-4 border-top bg-white">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleSendMessage();
+            }}
+            className="d-flex gap-2"
+          >
+            <Input
+              type="text"
+              placeholder={`Pergunte ao Tutor sobre ${currentExam?.title || "seu concurso"} (Banca ${currentBoard})...`}
+              value={inputQuery}
+              onChange={(e) => setInputQuery(e.target.value)}
+              disabled={loading}
+              className="flex-grow-1"
+            />
+            <Button type="submit" disabled={loading || !inputQuery.trim()} className="gap-2 px-4">
+              <Send className="w-4 h-4 text-gold" />
+              <span>Enviar</span>
+            </Button>
+          </form>
+        </div>
+      </div>
+
+      {/* Painel Lateral de Evidências RAG / Citações */}
+      {activeChunk && (
+        <div className="bg-white border border-gold rounded-4 p-4 shadow-md d-flex flex-column space-y-3" style={{ width: "340px" }}>
+          <div className="d-flex align-items-center justify-content-between pb-2 border-bottom">
+            <h3 className="fw-extrabold text-sm text-navy d-flex align-items-center gap-2 mb-0">
+              <FileText className="w-4 h-4 text-forest" />
+              Trecho Original da Apostila
+            </h3>
+            <button
+              type="button"
+              onClick={() => setActiveChunk(null)}
+              className="btn btn-sm btn-link text-secondary p-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div>
+            <p className="text-xs fw-bold text-navy mb-0.5">{activeChunk.title}</p>
+            <div className="text-xs text-secondary">
+              <span>Página: {activeChunk.page}</span>
+              {activeChunk.chapter && <span> • {activeChunk.chapter}</span>}
+            </div>
+          </div>
+
+          <div
+            className="flex-grow-1 overflow-y-auto bg-cream p-3 rounded-3 border border-navy text-xs leading-relaxed text-charcoal font-monospace"
+            style={{ maxHeight: "420px" }}
+          >
+            {activeChunk.text}
+          </div>
+
+          <div className="small text-forest fw-semibold d-flex align-items-center gap-1.5">
+            <CheckCircle2 className="w-4 h-4 text-emerald" />
+            Fonte verificada no seu acervo
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,166 @@
+"use client";
+
+import { StudyProvider } from "@/contexts/study-context";
+import { ActiveStudyContextBar } from "@/components/layout/active-study-context-bar";
+import { SelectPositionModal } from "@/components/modals/select-position-modal";
+
+
+import { useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { Clock, ShieldCheck } from "lucide-react";
+import { Sidebar } from "@/components/layout/sidebar";
+import { Navbar } from "@/components/layout/navbar";
+import { fetchApi } from "@/lib/api";
+
+interface AccessStatusResponse {
+  user_id: string;
+  email: string;
+  role: string;
+  has_access: boolean;
+  state: string;
+  starts_at?: string | null;
+  expires_at?: string | null;
+  days_remaining?: number | null;
+  hours_remaining?: number | null;
+  is_ending_soon?: boolean;
+  banner_message?: string | null;
+}
+
+/**
+ * Rotas onde novas execuções de IA são bloqueadas quando o período gratuito de 7 dias
+ * estiver encerrado (TRIAL_EXPIRED / ACCESS_BLOCKED).
+ * O login, perfil, dashboard principal e leitura dos resumos/materiais salvos continuam acessíveis.
+ */
+const PREMIUM_AI_EXECUTION_ROUTES = [
+  "/tutor",
+  "/agentes",
+  "/questoes",
+  "/simulados",
+  "/flashcards",
+];
+
+export default function DashboardLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [accessStatus, setAccessStatus] = useState<AccessStatusResponse | null>(null);
+  const [forceExpiredNotice, setForceExpiredNotice] = useState(false);
+
+  useEffect(() => {
+    async function loadAccess() {
+      try {
+        const data = await fetchApi<AccessStatusResponse>("/subscriptions/access-status");
+        setAccessStatus(data);
+        if (!data.has_access) {
+          setForceExpiredNotice(true);
+        } else {
+          setForceExpiredNotice(false);
+        }
+      } catch {
+        // Ignora silenciosamente se sessão pública
+      }
+    }
+    loadAccess();
+
+    const handleExpiredEvent = () => {
+      setForceExpiredNotice(true);
+    };
+    if (typeof window !== "undefined") {
+      window.addEventListener("olivio:access-expired", handleExpiredEvent);
+      return () => window.removeEventListener("olivio:access-expired", handleExpiredEvent);
+    }
+  }, [pathname]);
+
+  const isExpiredOrBlocked =
+    forceExpiredNotice || (accessStatus !== null && !accessStatus.has_access);
+  const isTryingPremiumRoute = PREMIUM_AI_EXECUTION_ROUTES.some(
+    (r) => pathname === r || pathname?.startsWith(`${r}/`)
+  );
+
+  return (
+    <StudyProvider>
+      <div className="min-vh-100 d-flex flex-column bg-cream text-charcoal">
+        <Sidebar
+          isOpen={mobileMenuOpen}
+          onClose={() => setMobileMenuOpen(false)}
+        />
+
+        <div className="flex-grow-1 d-flex flex-column lg:pl-[260px] w-100">
+          <Navbar onToggleMenu={() => setMobileMenuOpen((prev) => !prev)} />
+          <ActiveStudyContextBar />
+
+        {/* Indicação discreta durante o período gratuito de 7 dias (SEM preços, planos ou pagamentos) */}
+        {accessStatus?.has_access &&
+          accessStatus.state === "TRIAL_ACTIVE" &&
+          accessStatus.banner_message && (
+            <div
+              className={`px-3 px-md-4 py-2 border-bottom d-flex align-items-center justify-content-center gap-2 small fw-semibold ${
+                accessStatus.is_ending_soon
+                  ? "bg-warning bg-opacity-25 text-navy border-gold"
+                  : "bg-navy text-cream border-gold"
+              }`}
+            >
+              <Clock className="w-4 h-4 text-gold shrink-0" />
+              <span>{accessStatus.banner_message}</span>
+            </div>
+          )}
+
+        <main className="flex-grow-1 container-fluid py-4 px-3 px-md-4">
+          {isExpiredOrBlocked && isTryingPremiumRoute ? (
+            /* TELA NEUTRA DE ENCERRAMENTO DO PERÍODO GRATUITO (ZERO PREÇOS, ZERO PLANOS, ZERO BOTÕES DE PAGAMENTO) */
+            <div className="py-5 my-4">
+              <div
+                className="card card-premium bg-white border-2 border-gold rounded-4 p-4 p-sm-5 mx-auto text-center shadow-lg"
+                style={{ maxWidth: "620px" }}
+              >
+                <div
+                  className="rounded-4 bg-navy border border-gold text-gold d-flex align-items-center justify-content-center mx-auto mb-4 shadow-sm"
+                  style={{ width: "64px", height: "64px" }}
+                >
+                  <ShieldCheck className="w-8 h-8" />
+                </div>
+
+                <h1 className="h4 fw-extrabold text-navy mb-3">
+                  Seu período gratuito foi concluído.
+                </h1>
+
+                <p className="text-charcoal mb-2">
+                  Obrigado por experimentar a nossa plataforma de Inteligência Artificial para concursos públicos.
+                </p>
+
+                <p className="text-secondary small mb-3">
+                  Seus materiais e seu histórico de estudos continuam preservados.
+                </p>
+
+                <p className="fw-extrabold text-forest mb-4">
+                  Aguarde novas informações sobre a continuidade do acesso.
+                </p>
+
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setForceExpiredNotice(false);
+                      router.push("/dashboard");
+                    }}
+                    className="btn btn-navy px-4 py-2.5 rounded-3 fw-extrabold shadow-sm"
+                  >
+                    VOLTAR AO MEU PAINEL
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : (
+            children
+          )}
+        </main>
+        </div>
+        <SelectPositionModal />
+      </div>
+    </StudyProvider>
+  );
+}

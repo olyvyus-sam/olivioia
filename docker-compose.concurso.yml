@@ -1,0 +1,194 @@
+version: '3.8'
+
+# ==============================================================================
+# DOCKER COMPOSE - AMBIENTE DE DESENVOLVIMENTO ISOLADO (CONCURSO)
+# IMPORTANTE: Todos os recursos usam o prefixo 'concurso-' para isolamento absoluto.
+# Nenhuma porta interna de banco ou cache é exposta na rede do host.
+# ==============================================================================
+
+networks:
+  concurso-network:
+    name: concurso-network
+    driver: bridge
+
+volumes:
+  concurso_postgres_data:
+    name: concurso_postgres_data
+  concurso_redis_data:
+    name: concurso_redis_data
+  concurso_qdrant_data:
+    name: concurso_qdrant_data
+  concurso_ollama_data:
+    name: concurso_ollama_data
+
+services:
+  concurso-postgres:
+    image: postgres:16-alpine
+    container_name: concurso-postgres
+    restart: unless-stopped
+    networks:
+      - concurso-network
+    volumes:
+      - concurso_postgres_data:/var/lib/postgresql/data
+    environment:
+      POSTGRES_USER: ${CONCURSO_DB_USER:-concurso_user}
+      POSTGRES_PASSWORD: ${CONCURSO_DB_PASSWORD:-concurso_dev_password_secret}
+      POSTGRES_DB: ${CONCURSO_DB_NAME:-concurso_db}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${CONCURSO_DB_USER:-concurso_user} -d ${CONCURSO_DB_NAME:-concurso_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 1024M
+
+  concurso-redis:
+    image: redis:7-alpine
+    container_name: concurso-redis
+    restart: unless-stopped
+    networks:
+      - concurso-network
+    volumes:
+      - concurso_redis_data:/data
+    command: ["redis-server", "--requirepass", "${CONCURSO_REDIS_PASSWORD:-concurso_redis_dev_secret}"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${CONCURSO_REDIS_PASSWORD:-concurso_redis_dev_secret}", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+
+  concurso-qdrant:
+    image: qdrant/qdrant:v1.9.2
+    container_name: concurso-qdrant
+    restart: unless-stopped
+    networks:
+      - concurso-network
+    volumes:
+      - concurso_qdrant_data:/qdrant/storage
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/6333 && echo -e \"GET /healthz HTTP/1.1\\r\\nHost: localhost\\r\\n\\r\\n\" >&3 && cat <&3 | grep -q \"200 OK\"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 1536M
+
+  concurso-ollama:
+    image: ollama/ollama:latest
+    container_name: concurso-ollama
+    restart: unless-stopped
+    networks:
+      - concurso-network
+    volumes:
+      - concurso_ollama_data:/root/.ollama
+    environment:
+      - OLLAMA_KEEP_ALIVE=60m
+      - OLLAMA_NUM_PARALLEL=2
+      - OLLAMA_MAX_LOADED_MODELS=2
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: '8.0'
+          memory: 10240M
+        reservations:
+          memory: 4096M
+
+  concurso-mcp:
+    build:
+      context: ./mcp_server
+      dockerfile: Dockerfile
+    container_name: concurso-mcp
+    restart: unless-stopped
+    networks:
+      - concurso-network
+    environment:
+      - ENVIRONMENT=development
+      - PORT=8080
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 512M
+
+  concurso-backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: concurso-backend
+    restart: unless-stopped
+    networks:
+      - concurso-network
+    volumes:
+      - ./backend:/app
+      - ./data/storage:/app/storage
+    environment:
+      - ENVIRONMENT=development
+      - DATABASE_URL=postgresql+asyncpg://${CONCURSO_DB_USER:-concurso_user}:${CONCURSO_DB_PASSWORD:-concurso_dev_password_secret}@concurso-postgres:5432/${CONCURSO_DB_NAME:-concurso_db}
+      - REDIS_URL=redis://:${CONCURSO_REDIS_PASSWORD:-concurso_redis_dev_secret}@concurso-redis:6379/0
+      - SECRET_KEY=${SECRET_KEY:-concurso_dev_insecure_secret_key_change_in_production_min_32_bytes}
+      - CONCURSO_OLLAMA_BASE_URL=http://concurso-ollama:11434
+      - CONCURSO_QDRANT_URL=http://concurso-qdrant:6333
+      - CONCURSO_MCP_URL=http://concurso-mcp:8080
+    depends_on:
+      concurso-postgres:
+        condition: service_healthy
+      concurso-redis:
+        condition: service_healthy
+      concurso-qdrant:
+        condition: service_healthy
+      concurso-mcp:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 1536M
+
+  concurso-frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: concurso-frontend
+    restart: unless-stopped
+    networks:
+      - concurso-network
+    environment:
+      - NODE_ENV=production
+      - NEXT_PUBLIC_API_URL=http://127.0.0.1:8000/api/v1
+    depends_on:
+      - concurso-backend
+    ports:
+      - "${FRONTEND_PORT:-3030}:3000"
+    deploy:
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 1024M

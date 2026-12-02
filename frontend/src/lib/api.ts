@@ -1,0 +1,76 @@
+const API_BASE_URL = "/api/v1";
+
+interface RequestOptions extends RequestInit {
+  token?: string;
+}
+
+export async function fetchApi<T>(
+  endpoint: string,
+  options: RequestOptions = {}
+): Promise<T> {
+  const { token, headers = {}, ...rest } = options;
+
+  const authHeaders: Record<string, string> = {};
+  if (token) {
+    authHeaders["Authorization"] = `Bearer ${token}`;
+  } else if (typeof window !== "undefined") {
+    const storedToken = localStorage.getItem("concurso_token");
+    if (storedToken) {
+      authHeaders["Authorization"] = `Bearer ${storedToken}`;
+    }
+  }
+
+  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    headers: {
+      "Content-Type": "application/json",
+      ...authHeaders,
+      ...headers,
+    },
+    ...rest,
+  });
+
+  if (!response.ok) {
+    let errorMessage = `Erro na requisição à API (${response.status})`;
+    let errorCode: string | null = null;
+
+    try {
+      const errorData = await response.json();
+      if (errorData?.detail && typeof errorData.detail === "object") {
+        errorCode = errorData.detail.code || null;
+        errorMessage = errorData.detail.message || errorMessage;
+      } else {
+        errorMessage = errorData.detail || errorData.message || errorMessage;
+      }
+    } catch {
+      try {
+        const text = await response.text();
+        if (text && text.length < 300) {
+          errorMessage = text;
+        }
+      } catch {
+        // Ignora
+      }
+    }
+
+    if (response.status === 403 && errorCode === "ACCESS_EXPIRED") {
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("olivio:access-expired"));
+      }
+    }
+
+    const err: any = new Error(errorMessage);
+    err.status = response.status;
+    err.code = errorCode;
+    throw err;
+  }
+
+  if (response.status === 204) {
+    return {} as T;
+  }
+
+  const text = await response.text();
+  if (!text) {
+    return {} as T;
+  }
+  return JSON.parse(text) as T;
+}

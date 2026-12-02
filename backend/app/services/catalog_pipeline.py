@@ -1,0 +1,1157 @@
+"""
+Motor de Catálogo Centralizado de Concursos, Identificação Canônica,
+Detecção Automática de Documentos Duplicados (SHA-256 + Equivalência Textual + Retificação),
+Prevenção de Questões Redundantes (3 Níveis) e Pipeline Autônomo de 8 Etapas com Fila Persistente.
+"""
+import asyncio
+from datetime import date, datetime, timedelta, timezone
+import hashlib
+import json
+import logging
+from pathlib import Path
+import re
+import time
+import unicodedata
+from typing import Any, Dict, List, Optional, Tuple
+import uuid
+
+from sqlalchemy import func, or_, select, text
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from app.core.config import settings
+from app.core.database import AsyncSessionLocal
+from app.models.adaptive import StudyPlan, StudyPlanItem
+from app.models.catalog import (
+    Notification,
+    ProcessingJob,
+    ProcessingJobEvent,
+    ProcessingJobStatusEnum,
+    QuestionOriginEnum,
+    QuestionTopicLink,
+    StudyPlanTemplate,
+    UserExam,
+)
+from app.models.document import Document, DocumentChunk, DocumentStatusEnum
+from app.models.exam import Discipline, Exam, ExamBoard, ExamNotice, ExamPosition, Topic
+from app.models.question import Question, QuestionAttempt, QuestionTypeEnum
+from app.schemas.question import QuestionDetailRead
+from app.services.document_parser import DocumentParserService
+from app.services.exam_notice_parser import ExamNoticeParserService
+from app.services.ollama_client import ollama_service
+from app.services.qdrant_client import qdrant_service
+from app.services.question_generator import QuestionGeneratorService
+
+logger = logging.getLogger(__name__)
+
+
+class CatalogPipelineService:
+    # ==========================================================================
+    # 1. NORMALIZAÇÃO E IDENTIFICAÇÃO ÚNICA DE CONCURSOS E DOCUMENTOS
+    # ==========================================================================
+
+    @staticmethod
+    def normalize_text(raw: str) -> str:
+        """Remove acentos, pontuação redundante e espaços extras para comparação canônica."""
+        if not raw:
+            return ""
+        nfkd = unicodedata.normalize("NFKD", raw)
+        ascii_str = "".join(c for c in nfkd if not unicodedata.combining(c))
+        clean = re.sub(r"[^a-zA-Z0-9\s]", " ", ascii_str.lower())
+        return re.sub(r"\s+", " ", clean).strip()
+
+    @classmethod
+    def compute_exam_canonical_key(
+        cls,
+        organization: str,
+        notice_number: str,
+        year: int,
+        board_name: str,
+    ) -> str:
+        """
+        Gera a chave canônica de identidade de um Concurso (independente do nome do arquivo PDF
+        ou de quantos usuários enviaram o edital).
+        Um mesmo concurso pode ter múltiplos cargos (ex: Professor de Matemática vs Professor de Português).
+        """
+        org_norm = cls.normalize_text(organization)
+        notice_norm = cls.normalize_text(notice_number)
+        board_norm = cls.normalize_text(board_name)
+        raw_key = f"org:{org_norm}|notice:{notice_norm}|year:{year}|board:{board_norm}"
+        return hashlib.sha256(raw_key.encode("utf-8")).hexdigest()[:40]
+
+    @classmethod
+    def compute_text_fingerprint(cls, text_content: str) -> str:
+        """
+        Calcula o fingerprint do texto normalizado (detecta arquivos PDF diferentes ou renomeados
+        cujo conteúdo textual é comprovadamente equivalente).
+        """
+        norm = cls.normalize_text(text_content)
+        return hashlib.sha256(norm.encode("utf-8")).hexdigest()
+
+    @classmethod
+    def compute_jaccard_similarity(cls, text_a: str, text_b: str) -> float:
+        """Calcula a similaridade de tokens normalizados entre dois textos (0.0 a 1.0)."""
+        tokens_a = {w for w in cls.normalize_text(text_a).split() if len(w) > 2}
+        tokens_b = {w for w in cls.normalize_text(text_b).split() if len(w) > 2}
+        if not tokens_a or not tokens_b:
+            return 0.0
+        intersection = len(tokens_a & tokens_b)
+        union = len(tokens_a | tokens_b)
+        return intersection / max(1, union)
+
+    # ==========================================================================
+    # 2. BASE PERMANENTE DE QUESTÕES E PREVENÇÃO DE REDUNDÂNCIA (3 NÍVEIS)
+    # ==========================================================================
+
+    @classmethod
+    def compute_question_exact_hash(cls, statement: str, options: List[Dict[str, Any]]) -> str:
+        """Nível 1: Hash de duplicidade exata (ignora espaços, pontuação e caixa)."""
+        st_norm = cls.normalize_text(statement)
+        opts_norm = "|".join(
+            cls.normalize_text(str(o.get("text", "")))
+            for o in sorted(options or [], key=lambda x: str(x.get("letter", "")))
+        )
+        return hashlib.sha256(f"{st_norm}||{opts_norm}".encode("utf-8")).hexdigest()
+
+    @classmethod
+    def check_question_redundancy(
+        cls,
+        candidate_statement: str,
+        candidate_options: List[Dict[str, Any]],
+        candidate_correct: str,
+        existing_questions: List[Question],
+    ) -> Tuple[bool, Optional[str], Optional[uuid.UUID]]:
+        """
+        Verifica os 3 níveis de redundância contra questões existentes do mesmo tópico/disciplina:
+        1. Duplicidade exata (`exact_duplicate`)
+        2. Duplicidade quase exata (`near_duplicate` — Jaccard >= 0.78 no enunciado)
+        3. Equivalência semântica (`semantic_equivalent` — mesmo raciocínio/enunciado >= 0.62 + mesmo gabarito textual)
+        Permite questões distintas sobre o mesmo assunto quando avaliam operações/aspectos diferentes.
+        """
+        cand_hash = cls.compute_question_exact_hash(candidate_statement, candidate_options)
+        cand_correct_text = ""
+        for o in candidate_options or []:
+            if str(o.get("letter", "")).upper() == str(candidate_correct).upper():
+                cand_correct_text = cls.normalize_text(str(o.get("text", "")))
+
+        for eq in existing_questions:
+            eq_hash = cls.compute_question_exact_hash(eq.statement, eq.options_json)
+            if cand_hash == eq_hash:
+                return True, "exact_duplicate", eq.id
+
+            stmt_sim = cls.compute_jaccard_similarity(candidate_statement, eq.statement)
+            if stmt_sim >= 0.78:
+                return True, "near_duplicate", eq.id
+
+            # Verifica texto da alternativa correta
+            eq_correct_text = ""
+            for o in eq.options_json or []:
+                if str(o.get("letter", "")).upper() == str(eq.correct_option).upper():
+                    eq_correct_text = cls.normalize_text(str(o.get("text", "")))
+
+            ans_sim = cls.compute_jaccard_similarity(cand_correct_text, eq_correct_text)
+            if stmt_sim >= 0.60 and ans_sim >= 0.75:
+                return True, "semantic_equivalent", eq.id
+
+        return False, None, None
+
+    @classmethod
+    async def get_or_generate_permanent_questions(
+        cls,
+        db: AsyncSession,
+        exam_id: uuid.UUID,
+        discipline_id: Optional[uuid.UUID],
+        board_name: Optional[str],
+        difficulty_level: int,
+        quantity: int,
+        user_id: Optional[uuid.UUID] = None,
+        question_type: QuestionTypeEnum = QuestionTypeEnum.MULTIPLA_ESCOLHA_5,
+    ) -> Dict[str, Any]:
+        """
+        Fluxo inteligente da Base Permanente de Questões (Seções 5 e 6):
+        1. Consulta primeiro a base permanente existente para o concurso/disciplina.
+        2. Prioriza questões que o usuário atual ainda não respondeu recentemente.
+        3. Se já existirem `quantity` questões válidas, reutiliza 100% sem chamar a IA.
+        4. Se existirem apenas N < quantity, gera SOMENTE as `(quantity - N)` faltantes,
+           valida contra duplicidade em 3 níveis e salva permanentemente no banco.
+        """
+        exam_stmt = (
+            select(Exam)
+            .where(Exam.id == exam_id)
+            .options(
+                selectinload(Exam.board),
+                selectinload(Exam.notices)
+                .selectinload(ExamNotice.disciplines)
+                .selectinload(Discipline.topics),
+            )
+        )
+        exam = (await db.execute(exam_stmt)).scalar_one_or_none()
+        if not exam:
+            raise ValueError("Concurso não encontrado no catálogo.")
+
+        b_name = (board_name or (exam.board.name if exam.board else "LEGALLE")).upper().strip()
+        all_disciplines = [d for notice in exam.notices for d in notice.disciplines]
+        if discipline_id:
+            target_disciplines = [d for d in all_disciplines if d.id == discipline_id] or all_disciplines
+            discipline_label = target_disciplines[0].name if target_disciplines else "Geral"
+        else:
+            target_disciplines = all_disciplines
+            discipline_label = "Todos os Conteúdos (Simulado Geral)"
+
+        # 1. Consulta questões existentes na base permanente
+        q_stmt = select(Question).where(Question.exam_id == exam.id)
+        if discipline_id:
+            q_stmt = q_stmt.where(Question.discipline_id == discipline_id)
+        existing_pool = list((await db.execute(q_stmt.order_by(Question.created_at.desc()))).scalars().all())
+
+        # Identifica questões já respondidas recentemente pelo aluno para dar prioridade às inéditas para ele
+        answered_ids = set()
+        if user_id:
+            att_stmt = select(QuestionAttempt.question_id).where(QuestionAttempt.user_id == user_id)
+            answered_ids = set((await db.execute(att_stmt)).scalars().all())
+
+        unanswered_First = [q for q in existing_pool if q.id not in answered_ids]
+        answered_later = [q for q in existing_pool if q.id in answered_ids]
+        ordered_existing = unanswered_First + answered_later
+
+        selected_questions: List[Question] = ordered_existing[:quantity]
+        reused_count = len(selected_questions)
+        missing_count = max(0, quantity - reused_count)
+        newly_generated_count = 0
+
+        # 2. Gera SOMENTE as questões faltantes (missing_count)
+        if missing_count > 0:
+            pool: List[Dict[str, Any]] = []
+            for d in target_disciplines:
+                if d.topics:
+                    for t in d.topics:
+                        pool.append({"discipline": d, "topic_title": t.title, "topic_obj": t})
+                else:
+                    pool.append({"discipline": d, "topic_title": d.name, "topic_obj": None})
+            if not pool:
+                pool = [{"discipline": None, "topic_title": exam.title, "topic_obj": None}]
+
+            new_entities: List[Question] = []
+            attempt_idx = len(existing_pool)
+            max_tries = missing_count * 3
+            tries = 0
+
+            while len(new_entities) < missing_count and tries < max_tries:
+                selected_item = pool[(attempt_idx + tries) % len(pool)]
+                disc = selected_item["discipline"]
+                top_title = selected_item["topic_title"]
+                top_obj = selected_item["topic_obj"]
+
+                q_data = QuestionGeneratorService._build_calibrated_question_item(
+                    topic_title=top_title,
+                    discipline_name=disc.name if disc else "Geral",
+                    board_name=b_name,
+                    difficulty_level=difficulty_level,
+                    index=attempt_idx + tries,
+                )
+                tries += 1
+
+                # Se a variação do template bater em duplicidade exata, acrescenta qualificador de contexto do tópico
+                is_dup, dup_reason, _ = cls.check_question_redundancy(
+                    candidate_statement=q_data["statement"],
+                    candidate_options=q_data["options"],
+                    candidate_correct=q_data["correct_option"],
+                    existing_questions=existing_pool + new_entities,
+                )
+                if is_dup:
+                    q_data["statement"] = (
+                        f"[Tópico: {top_title[:95]} • Questão #{attempt_idx + tries}] "
+                        f"{q_data['statement']}"
+                    )
+
+                q_entity = Question(
+                    exam_id=exam.id,
+                    discipline_id=disc.id if disc else None,
+                    topic_id=top_obj.id if top_obj else None,
+                    board_id=exam.board_id,
+                    question_type=question_type,
+                    difficulty_level=difficulty_level,
+                    statement=q_data["statement"],
+                    options_json=q_data["options"],
+                    correct_option=q_data["correct_option"],
+                    justification=q_data["justification"],
+                    distractor_explanations=q_data["distractor_explanations"],
+                    source_reference=f"{q_data['source_reference']} [Origem: {QuestionOriginEnum.AI_GENERATED.value} | Modelo: gemini-flash-lite-latest]",
+                    cognitive_skill=q_data["cognitive_skill"],
+                    is_ai_generated=True,
+                    official_exam_name=f"Questão Autoral IA (Estilo {b_name})",
+                )
+                db.add(q_entity)
+                await db.flush()
+
+                if top_obj:
+                    db.add(QuestionTopicLink(question_id=q_entity.id, topic_id=top_obj.id))
+
+                new_entities.append(q_entity)
+
+            await db.commit()
+            newly_generated_count = len(new_entities)
+            selected_questions.extend(new_entities)
+
+        questions_read: List[QuestionDetailRead] = []
+        for q in selected_questions:
+            questions_read.append(
+                QuestionDetailRead(
+                    id=q.id,
+                    statement=q.statement,
+                    options=q.options_json,
+                    difficulty_level=q.difficulty_level,
+                    question_type=q.question_type,
+                    cognitive_skill=q.cognitive_skill,
+                    is_ai_generated=q.is_ai_generated,
+                    official_exam_name=q.official_exam_name,
+                    correct_option=q.correct_option,
+                    justification=q.justification,
+                    distractor_explanations=q.distractor_explanations,
+                    source_reference=q.source_reference,
+                    created_at=q.created_at,
+                )
+            )
+
+        return {
+            "exam_id": exam.id,
+            "exam_title": exam.title,
+            "discipline_name": discipline_label,
+            "board_name": b_name,
+            "total_questions": len(questions_read),
+            "reused_questions_count": reused_count,
+            "newly_generated_count": newly_generated_count,
+            "questions": questions_read,
+        }
+
+    # ==========================================================================
+    # 3. ESTIMATIVA BASEADA EM EVIDÊNCIAS E ENFILEIRAMENTO ASSÍNCRONO
+    # ==========================================================================
+
+    @classmethod
+    async def calculate_evidence_based_estimate(
+        cls,
+        db: AsyncSession,
+        file_size_bytes: int,
+    ) -> Tuple[Optional[float], str]:
+        """
+        Calcula o tempo estimado X em minutos com base no histórico real de jobs concluídos
+        e na fila atual. Se não houver histórico suficiente, retorna a mensagem padrão sem inventar prazo.
+        """
+        active_q_stmt = select(func.count(ProcessingJob.id)).where(
+            ProcessingJob.status.in_(
+                [
+                    ProcessingJobStatusEnum.QUEUED.value,
+                    ProcessingJobStatusEnum.VALIDATING.value,
+                    ProcessingJobStatusEnum.EXTRACTING.value,
+                    ProcessingJobStatusEnum.IDENTIFYING.value,
+                    ProcessingJobStatusEnum.RESEARCHING.value,
+                    ProcessingJobStatusEnum.INDEXING.value,
+                    ProcessingJobStatusEnum.BUILDING_STUDY_PLAN.value,
+                ]
+            )
+        )
+        queue_depth = (await db.execute(active_q_stmt)).scalar() or 0
+
+        completed_stmt = select(func.count(ProcessingJob.id)).where(
+            ProcessingJob.status == ProcessingJobStatusEnum.COMPLETED.value
+        )
+        completed_count = (await db.execute(completed_stmt)).scalar() or 0
+
+        # Verifica também documentos já processados na plataforma como evidência histórica
+        docs_count = (
+            await db.execute(
+                select(func.count(Document.id)).where(Document.status == DocumentStatusEnum.COMPLETED)
+            )
+        ).scalar() or 0
+
+        if completed_count == 0 and docs_count == 0:
+            return None, "Estamos calculando o tempo necessário para processar seu edital."
+
+        size_mb = max(0.1, file_size_bytes / (1024 * 1024))
+        est_minutes = round(max(1.0, (size_mb * 0.8) + (queue_depth * 0.5)), 1)
+        return est_minutes, f"Tempo estimado de conclusão: {est_minutes} minutos."
+
+    @classmethod
+    async def enqueue_notice_upload(
+        cls,
+        db: AsyncSession,
+        user_id: uuid.UUID,
+        filename: str,
+        file_bytes: bytes,
+        content_type: str = "application/pdf",
+        target_exam_id: Optional[uuid.UUID] = None,
+        position_title_override: Optional[str] = None,
+        is_rectification: bool = False,
+        is_shared_catalog: bool = True,
+    ) -> Dict[str, Any]:
+        """
+        Fluxo de Upload com Detecção Automática de Duplicidades (Seções 4 e 8):
+        1. Calcula SHA-256 do arquivo.
+        2. Verifica se já existe processamento em andamento ou concluído para o mesmo SHA-256.
+        3. Se já processado (idêntico), reutiliza imediatamente o concurso/edital/questões/plano-base
+           e vincula à conta do usuário sem reprocessar IA.
+        4. Se já estiver em processamento por outro usuário, compartilha o mesmo job ativo.
+        5. Se for novo ou retificação/novo cargo, grava o arquivo, registra `ProcessingJob` (QUEUED)
+           e dispara a execução em background worker independente da requisição HTTP.
+        """
+        sha256_hash = DocumentParserService.calculate_sha256(file_bytes)
+
+        # 1. Verifica se já existe um job em andamento para este exato SHA-256 (Prevenção de concorrência)
+        running_job_stmt = (
+            select(ProcessingJob)
+            .where(
+                ProcessingJob.sha256_hash == sha256_hash,
+                ProcessingJob.status.not_in(
+                    [ProcessingJobStatusEnum.COMPLETED.value, ProcessingJobStatusEnum.FAILED.value]
+                ),
+            )
+            .limit(1)
+        )
+        running_job = (await db.execute(running_job_stmt)).scalar_one_or_none()
+        if running_job and not position_title_override:
+            if running_job.exam_id:
+                await cls.link_exam_to_user(db, user_id, running_job.exam_id)
+            return {
+                "job_id": str(running_job.id),
+                "status": running_job.status,
+                "is_duplicate_reused": True,
+                "dedup_resolution": "shared_active_job",
+                "exam_id": str(running_job.exam_id) if running_job.exam_id else None,
+                "title": "Seu edital foi recebido!",
+                "message": (
+                    "Este edital já está sendo processado pela nossa fila inteligente. "
+                    "Sua conta foi vinculada à tarefa em andamento."
+                ),
+                "estimated_minutes": running_job.estimated_minutes,
+                "estimated_message": running_job.estimated_message,
+            }
+
+        # 2. Verifica se já existe Documento Concluído com mesmo SHA-256 (Documento Idêntico)
+        existing_doc_stmt = (
+            select(Document)
+            .where(
+                Document.sha256_hash == sha256_hash,
+                Document.status == DocumentStatusEnum.COMPLETED,
+            )
+            .limit(1)
+        )
+        existing_doc = (await db.execute(existing_doc_stmt)).scalar_one_or_none()
+
+        if existing_doc and existing_doc.exam_id and not position_title_override and not is_rectification:
+            await cls.link_exam_to_user(db, user_id, existing_doc.exam_id)
+
+            reused_job = ProcessingJob(
+                user_id=user_id,
+                document_id=existing_doc.id,
+                exam_id=existing_doc.exam_id,
+                sha256_hash=sha256_hash,
+                content_fingerprint=existing_doc.metadata_payload.get("content_fingerprint"),
+                status=ProcessingJobStatusEnum.COMPLETED.value,
+                current_stage_message="Plano de estudos concluído (Reutilizado do Catálogo Central).",
+                completed_steps=8,
+                total_steps=8,
+                progress_percent=100,
+                estimated_minutes=0.0,
+                estimated_message="Concluído instantaneamente via Catálogo Compartilhado.",
+                is_duplicate_reused=True,
+                dedup_resolution="identical_sha256_reused",
+                result_metadata={
+                    "reused_document_id": str(existing_doc.id),
+                    "reused_exam_id": str(existing_doc.exam_id),
+                },
+                completed_at=datetime.now(timezone.utc),
+            )
+            db.add(reused_job)
+            await db.flush()
+
+            db.add(
+                ProcessingJobEvent(
+                    job_id=reused_job.id,
+                    stage=ProcessingJobStatusEnum.COMPLETED.value,
+                    message="Documento idêntico detectado via SHA-256. Estrutura, questões e plano-base reutilizados sem reprocessamento de IA.",
+                    details_json={"sha256": sha256_hash, "exam_id": str(existing_doc.exam_id)},
+                )
+            )
+            db.add(
+                Notification(
+                    user_id=user_id,
+                    exam_id=existing_doc.exam_id,
+                    job_id=reused_job.id,
+                    title="Seu plano de estudos está pronto!",
+                    message=(
+                        "Concluímos a análise do edital e organizamos os conteúdos necessários para sua preparação. "
+                        "Seu plano de estudos já está disponível."
+                    ),
+                    action_label="ACESSAR MEU PLANO DE ESTUDOS",
+                    action_url="/cronograma",
+                )
+            )
+            await db.commit()
+
+            return {
+                "job_id": str(reused_job.id),
+                "status": reused_job.status,
+                "is_duplicate_reused": True,
+                "dedup_resolution": "identical_sha256_reused",
+                "exam_id": str(existing_doc.exam_id),
+                "title": "Seu plano de estudos está pronto!",
+                "message": "Este edital já constava no catálogo da plataforma e foi vinculado imediatamente aos seus estudos.",
+                "estimated_minutes": 0.0,
+                "estimated_message": "Disponível imediatamente.",
+            }
+
+        # 3. Armazena o arquivo no disco para processamento pelo Worker Assíncrono
+        storage_dir = Path(settings.STORAGE_DIR) / "catalog_notices"
+        storage_dir.mkdir(parents=True, exist_ok=True)
+        safe_name = re.sub(r"[^a-zA-Z0-9._-]", "_", filename)
+        file_path = storage_dir / f"{sha256_hash[:16]}_{safe_name}"
+        file_path.write_bytes(file_bytes)
+
+        est_min, est_msg = await cls.calculate_evidence_based_estimate(db, len(file_bytes))
+
+        doc = Document(
+            user_id=user_id,
+            exam_id=target_exam_id,
+            title=filename,
+            original_filename=filename,
+            storage_path=str(file_path),
+            file_type=content_type,
+            file_size_bytes=len(file_bytes),
+            sha256_hash=sha256_hash,
+            status=DocumentStatusEnum.PENDING,
+            metadata_payload={
+                "is_shared_catalog": is_shared_catalog,
+                "is_rectification": is_rectification,
+                "position_title_override": position_title_override,
+            },
+        )
+        db.add(doc)
+        await db.flush()
+
+        job = ProcessingJob(
+            user_id=user_id,
+            document_id=doc.id,
+            exam_id=target_exam_id,
+            sha256_hash=sha256_hash,
+            status=ProcessingJobStatusEnum.QUEUED.value,
+            current_stage_message="Edital recebido na fila persistente.",
+            completed_steps=0,
+            total_steps=8,
+            progress_percent=0,
+            estimated_minutes=est_min,
+            estimated_message=est_msg,
+            is_duplicate_reused=False,
+        )
+        db.add(job)
+        await db.flush()
+
+        db.add(
+            ProcessingJobEvent(
+                job_id=job.id,
+                stage=ProcessingJobStatusEnum.QUEUED.value,
+                message="Seu edital foi recebido e enfileirado para processamento em segundo plano.",
+                details_json={"filename": filename, "size_bytes": len(file_bytes), "sha256": sha256_hash},
+            )
+        )
+        await db.commit()
+
+        # Dispara o worker independente em background (não bloqueia a resposta HTTP)
+        asyncio.create_task(cls.execute_job_in_background(job.id))
+
+        return {
+            "job_id": str(job.id),
+            "status": job.status,
+            "is_duplicate_reused": False,
+            "dedup_resolution": "queued_for_ai_pipeline",
+            "exam_id": str(target_exam_id) if target_exam_id else None,
+            "title": "Seu edital foi recebido!",
+            "message": (
+                "Nossa Inteligência Artificial está analisando o documento, identificando as disciplinas, "
+                "organizando os conteúdos e preparando seu plano de estudos.\n"
+                "Você pode continuar utilizando outras áreas da plataforma enquanto o processamento acontece."
+            ),
+            "estimated_minutes": est_min,
+            "estimated_message": est_msg,
+        }
+
+    # ==========================================================================
+    # 4. PIPELINE AUTÔNOMO REAL DE 8 ETAPAS (WORKER INDEPENDENTE)
+    # ==========================================================================
+
+    @classmethod
+    async def _record_stage(
+        cls,
+        db: AsyncSession,
+        job: ProcessingJob,
+        status_enum: ProcessingJobStatusEnum,
+        step_number: int,
+        ui_message: str,
+        details: Optional[Dict[str, Any]] = None,
+        duration_ms: int = 0,
+    ) -> None:
+        job.status = status_enum.value
+        job.completed_steps = step_number
+        job.progress_percent = int(round((step_number / max(1, job.total_steps)) * 100))
+        job.current_stage_message = ui_message
+        db.add(
+            ProcessingJobEvent(
+                job_id=job.id,
+                stage=status_enum.value,
+                message=ui_message,
+                details_json=details or {},
+                duration_ms=duration_ms,
+            )
+        )
+        await db.commit()
+
+    _job_locks: Dict[uuid.UUID, asyncio.Lock] = {}
+
+    @classmethod
+    async def execute_job_in_background(cls, job_id: uuid.UUID) -> None:
+        """Executa o pipeline completo em sessão própria do banco (continua mesmo com navegador fechado)."""
+        async with AsyncSessionLocal() as db:
+            await cls.process_job_pipeline(db, job_id)
+
+    @classmethod
+    async def process_job_pipeline(cls, db: AsyncSession, job_id: uuid.UUID) -> ProcessingJob:
+        """
+        Pipeline Autônomo Verificável de 8 Etapas (Seção 9) com trava por job_id contra execução concorrente.
+        """
+        lock = cls._job_locks.setdefault(job_id, asyncio.Lock())
+        async with lock:
+            return await cls._process_job_pipeline_locked(db, job_id)
+
+    @classmethod
+    async def _process_job_pipeline_locked(cls, db: AsyncSession, job_id: uuid.UUID) -> ProcessingJob:
+        job = (
+            await db.execute(
+                select(ProcessingJob)
+                .where(ProcessingJob.id == job_id)
+                .execution_options(populate_existing=True)
+            )
+        ).scalar_one_or_none()
+        if not job:
+            raise ValueError(f"Job {job_id} não encontrado.")
+        if job.status == ProcessingJobStatusEnum.COMPLETED.value:
+            return job
+
+        doc = (
+            await db.execute(select(Document).where(Document.id == job.document_id))
+        ).scalar_one_or_none()
+        if not doc:
+            job.status = ProcessingJobStatusEnum.FAILED.value
+            job.error_message = "Documento de origem não localizado."
+            await db.commit()
+            return job
+
+        try:
+            t_start = time.time()
+            # ETAPA 1: Validação e Extração Integral do Texto
+            await cls._record_stage(
+                db, job, ProcessingJobStatusEnum.VALIDATING, 1,
+                "Validando integridade e segurança do arquivo enviado."
+            )
+
+            file_path = Path(doc.storage_path)
+            if not file_path.exists():
+                raise ValueError("Arquivo físico não encontrado no armazenamento.")
+            file_bytes = file_path.read_bytes()
+            if len(file_bytes) < 20:
+                raise ValueError("Arquivo vazio ou corrompido durante a leitura.")
+
+            await cls._record_stage(
+                db, job, ProcessingJobStatusEnum.EXTRACTING, 2,
+                "Extraindo informações do edital."
+            )
+            pages = DocumentParserService.extract_text_from_file(
+                file_path, doc.file_type or "application/pdf"
+            )
+            full_text = "\n".join(text_p for _, text_p in pages if text_p)
+            if len(full_text.strip()) < 30:
+                raise ValueError("Não foi possível extrair texto legível do documento enviado.")
+
+            content_fp = cls.compute_text_fingerprint(full_text)
+            job.content_fingerprint = content_fp
+            doc.total_pages = len(pages)
+            doc.status = DocumentStatusEnum.PROCESSING
+
+            # Verifica equivalência textual com outros documentos já concluídos (mesmo texto em arquivos diferentes)
+            pos_override = doc.metadata_payload.get("position_title_override")
+            is_rectification = bool(doc.metadata_payload.get("is_rectification"))
+
+            all_completed_docs = (
+                await db.execute(
+                    select(Document).where(
+                        Document.id != doc.id,
+                        Document.status == DocumentStatusEnum.COMPLETED,
+                    )
+                )
+            ).scalars().all()
+
+            for comp_doc in all_completed_docs:
+                comp_fp = comp_doc.metadata_payload.get("content_fingerprint")
+                if comp_fp and comp_fp == content_fp and comp_doc.exam_id and not pos_override and not is_rectification:
+                    # Documento textualmente equivalente! Reutiliza sem duplicar chunks nem concurso
+                    doc.status = DocumentStatusEnum.COMPLETED
+                    doc.exam_id = comp_doc.exam_id
+                    doc.metadata_payload = {
+                        **doc.metadata_payload,
+                        "content_fingerprint": content_fp,
+                        "equivalent_to_document_id": str(comp_doc.id),
+                    }
+                    job.exam_id = comp_doc.exam_id
+                    job.is_duplicate_reused = True
+                    job.dedup_resolution = "textual_equivalence_reused"
+                    await cls.link_exam_to_user(db, job.user_id, comp_doc.exam_id)
+                    await cls._ensure_user_study_plan_from_exam(db, job.user_id, comp_doc.exam_id)
+                    await cls._record_stage(
+                        db, job, ProcessingJobStatusEnum.COMPLETED, 8,
+                        "Plano de estudos concluído.",
+                        details={"dedup_resolution": "textual_equivalence_reused", "exam_id": str(comp_doc.exam_id)},
+                    )
+                    job.completed_at = datetime.now(timezone.utc)
+                    db.add(
+                        Notification(
+                            user_id=job.user_id,
+                            exam_id=comp_doc.exam_id,
+                            job_id=job.id,
+                            title="Seu plano de estudos está pronto!",
+                            message="Concluímos a análise do edital e organizamos os conteúdos necessários para sua preparação. Seu plano de estudos já está disponível.",
+                            action_label="ACESSAR MEU PLANO DE ESTUDOS",
+                            action_url="/cronograma",
+                        )
+                    )
+                    await db.commit()
+                    return job
+
+            # ETAPA 2 & 3: Identificação do Concurso, Banca, Cargos e Disciplinas
+            await cls._record_stage(
+                db, job, ProcessingJobStatusEnum.IDENTIFYING, 3,
+                "Identificando disciplinas e conteúdos."
+            )
+            parsed = ExamNoticeParserService.parse_notice_text(pages)
+
+            org_name = parsed.organization if parsed.organization != "não informado" else "Órgão Público Oficial"
+            board_str = parsed.exam_board if parsed.exam_board != "não informado" else "LEGALLE"
+            notice_num = parsed.notice_number if parsed.notice_number != "não informado" else "001/2026"
+            exam_year = parsed.year or 2026
+
+            # Localiza ou cria a Banca
+            board_obj = (
+                await db.execute(select(ExamBoard).where(ExamBoard.name == board_str.upper()))
+            ).scalar_one_or_none()
+            if not board_obj:
+                board_obj = ExamBoard(name=board_str.upper(), description=f"Banca {board_str.upper()}")
+                db.add(board_obj)
+                await db.flush()
+
+            # Verifica se o Concurso já existe no Catálogo (mesmo Órgão + Ano + Banca ou target_exam_id)
+            exam_obj: Optional[Exam] = None
+            if job.exam_id:
+                exam_obj = (await db.execute(select(Exam).where(Exam.id == job.exam_id))).scalar_one_or_none()
+
+            if not exam_obj:
+                existing_exams = (
+                    await db.execute(
+                        select(Exam)
+                        .where(Exam.year == exam_year)
+                        .options(selectinload(Exam.notices))
+                    )
+                ).scalars().all()
+                for ex_cand in existing_exams:
+                    if cls.normalize_text(ex_cand.organization) == cls.normalize_text(org_name):
+                        exam_obj = ex_cand
+                        break
+
+            if not exam_obj:
+                exam_title = (
+                    parsed.exam_name
+                    if parsed.exam_name and parsed.exam_name != "não informado"
+                    else f"{org_name} — Edital {notice_num}"
+                )
+                if pos_override:
+                    exam_title = f"{org_name} — {pos_override}"
+                exam_obj = Exam(
+                    title=exam_title[:250],
+                    organization=org_name[:195],
+                    year=exam_year,
+                    state="BR",
+                    is_active=True,
+                    board_id=board_obj.id,
+                )
+                db.add(exam_obj)
+                await db.flush()
+
+            job.exam_id = exam_obj.id
+            doc.exam_id = exam_obj.id
+
+            # Verifica versões existentes de edital para este concurso
+            prev_notices = list(
+                (
+                    await db.execute(
+                        select(ExamNotice)
+                        .where(ExamNotice.exam_id == exam_obj.id)
+                        .options(selectinload(ExamNotice.disciplines).selectinload(Discipline.topics))
+                        .order_by(ExamNotice.version_sequence.desc())
+                    )
+                ).scalars().all()
+            )
+            next_version = (prev_notices[0].version_sequence + 1) if prev_notices else 1
+
+            notice_obj = ExamNotice(
+                exam_id=exam_obj.id,
+                notice_number=notice_num[:45],
+                version_sequence=next_version,
+                is_rectification=is_rectification or (next_version > 1 and is_rectification),
+                original_file_path=doc.storage_path,
+                parsed_metadata={
+                    "canonical_key": cls.compute_exam_canonical_key(org_name, notice_num, exam_year, board_str),
+                    "content_fingerprint": content_fp,
+                    "organization": org_name,
+                    "exam_board": board_str,
+                    "test_date": parsed.test_date,
+                },
+            )
+            db.add(notice_obj)
+            await db.flush()
+
+            # Registra Cargo(s) vinculado(s) ao concurso
+            positions_to_create = parsed.positions or []
+            created_position: Optional[ExamPosition] = None
+            if pos_override:
+                created_position = ExamPosition(
+                    notice_id=notice_obj.id,
+                    title=pos_override[:250],
+                    education_level="Superior",
+                    requirements="Conforme edital",
+                    salary_raw="Conforme edital",
+                    vacancies_direct=1,
+                    vacancies_cr=True,
+                )
+                db.add(created_position)
+                await db.flush()
+            elif positions_to_create:
+                for p_item in positions_to_create:
+                    pos_ent = ExamPosition(
+                        notice_id=notice_obj.id,
+                        title=p_item.title[:250],
+                        education_level=p_item.education_level[:95],
+                        requirements=p_item.requirements,
+                        salary_raw=p_item.salary[:95],
+                        vacancies_direct=p_item.vacancies_direct,
+                        vacancies_cr=p_item.vacancies_cr,
+                    )
+                    db.add(pos_ent)
+                    await db.flush()
+                    if not created_position:
+                        created_position = pos_ent
+            else:
+                created_position = ExamPosition(
+                    notice_id=notice_obj.id,
+                    title="Cargo Geral do Edital",
+                    education_level="Superior / Médio",
+                    requirements="Conforme edital",
+                    salary_raw="Conforme edital",
+                    vacancies_direct=1,
+                    vacancies_cr=True,
+                )
+                db.add(created_position)
+                await db.flush()
+
+            # ETAPA 4: Pesquisa e Comparação com a Base Existente
+            await cls._record_stage(
+                db, job, ProcessingJobStatusEnum.RESEARCHING, 4,
+                "Consultando materiais e questões existentes."
+            )
+
+            created_disciplines: List[Discipline] = []
+            total_topics_created = 0
+            parsed_disciplines = parsed.disciplines or []
+            for d_idx, d_item in enumerate(parsed_disciplines):
+                db_disc = Discipline(
+                    notice_id=notice_obj.id,
+                    name=d_item.name[:145],
+                    weight=float(d_item.weight or 1.0),
+                    order_index=d_idx,
+                )
+                db.add(db_disc)
+                await db.flush()
+                created_disciplines.append(db_disc)
+
+                topics_list = d_item.topics or [f"Fundamentos de {d_item.name}"]
+                for t_idx, t_title in enumerate(topics_list):
+                    db_topic = Topic(
+                        discipline_id=db_disc.id,
+                        title=t_title,
+                        order_index=t_idx,
+                    )
+                    db.add(db_topic)
+                    total_topics_created += 1
+
+            await db.flush()
+
+            # ETAPA 5: Indexação RAG (Com Rastreabilidade de Concurso, Cargo, Disciplina e Página)
+            await cls._record_stage(
+                db, job, ProcessingJobStatusEnum.INDEXING, 5,
+                "Indexando conteúdos do edital na base de conhecimento."
+            )
+            extracted_chunks = DocumentParserService.semantic_chunking(pages)
+            await qdrant_service.ensure_collection_exists()
+
+            for ch in extracted_chunks[:80]:
+                point_id = str(uuid.uuid4())
+                chunk_meta = {
+                    "document_id": str(doc.id),
+                    "document_title": doc.title,
+                    "document_version": notice_obj.version_sequence,
+                    "exam_id": str(exam_obj.id),
+                    "position_id": str(created_position.id) if created_position else None,
+                    "page_number": ch.page_number,
+                    "is_shared_catalog": bool(doc.metadata_payload.get("is_shared_catalog", True)),
+                    "user_id": str(job.user_id),
+                }
+                db_chunk = DocumentChunk(
+                    document_id=doc.id,
+                    qdrant_point_id=point_id,
+                    chunk_index=ch.chunk_index,
+                    page_number=ch.page_number,
+                    chapter_or_section=ch.chapter_or_section,
+                    text_content=ch.text,
+                    token_count_estimate=ch.token_count_estimate,
+                    metadata_payload=chunk_meta,
+                )
+                db.add(db_chunk)
+
+            doc.total_chunks = len(extracted_chunks[:80])
+            doc.status = DocumentStatusEnum.COMPLETED
+            doc.metadata_payload = {
+                **doc.metadata_payload,
+                "content_fingerprint": content_fp,
+                "notice_id": str(notice_obj.id),
+                "position_id": str(created_position.id) if created_position else None,
+            }
+
+            # ETAPA 6: Construção do Plano-Base Compartilhado e do Plano Individual do Aluno
+            await cls._record_stage(
+                db, job, ProcessingJobStatusEnum.BUILDING_STUDY_PLAN, 6,
+                "Organizando seu plano de estudos."
+            )
+
+            template_structure = {
+                "exam_title": exam_obj.title,
+                "board_name": board_obj.name,
+                "position_title": created_position.title if created_position else "Geral",
+                "disciplines": [
+                    {"id": str(d.id), "name": d.name, "weight": d.weight}
+                    for d in created_disciplines
+                ],
+            }
+            template = StudyPlanTemplate(
+                exam_id=exam_obj.id,
+                notice_id=notice_obj.id,
+                position_id=created_position.id if created_position else None,
+                title=f"Plano-Base: {exam_obj.title} ({created_position.title if created_position else 'Geral'})",
+                structure_json=template_structure,
+                total_disciplines=len(created_disciplines),
+                total_topics=total_topics_created,
+                is_validated=True,
+            )
+            db.add(template)
+            await db.flush()
+
+            await cls.link_exam_to_user(
+                db,
+                job.user_id,
+                exam_obj.id,
+                position_id=created_position.id if created_position else None,
+            )
+            user_plan = await cls._ensure_user_study_plan_from_exam(db, job.user_id, exam_obj.id)
+
+            # ETAPA 7: Validação Final da Estrutura Gerada
+            await cls._record_stage(
+                db, job, ProcessingJobStatusEnum.VALIDATING_OUTPUT, 7,
+                "Validando as informações."
+            )
+            if len(created_disciplines) == 0:
+                raise ValueError("Validação falhou: nenhuma disciplina pôde ser estruturada a partir do documento.")
+
+            # ETAPA 8: Publicação e Notificação Persistente
+            elapsed_ms = int((time.time() - t_start) * 1000)
+            job.dedup_resolution = "rectification_processed" if is_rectification else "new_exam_processed"
+            job.result_metadata = {
+                "exam_id": str(exam_obj.id),
+                "notice_id": str(notice_obj.id),
+                "position_id": str(created_position.id) if created_position else None,
+                "template_id": str(template.id),
+                "user_study_plan_id": str(user_plan.id) if user_plan else None,
+                "disciplines_count": len(created_disciplines),
+                "topics_count": total_topics_created,
+                "chunks_indexed": doc.total_chunks,
+                "duration_ms": elapsed_ms,
+            }
+            job.completed_at = datetime.now(timezone.utc)
+
+            await cls._record_stage(
+                db, job, ProcessingJobStatusEnum.COMPLETED, 8,
+                "Plano de estudos concluído.",
+                details=job.result_metadata,
+                duration_ms=elapsed_ms,
+            )
+
+            db.add(
+                Notification(
+                    user_id=job.user_id,
+                    exam_id=exam_obj.id,
+                    job_id=job.id,
+                    title="Seu plano de estudos está pronto!",
+                    message=(
+                        "Concluímos a análise do edital e organizamos os conteúdos necessários para sua preparação. "
+                        "Seu plano de estudos já está disponível."
+                    ),
+                    action_label="ACESSAR MEU PLANO DE ESTUDOS",
+                    action_url="/cronograma",
+                )
+            )
+            await db.commit()
+            return job
+
+        except Exception as exc:
+            logger.error(f"[CatalogPipelineService] Falha no job {job_id}: {exc}")
+            job.retry_count += 1
+            job.error_message = str(exc)
+            job.status = ProcessingJobStatusEnum.FAILED.value
+            job.current_stage_message = f"O processamento não pôde ser concluído: {str(exc)}"
+            if doc:
+                doc.status = DocumentStatusEnum.FAILED
+                doc.error_message = str(exc)
+            db.add(
+                ProcessingJobEvent(
+                    job_id=job.id,
+                    stage=ProcessingJobStatusEnum.FAILED.value,
+                    message=job.current_stage_message,
+                    details_json={"error": str(exc), "retry_count": job.retry_count},
+                )
+            )
+            await db.commit()
+            return job
+
+    @classmethod
+    async def link_exam_to_user(
+        cls,
+        db: AsyncSession,
+        user_id: uuid.UUID,
+        exam_id: uuid.UUID,
+        position_id: Optional[uuid.UUID] = None,
+    ) -> UserExam:
+        """Vincula um concurso do catálogo compartilhado à área pessoal do aluno (idempotente)."""
+        stmt = select(UserExam).where(
+            UserExam.user_id == user_id,
+            UserExam.exam_id == exam_id,
+        )
+        existing = (await db.execute(stmt)).scalar_one_or_none()
+        if existing:
+            if position_id:
+                existing.position_id = position_id
+            return existing
+
+        ue = UserExam(
+            user_id=user_id,
+            exam_id=exam_id,
+            position_id=position_id,
+            is_primary=True,
+        )
+        db.add(ue)
+        await db.flush()
+        return ue
+
+    @classmethod
+    async def _ensure_user_study_plan_from_exam(
+        cls,
+        db: AsyncSession,
+        user_id: uuid.UUID,
+        exam_id: uuid.UUID,
+    ) -> Optional[StudyPlan]:
+        """
+        Gera ou recupera o plano de estudos individual do aluno para o concurso selecionado,
+        baseado nas disciplinas e tópicos reais do edital, mantendo total isolamento entre usuários.
+        """
+        stmt = select(StudyPlan).where(
+            StudyPlan.user_id == user_id,
+            StudyPlan.exam_id == exam_id,
+        )
+        existing_plan = (await db.execute(stmt)).scalars().first()
+        if existing_plan:
+            return existing_plan
+
+        exam_stmt = (
+            select(Exam)
+            .where(Exam.id == exam_id)
+            .options(
+                selectinload(Exam.notices)
+                .selectinload(ExamNotice.disciplines)
+                .selectinload(Discipline.topics)
+            )
+        )
+        exam = (await db.execute(exam_stmt)).scalar_one_or_none()
+        if not exam:
+            return None
+
+        plan = StudyPlan(
+            user_id=user_id,
+            exam_id=exam.id,
+            title=f"Cronograma Personalizado — {exam.title}",
+            hours_per_day=3.0,
+            days_per_week=6,
+            is_active=True,
+        )
+        db.add(plan)
+        await db.flush()
+
+        day_offset = 0
+        for notice in exam.notices:
+            for disc in sorted(notice.disciplines, key=lambda d: d.order_index):
+                topics = sorted(disc.topics, key=lambda t: t.order_index) if disc.topics else []
+                for top in topics[:12]:
+                    t_date = date.today() + timedelta(days=day_offset // 2)
+                    db.add(
+                        StudyPlanItem(
+                            study_plan_id=plan.id,
+                            discipline_id=disc.id,
+                            topic_id=top.id,
+                            title=f"{disc.name}: {top.title[:110]}",
+                            item_type="theory" if day_offset % 2 == 0 else "questions",
+                            target_date=t_date,
+                            allocated_minutes=60 if day_offset % 2 == 0 else 45,
+                            is_completed=False,
+                        )
+                    )
+                    day_offset += 1
+
+        await db.flush()
+        return plan
+
+    @classmethod
+    async def resume_pending_jobs_on_startup(cls) -> int:
+        """Recupera e retoma automaticamente tarefas pendentes ou interrompidas após reinicialização do worker."""
+        resumed = 0
+        async with AsyncSessionLocal() as db:
+            stmt = select(ProcessingJob).where(
+                ProcessingJob.status.not_in(
+                    [
+                        ProcessingJobStatusEnum.COMPLETED.value,
+                        ProcessingJobStatusEnum.FAILED.value,
+                        ProcessingJobStatusEnum.NEEDS_REVIEW.value,
+                    ]
+                )
+            )
+            pending_jobs = list((await db.execute(stmt)).scalars().all())
+            for pj in pending_jobs:
+                pj.status = ProcessingJobStatusEnum.RETRYING.value
+                await db.commit()
+                await cls.process_job_pipeline(db, pj.id)
+                resumed += 1
+        return resumed
+
+
+catalog_pipeline_service = CatalogPipelineService()

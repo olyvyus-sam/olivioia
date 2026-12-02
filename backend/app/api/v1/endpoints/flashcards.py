@@ -1,0 +1,401 @@
+from datetime import datetime, timezone
+import json
+import logging
+import random
+import re
+from typing import Any, Dict, List, Optional
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.api.deps import get_current_user
+from app.core.database import get_db
+from app.models.adaptive import (
+    Flashcard,
+    FlashcardRatingEnum,
+    FlashcardReview,
+    FlashcardStateEnum,
+)
+from app.models.document import Document, DocumentChunk
+from app.models.user import User
+from app.schemas.adaptive import (
+    FlashcardCreate,
+    FlashcardGenerateFromRAG,
+    FlashcardResponse,
+    FlashcardReviewRequest,
+)
+from app.services.access_control import access_control_service
+from app.services.fsrs_engine import FSRSCardState, fsrs_engine
+from app.services.ollama_client import ollama_service
+from app.services.summary_generator import SummaryGeneratorService
+
+logger = logging.getLogger(__name__)
+router = APIRouter()
+
+
+async def _generate_batch_cards_from_chunks(
+    db: AsyncSession,
+    user_id: UUID,
+    count: int = 10,
+    theme: Optional[str] = None,
+    exam_id: Optional[UUID] = None,
+) -> List[Flashcard]:
+    """
+    Extrai e gera exatamente `count` (10) flashcards inéditos baseados nos chunks reais
+    das apostilas do aluno (Sociologia, Legislação, Português), evitando repetir frentes já criadas.
+    """
+    existing_stmt = select(Flashcard.front).where(Flashcard.user_id == user_id)
+    existing_fronts = set((await db.execute(existing_stmt)).scalars().all())
+
+    chunk_stmt = (
+        select(DocumentChunk, Document.title, Document.exam_id, Document.discipline_id)
+        .join(Document, DocumentChunk.document_id == Document.id)
+        .where(Document.user_id == user_id)
+        .where(~Document.title.ilike("%Edital Completo%"))
+    )
+    if theme and len(theme.strip()) > 2:
+        words = [w for w in re.findall(r"\w+", theme.lower()) if len(w) > 3]
+        if words:
+            from sqlalchemy import or_
+            chunk_stmt = chunk_stmt.where(
+                or_(*[DocumentChunk.text_content.ilike(f"%{w}%") for w in words[:5]])
+            )
+
+    rows = list((await db.execute(chunk_stmt.limit(120))).all())
+    if not rows:
+        # Fallback sem filtro de tema caso o tema digitado não bata literalmente
+        fallback_stmt = (
+            select(DocumentChunk, Document.title, Document.exam_id, Document.discipline_id)
+            .join(Document, DocumentChunk.document_id == Document.id)
+            .where(Document.user_id == user_id)
+            .where(~Document.title.ilike("%Edital Completo%"))
+            .limit(120)
+        )
+        rows = list((await db.execute(fallback_stmt)).all())
+
+    random.shuffle(rows)
+
+    candidates: List[Dict[str, Any]] = []
+
+    # 1. Tenta geração inteligente via IA (Gemini Cloud -> Ollama Local) com anti-repetição
+    try:
+        context_snippets = []
+        ref_meta = []
+        for chunk_obj, doc_title, doc_exam_id, doc_disc_id in rows[:8]:
+            if "Sumário" in chunk_obj.text_content and chunk_obj.page_number <= 3:
+                continue
+            cleaned = SummaryGeneratorService._clean_chunk_text(chunk_obj.text_content)
+            if len(cleaned) > 60:
+                context_snippets.append(f"[{doc_title} - Pág. {chunk_obj.page_number}]\n{cleaned[:700]}")
+                ref_meta.append((doc_title, chunk_obj.page_number, doc_exam_id, doc_disc_id))
+
+        existing_sample = "\n".join(f"- {f[:120]}" for f in list(existing_fronts)[-15:]) or "Nenhum."
+        theme_label = theme.strip() if theme and theme.strip() else "Conteúdo programático oficial do concurso"
+        context_block = "\n\n".join(context_snippets[:6]) if context_snippets else f"Tema do edital: {theme_label}"
+
+        fc_system = (
+            "Você é o especialista em repetição espaçada (FSRS) do olivio.com.br. "
+            "Gere flashcards inéditos, objetivos e de alto valor para concursos públicos. "
+            "Cada flashcard deve ter uma pergunta direta na frente ('front') e uma resposta clara, técnica e memorizável no verso ('back'). "
+            "PROIBIDO repetir perguntas já existentes. Responda EXCLUSIVAMENTE com JSON válido."
+        )
+        fc_user = (
+            f"Gere EXATAMENTE {count} flashcards INÉDITOS sobre: {theme_label}.\n\n"
+            f"BASE DOCUMENTAL:\n{context_block}\n\n"
+            f"PERGUNTAS JÁ EXISTENTES (NÃO REPITA):\n{existing_sample}\n\n"
+            f'Retorne APENAS JSON no formato: {{"flashcards": [{{"front": "Pergunta objetiva...", "back": "Resposta técnica e direta...", "source_reference": "Fonte / Pág. ou Edital"}}]}}'
+        )
+        raw_fc = await ollama_service.generate_chat_response(
+            user_prompt=fc_user,
+            system_prompt=fc_system,
+            temperature=0.75,
+            format_json=True,
+            num_ctx=4096,
+            num_predict=2600,
+            timeout=30.0,
+        )
+        if raw_fc:
+            m_json = re.search(r"\{[\s\S]*\}", raw_fc)
+            if m_json:
+                parsed_fc = json.loads(m_json.group(0))
+                ai_cards = parsed_fc.get("flashcards", [])
+                default_exam_id = exam_id or (ref_meta[0][2] if ref_meta else None)
+                default_disc_id = ref_meta[0][3] if ref_meta else None
+                default_ref = f"{ref_meta[0][0]} (Pág. {ref_meta[0][1]})" if ref_meta else f"Edital — {theme_label}"
+                for item in ai_cards:
+                    f_txt = str(item.get("front", "")).strip()
+                    b_txt = str(item.get("back", "")).strip()
+                    s_ref = str(item.get("source_reference", "")).strip() or default_ref
+                    if len(f_txt) >= 12 and len(b_txt) >= 15 and f_txt not in existing_fronts:
+                        existing_fronts.add(f_txt)
+                        candidates.append({
+                            "front": f_txt,
+                            "back": b_txt,
+                            "source_reference": s_ref[:180],
+                            "exam_id": default_exam_id,
+                            "discipline_id": default_disc_id,
+                        })
+                    if len(candidates) >= count:
+                        break
+    except Exception as fc_err:
+        logger.warning(f"[flashcards] Falha na geração via IA, usando extração dos chunks: {fc_err}")
+
+    # 2. Fallback extrativo caso a IA não complete o lote
+    for chunk_obj, doc_title, doc_exam_id, doc_disc_id in rows:
+        if len(candidates) >= count:
+            break
+        if "Sumário" in chunk_obj.text_content and chunk_obj.page_number <= 3:
+            continue
+        cleaned = SummaryGeneratorService._clean_chunk_text(chunk_obj.text_content)
+        lines = [l.strip() for l in cleaned.split("\n") if len(l.strip()) > 20]
+        if not lines:
+            continue
+
+        topic_hint = lines[0][:75] if len(lines[0]) < 85 else (theme or doc_title)
+        full_body = " ".join(lines[1:] if len(lines[0]) < 85 else lines)
+        sentences = [
+            s.strip()
+            for s in re.split(r"(?<=[.!?])\s+(?=[A-ZÀ-Ú])", full_body)
+            if len(s.strip()) > 35
+        ]
+
+        for s_idx in range(0, len(sentences), 2):
+            answer_snippet = " ".join(sentences[s_idx : s_idx + 2])[:450]
+            if len(answer_snippet) < 45:
+                continue
+
+            # Tenta identificar um conceito em destaque no início da frase
+            m = re.match(r"^([A-ZÀ-Ú][^.:]{2,45})[.:]\s+(.*)$", answer_snippet)
+            if m:
+                concept_name = m.group(1).strip()
+                front_text = f"[{doc_title} • Pág. {chunk_obj.page_number}] Como se define e caracteriza \"{concept_name}\"?"
+            else:
+                front_text = f"[{doc_title} • Pág. {chunk_obj.page_number}] Em relação a \"{topic_hint}\", qual o entendimento técnico correto?"
+
+            if front_text not in existing_fronts:
+                existing_fronts.add(front_text)
+                candidates.append(
+                    {
+                        "front": front_text,
+                        "back": answer_snippet,
+                        "source_reference": f"{doc_title} (Pág. {chunk_obj.page_number})",
+                        "exam_id": exam_id or doc_exam_id,
+                        "discipline_id": doc_disc_id,
+                    }
+                )
+            if len(candidates) >= count:
+                break
+        if len(candidates) >= count:
+            break
+
+    created_cards: List[Flashcard] = []
+    now = datetime.now(timezone.utc)
+    for item in candidates[:count]:
+        card = Flashcard(
+            user_id=user_id,
+            exam_id=item["exam_id"],
+            discipline_id=item["discipline_id"],
+            front=item["front"],
+            back=item["back"],
+            source_reference=item["source_reference"],
+            difficulty=5.0,
+            stability=1.0,
+            state=FlashcardStateEnum.NEW,
+            next_review_at=now,
+        )
+        db.add(card)
+        created_cards.append(card)
+
+    if created_cards:
+        await db.commit()
+        for c in created_cards:
+            await db.refresh(c)
+
+    return created_cards
+
+
+@router.post("/", response_model=FlashcardResponse, status_code=status.HTTP_201_CREATED)
+async def create_flashcard(
+    payload: FlashcardCreate,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Any:
+    card = Flashcard(
+        user_id=current_user.id,
+        exam_id=payload.exam_id,
+        discipline_id=payload.discipline_id,
+        topic_id=payload.topic_id,
+        front=payload.front,
+        back=payload.back,
+        source_reference=payload.source_reference or "Material do Aluno",
+        difficulty=5.0,
+        stability=1.0,
+        state=FlashcardStateEnum.NEW,
+    )
+    db.add(card)
+    await db.commit()
+    await db.refresh(card)
+    return card
+
+
+@router.get("/daily-batch", response_model=List[FlashcardResponse])
+async def get_or_create_daily_batch(
+    force_new: bool = Query(default=False, description="Se true, gera imediatamente um novo lote de 10 flashcards"),
+    exam_id: Optional[UUID] = None,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Any:
+    """
+    Retorna o lote diário de exatamente 10 flashcards para o aluno.
+    - Se `force_new=True` (quando o aluno concluiu todos os 10 vistos e pediu novo lote)
+      ou se houver menos de 10 flashcards vencidos hoje, gera automaticamente os cards faltantes
+      a partir das apostilas reais para completar o lote de 10.
+    """
+    await access_control_service.enforce_active_access(db, current_user)
+    if force_new:
+        new_batch = await _generate_batch_cards_from_chunks(
+            db=db,
+            user_id=current_user.id,
+            count=10,
+            exam_id=exam_id,
+        )
+        if new_batch:
+            return new_batch
+
+    now = datetime.now(timezone.utc)
+    query = (
+        select(Flashcard)
+        .where(
+            Flashcard.user_id == current_user.id,
+            Flashcard.next_review_at <= now,
+        )
+        .order_by(Flashcard.next_review_at.asc(), Flashcard.created_at.desc())
+        .limit(10)
+    )
+    if exam_id:
+        query = query.where(Flashcard.exam_id == exam_id)
+
+    due_cards = list((await db.execute(query)).scalars().all())
+
+    if len(due_cards) < 10:
+        missing = 10 - len(due_cards)
+        generated = await _generate_batch_cards_from_chunks(
+            db=db,
+            user_id=current_user.id,
+            count=missing,
+            exam_id=exam_id,
+        )
+        due_cards.extend(generated)
+
+    return due_cards[:10]
+
+
+@router.get("/due", response_model=List[FlashcardResponse])
+async def list_due_flashcards(
+    limit: int = Query(default=10, ge=1, le=100),
+    exam_id: Optional[UUID] = None,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Any:
+    now = datetime.now(timezone.utc)
+    query = (
+        select(Flashcard)
+        .where(
+            Flashcard.user_id == current_user.id,
+            Flashcard.next_review_at <= now,
+        )
+        .order_by(Flashcard.next_review_at.asc())
+        .limit(limit)
+    )
+    if exam_id:
+        query = query.where(Flashcard.exam_id == exam_id)
+
+    result = await db.execute(query)
+    return result.scalars().all()
+
+
+@router.get("/", response_model=List[FlashcardResponse])
+async def list_all_flashcards(
+    exam_id: Optional[UUID] = None,
+    discipline_id: Optional[UUID] = None,
+    limit: int = Query(default=50, ge=1, le=200),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Any:
+    query = select(Flashcard).where(Flashcard.user_id == current_user.id)
+    if exam_id:
+        query = query.where(Flashcard.exam_id == exam_id)
+    if discipline_id:
+        query = query.where(Flashcard.discipline_id == discipline_id)
+
+    query = query.order_by(Flashcard.created_at.desc()).limit(limit)
+    result = await db.execute(query)
+    return result.scalars().all()
+
+
+@router.post("/{card_id}/review", response_model=FlashcardResponse)
+async def submit_card_review(
+    card_id: UUID,
+    payload: FlashcardReviewRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Any:
+    query = select(Flashcard).where(Flashcard.id == card_id, Flashcard.user_id == current_user.id)
+    result = await db.execute(query)
+    card = result.scalar_one_or_none()
+
+    if not card:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Flashcard não encontrado.")
+
+    current_state = FSRSCardState(
+        stability=card.stability,
+        difficulty=card.difficulty,
+        reps=card.reps,
+        lapses=card.lapses,
+        state=card.state.value,
+        next_review_at=card.next_review_at,
+        last_review_at=card.last_review_at,
+    )
+
+    now = datetime.now(timezone.utc)
+    new_state = fsrs_engine.process_review(current_state, payload.rating, review_time=now)
+
+    card.stability = new_state.stability
+    card.difficulty = new_state.difficulty
+    card.reps = new_state.reps
+    card.lapses = new_state.lapses
+    card.state = FlashcardStateEnum(new_state.state)
+    card.next_review_at = new_state.next_review_at
+    card.last_review_at = now
+
+    review_record = FlashcardReview(
+        flashcard_id=card.id,
+        rating=FlashcardRatingEnum(payload.rating.lower()),
+        review_duration_ms=payload.review_duration_ms,
+    )
+    db.add(review_record)
+
+    await db.commit()
+    await db.refresh(card)
+    return card
+
+
+@router.post("/generate-from-rag", response_model=List[FlashcardResponse])
+async def generate_flashcards_from_rag(
+    payload: FlashcardGenerateFromRAG,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Any:
+    """Gera um novo lote de flashcards (padrão 10) a partir das apostilas reais do aluno."""
+    await access_control_service.enforce_active_access(db, current_user)
+    target_count = max(1, min(20, payload.count or 10))
+    cards = await _generate_batch_cards_from_chunks(
+        db=db,
+        user_id=current_user.id,
+        count=target_count,
+        theme=payload.theme,
+        exam_id=payload.exam_id,
+    )
+    return cards

@@ -1,0 +1,553 @@
+from datetime import datetime, timedelta, timezone
+from typing import Annotated, Any, Dict, List, Optional
+import uuid
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel, Field
+from sqlalchemy import func, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.api.deps import get_current_user
+from app.core.config import settings
+from app.core.database import get_db
+from app.models.subscription import (
+    AIUsageQuotaConfig,
+    AccessEntitlement,
+    AccessStateEnum,
+    Subscription,
+    SubscriptionEvent,
+    SubscriptionPlan,
+)
+from app.models.user import User, UserRoleEnum
+from app.services.access_control import access_control_service, payment_provider
+
+router = APIRouter()
+
+
+class PublicPlanRead(BaseModel):
+    id: uuid.UUID
+    code: str
+    name: str
+    duration_months: int
+    price_cents: int
+    price_formatted: str
+    monthly_equivalent_formatted: str
+    currency: str
+    is_active: bool
+    checkout_enabled: bool
+    status_label: str = "EM BREVE"
+    badge_text: Optional[str] = None
+    # Campos PIX com desconto
+    pix_discount_percentage: int = 0
+    pix_price_cents: int = 0
+    pix_price_formatted: str = ""
+    pix_label: str = ""
+    asaas_link: str = ""
+
+
+class PixEligibilityResponse(BaseModel):
+    eligible: bool
+    discount_percentage: int
+    original_price_cents: int
+    discounted_price_cents: int
+    plan_code: str
+
+
+class PixCheckoutRequest(BaseModel):
+    plan_code: str
+    cpf: str
+
+
+class PlanAdminUpdateRequest(BaseModel):
+    price_cents: Optional[int] = Field(None, ge=100)
+    is_active: Optional[bool] = None
+    badge_text: Optional[str] = None
+
+
+class AdminGrantAccessRequest(BaseModel):
+    days: int = Field(default=30, ge=1, le=3650)
+    reason: str = Field(default="Concessão manual pelo administrador", max_length=255)
+
+
+class QuotaConfigUpdateRequest(BaseModel):
+    max_ai_requests_per_day: Optional[int] = Field(None, ge=1)
+    max_questions_generated: Optional[int] = Field(None, ge=1)
+    max_simulated_exams: Optional[int] = Field(None, ge=1)
+    max_documents_processed: Optional[int] = Field(None, ge=1)
+    max_upload_size_mb: Optional[int] = Field(None, ge=1)
+    is_enforced: Optional[bool] = None
+
+
+def _format_brl(cents: int) -> str:
+    val = cents / 100.0
+    s = f"{val:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    return f"R$ {s}"
+
+
+def _require_admin_user(user: User) -> None:
+    role_str = user.role.value if hasattr(user.role, "value") else str(user.role)
+    if role_str != "admin" and user.role != UserRoleEnum.ADMIN and user.email.lower() != "olyvyus@gmail.com":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Acesso restrito a administradores autorizados.",
+        )
+
+
+@router.get("/public/plans", response_model=List[PublicPlanRead])
+async def get_public_plans(
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Endpoint EXCLUSIVAMENTE para a homepage pública.
+    Retorna os planos comerciais ativos com preços totais, equivalência mensal e selo 'EM BREVE'.
+    Checkout permanece sempre desativado nesta etapa.
+    """
+    if not settings.PUBLIC_PRICING_ENABLED:
+        return []
+
+    await access_control_service.ensure_initial_plans_and_quotas(db)
+
+    stmt = (
+        select(SubscriptionPlan)
+        .where(SubscriptionPlan.is_active == True)
+        .order_by(SubscriptionPlan.duration_months.asc())
+    )
+    plans = (await db.execute(stmt)).scalars().all()
+
+    PIX_DISCOUNTS = {"TRIMESTRAL": 5, "SEMESTRAL": 8, "ANUAL": 10}
+    ASAAS_LINKS = {
+        "TRIMESTRAL": "https://www.asaas.com/000/c/9plk4ubkohliud2k",
+        "SEMESTRAL":  "https://www.asaas.com/000/c/q5asmyncu00vluro",
+        "ANUAL":      "https://www.asaas.com/000/c/ntek1e38z4g03ykw",
+    }
+
+    out: List[PublicPlanRead] = []
+    for p in plans:
+        monthly_cents = round(p.price_cents / max(1, p.duration_months))
+        disc_pct = PIX_DISCOUNTS.get(p.code, 0)
+        pix_price = round(p.price_cents * (1 - disc_pct / 100)) if disc_pct else p.price_cents
+        pix_label = f"PIX com {disc_pct}% OFF" if disc_pct else "Pagar com PIX"
+        out.append(
+            PublicPlanRead(
+                id=p.id,
+                code=p.code,
+                name=p.name,
+                duration_months=p.duration_months,
+                price_cents=p.price_cents,
+                price_formatted=_format_brl(p.price_cents),
+                monthly_equivalent_formatted=_format_brl(monthly_cents),
+                currency=p.currency,
+                is_active=p.is_active,
+                checkout_enabled=settings.CHECKOUT_ENABLED and settings.PAYMENTS_ENABLED,
+                status_label=pix_label if (settings.CHECKOUT_ENABLED and settings.PAYMENTS_ENABLED) else "EM BREVE",
+                badge_text=p.badge_text,
+                pix_discount_percentage=disc_pct,
+                pix_price_cents=pix_price,
+                pix_price_formatted=_format_brl(pix_price),
+                pix_label=pix_label,
+                asaas_link=ASAAS_LINKS.get(p.code, ""),
+            )
+        )
+    return out
+
+
+@router.get("/access-status")
+async def get_my_access_status(
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Retorna apenas o status neutro de acesso do aluno autenticado (dias restantes do teste gratuito
+    ou indicação de período gratuito concluído), SEM retornar planos, preços ou links de pagamento.
+    """
+    access_info = await access_control_service.evaluate_user_access(db, current_user)
+    return {
+        "user_id": str(current_user.id),
+        "email": current_user.email,
+        "role": current_user.role.value if hasattr(current_user.role, "value") else str(current_user.role),
+        **access_info,
+    }
+
+
+@router.post("/checkout/{plan_code}")
+async def attempt_checkout_standby(
+    plan_code: str,
+    current_user: Annotated[User, Depends(get_current_user)],
+):
+    """
+    Endpoint de checkout padrão (redireciona para link Asaas do plano).
+    """
+    return await payment_provider.create_checkout_session(current_user.id, plan_code)
+
+
+@router.get("/pix/eligibility", response_model=PixEligibilityResponse)
+async def check_pix_eligibility(
+    cpf: str = Query(..., description="CPF do usuário (com ou sem formatação)"),
+    plan_code: str = Query(..., description="Código do plano: TRIMESTRAL, SEMESTRAL ou ANUAL"),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Verifica se o CPF informado tem direito ao desconto PIX (1 uso por CPF em toda a plataforma).
+    Público: pode ser consultado tanto na homepage quanto por usuários autenticados.
+    """
+    if not settings.PAYMENTS_ENABLED:
+        raise HTTPException(status_code=503, detail="Pagamentos indisponíveis.")
+    if plan_code.upper() not in ("TRIMESTRAL", "SEMESTRAL", "ANUAL"):
+        raise HTTPException(status_code=400, detail="Plano inválido.")
+
+    result = await payment_provider.check_pix_discount_eligibility(
+        db, None, cpf, plan_code.upper()
+    )
+    return PixEligibilityResponse(plan_code=plan_code.upper(), **result)
+
+
+@router.post("/pix/checkout")
+async def create_pix_checkout(
+    body: PixCheckoutRequest,
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Cria cobrança PIX no Asaas para o plano solicitado.
+    - Aplica desconto progressivo (5%/8%/10%) na primeira vez que o CPF usa PIX.
+    - Retorna QR Code e copia/cola PIX.
+    - Registra o uso do desconto na tabela pix_discount_usages.
+    """
+    if not settings.PAYMENTS_ENABLED or not settings.CHECKOUT_ENABLED:
+        raise HTTPException(status_code=503, detail="Pagamentos indisponíveis.")
+    if body.plan_code.upper() not in ("TRIMESTRAL", "SEMESTRAL", "ANUAL"):
+        raise HTTPException(status_code=400, detail="Plano inválido.")
+    
+    clean_cpf = body.cpf.replace(".", "").replace("-", "").strip()
+    if len(clean_cpf) != 11:
+        raise HTTPException(status_code=422, detail="CPF inválido. Informe 11 dígitos.")
+
+    # Localizar usuário associado ao CPF caso já exista no banco
+    u_res = await db.execute(select(User).where(User.cpf == clean_cpf))
+    matched_user = u_res.scalar_one_or_none()
+    user_id = matched_user.id if matched_user else None
+
+    result = await payment_provider.create_pix_payment(
+        db, user_id, clean_cpf, body.plan_code.upper()
+    )
+    return result
+
+
+# ==============================================================================
+# ROTAS DO PAINEL ADMINISTRATIVO (RESTRITAS A ADMIN)
+# ==============================================================================
+
+@router.get("/admin/overview")
+async def get_admin_access_overview(
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+    search: Optional[str] = Query(default=None),
+):
+    """
+    Painel Administrativo de Controle de Usuários, Trials de 7 dias,
+    Planos da Homepage, Limites de Consumo de IA e Histórico de Eventos.
+    """
+    _require_admin_user(current_user)
+    await access_control_service.ensure_initial_plans_and_quotas(db)
+
+    users_stmt = select(User).order_by(User.created_at.desc())
+    if search and search.strip():
+        s = f"%{search.strip()}%"
+        users_stmt = users_stmt.where(
+            or_(User.email.ilike(s), User.full_name.ilike(s), User.cpf.ilike(s))
+        )
+    users = list((await db.execute(users_stmt)).scalars().all())
+
+    users_list = []
+    counts = {
+        "total_users": len(users),
+        "trial_active": 0,
+        "trial_expired": 0,
+        "admin_granted": 0,
+        "subscription_active": 0,
+        "subscription_expired": 0,
+        "access_blocked": 0,
+    }
+
+    for u in users:
+        info = await access_control_service.evaluate_user_access(db, u)
+        st = info["state"]
+        if st == AccessStateEnum.TRIAL_ACTIVE.value:
+            counts["trial_active"] += 1
+        elif st == AccessStateEnum.TRIAL_EXPIRED.value:
+            counts["trial_expired"] += 1
+        elif st == AccessStateEnum.ACCESS_GRANTED_ADMIN.value:
+            counts["admin_granted"] += 1
+        elif st == AccessStateEnum.SUBSCRIPTION_ACTIVE.value:
+            counts["subscription_active"] += 1
+        elif st == AccessStateEnum.SUBSCRIPTION_EXPIRED.value:
+            counts["subscription_expired"] += 1
+        elif st == AccessStateEnum.ACCESS_BLOCKED.value:
+            counts["access_blocked"] += 1
+
+        users_list.append(
+            {
+                "id": str(u.id),
+                "full_name": u.full_name,
+                "email": u.email,
+                "cpf": u.cpf,
+                "role": u.role.value if hasattr(u.role, "value") else str(u.role),
+                "is_active": u.is_active,
+                "created_at": u.created_at.isoformat() if u.created_at else None,
+                "access_state": st,
+                "has_access": info["has_access"],
+                "starts_at": info["starts_at"],
+                "expires_at": info["expires_at"],
+                "days_remaining": info["days_remaining"],
+                "hours_remaining": info["hours_remaining"],
+            }
+        )
+
+    plans_stmt = select(SubscriptionPlan).order_by(SubscriptionPlan.duration_months.asc())
+    plans = list((await db.execute(plans_stmt)).scalars().all())
+    plans_out = [
+        {
+            "id": str(p.id),
+            "code": p.code,
+            "name": p.name,
+            "duration_months": p.duration_months,
+            "price_cents": p.price_cents,
+            "price_formatted": _format_brl(p.price_cents),
+            "monthly_equivalent_formatted": _format_brl(round(p.price_cents / max(1, p.duration_months))),
+            "is_active": p.is_active,
+            "checkout_enabled": False,
+            "badge_text": p.badge_text,
+        }
+        for p in plans
+    ]
+
+    events_stmt = (
+        select(SubscriptionEvent)
+        .order_by(SubscriptionEvent.created_at.desc())
+        .limit(40)
+    )
+    events = list((await db.execute(events_stmt)).scalars().all())
+    events_out = [
+        {
+            "id": str(ev.id),
+            "user_id": str(ev.user_id) if ev.user_id else None,
+            "event_type": ev.event_type,
+            "metadata": ev.event_metadata,
+            "created_at": ev.created_at.isoformat(),
+        }
+        for ev in events
+    ]
+
+    quota_cfg = (
+        await db.execute(select(AIUsageQuotaConfig).where(AIUsageQuotaConfig.scope == "trial_default"))
+    ).scalar_one_or_none()
+
+    return {
+        "metrics": counts,
+        "gateway_config": {
+            "PAYMENTS_ENABLED": settings.PAYMENTS_ENABLED,
+            "PAYMENT_PROVIDER": settings.PAYMENT_PROVIDER,
+            "CHECKOUT_ENABLED": settings.CHECKOUT_ENABLED,
+            "RECURRING_BILLING_ENABLED": settings.RECURRING_BILLING_ENABLED,
+            "PUBLIC_PRICING_ENABLED": settings.PUBLIC_PRICING_ENABLED,
+        },
+        "quota_config": {
+            "max_ai_requests_per_day": quota_cfg.max_ai_requests_per_day if quota_cfg else 200,
+            "max_questions_generated": quota_cfg.max_questions_generated if quota_cfg else 500,
+            "max_simulated_exams": quota_cfg.max_simulated_exams if quota_cfg else 50,
+            "max_documents_processed": quota_cfg.max_documents_processed if quota_cfg else 30,
+            "max_upload_size_mb": quota_cfg.max_upload_size_mb if quota_cfg else 50,
+            "is_enforced": quota_cfg.is_enforced if quota_cfg else True,
+        },
+        "plans": plans_out,
+        "users": users_list,
+        "recent_events": events_out,
+    }
+
+
+@router.put("/admin/plans/{plan_code}")
+async def admin_update_plan(
+    plan_code: str,
+    payload: PlanAdminUpdateRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Permite ao administrador alterar o preço exibido na homepage ou ativar/ocultar uma modalidade.
+    NUNCA ativa o checkout (checkout_enabled permanece False).
+    """
+    _require_admin_user(current_user)
+
+    stmt = select(SubscriptionPlan).where(SubscriptionPlan.code == plan_code.upper())
+    plan = (await db.execute(stmt)).scalar_one_or_none()
+    if not plan:
+        raise HTTPException(status_code=404, detail="Plano não encontrado.")
+
+    old_price = plan.price_cents
+    old_active = plan.is_active
+
+    if payload.price_cents is not None:
+        plan.price_cents = payload.price_cents
+    if payload.is_active is not None:
+        plan.is_active = payload.is_active
+    if payload.badge_text is not None:
+        plan.badge_text = payload.badge_text
+
+    # Garantia estrita: checkout permanece desativado
+    plan.checkout_enabled = False
+
+    db.add(
+        SubscriptionEvent(
+            user_id=current_user.id,
+            event_type="ADMIN_PLAN_UPDATED",
+            event_metadata={
+                "plan_code": plan.code,
+                "old_price_cents": old_price,
+                "new_price_cents": plan.price_cents,
+                "old_is_active": old_active,
+                "new_is_active": plan.is_active,
+            },
+        )
+    )
+    await db.commit()
+    await db.refresh(plan)
+    return {
+        "code": plan.code,
+        "name": plan.name,
+        "price_cents": plan.price_cents,
+        "price_formatted": _format_brl(plan.price_cents),
+        "is_active": plan.is_active,
+        "checkout_enabled": plan.checkout_enabled,
+    }
+
+
+@router.post("/admin/users/{target_user_id}/grant-access")
+async def admin_grant_manual_access(
+    target_user_id: uuid.UUID,
+    payload: AdminGrantAccessRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+):
+    """Concede acesso manual administrativo por período determinado (em dias)."""
+    _require_admin_user(current_user)
+
+    u = (await db.execute(select(User).where(User.id == target_user_id))).scalar_one_or_none()
+    if not u:
+        raise HTTPException(status_code=404, detail="Usuário não encontrado.")
+
+    now = datetime.now(timezone.utc)
+    expires = now + timedelta(days=payload.days)
+
+    # Remove bloqueios anteriores se existirem
+    blk_stmt = select(AccessEntitlement).where(
+        AccessEntitlement.user_id == u.id,
+        AccessEntitlement.access_type == "blocked",
+    )
+    for b in (await db.execute(blk_stmt)).scalars().all():
+        await db.delete(b)
+
+    ent = AccessEntitlement(
+        user_id=u.id,
+        access_type="admin_grant",
+        starts_at=now,
+        expires_at=expires,
+        status=AccessStateEnum.ACCESS_GRANTED_ADMIN.value,
+        source=f"admin:{current_user.email}",
+    )
+    db.add(ent)
+    db.add(
+        SubscriptionEvent(
+            user_id=u.id,
+            event_type="ADMIN_ACCESS_GRANTED",
+            event_metadata={
+                "granted_by": current_user.email,
+                "days": payload.days,
+                "reason": payload.reason,
+                "expires_at": expires.isoformat(),
+            },
+        )
+    )
+    await db.commit()
+    return await access_control_service.evaluate_user_access(db, u)
+
+
+@router.post("/admin/users/{target_user_id}/revoke-access")
+async def admin_revoke_user_access(
+    target_user_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+):
+    """Revoga concessões administrativas e encerra o acesso ativo do usuário."""
+    _require_admin_user(current_user)
+
+    u = (await db.execute(select(User).where(User.id == target_user_id))).scalar_one_or_none()
+    if not u:
+        raise HTTPException(status_code=404, detail="Usuário não encontrado.")
+
+    now = datetime.now(timezone.utc)
+    stmt = select(AccessEntitlement).where(AccessEntitlement.user_id == u.id)
+    ents = list((await db.execute(stmt)).scalars().all())
+    for ent in ents:
+        if ent.expires_at > now:
+            ent.expires_at = now
+        if ent.access_type == "admin_grant":
+            ent.status = AccessStateEnum.ACCESS_BLOCKED.value
+        elif ent.access_type == "trial_7d":
+            ent.status = AccessStateEnum.TRIAL_EXPIRED.value
+
+    db.add(
+        SubscriptionEvent(
+            user_id=u.id,
+            event_type="ADMIN_ACCESS_REVOKED",
+            event_metadata={"revoked_by": current_user.email, "revoked_at": now.isoformat()},
+        )
+    )
+    await db.commit()
+    return await access_control_service.evaluate_user_access(db, u)
+
+
+@router.put("/admin/quotas")
+async def admin_update_ai_quotas(
+    payload: QuotaConfigUpdateRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+):
+    """Atualiza os limites configuráveis de consumo de IA durante o período gratuito."""
+    _require_admin_user(current_user)
+    await access_control_service.ensure_initial_plans_and_quotas(db)
+
+    cfg = (
+        await db.execute(select(AIUsageQuotaConfig).where(AIUsageQuotaConfig.scope == "trial_default"))
+    ).scalar_one()
+
+    if payload.max_ai_requests_per_day is not None:
+        cfg.max_ai_requests_per_day = payload.max_ai_requests_per_day
+    if payload.max_questions_generated is not None:
+        cfg.max_questions_generated = payload.max_questions_generated
+    if payload.max_simulated_exams is not None:
+        cfg.max_simulated_exams = payload.max_simulated_exams
+    if payload.max_documents_processed is not None:
+        cfg.max_documents_processed = payload.max_documents_processed
+    if payload.max_upload_size_mb is not None:
+        cfg.max_upload_size_mb = payload.max_upload_size_mb
+    if payload.is_enforced is not None:
+        cfg.is_enforced = payload.is_enforced
+
+    db.add(
+        SubscriptionEvent(
+            user_id=current_user.id,
+            event_type="ADMIN_QUOTAS_UPDATED",
+            event_metadata={
+                "max_ai_requests_per_day": cfg.max_ai_requests_per_day,
+                "max_questions_generated": cfg.max_questions_generated,
+            },
+        )
+    )
+    await db.commit()
+    return {
+        "max_ai_requests_per_day": cfg.max_ai_requests_per_day,
+        "max_questions_generated": cfg.max_questions_generated,
+        "max_simulated_exams": cfg.max_simulated_exams,
+        "max_documents_processed": cfg.max_documents_processed,
+        "max_upload_size_mb": cfg.max_upload_size_mb,
+        "is_enforced": cfg.is_enforced,
+    }

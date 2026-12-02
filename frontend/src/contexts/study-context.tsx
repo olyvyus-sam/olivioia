@@ -1,0 +1,213 @@
+"use client";
+
+import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
+import { fetchApi } from "@/lib/api";
+
+export interface PositionItem {
+  id: string;
+  title: string;
+  education_level?: string;
+  requirements?: string;
+  salary_raw?: string;
+  vacancies_direct?: number;
+  vacancies_cr?: boolean;
+  stages?: string[];
+}
+
+export interface DisciplineItem {
+  id: string;
+  name: string;
+  weight: number;
+  topics_count: number;
+  topics: string[];
+}
+
+export interface ActiveExamInfo {
+  id: string;
+  title: string;
+  organization: string;
+  year: number;
+  state?: string;
+  board_name: string;
+  notice_number?: string;
+  test_date?: string | null;
+  salary_raw?: string | null;
+  education_level?: string | null;
+}
+
+export interface ConfirmationBannerData {
+  title: string;
+  edital: string;
+  cargo: string;
+  subtext: string;
+}
+
+export interface ActiveContextData {
+  has_active_context: boolean;
+  message?: string | null;
+  user_exam_id?: string | null;
+  exam?: ActiveExamInfo | null;
+  position?: PositionItem | null;
+  available_positions: PositionItem[];
+  disciplines: DisciplineItem[];
+  study_plan_id?: string | null;
+  joined_at?: string | null;
+  confirmation_banner?: ConfirmationBannerData | null;
+}
+
+interface SelectorModalState {
+  isOpen: boolean;
+  examId?: string;
+  examTitle?: string;
+  positions: PositionItem[];
+  loading: boolean;
+  initialMessage?: string;
+}
+
+interface StudyContextType {
+  activeContext: ActiveContextData | null;
+  loading: boolean;
+  refreshContext: () => Promise<void>;
+  selectExamAndPosition: (examId: string, positionId?: string) => Promise<ActiveContextData>;
+  openSelectorModal: (examId?: string, examTitle?: string, preloadedPositions?: PositionItem[], initialMessage?: string) => Promise<void>;
+  closeSelectorModal: () => void;
+  selectorModal: SelectorModalState;
+  confirmationBanner: ConfirmationBannerData | null;
+  dismissBanner: () => void;
+}
+
+const StudyContext = createContext<StudyContextType | undefined>(undefined);
+
+export function StudyProvider({ children }: { children: React.ReactNode }) {
+  const [activeContext, setActiveContext] = useState<ActiveContextData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [confirmationBanner, setConfirmationBanner] = useState<ConfirmationBannerData | null>(null);
+
+  const [selectorModal, setSelectorModal] = useState<SelectorModalState>({
+    isOpen: false,
+    positions: [],
+    loading: false,
+  });
+
+  const refreshContext = useCallback(async () => {
+    try {
+      const data = await fetchApi<ActiveContextData>("/context/current");
+      setActiveContext(data);
+    } catch {
+      // Silencioso se não autenticado
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshContext();
+  }, [refreshContext]);
+
+  const selectExamAndPosition = async (examId: string, positionId?: string): Promise<ActiveContextData> => {
+    setLoading(true);
+    try {
+      const result = await fetchApi<ActiveContextData>("/context/select", {
+        method: "POST",
+        body: JSON.stringify({ exam_id: examId, position_id: positionId || null }),
+      });
+      setActiveContext(result);
+      if (result.confirmation_banner) {
+        setConfirmationBanner(result.confirmation_banner);
+      }
+      return result;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const openSelectorModal = async (
+    examId?: string,
+    examTitle?: string,
+    preloadedPositions?: PositionItem[],
+    initialMessage?: string
+  ) => {
+    const targetExamId = examId || activeContext?.exam?.id;
+    const targetTitle = examTitle || activeContext?.exam?.title || "Edital do Concurso";
+
+    if (preloadedPositions && preloadedPositions.length > 0) {
+      setSelectorModal({
+        isOpen: true,
+        examId: targetExamId,
+        examTitle: targetTitle,
+        positions: preloadedPositions,
+        loading: false,
+        initialMessage,
+      });
+      return;
+    }
+
+    if (!targetExamId) {
+      setSelectorModal({
+        isOpen: true,
+        positions: [],
+        loading: false,
+        initialMessage: "Nenhum edital ativo. Selecione um concurso no catálogo.",
+      });
+      return;
+    }
+
+    setSelectorModal({
+      isOpen: true,
+      examId: targetExamId,
+      examTitle: targetTitle,
+      positions: [],
+      loading: true,
+      initialMessage,
+    });
+
+    try {
+      const data = await fetchApi<{ positions: PositionItem[] }>(`/context/exam/${targetExamId}/positions`);
+      setSelectorModal((prev) => ({
+        ...prev,
+        positions: data.positions || [],
+        loading: false,
+      }));
+    } catch {
+      setSelectorModal((prev) => ({
+        ...prev,
+        loading: false,
+        initialMessage: "Não foi possível carregar os cargos deste edital.",
+      }));
+    }
+  };
+
+  const closeSelectorModal = () => {
+    setSelectorModal((prev) => ({ ...prev, isOpen: false }));
+  };
+
+  const dismissBanner = () => {
+    setConfirmationBanner(null);
+  };
+
+  return (
+    <StudyContext.Provider
+      value={{
+        activeContext,
+        loading,
+        refreshContext,
+        selectExamAndPosition,
+        openSelectorModal,
+        closeSelectorModal,
+        selectorModal,
+        confirmationBanner,
+        dismissBanner,
+      }}
+    >
+      {children}
+    </StudyContext.Provider>
+  );
+}
+
+export function useStudyContext() {
+  const context = useContext(StudyContext);
+  if (!context) {
+    throw new Error("useStudyContext deve ser utilizado dentro de um StudyProvider");
+  }
+  return context;
+}

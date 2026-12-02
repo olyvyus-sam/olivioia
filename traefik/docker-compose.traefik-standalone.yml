@@ -1,0 +1,52 @@
+version: '3.8'
+
+# ==============================================================================
+# TRAEFIK STANDALONE - REVERSE PROXY & AUTOMATIC TLS (LET'S ENCRYPT)
+# 
+# Utilizado caso o servidor hospedeiro ainda não possua uma instância ativa do Traefik.
+# Expõe apenas as portas 80 (HTTP) e 443 (HTTPS) na interface pública.
+# Dashboard protegido por autenticação básica ou apenas em localhost.
+# ==============================================================================
+
+networks:
+  traefik-public:
+    name: traefik-public
+    driver: bridge
+
+volumes:
+  traefik_certificates:
+    name: traefik_certificates
+
+services:
+  concurso-traefik:
+    image: traefik:v3.0
+    container_name: concurso-traefik
+    restart: unless-stopped
+    networks:
+      - traefik-public
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - traefik_certificates:/letsencrypt
+    command:
+      - "--api.dashboard=true"
+      - "--api.insecure=false"
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--providers.docker.network=traefik-public"
+      - "--entrypoints.web.address=:80"
+      - "--entrypoints.websecure.address=:443"
+      # Certificados Let's Encrypt
+      - "--certificatesresolvers.letsencrypt.acme.tlschallenge=true"
+      - "--certificatesresolvers.letsencrypt.acme.email=${ACME_EMAIL:-admin@olivio.com.br}"
+      - "--certificatesresolvers.letsencrypt.acme.storage=/letsencrypt/acme.json"
+      # Logs estruturados
+      - "--log.level=INFO"
+      - "--accesslog=true"
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
