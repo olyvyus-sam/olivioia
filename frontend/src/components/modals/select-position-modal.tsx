@@ -173,7 +173,7 @@ export function SelectPositionModal() {
                     </select>
                   </div>
                   <div className="form-text text-secondary" style={{ fontSize: "12px" }}>
-                    Cargos extraídos fielmente do edital oficial ingerido pelo sistema.
+                    Cargos extraídos fielmente do edital oficial cadastrado no sistema.
                   </div>
                 </div>
 

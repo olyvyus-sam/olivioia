@@ -9,8 +9,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
-  Database,
-  FileText,
   Flag,
   GraduationCap,
   HelpCircle,
@@ -436,7 +434,7 @@ export default function QuestoesPage() {
                 Simulados & Caderno de Questões Comentadas
               </h1>
               <p className="text-sm text-secondary">
-                Abastecimento automático de +50 novas questões inéditas todas as madrugadas via Cron IA, com Play/Pause e retomada diária.
+                Abastecimento automático de novas questões inéditas todos os dias, com Play/Pause e retomada diária.
               </p>
             </div>
           </div>
@@ -449,7 +447,7 @@ export default function QuestoesPage() {
               activeTabMode === "generator" ? "btn-navy text-gold border border-gold" : "btn-outline-secondary"
             }`}
           >
-            Gerador & Sessão Diária IA
+            Gerador & Sessão Diária
           </button>
           <button
             type="button"
@@ -543,7 +541,7 @@ export default function QuestoesPage() {
             <Card className="p-8 text-center space-y-4">
               <BookOpen className="w-12 h-12 text-slate-400 mx-auto" />
               <h3 className="text-lg font-semibold text-navy">
-                Nenhum concurso com conteúdo ingerido encontrado
+                Nenhum concurso com conteúdo disponível encontrado
               </h3>
               <p className="text-sm text-secondary max-w-md mx-auto">
                 Suba o edital e os materiais de estudo na Biblioteca Digital para habilitar os simulados.
@@ -565,7 +563,7 @@ export default function QuestoesPage() {
                       1. Selecione o Concurso Disponível
                     </CardTitle>
                     <CardDescription>
-                      Concursos com editais cadastrados e geração diária automática de questões na madrugada.
+                      Concursos com editais cadastrados e novas questões inéditas todos os dias.
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-3">
@@ -597,17 +595,6 @@ export default function QuestoesPage() {
                               <p className={`text-xs ${isSelected ? "text-cream opacity-75" : "text-secondary"}`}>
                                 {ex.organization} • Ano {ex.year} {ex.state ? `• ${ex.state}` : ""}
                               </p>
-                            </div>
-
-                            <div className="flex items-center gap-2 text-xs font-medium shrink-0">
-                              <Badge variant="outline" className={`gap-1 font-mono text-[11px] ${isSelected ? "text-gold border-gold" : ""}`}>
-                                <FileText className="w-3 h-3" />
-                                {ex.total_documents} docs
-                              </Badge>
-                              <Badge variant="outline" className={`gap-1 font-mono text-[11px] ${isSelected ? "text-emerald border-emerald" : ""}`}>
-                                <Database className="w-3 h-3" />
-                                {ex.total_chunks} chunks RAG
-                              </Badge>
                             </div>
                           </div>
                         );
@@ -787,7 +774,7 @@ export default function QuestoesPage() {
 
                     <div className="p-3 rounded-lg bg-cream border border-gold text-[11px] text-charcoal space-y-1">
                       <p className="font-bold text-navy">
-                        ✓ Cron IA Diário Ativo (+50 questões/madrugada)
+                        ✓ Atualização diária automática com novas questões inéditas
                       </p>
                       <p>✓ Cronômetro com botão Play/Pause e retomada diária</p>
                       <p>✓ Opção de finalizar o teste do dia a qualquer momento</p>

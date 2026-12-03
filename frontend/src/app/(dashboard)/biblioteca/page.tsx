@@ -145,7 +145,7 @@ export default function BibliotecaPage() {
         throw new Error(detail);
       }
 
-      setSuccessMessage("Material enviado com sucesso! O processamento semântico e indexação vetorial no Qdrant estão em andamento em segundo plano.");
+      setSuccessMessage("Material enviado com sucesso! O processamento do documento está em andamento em segundo plano.");
       setTitle("");
       setSelectedFile(null);
       if (fileInputRef.current) {
@@ -176,10 +176,10 @@ export default function BibliotecaPage() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100 flex items-center gap-3">
             <BookOpen className="w-8 h-8 text-blue-600" />
-            Biblioteca & Ingestão de Editais
+            Biblioteca & Editais
           </h1>
           <p className="text-slate-600 dark:text-slate-400 mt-1">
-            Faça upload de editais, leis secas e doutrinas para indexação no banco vetorial Qdrant e RAG.
+            Envie editais, legislações e materiais de estudo para organizar sua preparação.
           </p>
         </div>
 
@@ -194,7 +194,7 @@ export default function BibliotecaPage() {
         <CardHeader>
           <CardTitle className="text-lg flex items-center gap-2">
             <UploadCloud className="w-5 h-5 text-blue-600" />
-            Ingerir Novo Material de Concurso
+            Enviar Novo Material de Concurso
           </CardTitle>
           <CardDescription>
             Formatos suportados: PDF, TXT, Markdown (.md) ou DOCX (até 50 MB)
@@ -243,12 +243,12 @@ export default function BibliotecaPage() {
               {uploading ? (
                 <>
                   <RefreshCw className="w-4 h-4 animate-spin" />
-                  Indexando Chunks Semânticos no Qdrant...
+                  Processando material...
                 </>
               ) : (
                 <>
                   <Plus className="w-4 h-4" />
-                  Iniciar Ingestão e Vetorização
+                  Enviar Material
                 </>
               )}
             </Button>
@@ -256,7 +256,7 @@ export default function BibliotecaPage() {
         </CardContent>
       </Card>
 
-      {/* Lista de Documentos Ingeridos */}
+      {/* Lista de Documentos */}
       <Card>
         <CardHeader>
           <CardTitle className="text-lg flex items-center gap-2">
@@ -264,7 +264,7 @@ export default function BibliotecaPage() {
             Materiais Cadastrados no seu Acervo
           </CardTitle>
           <CardDescription>
-            Documentos fragmentados com preservação de páginas e artigos
+            Documentos organizados com preservação de páginas e artigos
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -277,7 +277,7 @@ export default function BibliotecaPage() {
                 Nenhum material adicionado ainda.
               </p>
               <p className="text-xs text-slate-500">
-                Envie a Constituição, um edital ou legislação para o Vade Mecum acima para iniciar as consultas ao Tutor IA.
+                Envie a Constituição, um edital ou legislação para o Vade Mecum acima para iniciar seus estudos.
               </p>
             </div>
           ) : (
@@ -291,8 +291,6 @@ export default function BibliotecaPage() {
                       <span>•</span>
                       <span>{doc.total_pages} Páginas</span>
                       <span>•</span>
-                      <span>{doc.total_chunks} Chunks Vetorizados</span>
-                      <span>•</span>
                       <span>{(doc.file_size_bytes / 1024).toFixed(1)} KB</span>
                     </div>
                   </div>
@@ -301,7 +299,7 @@ export default function BibliotecaPage() {
                     {doc.status === "completed" && (
                       <Badge variant="success" className="gap-1">
                         <CheckCircle2 className="w-3.5 h-3.5" />
-                        Pronto para RAG
+                        Pronto para Estudo
                       </Badge>
                     )}
                     {doc.status === "processing" && (

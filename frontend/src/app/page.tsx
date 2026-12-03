@@ -472,7 +472,7 @@ export default function HomePage() {
       <nav className="navbar navbar-expand-md navbar-dark bg-navy border-bottom border-gold sticky-top py-3">
         <div className="container">
           <Link href="/" className="navbar-brand d-flex align-items-center gap-2">
-            <BrandLogo size={42} className="shadow" />
+            <BrandLogo size={44} />
             <div className="d-flex flex-column">
               <span className="fw-extrabold fs-5 text-cream lh-1">
                 OLIVIO <span className="text-gold">AI</span>

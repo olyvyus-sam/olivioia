@@ -309,7 +309,7 @@ export default function InteligenciaBancaPage() {
         setGenerateErrorMsg("Nenhuma questão foi retornada pelo motor de inteligência.");
       }
     } catch (err: any) {
-      setGenerateErrorMsg(err.message || "Erro ao gerar questões inéditas. Verifique se a API do Gemini está acessível.");
+      setGenerateErrorMsg(err.message || "Não foi possível gerar novas questões no momento. Tente novamente em instantes.");
     } finally {
       setIsGenerating(false);
     }
