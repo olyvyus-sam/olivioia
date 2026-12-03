@@ -1,14 +1,6 @@
 import type { Metadata, Viewport } from "next";
-import { Manrope } from "next/font/google";
 import "bootstrap/dist/css/bootstrap.min.css";
 import "./globals.css";
-
-const manrope = Manrope({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
-  display: "swap",
-  variable: "--font-manrope",
-});
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -89,8 +81,16 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="pt-BR" data-bs-theme="light" className={manrope.variable}>
-      <body className={`${manrope.className} min-vh-100 bg-cream text-charcoal overflow-x-hidden`}>
+    <html lang="pt-BR" data-bs-theme="light">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap"
+          rel="stylesheet"
+        />
+      </head>
+      <body className="min-vh-100 bg-cream text-charcoal overflow-x-hidden">
         {children}
       </body>
     </html>

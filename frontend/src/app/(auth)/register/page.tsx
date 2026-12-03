@@ -66,7 +66,7 @@ export default function RegisterPage() {
         <div className="card-header bg-transparent border-0 text-center pt-4 px-4 pb-2">
           <div className="d-flex justify-content-center mb-3">
             <Link href="/" className="text-decoration-none d-inline-flex">
-              <BrandLogo size={56} />
+              <BrandLogo variant="vertical" theme="light" size={56} showTagline />
             </Link>
           </div>
           <h1 className="h4 fw-extrabold text-navy mb-1">

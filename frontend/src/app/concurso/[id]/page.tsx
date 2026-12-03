@@ -94,10 +94,7 @@ export default async function PublicConcursoPage({
       <nav className="navbar navbar-dark bg-navy border-bottom border-gold py-3">
         <div className="container d-flex align-items-center justify-content-between">
           <Link href="/" className="navbar-brand d-flex align-items-center gap-2 text-decoration-none">
-            <BrandLogo size={38} />
-            <span className="fw-extrabold fs-5 text-cream">
-              OLIVIO <span className="text-gold">AI</span>
-            </span>
+            <BrandLogo variant="horizontal" theme="dark" size={36} showTagline />
           </Link>
           <div className="d-flex gap-2">
             <Link href="/login" className="btn btn-sm btn-outline-light border-gold text-cream">
