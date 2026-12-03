@@ -3,18 +3,19 @@ import uuid
 from typing import Annotated, Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, desc, func, select
+from sqlalchemy import delete, desc, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from app.api.deps import get_current_user, require_role
 from app.core.database import get_db
+from app.models.banca_dna import BancaDNAProfile
 from app.models.board_intelligence import (
     BoardIntelligenceProfile,
     ExamPaper,
     ExamPaperStatusEnum,
     StudentBoardStrategy,
 )
-from app.models.exam import ExamBoard
+from app.models.exam import Discipline, ExamBoard, Topic
 from app.models.question import Question, QuestionTypeEnum
 from app.models.user import User, UserRoleEnum
 from app.services.board_classifier_gemini import board_classifier
@@ -40,6 +41,32 @@ def _normalize_options(raw_options):
         else:
             result.append(opt)
     return result
+
+
+async def _get_board_available_disciplines(db: AsyncSession, board_id: uuid.UUID) -> List[str]:
+    """Combina disciplinas reais vinculadas via Discipline.id e taxonomic_metadata['disciplina']."""
+    rel_stmt = (
+        select(func.distinct(Discipline.name))
+        .join(Question, Question.discipline_id == Discipline.id)
+        .where(Question.board_id == board_id, Question.is_annulled == False)
+    )
+    meta_stmt = (
+        select(func.distinct(Question.taxonomic_metadata["disciplina"].astext))
+        .where(Question.board_id == board_id, Question.is_annulled == False)
+    )
+    rel_discs = [d.strip() for (d,) in (await db.execute(rel_stmt)).all() if d and d.strip()]
+    meta_discs = [d.strip() for (d,) in (await db.execute(meta_stmt)).all() if d and d.strip()]
+
+    seen = set()
+    merged: List[str] = []
+    for d in rel_discs + meta_discs:
+        key = d.lower()
+        if key not in seen:
+            seen.add(key)
+            merged.append(d)
+    merged.sort()
+    return merged
+
 
 router = APIRouter()
 
@@ -77,25 +104,41 @@ class BoardSummaryResponse(BaseModel):
 async def list_exam_boards(
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
-    """Retorna todas as bancas cadastradas com métricas da amostra real analisada."""
-    stmt = select(ExamBoard).order_by(ExamBoard.name)
-    boards = (await db.execute(stmt)).scalars().all()
+    """Retorna todas as bancas cadastradas com contagens vivas e disciplinas reais."""
+    boards = (await db.execute(select(ExamBoard).order_by(ExamBoard.name))).scalars().all()
 
     result = []
     for b in boards:
-        # Busca perfil global
-        prof_stmt = select(BoardIntelligenceProfile).where(
-            BoardIntelligenceProfile.board_id == b.id,
-            BoardIntelligenceProfile.discipline_name == None,
-        )
-        prof = (await db.execute(prof_stmt)).scalar_one_or_none()
+        live_q_count = (
+            await db.execute(
+                select(func.count(Question.id)).where(
+                    Question.board_id == b.id,
+                    Question.is_annulled == False,
+                )
+            )
+        ).scalar_one()
 
-        # Disciplinas identificadas
-        disc_stmt = (
-            select(func.distinct(Question.taxonomic_metadata["disciplina"].astext))
-            .where(Question.board_id == b.id)
-        )
-        discs = [d for (d,) in (await db.execute(disc_stmt)).all() if d]
+        papers_count = (
+            await db.execute(select(func.count(ExamPaper.id)).where(ExamPaper.board_id == b.id))
+        ).scalar_one()
+
+        prof = (
+            await db.execute(
+                select(BoardIntelligenceProfile).where(
+                    BoardIntelligenceProfile.board_id == b.id,
+                    BoardIntelligenceProfile.discipline_name == None,
+                )
+            )
+        ).scalar_one_or_none()
+
+        discs = await _get_board_available_disciplines(db, b.id)
+
+        if live_q_count >= 100:
+            robustness = "alta"
+        elif live_q_count >= 30:
+            robustness = "moderada"
+        else:
+            robustness = "limitada"
 
         predominant = "Equilibrado"
         if prof and prof.cognitive_distribution:
@@ -108,15 +151,17 @@ async def list_exam_boards(
                 id=b.id,
                 name=b.name,
                 description=b.description,
-                sample_exams_count=prof.sample_exams_count if prof else 0,
-                sample_questions_count=prof.sample_questions_count if prof else 0,
-                sample_years_range=prof.sample_years_range if prof else "N/A",
-                robustness_level=prof.robustness_level if prof else "limitada",
+                sample_exams_count=max(papers_count, prof.sample_exams_count if prof else 0),
+                sample_questions_count=live_q_count,
+                sample_years_range=prof.sample_years_range if (prof and prof.sample_years_range) else "Recente",
+                robustness_level=robustness,
                 predominant_style=predominant,
                 available_disciplines=discs,
             )
         )
 
+    # Ordena priorizando bancas com maior amostra real de questões
+    result.sort(key=lambda item: (-item.sample_questions_count, item.name))
     return result
 
 
@@ -125,27 +170,73 @@ async def get_board_profile(
     board_id: uuid.UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
     discipline_name: Optional[str] = Query(None, description="Filtrar perfil por disciplina específica"),
+    refresh: bool = Query(False, description="Forçar recálculo determinístico imediato"),
 ):
-    """Retorna as matrizes estatísticas reais da banca calculadas pelo motor determinístico."""
-    stmt = select(BoardIntelligenceProfile).where(
-        BoardIntelligenceProfile.board_id == board_id,
-        BoardIntelligenceProfile.discipline_name == discipline_name,
-    )
-    profile = (await db.execute(stmt)).scalar_one_or_none()
+    """Retorna as matrizes estatísticas reais da banca, recalculando automaticamente se defasado."""
+    board = (await db.execute(select(ExamBoard).where(ExamBoard.id == board_id))).scalar_one_or_none()
+    if not board:
+        raise HTTPException(status_code=404, detail="Banca examinadora não encontrada.")
 
-    if not profile:
-        # Se ainda não existe perfil calculado, calcula sob demanda
+    clean_disc = (discipline_name or "").strip() or None
+
+    prof_stmt = select(BoardIntelligenceProfile).where(
+        BoardIntelligenceProfile.board_id == board_id,
+        BoardIntelligenceProfile.discipline_name == clean_disc,
+    )
+    profile = (await db.execute(prof_stmt)).scalar_one_or_none()
+
+    # Verifica contagem viva para evitar servir perfil em cache defasado (ex.: 0 questões quando há 669)
+    should_recompute = refresh or (profile is None)
+    if not should_recompute and profile is not None:
+        if clean_disc is None:
+            live_count = (
+                await db.execute(
+                    select(func.count(Question.id)).where(
+                        Question.board_id == board_id,
+                        Question.is_annulled == False,
+                    )
+                )
+            ).scalar_one()
+            if profile.sample_questions_count != live_count:
+                should_recompute = True
+        # Também recalcula se o perfil antigo ainda não possui o novo campo de diretrizes/modalidades
+        cog = profile.cognitive_distribution or {}
+        if profile.sample_questions_count > 0 and "dificuldade" not in cog:
+            should_recompute = True
+
+    if should_recompute:
         profile = await board_statistical_engine.compute_board_profile(
-            session=db, board_id=board_id, discipline_name=discipline_name
+            session=db, board_id=board_id, discipline_name=clean_disc
         )
 
-    # Busca nome da banca
-    board = (await db.execute(select(ExamBoard).where(ExamBoard.id == board_id))).scalar_one_or_none()
+    available_disciplines = await _get_board_available_disciplines(db, board_id)
+
+    # Anexa metadados reais do BancaDNAProfile se houver registro para a banca
+    dna = (
+        await db.execute(
+            select(BancaDNAProfile)
+            .where(BancaDNAProfile.board_id == board_id)
+            .order_by(BancaDNAProfile.sample_questions_count.desc())
+        )
+    ).scalars().first()
+
+    banca_dna_payload = None
+    if dna:
+        banca_dna_payload = {
+            "evidence_gate_status": dna.evidence_gate_status,
+            "sample_questions_count": dna.sample_questions_count,
+            "sample_exams_count": dna.sample_exams_count,
+            "structural_dna": dna.structural_dna or {},
+            "linguistic_dna": dna.linguistic_dna or {},
+            "cognitive_dna": dna.cognitive_dna or {},
+            "distractor_mechanisms_frequency": dna.distractor_mechanisms_frequency or {},
+        }
 
     return {
         "board_id": board_id,
-        "board_name": board.name if board else "Banca",
-        "discipline_name": discipline_name or "Todas as Disciplinas",
+        "board_name": board.name,
+        "discipline_name": clean_disc or "Todas as Disciplinas",
+        "available_disciplines": available_disciplines,
         "sample_exams_count": profile.sample_exams_count,
         "sample_questions_count": profile.sample_questions_count,
         "sample_years_range": profile.sample_years_range,
@@ -155,6 +246,8 @@ async def get_board_profile(
         "cognitive_distribution": profile.cognitive_distribution,
         "distractor_analysis": profile.distractor_analysis,
         "temporal_trends": profile.temporal_trends,
+        "quick_directives": (profile.distractor_analysis or {}).get("diretrizes_rapidas", []),
+        "banca_dna": banca_dna_payload,
         "calculated_at": profile.calculated_at,
     }
 
@@ -166,7 +259,7 @@ async def get_student_board_strategy(
     db: Annotated[AsyncSession, Depends(get_db)],
     exam_id: Optional[uuid.UUID] = Query(None, description="Concurso/Edital específico"),
 ):
-    """Gera o cruzamento adaptativo: edital + histórico da banca + acertos do estudante."""
+    """Gera o cruzamento adaptativo: histórico real da banca + acertos/erros do estudante."""
     strategy = await student_strategy_engine.generate_student_strategy(
         session=db,
         user_id=current_user.id,
@@ -185,50 +278,88 @@ async def get_student_board_strategy(
     }
 
 
-@router.get("/{board_id}/questoes-oficiais", summary="Acessar Questões Oficiais da Banca")
+@router.get("/{board_id}/questoes-oficiais", summary="Acessar Questões da Banca (Oficiais e Calibradas)")
 async def get_official_questions(
     board_id: uuid.UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
     discipline: Optional[str] = Query(None),
     topic: Optional[str] = Query(None),
-    year: Optional[int] = Query(None),
+    origin: Optional[str] = Query(None, description="all | official | ai"),
+    difficulty: Optional[int] = Query(None, ge=1, le=5),
+    q: Optional[str] = Query(None, description="Busca por palavra-chave no enunciado"),
     limit: int = Query(20, ge=1, le=100),
     offset: int = Query(0, ge=0),
 ):
-    """Retorna questões oficiais extraídas de provas reais da banca."""
+    """Retorna questões reais da banca com filtros relacionais em Discipline, Topic e metadados."""
     stmt = (
-        select(Question)
+        select(Question, Discipline.name, Topic.title)
+        .outerjoin(Discipline, Question.discipline_id == Discipline.id)
+        .outerjoin(Topic, Question.topic_id == Topic.id)
         .where(
             Question.board_id == board_id,
             Question.is_annulled == False,
         )
-        .order_by(desc(Question.created_at))
-        .offset(offset)
-        .limit(limit)
     )
 
-    if discipline:
-        stmt = stmt.where(Question.taxonomic_metadata["disciplina"].astext.ilike(f"%{discipline}%"))
-    if topic:
-        stmt = stmt.where(Question.taxonomic_metadata["assunto"].astext.ilike(f"%{topic}%"))
+    if discipline and discipline.strip():
+        d_like = f"%{discipline.strip()}%"
+        stmt = stmt.where(
+            or_(
+                Discipline.name.ilike(d_like),
+                Question.taxonomic_metadata["disciplina"].astext.ilike(d_like),
+            )
+        )
 
-    questions = (await db.execute(stmt)).scalars().all()
+    if topic and topic.strip():
+        t_like = f"%{topic.strip()}%"
+        stmt = stmt.where(
+            or_(
+                Topic.title.ilike(t_like),
+                Question.taxonomic_metadata["assunto"].astext.ilike(t_like),
+                Question.cognitive_skill.ilike(t_like),
+                Question.statement.ilike(t_like),
+            )
+        )
+
+    if origin == "official":
+        stmt = stmt.where(Question.is_ai_generated == False)
+    elif origin == "ai":
+        stmt = stmt.where(Question.is_ai_generated == True)
+
+    if difficulty is not None:
+        stmt = stmt.where(Question.difficulty_level == difficulty)
+
+    if q and q.strip():
+        q_like = f"%{q.strip()}%"
+        stmt = stmt.where(
+            or_(
+                Question.statement.ilike(q_like),
+                Question.justification.ilike(q_like),
+            )
+        )
+
+    stmt = stmt.order_by(Question.is_ai_generated.asc(), desc(Question.created_at)).offset(offset).limit(limit)
+    rows = (await db.execute(stmt)).all()
 
     return [
         {
-            "id": q.id,
-            "statement": q.statement,
-            "options": _normalize_options(q.options_json),
-            "correct_option": q.correct_option,
-            "justification": q.justification,
-            "distractor_explanations": q.distractor_explanations,
-            "official_exam_name": q.official_exam_name,
-            "source_reference": q.source_reference,
-            "cognitive_skill": q.cognitive_skill,
-            "is_ai_generated": q.is_ai_generated,
-            "taxonomic_metadata": q.taxonomic_metadata,
+            "id": str(item.id),
+            "statement": item.statement,
+            "options": _normalize_options(item.options_json),
+            "correct_option": item.correct_option,
+            "justification": item.justification,
+            "distractor_explanations": item.distractor_explanations,
+            "official_exam_name": item.official_exam_name,
+            "source_reference": item.source_reference,
+            "cognitive_skill": item.cognitive_skill,
+            "difficulty_level": item.difficulty_level,
+            "question_type": item.question_type.value if hasattr(item.question_type, "value") else str(item.question_type),
+            "discipline_name": (item.taxonomic_metadata or {}).get("disciplina") or rel_disc or "Geral",
+            "topic_title": (item.taxonomic_metadata or {}).get("assunto") or rel_topic or item.cognitive_skill or "",
+            "is_ai_generated": item.is_ai_generated,
+            "taxonomic_metadata": item.taxonomic_metadata,
         }
-        for q in questions
+        for item, rel_disc, rel_topic in rows
     ]
 
 
@@ -250,18 +381,18 @@ async def generate_calibrated_board_questions(
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     """
-    Gera novas questões rigorosamente no perfil da banca organizadora e das disciplinas
-    relativas ao cargo escolhido pelo estudante, evitando qualquer alucinação.
+    Gera novas questões rigorosamente no perfil da banca organizadora e na disciplina/assunto
+    selecionado pelo estudante.
     """
     from app.models.catalog import UserExam
-    from app.models.exam import Discipline, Exam, ExamNotice, ExamPosition
+    from app.models.exam import ExamNotice
     from app.services.banca_dna_engine import banca_dna_engine
 
-    # 1. Busca a banca examinadora
     board = (await db.execute(select(ExamBoard).where(ExamBoard.id == board_id))).scalar_one_or_none()
-    board_name = board.name if board else "Banca Examinadora"
+    if not board:
+        raise HTTPException(status_code=404, detail="Banca examinadora não encontrada.")
+    board_name = board.name
 
-    # 2. Busca o contexto do estudante (concurso e cargo ativo)
     ue_stmt = (
         select(UserExam)
         .where(UserExam.user_id == current_user.id, UserExam.is_primary == True)
@@ -274,7 +405,6 @@ async def generate_calibrated_board_questions(
     position_title = active_ue.position.title if (active_ue and active_ue.position) else "Cargos do Edital"
     exam_title = active_ue.exam.title if (active_ue and active_ue.exam) else "Concurso Público"
 
-    # 3. Identifica as disciplinas permitidas para o cargo
     allowed_disciplines = []
     if active_ue and active_ue.exam:
         d_stmt = (
@@ -284,18 +414,13 @@ async def generate_calibrated_board_questions(
         )
         allowed_disciplines = list((await db.execute(d_stmt)).scalars().all())
 
-    # Se a disciplina foi informada e está na lista de disciplinas do cargo, usa-a;
-    # caso contrário, força o uso de uma disciplina real do cargo!
-    effective_discipline = payload.discipline_name
-    if allowed_disciplines:
-        if not effective_discipline or not any(d.lower() in effective_discipline.lower() or effective_discipline.lower() in d.lower() for d in allowed_disciplines):
-            effective_discipline = allowed_disciplines[0]
-    else:
-        effective_discipline = payload.discipline_name or "Conhecimentos Específicos do Cargo"
+    # Respeita a disciplina explicitamente escolhida pelo usuário; se omitida, usa a primeira do cargo ativo
+    effective_discipline = (payload.discipline_name or "").strip()
+    if not effective_discipline:
+        effective_discipline = allowed_disciplines[0] if allowed_disciplines else "Conhecimentos Específicos"
 
-    effective_topic = payload.topic_title or f"Conteúdo Programático Oficial: {effective_discipline}"
+    effective_topic = (payload.topic_title or "").strip() or f"Conteúdo Programático Oficial: {effective_discipline}"
 
-    # 4. Gera questões no perfil da banca através do BancaDNA Engine
     generated_list = []
     for _ in range(payload.quantity):
         gen_q = await banca_dna_engine.generate_and_validate_question(
@@ -309,7 +434,6 @@ async def generate_calibrated_board_questions(
             position_id=position_id,
         )
 
-        # Salva também na tabela principal de questões para estar disponível no banco do aluno
         new_q = Question(
             exam_id=exam_id,
             board_id=board_id,
@@ -346,12 +470,16 @@ async def generate_calibrated_board_questions(
             "official_exam_name": new_q.official_exam_name,
             "source_reference": new_q.source_reference,
             "cognitive_skill": new_q.cognitive_skill,
+            "difficulty_level": new_q.difficulty_level,
+            "question_type": new_q.question_type.value,
+            "discipline_name": effective_discipline,
+            "topic_title": effective_topic,
             "is_ai_generated": new_q.is_ai_generated,
             "taxonomic_metadata": new_q.taxonomic_metadata,
         })
 
     await db.commit()
-    logger.info(f"Geradas {len(generated_list)} novas questões no padrão {board_name} para o cargo {position_title}")
+    logger.info(f"Geradas {len(generated_list)} novas questões no padrão {board_name} ({effective_discipline})")
     return generated_list
 
 
@@ -364,18 +492,9 @@ async def admin_ingest_exam_paper(
     current_user: Annotated[User, Depends(require_role([UserRoleEnum.ADMIN]))],
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
-    """
-    Pipeline de Ingestão:
-    1. Camada 1: Deduplicação por hash de documento.
-    2. Segmentação de questões e gabarito oficial.
-    3. Camada 2: Deduplicação por conteúdo normalizado.
-    4. Classificação psicométrica em lote com Google Gemini.
-    5. Atualização automática do perfil empírico determinístico da banca.
-    """
     file_bytes = payload.paper_text.encode("utf-8")
     doc_hash = exam_paper_extractor.calculate_file_hash(file_bytes)
 
-    # Verifica Camada 1: Documento idêntico
     paper_stmt = select(ExamPaper).where(ExamPaper.file_hash_sha256 == doc_hash)
     existing_paper = (await db.execute(paper_stmt)).scalar_one_or_none()
     if existing_paper:
@@ -386,17 +505,14 @@ async def admin_ingest_exam_paper(
             "total_questions": existing_paper.total_questions,
         }
 
-    # Busca banca
     board = (await db.execute(select(ExamBoard).where(ExamBoard.id == payload.board_id))).scalar_one_or_none()
     if not board:
         raise HTTPException(status_code=404, detail="Banca não encontrada.")
 
-    # Parse do Gabarito
     answer_key_dict = {}
     if payload.answer_key_text:
         answer_key_dict = exam_paper_extractor.parse_answer_key_text(payload.answer_key_text)
 
-    # Extração das questões
     extracted_questions = exam_paper_extractor.parse_questions_from_text(
         payload.paper_text, answer_key=answer_key_dict
     )
@@ -407,7 +523,6 @@ async def admin_ingest_exam_paper(
             detail="Não foi possível identificar questões estruturadas no texto fornecido. Verifique o formato.",
         )
 
-    # Cria registro do Caderno
     paper = ExamPaper(
         board_id=payload.board_id,
         title=payload.title,
@@ -429,12 +544,10 @@ async def admin_ingest_exam_paper(
     await db.commit()
     await db.refresh(paper)
 
-    # Ingestão e Classificação das Questões
     new_questions_count = 0
     duplicate_questions_count = 0
 
     for ext_q in extracted_questions:
-        # Camada 2: Verifica hash de conteúdo
         content_hash = ext_q.content_hash
         q_dup_stmt = select(Question).where(Question.content_hash == content_hash)
         existing_q = (await db.execute(q_dup_stmt)).scalar_one_or_none()
@@ -443,7 +556,6 @@ async def admin_ingest_exam_paper(
             duplicate_questions_count += 1
             continue
 
-        # Classificação com Gemini API
         classification = await board_classifier.classify_question(
             statement=ext_q.statement,
             options=ext_q.options,
@@ -491,7 +603,6 @@ async def admin_ingest_exam_paper(
     paper.status = ExamPaperStatusEnum.PROCESSED.value
     await db.commit()
 
-    # Recalcula o Perfil Empírico da Banca
     updated_profile = await board_statistical_engine.compute_board_profile(
         session=db, board_id=payload.board_id
     )
@@ -512,7 +623,6 @@ async def get_admin_intelligence_stats(
     current_user: Annotated[User, Depends(require_role([UserRoleEnum.ADMIN]))],
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
-    """Métricas operacionais exclusivas para administradores."""
     total_papers = (await db.execute(select(func.count(ExamPaper.id)))).scalar_one()
     total_questions = (await db.execute(select(func.count(Question.id)))).scalar_one()
     official_questions = (
@@ -522,7 +632,6 @@ async def get_admin_intelligence_stats(
         await db.execute(select(func.count(Question.id)).where(Question.review_status == "needs_review"))
     ).scalar_one()
 
-    # Estimativa de tokens Gemini consumidos (com base em 450 tokens por questão oficial classificada)
     estimated_tokens = official_questions * 450
     estimated_cost_usd = round((estimated_tokens / 1_000_000) * 0.15, 4)
 
@@ -544,7 +653,6 @@ async def list_admin_papers(
     limit: int = 50,
     offset: int = 0,
 ):
-    """Lista todas as provas ingeridas com filtro opcional por status."""
     query = select(ExamPaper).order_by(ExamPaper.created_at.desc())
     if status:
         query = query.where(ExamPaper.status == status)
@@ -575,7 +683,6 @@ async def list_pending_review(
     limit: int = 30,
     offset: int = 0,
 ):
-    """Retorna questoes com review_status = needs_review."""
     query = (
         select(Question, ExamBoard)
         .join(ExamBoard, Question.board_id == ExamBoard.id)
@@ -621,7 +728,6 @@ async def review_question_classification(
     current_user: Annotated[User, Depends(require_role([UserRoleEnum.ADMIN]))],
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
-    """Aprovar, rejeitar ou corrigir a classificacao de uma questao pendente."""
     result = await db.execute(select(Question).where(Question.id == question_id))
     question = result.scalar_one_or_none()
     if not question:
@@ -650,7 +756,6 @@ async def delete_exam_paper(
     current_user: Annotated[User, Depends(require_role([UserRoleEnum.ADMIN]))],
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
-    """Remove uma prova ingerida e todas as suas questoes oficiais associadas."""
     result = await db.execute(select(ExamPaper).where(ExamPaper.id == paper_id))
     paper = result.scalar_one_or_none()
     if not paper:
