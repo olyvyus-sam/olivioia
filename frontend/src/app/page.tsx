@@ -1,21 +1,21 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BrandLogo } from "@/components/ui/brand-logo";
 import { ModuleIcon, type OlivioModuleKey } from "@/components/ui/module-icon";
+import { ContactModal } from "@/components/modals/contact-modal";
+import { TechnicalSupportTrigger } from "@/components/layout/technical-support-trigger";
 import { PLAN_COMPARISON_ROWS, PLAN_OFFERS } from "@/lib/plan-offers";
 import {
   ArrowRight,
-  BookOpen,
+  Check,
   CheckCircle2,
   ChevronDown,
-  FileCheck2,
   LogIn,
-  MapPin,
+  Mail,
   Menu,
   Minus,
-  Search,
   ShieldCheck,
   Sparkles,
   X,
@@ -41,27 +41,6 @@ interface PublicPlan {
   pix_price_formatted?: string;
   pix_label?: string;
   asaas_link?: string;
-}
-
-interface PublicExam {
-  id: string;
-  title?: string;
-  name?: string;
-  organization: string;
-  board_name?: string;
-  primary_position?: string;
-  position_title?: string;
-  state?: string;
-  state_uf?: string;
-  year?: number;
-  test_date?: string;
-  salary_raw?: string;
-  questions_count: number;
-  disciplines_count: number;
-  topics_count?: number;
-  has_study_plan?: boolean;
-  status?: string;
-  disciplines?: Array<{ name: string; weight: number; topics_count: number }>;
 }
 
 /* ─── Dados Comerciais Reais (Fallback Seguro) ──────────── */
@@ -149,7 +128,7 @@ const ECOSYSTEM_TABS: Array<{
       {
         module: "editais",
         title: "Edital Verticalizado Vivo",
-        summary: "Envie o PDF do edital ou selecione do catálogo. Extraímos cargos, disciplinas e cada tópico com barra de domínio.",
+        summary: "Envie o PDF de qualquer edital ou inicie pela biblioteca interna. Extraímos cargos, disciplinas e cada tópico com barra de domínio.",
         metric: "Mapeamento automático de conteúdo",
         href: "/edital-verticalizado",
       },
@@ -259,9 +238,9 @@ const COMO_FUNCIONA = [
   {
     numero: "01",
     module: "editais" as OlivioModuleKey,
-    titulo: "Escolha seu concurso ou envie o edital",
+    titulo: "Envie o edital do seu concurso",
     descricao:
-      "Selecione um concurso já estruturado no catálogo ou faça upload do PDF do seu edital. O sistema identifica disciplinas, cargos e tópicos automaticamente.",
+      "Faça upload do PDF do seu edital ou selecione um concurso estruturado na plataforma. A OLIVIO AI identifica cargos, disciplinas e tópicos automaticamente.",
   },
   {
     numero: "02",
@@ -293,7 +272,7 @@ const FAQ_ITEMS = [
   {
     pergunta: "Para quais concursos públicos a OLIVIO AI funciona?",
     resposta:
-      "Para qualquer concurso público que possua edital em PDF. Você pode iniciar imediatamente por concursos já disponíveis no catálogo ou enviar o seu edital.",
+      "Para qualquer concurso público que possua edital em PDF. Basta enviar o edital na plataforma para que a OLIVIO AI estruture disciplinas, tópicos, cronograma e questões automaticamente.",
   },
   {
     pergunta: "O Tutor IA inventa respostas fora do conteúdo?",
@@ -312,17 +291,32 @@ const FAQ_ITEMS = [
   },
 ];
 
+function isUnavailableCell(value: string): boolean {
+  return value.trim() === "—" || value.trim() === "-";
+}
+
+function isIncludedHighlightCell(value: string): boolean {
+  const normalized = value.toLowerCase();
+  return (
+    normalized.includes("incluíd") ||
+    normalized.includes("ilimitad") ||
+    normalized.includes("completo") ||
+    normalized.includes("prioridade") ||
+    normalized.includes("ampliada") ||
+    normalized.includes("mapas") ||
+    normalized.includes("voz") ||
+    normalized.includes("áudio")
+  );
+}
+
 /* ─── Componente Principal ──────────────────────────────── */
 
 export default function HomePage() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [publicPlans, setPublicPlans] = useState<PublicPlan[]>(DEFAULT_PUBLIC_PLANS);
-  const [publicExams, setPublicExams] = useState<PublicExam[]>([]);
-  const [examsSearch, setExamsSearch] = useState("");
-  const [examsLoading, setExamsLoading] = useState(true);
   const [activeCategory, setActiveCategory] = useState<EcosystemCategory>("planejamento");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
-  const catalogRef = useRef<HTMLElement>(null);
+  const [contactModalOpen, setContactModalOpen] = useState(false);
 
   useEffect(() => {
     async function fetchPublicPlans() {
@@ -340,43 +334,12 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => {
-    async function fetchExams() {
-      setExamsLoading(true);
-      try {
-        const res = await fetch("/api/v1/catalog/public-exams");
-        if (res.ok) {
-          const data: PublicExam[] = await res.json();
-          if (Array.isArray(data)) setPublicExams(data);
-        }
-      } catch {
-        /* silent */
-      } finally {
-        setExamsLoading(false);
-      }
-    }
-    fetchExams();
-  }, []);
-
-  useEffect(() => {
     try {
       sessionStorage.setItem("last_hpv", String(Date.now()));
     } catch {
       /* noop */
     }
   }, []);
-
-  const filteredExams = publicExams.filter((e) => {
-    const q = examsSearch.trim().toLowerCase();
-    if (!q) return true;
-    const title = (e.title ?? e.name ?? "").toLowerCase();
-    return (
-      title.includes(q) ||
-      e.organization.toLowerCase().includes(q) ||
-      (e.board_name ?? "").toLowerCase().includes(q) ||
-      (e.primary_position ?? e.position_title ?? "").toLowerCase().includes(q) ||
-      (e.state ?? e.state_uf ?? "").toLowerCase().includes(q)
-    );
-  });
 
   const handleCtaClick = () => {
     try {
@@ -416,14 +379,20 @@ export default function HomePage() {
   };
 
   return (
-    <div className="min-vh-100 d-flex flex-column bg-navy text-cream overflow-x-hidden">
+    <div className="min-vh-100 d-flex flex-column bg-cream text-charcoal overflow-x-hidden">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
 
-      {/* ═══ 1. NAVBAR INSTITUCIONAL ═══════════════════════════ */}
-      <header className="sticky-top bg-navy border-bottom border-gold" style={{ zIndex: 1030 }}>
+      {/* ═══ 1. CABEÇALHO INSTITUCIONAL (#142B45) ═══════════════ */}
+      <header
+        className="sticky-top bg-navy"
+        style={{
+          zIndex: 1030,
+          borderBottom: "1px solid rgba(244, 241, 232, 0.1)",
+        }}
+      >
         <nav className="navbar navbar-expand-lg navbar-dark py-3" aria-label="Navegação principal">
           <div className="container">
             <Link href="/" className="navbar-brand p-0 m-0 d-inline-flex align-items-center">
@@ -433,19 +402,23 @@ export default function HomePage() {
             <button
               type="button"
               onClick={() => setMobileNavOpen(!mobileNavOpen)}
-              className="navbar-toggler border-gold text-cream p-2 d-lg-none"
+              className="navbar-toggler text-cream p-2 d-lg-none"
+              style={{ borderColor: "rgba(244, 241, 232, 0.28)" }}
               aria-label={mobileNavOpen ? "Fechar menu" : "Abrir menu"}
               aria-expanded={mobileNavOpen}
             >
               {mobileNavOpen ? <X size={20} strokeWidth={1.8} /> : <Menu size={20} strokeWidth={1.8} />}
             </button>
 
-            <div className={`${mobileNavOpen ? "d-flex flex-column w-100 pt-3" : "d-none"} d-lg-flex flex-lg-row align-items-lg-center flex-grow-1 justify-content-lg-between ms-lg-4`}>
+            <div
+              className={`${
+                mobileNavOpen ? "d-flex flex-column w-100 pt-3" : "d-none"
+              } d-lg-flex flex-lg-row align-items-lg-center flex-grow-1 justify-content-lg-between ms-lg-4`}
+            >
               <ul className="navbar-nav mx-auto mb-3 mb-lg-0 gap-lg-2">
                 {[
                   { href: "#como-funciona", label: "Como Funciona" },
                   { href: "#ecossistema", label: "Ecossistema" },
-                  { href: "#concursos", label: "Concursos" },
                   { href: "#planos", label: "Planos" },
                   { href: "#faq", label: "FAQ" },
                 ].map((item) => (
@@ -453,7 +426,7 @@ export default function HomePage() {
                     <a
                       href={item.href}
                       onClick={() => setMobileNavOpen(false)}
-                      className="nav-link text-cream fw-semibold px-3"
+                      className="nav-link landing-nav-link fw-semibold px-3"
                     >
                       {item.label}
                     </a>
@@ -464,7 +437,7 @@ export default function HomePage() {
               <div className="d-flex flex-column flex-lg-row align-items-stretch align-items-lg-center gap-2">
                 <Link
                   href="/login"
-                  className="btn btn-outline-light border-gold text-cream d-inline-flex align-items-center justify-content-center gap-2 px-3 py-2 small fw-semibold"
+                  className="btn btn-outline-cream d-inline-flex align-items-center justify-content-center gap-2 px-3 py-2 small fw-semibold"
                 >
                   <LogIn size={16} strokeWidth={1.8} />
                   <span>Entrar</span>
@@ -472,7 +445,7 @@ export default function HomePage() {
                 <Link
                   href="/register"
                   onClick={handleCtaClick}
-                  className="btn btn-gold d-inline-flex align-items-center justify-content-center gap-2 px-4 py-2 small fw-bold shadow-sm"
+                  className="btn btn-gold d-inline-flex align-items-center justify-content-center gap-2 px-4 py-2 small fw-bold"
                 >
                   <span>7 Dias Grátis</span>
                   <ArrowRight size={16} strokeWidth={2} />
@@ -484,12 +457,11 @@ export default function HomePage() {
       </header>
 
       <main className="flex-grow-1">
-        {/* ═══ 2. HERO ACADEMIC TECH PREMIUM (NAVY 50%) ════════ */}
+        {/* ═══ 2. HERO SECTION (#0F2136 -> #142B45) ═══════════════ */}
         <section
-          className="position-relative overflow-hidden py-5"
+          className="position-relative overflow-hidden py-5 text-cream"
           style={{
-            background:
-              "radial-gradient(ellipse 75% 55% at 78% 12%, rgba(214, 180, 106, 0.14) 0%, transparent 60%), radial-gradient(ellipse 65% 50% at 15% 85%, rgba(23, 77, 58, 0.28) 0%, transparent 60%), linear-gradient(180deg, #142B45 0%, #0F2136 100%)",
+            background: "linear-gradient(180deg, #142B45 0%, #0F2136 100%)",
           }}
         >
           <div className="container py-4 py-lg-5">
@@ -498,8 +470,8 @@ export default function HomePage() {
                 <div
                   className="d-inline-flex align-items-center gap-2 px-3 py-1.5 rounded-pill mb-4 small fw-semibold"
                   style={{
-                    backgroundColor: "rgba(214, 180, 106, 0.12)",
-                    border: "1px solid rgba(214, 180, 106, 0.38)",
+                    backgroundColor: "rgba(244, 241, 232, 0.06)",
+                    border: "1px solid rgba(244, 241, 232, 0.14)",
                     color: "#E8D5A5",
                   }}
                 >
@@ -512,7 +484,10 @@ export default function HomePage() {
                   <span className="text-gold">aprovação em concursos públicos.</span>
                 </h1>
 
-                <p className="lead text-cream opacity-85 mb-4 prose-measure" style={{ fontSize: "1.125rem", lineHeight: 1.65 }}>
+                <p
+                  className="lead mb-4 prose-measure"
+                  style={{ color: "rgba(244, 241, 232, 0.86)", fontSize: "1.125rem", lineHeight: 1.65 }}
+                >
                   Transforme qualquer edital em um ecossistema completo de preparação: cronograma adaptativo,
                   BancaDNA, questões comentadas, simulados, Vade Mecum interativo e revisão científica FSRS —
                   tudo integrado em uma plataforma de precisão.
@@ -522,27 +497,30 @@ export default function HomePage() {
                   <Link
                     href="/register"
                     onClick={handleCtaClick}
-                    className="btn btn-gold btn-lg px-4 py-3 d-inline-flex align-items-center justify-content-center gap-2 shadow"
+                    className="btn btn-gold btn-lg px-4 py-3 d-inline-flex align-items-center justify-content-center gap-2"
                   >
                     <span>Começar 7 dias grátis</span>
                     <ArrowRight size={18} strokeWidth={2} />
                   </Link>
                   <a
-                    href="#concursos"
-                    className="btn btn-outline-light btn-lg border-gold text-cream px-4 py-3 d-inline-flex align-items-center justify-content-center gap-2"
+                    href="#ecossistema"
+                    className="btn btn-outline-cream btn-lg px-4 py-3 d-inline-flex align-items-center justify-content-center gap-2"
                   >
-                    <span>Ver concursos disponíveis</span>
+                    <span>Conheça a plataforma</span>
                   </a>
                 </div>
 
-                <div className="d-flex flex-wrap align-items-center gap-x-4 gap-y-2 small text-cream opacity-80">
+                <div
+                  className="d-flex flex-wrap align-items-center gap-x-4 gap-y-2 small"
+                  style={{ color: "rgba(244, 241, 232, 0.82)" }}
+                >
                   <span className="d-inline-flex align-items-center gap-2 me-3">
                     <CheckCircle2 size={15} className="text-emerald" />
                     7 dias grátis sem cartão
                   </span>
                   <span className="d-inline-flex align-items-center gap-2 me-3">
                     <CheckCircle2 size={15} className="text-emerald" />
-                    100% ancorado no seu edital
+                    Qualquer edital em PDF
                   </span>
                   <span className="d-inline-flex align-items-center gap-2">
                     <ShieldCheck size={15} className="text-gold" />
@@ -551,22 +529,25 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* Painel Estratégico Visual (Sem dados fictícios) */}
+              {/* Demonstração Tecnológica Integrada */}
               <div className="col-12 col-lg-5">
                 <div
-                  className="rounded-4 p-4 p-md-5 shadow-lg"
+                  className="rounded-4 p-4 p-md-5"
                   style={{
-                    backgroundColor: "rgba(15, 33, 54, 0.85)",
-                    border: "1px solid rgba(214, 180, 106, 0.34)",
-                    backdropFilter: "blur(10px)",
+                    backgroundColor: "rgba(20, 43, 69, 0.72)",
+                    border: "1px solid rgba(244, 241, 232, 0.12)",
+                    boxShadow: "0 16px 36px rgba(6, 14, 24, 0.28)",
                   }}
                 >
-                  <div className="d-flex align-items-center justify-content-between pb-3 mb-4 border-bottom border-light border-opacity-10">
+                  <div
+                    className="d-flex align-items-center justify-content-between pb-3 mb-4"
+                    style={{ borderBottom: "1px solid rgba(244, 241, 232, 0.1)" }}
+                  >
                     <div>
                       <div className="olivio-kicker text-gold mb-1">Arquitetura de Aprovação</div>
                       <h2 className="h5 fw-bold text-cream mb-0">Ciclo Contínuo OLIVIO AI</h2>
                     </div>
-                    <BrandLogo variant="mark" theme="dark" size={38} />
+                    <BrandLogo variant="mark" theme="dark" size={36} />
                   </div>
 
                   <div className="d-flex flex-column gap-3">
@@ -596,14 +577,14 @@ export default function HomePage() {
                         key={step.title}
                         className="d-flex align-items-start gap-3 p-3 rounded-3"
                         style={{
-                          backgroundColor: "rgba(255, 255, 255, 0.04)",
-                          border: "1px solid rgba(255, 255, 255, 0.08)",
+                          backgroundColor: "rgba(15, 33, 54, 0.62)",
+                          border: "1px solid rgba(244, 241, 232, 0.08)",
                         }}
                       >
                         <ModuleIcon module={step.module} size="md" surface="dark" />
                         <div>
                           <div className="fw-bold text-cream small mb-1">{step.title}</div>
-                          <div className="text-cream opacity-75" style={{ fontSize: "13px", lineHeight: 1.45 }}>
+                          <div style={{ color: "rgba(244, 241, 232, 0.76)", fontSize: "13px", lineHeight: 1.45 }}>
                             {step.desc}
                           </div>
                         </div>
@@ -616,7 +597,7 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* ═══ 3. COMO FUNCIONA (MARFIM 30%) ═══════════════════ */}
+        {/* ═══ 3. MÉTODO ESTRUTURADO — COMO FUNCIONA (#F4F1E8) ═══ */}
         <section id="como-funciona" className="py-5 bg-cream text-charcoal">
           <div className="container py-4 py-lg-5">
             <div className="text-center mx-auto mb-5" style={{ maxWidth: "680px" }}>
@@ -624,7 +605,7 @@ export default function HomePage() {
               <h2 className="display-6 fw-bold text-navy mb-3">
                 Do edital à rotina de alta performance em 3 passos
               </h2>
-              <p className="text-secondary mb-0">
+              <p className="text-charcoal opacity-85 mb-0">
                 Substitua planilhas fragmentadas e materiais soltos por um fluxo contínuo orientado por dados.
               </p>
             </div>
@@ -634,16 +615,20 @@ export default function HomePage() {
                 <div className="col-12 col-md-4" key={item.numero}>
                   <div className="card card-premium bg-white h-100 p-4">
                     <div className="d-flex align-items-center justify-content-between mb-4">
-                      <ModuleIcon module={item.module} size="lg" surface="light" />
+                      <ModuleIcon module={item.module} size="lg" surface="light" tone="forest" />
                       <span
-                        className="fw-extrabold tabular-nums"
-                        style={{ fontSize: "1.75rem", color: "rgba(20, 43, 69, 0.16)" }}
+                        className="px-2.5 py-1 rounded-pill fw-bold tabular-nums"
+                        style={{
+                          fontSize: "0.875rem",
+                          backgroundColor: "#EAEDE5",
+                          color: "#142B45",
+                        }}
                       >
-                        {item.numero}
+                        Passo {item.numero}
                       </span>
                     </div>
                     <h3 className="h5 fw-bold text-navy mb-2">{item.titulo}</h3>
-                    <p className="text-secondary small mb-0" style={{ lineHeight: 1.65 }}>
+                    <p className="text-charcoal opacity-85 small mb-0" style={{ lineHeight: 1.65 }}>
                       {item.descricao}
                     </p>
                   </div>
@@ -653,17 +638,22 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* ═══ 4. ECOSSISTEMA MODULAR (NAVY + VERDE PROFUNDO) ══ */}
-        <section id="ecossistema" className="py-5 bg-navy text-cream">
+        {/* ═══ 4. ECOSSISTEMA INTEGRADO (#FFFFFF) ═════════════════ */}
+        <section
+          id="ecossistema"
+          className="py-5 bg-white text-charcoal"
+          style={{ borderTop: "1px solid #E5E7EB", borderBottom: "1px solid #E5E7EB" }}
+        >
           <div className="container py-4 py-lg-5">
             <div className="row align-items-end justify-content-between g-4 mb-5">
               <div className="col-12 col-lg-7">
-                <span className="olivio-kicker text-gold mb-2">Ecossistema Integrado</span>
-                <h2 className="display-6 fw-bold text-cream mb-3">
+                <span className="olivio-kicker text-forest mb-2">Ecossistema Integrado</span>
+                <h2 className="display-6 fw-bold text-navy mb-3">
                   Cada ferramenta desenhada para uma etapa crítica da preparação
                 </h2>
-                <p className="text-cream opacity-80 mb-0 prose-measure">
-                  Navegue pelos pilares da plataforma e veja como os módulos conversam entre si sem retrabalho.
+                <p className="text-charcoal opacity-85 mb-0 prose-measure">
+                  Navegue pelos pilares da plataforma e veja como os módulos conversam entre si sem retrabalho —
+                  adaptados a qualquer concurso ou edital em PDF.
                 </p>
               </div>
               <div className="col-12 col-lg-5 d-flex justify-content-lg-end">
@@ -672,8 +662,8 @@ export default function HomePage() {
                   aria-label="Pilares da plataforma"
                   className="d-inline-flex flex-wrap gap-2 p-1.5 rounded-3"
                   style={{
-                    backgroundColor: "rgba(15, 33, 54, 0.9)",
-                    border: "1px solid rgba(214, 180, 106, 0.28)",
+                    backgroundColor: "#F4F1E8",
+                    border: "1px solid #E5E7EB",
                   }}
                 >
                   {ECOSYSTEM_TABS.map((tab) => {
@@ -686,7 +676,9 @@ export default function HomePage() {
                         aria-selected={isActive}
                         onClick={() => setActiveCategory(tab.id)}
                         className={`btn btn-sm px-3 py-2 fw-semibold ${
-                          isActive ? "btn-gold" : "btn-link text-cream text-decoration-none opacity-80"
+                          isActive
+                            ? "btn-forest shadow-sm"
+                            : "btn-link text-navy text-decoration-none"
                         }`}
                       >
                         {tab.label}
@@ -700,40 +692,53 @@ export default function HomePage() {
             <div
               className="rounded-4 p-4 p-md-5"
               style={{
-                backgroundColor: "#0F2136",
-                border: "1px solid rgba(214, 180, 106, 0.24)",
+                backgroundColor: "#F8F9F7",
+                border: "1px solid #E5E7EB",
               }}
             >
-              <p className="fw-semibold text-gold-light mb-4" style={{ fontSize: "1.05rem" }}>
-                {activeTab.headline}
-              </p>
+              <div className="d-flex align-items-center gap-3 mb-4 pb-3" style={{ borderBottom: "1px solid #E5E7EB" }}>
+                <span
+                  aria-hidden="true"
+                  className="rounded-pill flex-shrink-0"
+                  style={{ width: "4px", height: "24px", backgroundColor: "#D6B46A" }}
+                />
+                <p className="fw-semibold text-navy mb-0" style={{ fontSize: "1.05rem" }}>
+                  {activeTab.headline}
+                </p>
+              </div>
 
               <div className="row g-4">
                 {activeTab.modules.map((mod) => (
                   <div className="col-12 col-md-4" key={mod.title}>
                     <div
-                      className="h-100 rounded-4 p-4 d-flex flex-column justify-content-between"
-                      style={{
-                        backgroundColor: "rgba(20, 43, 69, 0.65)",
-                        border: "1px solid rgba(255, 255, 255, 0.1)",
-                      }}
+                      className="card card-premium bg-white h-100 p-4 d-flex flex-column justify-content-between"
                     >
                       <div>
                         <div className="mb-3">
-                          <ModuleIcon module={mod.module} size="lg" surface="dark" />
+                          <ModuleIcon module={mod.module} size="lg" surface="light" tone="forest" />
                         </div>
-                        <h3 className="h5 fw-bold text-cream mb-2">{mod.title}</h3>
-                        <p className="text-cream opacity-80 small mb-4" style={{ lineHeight: 1.65 }}>
+                        <h3 className="h5 fw-bold text-navy mb-2">{mod.title}</h3>
+                        <p className="text-charcoal opacity-85 small mb-4" style={{ lineHeight: 1.65 }}>
                           {mod.summary}
                         </p>
                       </div>
-                      <div className="pt-3 border-top border-light border-opacity-10 d-flex align-items-center justify-content-between gap-2">
-                        <span className="small fw-semibold text-gold-light" style={{ fontSize: "12px" }}>
+                      <div
+                        className="pt-3 d-flex align-items-center justify-content-between gap-2"
+                        style={{ borderTop: "1px solid #E5E7EB" }}
+                      >
+                        <span
+                          className="px-2.5 py-1 rounded-pill fw-semibold"
+                          style={{
+                            fontSize: "12px",
+                            backgroundColor: "#EAEDE5",
+                            color: "#174D3A",
+                          }}
+                        >
                           {mod.metric}
                         </span>
                         <Link
                           href="/register"
-                          className="small fw-bold text-gold d-inline-flex align-items-center gap-1 text-nowrap"
+                          className="small fw-bold text-forest d-inline-flex align-items-center gap-1 text-nowrap"
                         >
                           Testar <ArrowRight size={13} />
                         </Link>
@@ -746,194 +751,15 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* ═══ 5. CATÁLOGO REAL DE CONCURSOS (MARFIM 30%) ══════ */}
-        <section id="concursos" ref={catalogRef} className="py-5 bg-cream text-charcoal">
-          <div className="container py-4 py-lg-5">
-            <div className="text-center mx-auto mb-4" style={{ maxWidth: "680px" }}>
-              <span className="olivio-kicker text-forest mb-2">Catálogo Oficial</span>
-              <h2 className="display-6 fw-bold text-navy mb-3">Concursos já estruturados na plataforma</h2>
-              <p className="text-secondary mb-0">
-                Consulte editais prontos para estudo imediato ou envie o PDF do seu concurso após criar sua conta.
-              </p>
-            </div>
-
-            <div className="row justify-content-center mb-5">
-              <div className="col-12 col-md-8 col-lg-6">
-                <div className="position-relative">
-                  <Search
-                    size={17}
-                    className="position-absolute top-50 translate-middle-y text-secondary"
-                    style={{ left: "14px", pointerEvents: "none" }}
-                    aria-hidden="true"
-                  />
-                  <input
-                    type="search"
-                    aria-label="Buscar concursos disponíveis"
-                    className="form-control bg-white text-charcoal border-navy py-2.5 shadow-sm"
-                    style={{ paddingLeft: "42px" }}
-                    placeholder="Buscar por concurso, órgão, banca, estado ou cargo..."
-                    value={examsSearch}
-                    onChange={(e) => setExamsSearch(e.target.value)}
-                  />
-                </div>
-              </div>
-            </div>
-
-            {examsLoading ? (
-              <div className="row g-4">
-                {[1, 2, 3].map((k) => (
-                  <div className="col-12 col-md-4" key={k}>
-                    <div className="card card-premium bg-white p-4">
-                      <div className="olivio-skeleton mb-3" style={{ height: "14px", width: "45%" }} />
-                      <div className="olivio-skeleton mb-3" style={{ height: "22px", width: "85%" }} />
-                      <div className="olivio-skeleton mb-4" style={{ height: "14px", width: "65%" }} />
-                      <div className="olivio-skeleton" style={{ height: "34px", width: "100%" }} />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : filteredExams.length === 0 ? (
-              <div className="card card-premium bg-white p-5 text-center mx-auto" style={{ maxWidth: "560px" }}>
-                <div className="d-inline-flex align-items-center justify-content-center mx-auto mb-3">
-                  <ModuleIcon module="editais" size="lg" surface="light" />
-                </div>
-                <h3 className="h5 fw-bold text-navy mb-2">
-                  {examsSearch ? "Nenhum concurso encontrado para essa busca." : "Nenhum concurso público listado ainda."}
-                </h3>
-                <p className="text-secondary small mb-4">
-                  Envie o PDF do edital do seu concurso e a OLIVIO AI estrutura automaticamente disciplinas, plano e questões.
-                </p>
-                <div>
-                  <Link href="/register" className="btn btn-navy px-4 py-2 d-inline-flex align-items-center gap-2">
-                    <FileCheck2 size={16} />
-                    <span>Enviar meu edital</span>
-                  </Link>
-                </div>
-              </div>
-            ) : (
-              <>
-                <div className="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4 mb-5">
-                  {filteredExams.map((exam) => (
-                    <div className="col" key={exam.id}>
-                      <div className="card card-premium bg-white h-100 p-4 d-flex flex-column justify-content-between">
-                        <div>
-                          <div className="d-flex align-items-start justify-content-between gap-2 mb-3">
-                            <div>
-                              <div className="small fw-bold text-forest text-uppercase mb-1" style={{ fontSize: "11px", letterSpacing: "0.05em" }}>
-                                {exam.organization}
-                              </div>
-                              <h3 className="h6 fw-bold text-navy mb-0" style={{ lineHeight: 1.35 }}>
-                                {exam.title ?? exam.name}
-                              </h3>
-                            </div>
-                            <span
-                              className={`badge rounded-pill flex-shrink-0 ${
-                                exam.test_date || exam.status === "COMPLETED"
-                                  ? "bg-emerald text-white"
-                                  : "bg-navy text-cream"
-                              }`}
-                              style={{ fontSize: "11px" }}
-                            >
-                              {exam.test_date || exam.status === "COMPLETED" ? "Disponível" : "Catálogo"}
-                            </span>
-                          </div>
-
-                          {(exam.primary_position ?? exam.position_title) && (
-                            <div className="small text-secondary mb-2">
-                              <strong className="text-navy">Cargo:</strong>{" "}
-                              {exam.primary_position ?? exam.position_title}
-                            </div>
-                          )}
-
-                          {exam.test_date && (
-                            <div className="small text-secondary mb-2">
-                              <strong className="text-navy">Prova:</strong> {exam.test_date}
-                            </div>
-                          )}
-
-                          <div className="d-flex flex-wrap gap-2 mt-3 mb-3">
-                            {exam.board_name && (
-                              <span
-                                className="badge rounded-pill bg-surface-subtle text-navy border border-navy"
-                                style={{ fontSize: "11px" }}
-                              >
-                                {exam.board_name}
-                              </span>
-                            )}
-                            {(exam.state ?? exam.state_uf) && (
-                              <span
-                                className="badge rounded-pill bg-surface-subtle text-secondary border border-navy d-inline-flex align-items-center gap-1"
-                                style={{ fontSize: "11px" }}
-                              >
-                                <MapPin size={10} />
-                                {exam.state ?? exam.state_uf}
-                              </span>
-                            )}
-                            {exam.year && (
-                              <span
-                                className="badge rounded-pill bg-surface-subtle text-secondary border border-navy"
-                                style={{ fontSize: "11px" }}
-                              >
-                                {exam.year}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="border-top border-navy pt-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
-                          <div className="d-flex gap-3 small text-secondary tabular-nums">
-                            <span>
-                              <strong className="text-navy">{exam.questions_count}</strong> questões
-                            </span>
-                            <span>
-                              <strong className="text-navy">{exam.disciplines_count}</strong> disciplinas
-                            </span>
-                          </div>
-                          <div className="d-flex align-items-center gap-2">
-                            <Link
-                              href={`/concurso/${exam.id}`}
-                              className="btn btn-sm btn-outline-secondary border-navy text-navy fw-semibold"
-                              style={{ fontSize: "12px" }}
-                            >
-                              Ver edital
-                            </Link>
-                            <Link
-                              href="/register"
-                              className="btn btn-sm btn-navy fw-semibold d-inline-flex align-items-center gap-1"
-                              style={{ fontSize: "12px" }}
-                            >
-                              Estudar <ArrowRight size={12} />
-                            </Link>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="text-center">
-                  <Link
-                    href="/register"
-                    className="btn btn-navy px-4 py-2.5 d-inline-flex align-items-center gap-2"
-                  >
-                    <BookOpen size={17} />
-                    <span>Não encontrou seu concurso? Envie seu edital grátis</span>
-                  </Link>
-                </div>
-              </>
-            )}
-          </div>
-        </section>
-
-        {/* ═══ 6. PLANOS & ESCADA DE VALOR REAL (NAVY DEEP) ════ */}
-        <section id="planos" className="py-5 bg-navy-deep text-cream">
+        {/* ═══ 5. PLANOS E INVESTIMENTO (#EAEDE5) ═════════════════ */}
+        <section id="planos" className="py-5 bg-sage text-charcoal">
           <div className="container py-4 py-lg-5">
             <div className="text-center mx-auto mb-5" style={{ maxWidth: "700px" }}>
-              <span className="olivio-kicker text-gold mb-2">Investimento Estratégico</span>
-              <h2 className="display-6 fw-bold text-cream mb-3">
+              <span className="olivio-kicker text-forest mb-2">Planos e Investimento</span>
+              <h2 className="display-6 fw-bold text-navy mb-3">
                 Planos claros para cada horizonte de preparação
               </h2>
-              <p className="text-cream opacity-80 mb-0">
+              <p className="text-charcoal opacity-85 mb-0">
                 Comece com 7 dias grátis sem cartão ou garanta acesso imediato com descontos progressivos no PIX via Asaas.
               </p>
             </div>
@@ -942,56 +768,103 @@ export default function HomePage() {
               {publicPlans.map((plan) => {
                 const codeKey = plan.code?.toUpperCase() || "TRIMESTRAL";
                 const offer = PLAN_OFFERS[codeKey] || PLAN_OFFERS.TRIMESTRAL;
-                const isHighlighted = codeKey === "ANUAL";
+                const isSemestral = codeKey === "SEMESTRAL";
+                const isAnual = codeKey === "ANUAL";
 
                 return (
                   <div className="col-12 col-lg-4" key={plan.code}>
                     <div
                       className="h-100 rounded-4 p-4 d-flex flex-column justify-content-between position-relative"
-                      style={{
-                        backgroundColor: isHighlighted ? "#142B45" : "rgba(20, 43, 69, 0.55)",
-                        border: isHighlighted
-                          ? "2px solid #D6B46A"
-                          : "1px solid rgba(255, 255, 255, 0.14)",
-                        boxShadow: isHighlighted
-                          ? "0 18px 42px rgba(0, 0, 0, 0.32)"
-                          : "0 6px 20px rgba(0, 0, 0, 0.16)",
-                      }}
+                      style={
+                        isSemestral
+                          ? {
+                              backgroundColor: "#142B45",
+                              color: "#F4F1E8",
+                              border: "2px solid #D6B46A",
+                              boxShadow: "0 16px 36px rgba(20, 43, 69, 0.22)",
+                            }
+                          : {
+                              backgroundColor: "#FFFFFF",
+                              color: "#292D32",
+                              border: "1px solid #E5E7EB",
+                              boxShadow: "0 4px 16px rgba(20, 43, 69, 0.06)",
+                            }
+                      }
                     >
                       <div>
                         <div className="d-flex align-items-center justify-content-between gap-2 mb-3">
-                          <span className="fw-bold text-gold-light text-uppercase small" style={{ letterSpacing: "0.06em" }}>
+                          <span
+                            className={`fw-bold text-uppercase small ${
+                              isSemestral ? "text-gold-light" : "text-navy"
+                            }`}
+                            style={{ letterSpacing: "0.06em" }}
+                          >
                             {plan.name}
                           </span>
                           {(offer.badge || plan.badge_text) && (
                             <span
-                              className={`badge rounded-pill ${
-                                isHighlighted ? "bg-gold text-navy" : "bg-forest text-cream"
-                              }`}
-                              style={{ fontSize: "11px" }}
+                              className="badge rounded-pill"
+                              style={
+                                isSemestral
+                                  ? { backgroundColor: "#D6B46A", color: "#142B45", fontSize: "11px" }
+                                  : isAnual
+                                  ? { backgroundColor: "#142B45", color: "#E8D5A5", fontSize: "11px" }
+                                  : { backgroundColor: "#EAEDE5", color: "#174D3A", fontSize: "11px" }
+                              }
                             >
                               {offer.badge || plan.badge_text}
                             </span>
                           )}
                         </div>
 
-                        <p className="small text-cream opacity-75 mb-3">{offer.subtitle}</p>
+                        <p
+                          className="small mb-3"
+                          style={{
+                            color: isSemestral ? "rgba(244, 241, 232, 0.8)" : "#4B5563",
+                          }}
+                        >
+                          {offer.subtitle}
+                        </p>
 
-                        <div className="mb-4 pb-3 border-bottom border-light border-opacity-10">
+                        <div
+                          className="mb-4 pb-3"
+                          style={{
+                            borderBottom: isSemestral
+                              ? "1px solid rgba(244, 241, 232, 0.12)"
+                              : "1px solid #E5E7EB",
+                          }}
+                        >
                           {plan.pix_price_formatted && plan.pix_discount_percentage ? (
                             <>
                               <div className="d-flex align-items-center gap-2 mb-1">
-                                <span className="badge rounded-pill bg-emerald text-white" style={{ fontSize: "11px" }}>
+                                <span
+                                  className="badge rounded-pill bg-emerald text-white"
+                                  style={{ fontSize: "11px" }}
+                                >
                                   PIX {plan.pix_discount_percentage}% OFF
                                 </span>
-                                <span className="text-decoration-line-through text-cream opacity-50 small tabular-nums">
+                                <span
+                                  className="text-decoration-line-through small tabular-nums"
+                                  style={{
+                                    color: isSemestral ? "rgba(244, 241, 232, 0.55)" : "#6B7280",
+                                  }}
+                                >
                                   {plan.price_formatted}
                                 </span>
                               </div>
-                              <div className="display-6 fw-extrabold text-gold mb-1 tabular-nums">
+                              <div
+                                className={`display-6 fw-extrabold mb-1 tabular-nums ${
+                                  isSemestral ? "text-gold" : "text-navy"
+                                }`}
+                              >
                                 {plan.pix_price_formatted}
                               </div>
-                              <div className="small text-gold-light fw-semibold tabular-nums">
+                              <div
+                                className="small fw-semibold tabular-nums"
+                                style={{
+                                  color: isSemestral ? "#E8D5A5" : "#174D3A",
+                                }}
+                              >
                                 {plan.duration_months} meses • R${" "}
                                 {plan.pix_price_cents
                                   ? (plan.pix_price_cents / 100 / plan.duration_months)
@@ -1001,20 +874,36 @@ export default function HomePage() {
                                 /mês
                               </div>
                               {offer.savingsNote && (
-                                <div className="small fw-semibold text-emerald mt-1">
+                                <div
+                                  className="small fw-semibold mt-1"
+                                  style={{ color: isSemestral ? "#4ADE80" : "#1CA45D" }}
+                                >
                                   {offer.savingsNote}
                                 </div>
                               )}
-                              <div className="text-cream opacity-60 mt-1" style={{ fontSize: "11px" }}>
+                              <div
+                                className="mt-1"
+                                style={{
+                                  fontSize: "11px",
+                                  color: isSemestral ? "rgba(244, 241, 232, 0.65)" : "#6B7280",
+                                }}
+                              >
                                 *Desconto PIX válido 1x por CPF (Asaas)
                               </div>
                             </>
                           ) : (
                             <>
-                              <div className="display-6 fw-extrabold text-cream mb-1 tabular-nums">
+                              <div
+                                className={`display-6 fw-extrabold mb-1 tabular-nums ${
+                                  isSemestral ? "text-cream" : "text-navy"
+                                }`}
+                              >
                                 {plan.price_formatted}
                               </div>
-                              <div className="small text-gold-light fw-semibold">
+                              <div
+                                className="small fw-semibold"
+                                style={{ color: isSemestral ? "#E8D5A5" : "#174D3A" }}
+                              >
                                 Duração: {plan.duration_months} meses ({plan.monthly_equivalent_formatted}/mês)
                               </div>
                             </>
@@ -1024,15 +913,23 @@ export default function HomePage() {
                         {offer.anchorCallout && (
                           <div
                             className="rounded-3 p-3 mb-3 small fw-medium"
-                            style={{
-                              backgroundColor: isHighlighted
-                                ? "rgba(214, 180, 106, 0.14)"
-                                : "rgba(23, 77, 58, 0.35)",
-                              border: "1px solid rgba(214, 180, 106, 0.3)",
-                              color: "#F4F1E8",
-                              fontSize: "12.5px",
-                              lineHeight: 1.5,
-                            }}
+                            style={
+                              isSemestral
+                                ? {
+                                    backgroundColor: "rgba(214, 180, 106, 0.14)",
+                                    border: "1px solid rgba(214, 180, 106, 0.32)",
+                                    color: "#F4F1E8",
+                                    fontSize: "12.5px",
+                                    lineHeight: 1.5,
+                                  }
+                                : {
+                                    backgroundColor: "#F4F1E8",
+                                    border: "1px solid #E5E7EB",
+                                    color: "#142B45",
+                                    fontSize: "12.5px",
+                                    lineHeight: 1.5,
+                                  }
+                            }
                           >
                             {offer.anchorCallout}
                           </div>
@@ -1043,9 +940,21 @@ export default function HomePage() {
                             <li key={i} className="d-flex align-items-start gap-2">
                               <CheckCircle2
                                 size={15}
-                                className={`flex-shrink-0 mt-1 ${isHighlighted ? "text-gold" : "text-emerald"}`}
+                                className="flex-shrink-0 mt-1"
+                                style={{ color: isSemestral ? "#22C06E" : "#1CA45D" }}
                               />
-                              <span className={b.highlight ? "text-cream fw-bold" : "text-cream opacity-90"}>
+                              <span
+                                className={b.highlight ? "fw-semibold" : ""}
+                                style={{
+                                  color: isSemestral
+                                    ? b.highlight
+                                      ? "#F4F1E8"
+                                      : "rgba(244, 241, 232, 0.9)"
+                                    : b.highlight
+                                    ? "#142B45"
+                                    : "#292D32",
+                                }}
+                              >
                                 {b.text}
                               </span>
                             </li>
@@ -1053,12 +962,22 @@ export default function HomePage() {
                         </ul>
 
                         {offer.excluded && offer.excluded.length > 0 && (
-                          <ul className="list-unstyled d-flex flex-column gap-1.5 small mb-4 pt-2 border-top border-light border-opacity-10">
+                          <ul
+                            className="list-unstyled d-flex flex-column gap-1.5 small mb-4 pt-2"
+                            style={{
+                              borderTop: isSemestral
+                                ? "1px solid rgba(244, 241, 232, 0.12)"
+                                : "1px solid #E5E7EB",
+                            }}
+                          >
                             {offer.excluded.map((ex, i) => (
                               <li
                                 key={i}
-                                className="d-flex align-items-start gap-2 text-cream opacity-50"
-                                style={{ fontSize: "12px" }}
+                                className="d-flex align-items-start gap-2"
+                                style={{
+                                  fontSize: "12px",
+                                  color: isSemestral ? "rgba(244, 241, 232, 0.5)" : "#6B7280",
+                                }}
                               >
                                 <Minus size={14} className="flex-shrink-0 mt-1" />
                                 <span className="text-decoration-line-through">{ex}</span>
@@ -1068,18 +987,29 @@ export default function HomePage() {
                         )}
                       </div>
 
-                      <div className="pt-3 border-top border-light border-opacity-10">
+                      <div
+                        className="pt-3"
+                        style={{
+                          borderTop: isSemestral
+                            ? "1px solid rgba(244, 241, 232, 0.12)"
+                            : "1px solid #E5E7EB",
+                        }}
+                      >
                         {plan.checkout_enabled && plan.asaas_link ? (
                           <a
                             href={plan.asaas_link}
                             target="_blank"
                             rel="noopener noreferrer"
                             className={`btn w-100 py-2.5 fw-bold d-inline-flex align-items-center justify-content-center gap-2 ${
-                              isHighlighted ? "btn-gold shadow" : "btn-outline-light border-gold text-cream"
+                              isSemestral
+                                ? "btn-gold"
+                                : isAnual
+                                ? "btn-navy"
+                                : "btn-outline-navy"
                             }`}
                           >
                             <span>
-                              {isHighlighted
+                              {isAnual
                                 ? `Garantir Anual (${plan.pix_discount_percentage || 10}% OFF)`
                                 : `Assinar com ${
                                     plan.pix_discount_percentage ? `${plan.pix_discount_percentage}% OFF` : "PIX"
@@ -1088,7 +1018,20 @@ export default function HomePage() {
                             <ArrowRight size={16} />
                           </a>
                         ) : (
-                          <div className="w-100 py-2 px-3 rounded-3 text-center bg-navy border border-gold text-gold fw-bold small">
+                          <div
+                            className="w-100 py-2 px-3 rounded-3 text-center fw-bold small"
+                            style={
+                              isSemestral
+                                ? {
+                                    backgroundColor: "rgba(244, 241, 232, 0.08)",
+                                    color: "#E8D5A5",
+                                  }
+                                : {
+                                    backgroundColor: "#F4F1E8",
+                                    color: "#142B45",
+                                  }
+                            }
+                          >
                             {plan.status_label || "EM BREVE"}
                           </div>
                         )}
@@ -1099,36 +1042,83 @@ export default function HomePage() {
               })}
             </div>
 
-            {/* Tabela Comparativa */}
+            {/* Tabela Comparativa em Superfície Clara */}
             <div
-              className="rounded-4 p-4 mb-4"
+              className="rounded-4 p-4 bg-white"
               style={{
-                backgroundColor: "#142B45",
-                border: "1px solid rgba(214, 180, 106, 0.28)",
+                border: "1px solid #E5E7EB",
+                boxShadow: "0 4px 16px rgba(20, 43, 69, 0.05)",
               }}
             >
-              <h3 className="h6 fw-bold text-gold text-uppercase text-center mb-3" style={{ letterSpacing: "0.06em" }}>
+              <h3
+                className="h6 fw-bold text-navy text-uppercase text-center mb-3"
+                style={{ letterSpacing: "0.06em" }}
+              >
                 Comparativo Completo de Recursos
               </h3>
               <div className="table-responsive">
-                <table className="table table-dark table-borderless align-middle mb-0 small" style={{ backgroundColor: "transparent" }}>
+                <table className="table table-borderless align-middle mb-0 small">
                   <thead>
-                    <tr className="border-bottom border-light border-opacity-15 text-gold-light">
-                      <th className="py-2 bg-transparent">Recurso</th>
-                      <th className="py-2 text-center bg-transparent">Trimestral</th>
-                      <th className="py-2 text-center bg-transparent">Semestral</th>
-                      <th className="py-2 text-center bg-transparent text-gold">Anual</th>
+                    <tr style={{ borderBottom: "2px solid #E5E7EB" }}>
+                      <th className="py-3 text-navy fw-bold bg-transparent">Recurso</th>
+                      <th className="py-3 text-center text-navy fw-bold bg-transparent">Trimestral</th>
+                      <th
+                        className="py-3 text-center text-navy fw-bold rounded-top-3"
+                        style={{ backgroundColor: "rgba(20, 43, 69, 0.05)" }}
+                      >
+                        Semestral
+                      </th>
+                      <th className="py-3 text-center text-navy fw-bold bg-transparent">Anual</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {PLAN_COMPARISON_ROWS.map((row) => (
-                      <tr key={row.feature} className="border-bottom border-light border-opacity-10">
-                        <td className="py-2.5 bg-transparent text-cream fw-semibold">{row.feature}</td>
-                        <td className="py-2.5 text-center bg-transparent text-cream opacity-75">{row.trimestral}</td>
-                        <td className="py-2.5 text-center bg-transparent text-cream fw-semibold">{row.semestral}</td>
-                        <td className="py-2.5 text-center bg-transparent text-gold fw-bold">{row.anual}</td>
-                      </tr>
-                    ))}
+                    {PLAN_COMPARISON_ROWS.map((row) => {
+                      const renderCell = (val: string, highlightedCol = false) => {
+                        if (isUnavailableCell(val)) {
+                          return (
+                            <span className="text-neutral-muted fw-medium" aria-label="Indisponível">
+                              —
+                            </span>
+                          );
+                        }
+                        if (isIncludedHighlightCell(val)) {
+                          return (
+                            <span
+                              className="d-inline-flex align-items-center justify-content-center gap-1 fw-semibold"
+                              style={{ color: "#174D3A" }}
+                            >
+                              <Check size={14} strokeWidth={2.4} style={{ color: "#1CA45D" }} />
+                              <span>{val}</span>
+                            </span>
+                          );
+                        }
+                        return (
+                          <span
+                            className={highlightedCol ? "fw-semibold text-navy" : "text-charcoal"}
+                          >
+                            {val}
+                          </span>
+                        );
+                      };
+
+                      return (
+                        <tr key={row.feature} style={{ borderBottom: "1px solid #E5E7EB" }}>
+                          <td className="py-3 bg-transparent text-navy fw-semibold">{row.feature}</td>
+                          <td className="py-3 text-center bg-transparent">
+                            {renderCell(row.trimestral)}
+                          </td>
+                          <td
+                            className="py-3 text-center"
+                            style={{ backgroundColor: "rgba(20, 43, 69, 0.04)" }}
+                          >
+                            {renderCell(row.semestral, true)}
+                          </td>
+                          <td className="py-3 text-center bg-transparent">
+                            {renderCell(row.anual, true)}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -1136,13 +1126,13 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* ═══ 7. PERGUNTAS FREQUENTES (MARFIM 30%) ════════════ */}
+        {/* ═══ 6. PERGUNTAS FREQUENTES (#F4F1E8) ══════════════════ */}
         <section id="faq" className="py-5 bg-cream text-charcoal">
           <div className="container py-4 py-lg-5" style={{ maxWidth: "820px" }}>
             <div className="text-center mb-5">
               <span className="olivio-kicker text-forest mb-2">Transparência</span>
               <h2 className="display-6 fw-bold text-navy mb-2">Perguntas Frequentes</h2>
-              <p className="text-secondary mb-0">
+              <p className="text-charcoal opacity-85 mb-0">
                 Tudo o que você precisa saber antes de iniciar seus 7 dias gratuitos.
               </p>
             </div>
@@ -1163,7 +1153,7 @@ export default function HomePage() {
                       </span>
                       <ChevronDown
                         size={18}
-                        className="text-gold-deep flex-shrink-0"
+                        className="text-forest flex-shrink-0"
                         style={{
                           transform: isOpen ? "rotate(180deg)" : "rotate(0deg)",
                           transition: "transform 0.2s ease",
@@ -1171,7 +1161,10 @@ export default function HomePage() {
                       />
                     </button>
                     {isOpen && (
-                      <div className="px-4 pb-4 pt-0 text-secondary small" style={{ lineHeight: 1.7 }}>
+                      <div
+                        className="px-4 pb-4 pt-0 text-charcoal small"
+                        style={{ lineHeight: 1.7, color: "#292D32" }}
+                      >
                         {item.resposta}
                       </div>
                     )}
@@ -1182,36 +1175,38 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* ═══ 8. CTA FINAL ESTRATÉGICO (VERDE PROFUNDO 15%) ═══ */}
+        {/* ═══ 7. CHAMADA FINAL (#174D3A) ═════════════════════════ */}
         <section
           className="py-5 text-cream text-center"
           style={{
-            background: "linear-gradient(135deg, #174D3A 0%, #142B45 100%)",
-            borderTop: "1px solid rgba(214, 180, 106, 0.32)",
+            background: "linear-gradient(180deg, #174D3A 0%, #134232 100%)",
           }}
         >
-          <div className="container py-4" style={{ maxWidth: "720px" }}>
+          <div className="container py-4 py-lg-5" style={{ maxWidth: "740px" }}>
             <div className="d-flex justify-content-center mb-3">
-              <BrandLogo variant="mark" theme="dark" size={48} />
+              <BrandLogo variant="mark" theme="dark" size={52} />
+            </div>
+            <div className="olivio-kicker text-gold justify-content-center mb-2">
+              Comece hoje sua jornada
             </div>
             <h2 className="display-6 fw-bold text-cream mb-3">
-              Prepare-se com método, dados e precisão desde o primeiro dia.
+              Prepare-se com <span className="text-gold">método, dados e precisão</span> desde o primeiro dia.
             </h2>
-            <p className="text-cream opacity-85 mb-4">
+            <p className="mb-4" style={{ color: "rgba(244, 241, 232, 0.88)" }}>
               Crie sua conta gratuitamente, explore todos os módulos por 7 dias sem cartão de crédito e descubra uma nova forma de estudar para concursos.
             </p>
             <div className="d-flex flex-column flex-sm-row justify-content-center gap-3">
               <Link
                 href="/register"
                 onClick={handleCtaClick}
-                className="btn btn-gold btn-lg px-5 py-3 d-inline-flex align-items-center justify-content-center gap-2 shadow"
+                className="btn btn-gold btn-lg px-5 py-3 d-inline-flex align-items-center justify-content-center gap-2"
               >
                 <span>Criar conta gratuita</span>
                 <ArrowRight size={18} />
               </Link>
               <Link
                 href="/login"
-                className="btn btn-outline-light btn-lg border-gold text-cream px-4 py-3"
+                className="btn btn-outline-cream btn-lg px-4 py-3"
               >
                 Já tenho conta
               </Link>
@@ -1220,44 +1215,105 @@ export default function HomePage() {
         </section>
       </main>
 
-      {/* ═══ RODAPÉ INSTITUCIONAL ══════════════════════════════ */}
-      <footer className="bg-navy-deep border-top border-gold text-cream py-5">
+      {/* ═══ 8. RODAPÉ INSTITUCIONAL (#142B45) ══════════════════ */}
+      <footer
+        className="bg-navy text-cream py-5 font-sans"
+        style={{ borderTop: "1px solid rgba(214, 180, 106, 0.24)" }}
+      >
         <div className="container">
-          <div className="row g-4 align-items-start justify-content-between pb-4 border-bottom border-light border-opacity-10">
-            <div className="col-12 col-md-5">
+          <div
+            className="row g-4 align-items-start justify-content-between pb-4"
+            style={{ borderBottom: "1px solid rgba(244, 241, 232, 0.12)" }}
+          >
+            {/* Coluna 1: Identidade institucional */}
+            <div className="col-12 col-md-6 col-lg-4">
               <BrandLogo variant="horizontal" theme="dark" size={36} showTagline />
-              <p className="small text-cream opacity-75 mt-3 mb-0 prose-measure">
+              <p
+                className="small mt-3 mb-0 prose-measure"
+                style={{ color: "rgba(244, 241, 232, 0.8)" }}
+              >
                 Plataforma de inteligência estratégica aplicada à preparação para concursos públicos brasileiros.
               </p>
             </div>
-            <div className="col-6 col-md-3">
-              <div className="small fw-bold text-gold text-uppercase mb-2" style={{ letterSpacing: "0.06em" }}>
+
+            {/* Coluna 2: Plataforma */}
+            <div className="col-6 col-md-6 col-lg-3">
+              <h3
+                className="small fw-bold text-gold text-uppercase mb-3 font-display"
+                style={{ letterSpacing: "0.08em", fontSize: "0.78rem" }}
+              >
                 Plataforma
-              </div>
+              </h3>
               <ul className="list-unstyled d-flex flex-column gap-2 small mb-0">
-                <li><a href="#como-funciona" className="text-cream opacity-75">Como Funciona</a></li>
-                <li><a href="#ecossistema" className="text-cream opacity-75">Ecossistema</a></li>
-                <li><a href="#concursos" className="text-cream opacity-75">Concursos Disponíveis</a></li>
-                <li><a href="#planos" className="text-cream opacity-75">Planos e Investimento</a></li>
+                <li><a href="#como-funciona" className="landing-footer-link">Como Funciona</a></li>
+                <li><a href="#ecossistema" className="landing-footer-link">Ecossistema</a></li>
+                <li><a href="#planos" className="landing-footer-link">Planos e Investimento</a></li>
               </ul>
             </div>
-            <div className="col-6 col-md-3">
-              <div className="small fw-bold text-gold text-uppercase mb-2" style={{ letterSpacing: "0.06em" }}>
+
+            {/* Coluna 3: Acesso */}
+            <div className="col-6 col-md-6 col-lg-2">
+              <h3
+                className="small fw-bold text-gold text-uppercase mb-3 font-display"
+                style={{ letterSpacing: "0.08em", fontSize: "0.78rem" }}
+              >
                 Acesso
-              </div>
+              </h3>
               <ul className="list-unstyled d-flex flex-column gap-2 small mb-0">
-                <li><Link href="/login" className="text-cream opacity-75">Entrar na conta</Link></li>
-                <li><Link href="/register" className="text-cream opacity-75">Testar 7 dias grátis</Link></li>
-                <li><a href="#faq" className="text-cream opacity-75">Perguntas Frequentes</a></li>
+                <li><Link href="/login" className="landing-footer-link">Entrar na conta</Link></li>
+                <li><Link href="/register" className="landing-footer-link">Testar 7 dias grátis</Link></li>
+                <li><a href="#faq" className="landing-footer-link">Perguntas Frequentes</a></li>
+              </ul>
+            </div>
+
+            {/* Coluna 4: Atendimento */}
+            <div className="col-12 col-md-6 col-lg-3">
+              <h3
+                className="small fw-bold text-gold text-uppercase mb-3 font-display"
+                style={{ letterSpacing: "0.08em", fontSize: "0.78rem" }}
+              >
+                Atendimento
+              </h3>
+              <ul className="list-unstyled d-flex flex-column gap-2.5 small mb-0">
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => setContactModalOpen(true)}
+                    className="landing-footer-link bg-transparent border-0 p-0 d-inline-flex align-items-center gap-2 font-sans text-start"
+                    style={{ cursor: "pointer" }}
+                    aria-haspopup="dialog"
+                    aria-expanded={contactModalOpen}
+                  >
+                    <Mail
+                      size={16}
+                      strokeWidth={1.8}
+                      className="text-gold flex-shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span>Contato</span>
+                  </button>
+                </li>
+                <li>
+                  <TechnicalSupportTrigger />
+                </li>
               </ul>
             </div>
           </div>
-          <div className="pt-4 d-flex flex-column flex-sm-row justify-content-between align-items-center gap-2 small text-cream opacity-65">
+
+          <div
+            className="pt-4 d-flex flex-column flex-sm-row justify-content-between align-items-center gap-2 small"
+            style={{ color: "rgba(244, 241, 232, 0.72)" }}
+          >
             <span>© {new Date().getFullYear()} OLIVIO AI — Inteligência para conquistar.</span>
             <span>olivio.com.br</span>
           </div>
         </div>
       </footer>
+
+      <ContactModal
+        isOpen={contactModalOpen}
+        onClose={() => setContactModalOpen(false)}
+      />
     </div>
   );
 }
