@@ -440,7 +440,7 @@ export default function HomePage() {
               {mobileNavOpen ? <X size={20} strokeWidth={1.8} /> : <Menu size={20} strokeWidth={1.8} />}
             </button>
 
-            <div className={`collapse navbar-collapse ${mobileNavOpen ? "show pt-3 pt-lg-0" : ""}`}>
+            <div className={`${mobileNavOpen ? "d-flex flex-column w-100 pt-3" : "d-none"} d-lg-flex flex-lg-row align-items-lg-center flex-grow-1 justify-content-lg-between ms-lg-4`}>
               <ul className="navbar-nav mx-auto mb-3 mb-lg-0 gap-lg-2">
                 {[
                   { href: "#como-funciona", label: "Como Funciona" },
@@ -507,7 +507,7 @@ export default function HomePage() {
                   <span>OLIVIO AI — Inteligência para conquistar.</span>
                 </div>
 
-                <h1 className="display-4 fw-extrabold text-cream mb-4">
+                <h1 className="olivio-hero-title text-cream mb-4">
                   Inteligência estratégica aplicada à sua{" "}
                   <span className="text-gold">aprovação em concursos públicos.</span>
                 </h1>

@@ -10,11 +10,11 @@ const config: Config = {
   theme: {
     extend: {
       fontFamily: {
-        sans: ["var(--font-manrope)", "Manrope", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "sans-serif"],
+        sans: ["'Inter'", "system-ui", "Arial", "sans-serif"],
+        display: ["'Plus Jakarta Sans'", "'Inter'", "system-ui", "Arial", "sans-serif"],
       },
       colors: {
         brand: {
-          // Official Brand Core Tokens
           primary: {
             50: "#EEF2F7",
             100: "#D5E0EC",
@@ -61,7 +61,6 @@ const config: Config = {
           highlight: "#E8D5A5",
           "gold-dark": "#A9853F",
 
-          // Backward-compatible aliases
           navy: "#142B45",
           forest: "#174D3A",
           emerald: "#1CA45D",

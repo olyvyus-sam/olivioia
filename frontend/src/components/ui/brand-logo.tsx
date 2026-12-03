@@ -11,6 +11,9 @@ export interface BrandLogoProps {
   className?: string;
 }
 
+const DISPLAY_FONT = "'Plus Jakarta Sans', 'Inter', system-ui, Arial, sans-serif";
+const BODY_FONT = "'Inter', system-ui, Arial, sans-serif";
+
 function getSymbolPalette(theme: BrandLogoTheme) {
   switch (theme) {
     case "mono-navy":
@@ -123,17 +126,18 @@ export function BrandLogo({
   }
 
   if (variant === "vertical") {
-    const titleSize = Math.max(18, Math.round(size * 0.44));
-    const tagSize = Math.max(11, Math.round(size * 0.2));
+    const titleSize = Math.max(18, Math.round(size * 0.42));
+    const tagSize = Math.max(12, Math.round(size * 0.21));
     return (
       <div className={`d-inline-flex flex-column align-items-center text-center gap-2 ${className}`}>
         <BrandMarkSvg size={size} theme={theme} />
         <div className="d-flex flex-column align-items-center lh-1">
           <span
             style={{
+              fontFamily: DISPLAY_FONT,
               fontSize: `${titleSize}px`,
-              fontWeight: 800,
-              letterSpacing: "-0.025em",
+              fontWeight: 700,
+              letterSpacing: "-0.02em",
               color: wordmarkPrimary,
             }}
           >
@@ -142,11 +146,12 @@ export function BrandLogo({
           {showTagline && (
             <span
               style={{
+                fontFamily: BODY_FONT,
                 fontSize: `${tagSize}px`,
-                fontWeight: 600,
+                fontWeight: 500,
                 color: taglineColor,
                 marginTop: "6px",
-                letterSpacing: "0.02em",
+                letterSpacing: "0.01em",
               }}
             >
               Inteligência para conquistar.
@@ -157,9 +162,8 @@ export function BrandLogo({
     );
   }
 
-  // horizontal
   const titleSize = Math.max(16, Math.round(size * 0.48));
-  const tagSize = Math.max(10, Math.round(size * 0.25));
+  const tagSize = Math.max(11, Math.round(size * 0.28));
   return (
     <div className={`d-inline-flex align-items-center gap-2 flex-shrink-0 ${className}`}>
       <BrandMarkSvg size={size} theme={theme} />
@@ -167,9 +171,10 @@ export function BrandLogo({
         <span
           className="text-nowrap"
           style={{
+            fontFamily: DISPLAY_FONT,
             fontSize: `${titleSize}px`,
-            fontWeight: 800,
-            letterSpacing: "-0.025em",
+            fontWeight: 700,
+            letterSpacing: "-0.02em",
             color: wordmarkPrimary,
           }}
         >
@@ -179,11 +184,12 @@ export function BrandLogo({
           <span
             className="text-nowrap"
             style={{
+              fontFamily: BODY_FONT,
               fontSize: `${tagSize}px`,
-              fontWeight: 600,
+              fontWeight: 500,
               color: taglineColor,
               marginTop: "3px",
-              letterSpacing: "0.02em",
+              letterSpacing: "0.01em",
             }}
           >
             Inteligência para conquistar.

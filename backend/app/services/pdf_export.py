@@ -17,11 +17,9 @@ class PDFExportService:
         """
         body_html = html.escape(content_markdown)
 
-        # Trata cabeçalhos Markdown simples
         for i in range(4, 0, -1):
             body_html = body_html.replace("#" * i + " ", f"<h{i}>")
 
-        # Converte quebras de linha em parágrafos
         body_html = body_html.replace("\n\n", "</p><p>").replace("\n", "<br/>")
 
         return f"""<!DOCTYPE html>
@@ -31,15 +29,15 @@ class PDFExportService:
   <title>{html.escape(title)} — OLIVIO AI</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
   <style>
     @page {{
       size: A4;
       margin: 20mm;
     }}
     body {{
-      font-family: 'Manrope', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      line-height: 1.65;
+      font-family: 'Inter', system-ui, Arial, sans-serif;
+      line-height: 1.6;
       color: #292D32;
       background-color: #FFFFFF;
       max-width: 820px;
@@ -61,8 +59,9 @@ class PDFExportService:
       gap: 12px;
     }}
     .brand-title {{
+      font-family: 'Plus Jakarta Sans', 'Inter', system-ui, Arial, sans-serif;
       font-size: 20px;
-      font-weight: 800;
+      font-weight: 700;
       color: #142B45;
       letter-spacing: -0.02em;
       line-height: 1.1;
@@ -71,25 +70,29 @@ class PDFExportService:
       color: #A9853F;
     }}
     .brand-tagline {{
-      font-size: 11px;
-      font-weight: 600;
+      font-family: 'Inter', system-ui, Arial, sans-serif;
+      font-size: 11.5px;
+      font-weight: 500;
       color: #174D3A;
       margin-top: 2px;
     }}
     .type-badge {{
       font-size: 11px;
       text-transform: uppercase;
-      letter-spacing: 0.06em;
-      font-weight: 700;
+      letter-spacing: 0.05em;
+      font-weight: 600;
       padding: 5px 10px;
       background: #F4F1E8;
       color: #142B45;
       border-radius: 9999px;
       border: 1px solid #D6B46A;
     }}
-    h1 {{ font-size: 24px; font-weight: 800; color: #142B45; margin-top: 0; letter-spacing: -0.02em; }}
+    h1, h2, h3 {{
+      font-family: 'Plus Jakarta Sans', 'Inter', system-ui, Arial, sans-serif;
+    }}
+    h1 {{ font-size: 24px; font-weight: 700; color: #142B45; margin-top: 0; letter-spacing: -0.02em; }}
     h2 {{ font-size: 18px; font-weight: 700; color: #142B45; border-bottom: 1px solid rgba(20, 43, 69, 0.14); padding-bottom: 6px; margin-top: 24px; }}
-    h3 {{ font-size: 15px; font-weight: 700; color: #174D3A; margin-top: 18px; }}
+    h3 {{ font-size: 15px; font-weight: 600; color: #174D3A; margin-top: 18px; }}
     table {{
       width: 100%;
       border-collapse: collapse;
@@ -103,7 +106,7 @@ class PDFExportService:
     }}
     th {{
       background-color: #F4F1E8;
-      font-weight: 700;
+      font-weight: 600;
       color: #142B45;
     }}
     .print-bar {{
@@ -118,12 +121,13 @@ class PDFExportService:
       gap: 12px;
     }}
     .print-btn {{
+      font-family: 'Inter', system-ui, Arial, sans-serif;
       background: #142B45;
       color: #F4F1E8;
       border: none;
       padding: 8px 16px;
       border-radius: 8px;
-      font-weight: 700;
+      font-weight: 600;
       font-size: 13px;
       cursor: pointer;
     }}
