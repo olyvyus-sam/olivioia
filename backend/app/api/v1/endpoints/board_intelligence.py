@@ -387,6 +387,11 @@ async def generate_calibrated_board_questions(
     from app.models.catalog import UserExam
     from app.models.exam import ExamNotice
     from app.services.banca_dna_engine import banca_dna_engine
+    from app.services.entitlement_service import entitlement_service
+
+    await entitlement_service.enforce_quota(
+        db, current_user, "banca_dna_generations_per_month", increment=payload.quantity
+    )
 
     board = (await db.execute(select(ExamBoard).where(ExamBoard.id == board_id))).scalar_one_or_none()
     if not board:
@@ -455,6 +460,7 @@ async def generate_calibrated_board_questions(
                 "fidelity_score": gen_q.fidelity_score,
                 "banca": board_name,
                 "cargo": position_title,
+                "generated_by_user_id": str(current_user.id),
             },
         )
         db.add(new_q)

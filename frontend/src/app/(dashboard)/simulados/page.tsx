@@ -9,6 +9,7 @@ import React, {
 } from "react";
 import Link from "next/link";
 import { fetchApi } from "@/lib/api";
+import { PlanLockBadge, useEntitlements } from "@/contexts/entitlements-context";
 import {
   AlertTriangle,
   ArrowRight,
@@ -236,7 +237,9 @@ export default function SimuladosPage() {
   const [hubError, setHubError] = useState<string | null>(null);
 
   // Formulário de Criação de Novo Simulado
-  const [mode, setMode] = useState<"adaptive" | "standard">("adaptive");
+  const { hasFeature, openUpgradeModal } = useEntitlements();
+  const canAdaptive = hasFeature("adaptive_simulated_exams");
+  const [mode, setMode] = useState<"adaptive" | "standard">("standard");
   const [customTitle, setCustomTitle] = useState<string>("");
   const [selectedExamId, setSelectedExamId] = useState<string>("");
   const [selectedDisciplineId, setSelectedDisciplineId] = useState<string>("");
@@ -1267,7 +1270,13 @@ export default function SimuladosPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
                   <button
                     type="button"
-                    onClick={() => setMode("adaptive")}
+                    onClick={() => {
+                      if (!canAdaptive) {
+                        openUpgradeModal({ feature: "adaptive_simulated_exams" });
+                        return;
+                      }
+                      setMode("adaptive");
+                    }}
                     className={`p-5 rounded-2xl border text-left transition relative ${
                       mode === "adaptive"
                         ? "border-navy dark:border-gold bg-cream/70 dark:bg-slate-800 ring-2 ring-navy/20 dark:ring-gold/30"
@@ -1279,6 +1288,7 @@ export default function SimuladosPage() {
                         <Sparkles className="w-3.5 h-3.5" />
                         Recomendado • IA
                       </span>
+                      {!canAdaptive && <PlanLockBadge plan="SEMESTRAL" />}
                     </div>
                     <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-100">
                       Modo Adaptativo IA (Foco em Lacunas)

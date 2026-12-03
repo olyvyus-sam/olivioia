@@ -186,7 +186,8 @@ async def test_analytics_dashboard_predictive_and_vade_mecum_routes():
         assert dash.status_code == 200, dash.text
         d_json = dash.json()
         assert "score_prediction" in d_json
-        assert len(d_json["score_prediction"]["model_limitations"]) >= 2
+        assert d_json.get("score_prediction_locked") is True
+        assert d_json["score_prediction"] is None
         assert len(d_json["daily_evolution"]) == 14
 
         vm = await client.get("/api/v1/vade-mecum/norms", headers=headers)

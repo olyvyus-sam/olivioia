@@ -356,6 +356,22 @@ class AccessControlService:
         )
         entitlements = list((await db.execute(stmt)).scalars().all())
 
+        # Verifica se a assinatura mais recente está em pausa voluntária (30 dias Plano Anual)
+        p_ent = next((e for e in entitlements if e.paused_at is not None and e.expires_at > now), None)
+        if p_ent is not None:
+            return {
+                "has_access": True,
+                "state": "SUBSCRIPTION_PAUSED",
+                "is_paused": True,
+                "paused_at": p_ent.paused_at.isoformat(),
+                "starts_at": p_ent.starts_at.isoformat(),
+                "expires_at": p_ent.expires_at.isoformat(),
+                "days_remaining": max(0, (p_ent.expires_at - now).days),
+                "hours_remaining": max(0, int((p_ent.expires_at - now).total_seconds() // 3600)),
+                "is_ending_soon": False,
+                "banner_message": "Sua assinatura está pausada (até 30 dias). Retome seus estudos na página Assinatura quando estiver pronto.",
+            }
+
         # Verifica bloqueio explícito administrativo
         for ent in entitlements:
             if ent.access_type == "blocked" or ent.status == AccessStateEnum.ACCESS_BLOCKED.value:

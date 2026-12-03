@@ -32,10 +32,12 @@ export async function fetchApi<T>(
   if (!response.ok) {
     let errorMessage = `Erro na requisição à API (${response.status})`;
     let errorCode: string | null = null;
+    let errorDetailObj: Record<string, any> | null = null;
 
     try {
       const errorData = await response.json();
       if (errorData?.detail && typeof errorData.detail === "object") {
+        errorDetailObj = errorData.detail;
         errorCode = errorData.detail.code || null;
         errorMessage = errorData.detail.message || errorMessage;
       } else {
@@ -55,6 +57,21 @@ export async function fetchApi<T>(
     if (response.status === 403 && errorCode === "ACCESS_EXPIRED") {
       if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("olivio:access-expired"));
+      }
+    }
+
+    if (
+      response.status === 403 &&
+      (errorCode === "PLAN_UPGRADE_REQUIRED" ||
+        errorCode === "PLAN_QUOTA_EXCEEDED" ||
+        errorCode === "SUBSCRIPTION_PAUSED")
+    ) {
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("olivio:plan-upgrade-required", {
+            detail: errorDetailObj || { code: errorCode, message: errorMessage },
+          })
+        );
       }
     }
 

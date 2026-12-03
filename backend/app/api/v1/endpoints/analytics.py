@@ -217,6 +217,10 @@ async def get_student_performance_dashboard(
         "Condições emocionais, tempo de prova presencial e nota da prova discursiva não estão incluídos nesta estimativa objetiva.",
     ]
 
+    from app.services.entitlement_service import entitlement_service, PLAN_TIERS
+    _plan_code, _ent, _acc = await entitlement_service.resolve_plan_code(db, current_user)
+    _can_predict = PLAN_TIERS.get(_plan_code, PLAN_TIERS["TRIAL"])["features"].get("score_prediction_pdf", False)
+
     score_prediction = {
         "predicted_score": predicted,
         "confidence_low": conf_low,
@@ -226,9 +230,10 @@ async def get_student_performance_dashboard(
         "confidence_level": conf_level,
         "methodology": "Média ponderada pelo peso das disciplinas no edital combinada ao rendimento em simulados cronometrados (IC 95%).",
         "model_limitations": limitations,
-    }
+    } if _can_predict else None
 
     return {
+        "score_prediction_locked": not _can_predict,
         "total_questions_answered": n_total,
         "total_questions_correct": profile["total_questions_correct"],
         "global_accuracy_rate": profile["global_accuracy_rate"],

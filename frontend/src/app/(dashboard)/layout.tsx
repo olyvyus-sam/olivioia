@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Clock, ShieldCheck } from "lucide-react";
 import { StudyProvider } from "@/contexts/study-context";
+import { EntitlementsProvider } from "@/contexts/entitlements-context";
 import { ActiveStudyContextBar } from "@/components/layout/active-study-context-bar";
 import { SelectPositionModal } from "@/components/modals/select-position-modal";
 import { Sidebar } from "@/components/layout/sidebar";
@@ -96,6 +97,7 @@ export default function DashboardLayout({
   );
 
   return (
+    <EntitlementsProvider>
     <StudyProvider>
       <div className="min-vh-100 d-flex flex-column bg-cream text-charcoal">
         <Sidebar
@@ -217,5 +219,6 @@ export default function DashboardLayout({
         <SelectPositionModal />
       </div>
     </StudyProvider>
+    </EntitlementsProvider>
   );
 }

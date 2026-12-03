@@ -4,16 +4,17 @@ import { cn } from "@/lib/utils";
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: "default" | "secondary" | "outline" | "ghost" | "destructive" | "accent" | "gold";
   size?: "default" | "sm" | "lg" | "icon";
+  loading?: boolean;
 }
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant = "default", size = "default", ...props }, ref) => {
+  ({ className, variant = "default", size = "default", loading = false, disabled, children, ...props }, ref) => {
     const variants: Record<string, string> = {
       default: "btn btn-navy shadow-sm",
       secondary: "btn btn-forest shadow-sm",
       accent: "btn btn-emerald shadow-sm",
       gold: "btn btn-gold shadow-sm",
-      outline: "btn btn-outline-secondary bg-white text-charcoal border-secondary-subtle",
+      outline: "btn btn-outline-secondary bg-surface text-charcoal border-navy",
       ghost: "btn btn-link text-decoration-none text-charcoal",
       destructive: "btn btn-danger shadow-sm",
     };
@@ -28,14 +29,26 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     return (
       <button
         className={cn(
-          "d-inline-flex align-items-center justify-content-center gap-1 rounded-3 fw-semibold transition-all",
+          "d-inline-flex align-items-center justify-content-center gap-2 rounded-3 fw-semibold transition-all",
           variants[variant] || variants.default,
           sizes[size] || sizes.default,
+          (disabled || loading) && "opacity-50",
           className
         )}
+        disabled={disabled || loading}
+        aria-busy={loading || undefined}
         ref={ref}
         {...props}
-      />
+      >
+        {loading && (
+          <span
+            className="spinner-border spinner-border-sm flex-shrink-0"
+            role="status"
+            aria-hidden="true"
+          />
+        )}
+        {children}
+      </button>
     );
   }
 );

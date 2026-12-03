@@ -376,6 +376,9 @@ async def convert_article_to_flashcard(
     current_user: User = Depends(get_current_user),
 ) -> Any:
     """Diferencial OLIVIO: converte instantaneamente um artigo do Vade Mecum em Flashcard FSRS."""
+    from app.services.entitlement_service import entitlement_service
+    await entitlement_service.enforce_feature(db, current_user, "vade_mecum_to_flashcard")
+
     art_res = await db.execute(
         select(LegalArticle, LegalNorm)
         .join(LegalNorm, LegalArticle.norm_id == LegalNorm.id)

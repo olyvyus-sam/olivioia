@@ -61,6 +61,9 @@ class AccessEntitlement(Base, UUIDMixin, TimestampMixin):
         String(50), default="TRIAL_ACTIVE", nullable=False, index=True
     )  # TRIAL_ACTIVE, TRIAL_EXPIRED, SUBSCRIPTION_ACTIVE, SUBSCRIPTION_EXPIRED, ACCESS_GRANTED_ADMIN, ACCESS_BLOCKED
     source: Mapped[str] = mapped_column(String(100), default="registration_trial", nullable=False)
+    plan_code: Mapped[Optional[str]] = mapped_column(String(50), nullable=True, index=True)
+    paused_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    pause_used_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
 
 class SubscriptionEvent(Base, UUIDMixin):

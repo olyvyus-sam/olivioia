@@ -20,6 +20,7 @@ from app.models.subscription import (
 )
 from app.models.user import User, UserRoleEnum
 from app.services.access_control import access_control_service, payment_provider
+from app.services.entitlement_service import entitlement_service, PLAN_TIERS
 
 router = APIRouter()
 
@@ -67,6 +68,7 @@ class PlanAdminUpdateRequest(BaseModel):
 class AdminGrantAccessRequest(BaseModel):
     days: int = Field(default=30, ge=1, le=3650)
     reason: str = Field(default="Concessão manual pelo administrador", max_length=255)
+    plan_code: str = Field(default="ANUAL", max_length=50)
 
 
 class QuotaConfigUpdateRequest(BaseModel):
@@ -445,6 +447,10 @@ async def admin_grant_manual_access(
     for b in (await db.execute(blk_stmt)).scalars().all():
         await db.delete(b)
 
+    normalized_plan = (payload.plan_code or "ANUAL").upper().strip()
+    if normalized_plan not in PLAN_TIERS or normalized_plan == "ADMIN":
+        normalized_plan = "ANUAL"
+
     ent = AccessEntitlement(
         user_id=u.id,
         access_type="admin_grant",
@@ -452,6 +458,7 @@ async def admin_grant_manual_access(
         expires_at=expires,
         status=AccessStateEnum.ACCESS_GRANTED_ADMIN.value,
         source=f"admin:{current_user.email}",
+        plan_code=normalized_plan,
     )
     db.add(ent)
     db.add(
@@ -461,6 +468,7 @@ async def admin_grant_manual_access(
             event_metadata={
                 "granted_by": current_user.email,
                 "days": payload.days,
+                "plan_code": normalized_plan,
                 "reason": payload.reason,
                 "expires_at": expires.isoformat(),
             },
@@ -614,7 +622,11 @@ async def asaas_payment_webhook(
         if not plan:
             return {"received": True, "action": "plan_not_found"}
 
-        expires_at = now + timedelta(days=int(plan.duration_months) * 30)
+        prev_ent = await entitlement_service.get_latest_entitlement(db, user_id)
+        base_start = now
+        if prev_ent and prev_ent.expires_at and prev_ent.expires_at > now and prev_ent.access_type == "subscription":
+            base_start = prev_ent.expires_at
+        expires_at = base_start + timedelta(days=int(plan.duration_months) * 30)
         await db.execute(
             sa_text("UPDATE pix_discount_usages SET status = 'CONFIRMED', updated_at = NOW() WHERE id = :id"),
             {"id": pix_row["id"]},
@@ -626,6 +638,7 @@ async def asaas_payment_webhook(
         db.add(AccessEntitlement(
             user_id=user_id, access_type="subscription", starts_at=now, expires_at=expires_at,
             status=AccessStateEnum.SUBSCRIPTION_ACTIVE.value, source=f"asaas_webhook:{payment_id}",
+            plan_code=plan_code.upper(),
         ))
         db.add(SubscriptionEvent(
             user_id=user_id, event_type="ASAAS_PAYMENT_CONFIRMED",
@@ -648,3 +661,87 @@ async def asaas_payment_webhook(
             return {"received": True, "action": "subscription_revoked"}
 
     return {"received": True, "action": "event_ignored", "event": event_name}
+
+
+@router.get("/my-entitlements")
+async def get_my_entitlements(
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+):
+    """Retorna o plano ativo, matriz de recursos, cotas mensais e uso no ciclo atual do estudante."""
+    return await entitlement_service.get_entitlements_summary(db, current_user)
+
+
+@router.post("/pause")
+async def pause_my_subscription(
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+):
+    """Pausa a assinatura por até 30 dias pós-prova (exclusivo Plano Anual, 1x por assinatura)."""
+    await entitlement_service.enforce_feature(db, current_user, "subscription_pause_30d")
+    ent = await entitlement_service.get_latest_entitlement(db, current_user.id)
+    if not ent:
+        raise HTTPException(status_code=400, detail="Nenhum vínculo de assinatura ativo encontrado para pausar.")
+    if ent.paused_at is not None:
+        raise HTTPException(status_code=400, detail="Sua assinatura já está pausada.")
+    if (ent.pause_used_count or 0) >= 1:
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "code": "PAUSE_ALREADY_USED",
+                "message": "Você já utilizou o direito a 1 pausa de 30 dias nesta assinatura anual.",
+            },
+        )
+    now = datetime.now(timezone.utc)
+    ent.paused_at = now
+    ent.pause_used_count = (ent.pause_used_count or 0) + 1
+    db.add(
+        SubscriptionEvent(
+            user_id=current_user.id,
+            event_type="SUBSCRIPTION_PAUSED",
+            event_metadata={"paused_at": now.isoformat(), "plan_code": ent.plan_code},
+        )
+    )
+    await db.commit()
+    return {
+        "status": "paused",
+        "paused_at": now.isoformat(),
+        "max_pause_days": 30,
+        "message": "Assinatura pausada com sucesso! Seus dias restantes foram congelados por até 30 dias.",
+    }
+
+
+@router.post("/resume")
+async def resume_my_subscription(
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+):
+    """Retoma uma assinatura pausada, devolvendo os dias congelados (até 30 dias) ao vencimento."""
+    ent = await entitlement_service.get_latest_entitlement(db, current_user.id)
+    if not ent or ent.paused_at is None:
+        raise HTTPException(status_code=400, detail="Sua assinatura não está pausada no momento.")
+    now = datetime.now(timezone.utc)
+    paused_at = ent.paused_at
+    if paused_at.tzinfo is None:
+        paused_at = paused_at.replace(tzinfo=timezone.utc)
+    days_paused = min(30, max(1, (now - paused_at).days or 1))
+    ent.expires_at = ent.expires_at + timedelta(days=days_paused)
+    ent.paused_at = None
+    db.add(
+        SubscriptionEvent(
+            user_id=current_user.id,
+            event_type="SUBSCRIPTION_RESUMED",
+            event_metadata={
+                "resumed_at": now.isoformat(),
+                "days_extended": days_paused,
+                "new_expires_at": ent.expires_at.isoformat(),
+            },
+        )
+    )
+    await db.commit()
+    return {
+        "status": "active",
+        "days_extended": days_paused,
+        "new_expires_at": ent.expires_at.isoformat(),
+        "message": f"Assinatura retomada! Adicionamos {days_paused} dia(s) ao seu vencimento.",
+    }

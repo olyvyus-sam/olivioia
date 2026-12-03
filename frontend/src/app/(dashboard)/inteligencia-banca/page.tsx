@@ -30,6 +30,7 @@ import {
   Zap,
 } from "lucide-react";
 import { fetchApi } from "@/lib/api";
+import { useEntitlements } from "@/contexts/entitlements-context";
 import { useStudyContext } from "@/contexts/study-context";
 
 interface BoardSummary {
@@ -503,7 +504,17 @@ export default function InteligenciaBancaPage() {
     }
   };
 
+  const { entitlements, hasFeature, openUpgradeModal } = useEntitlements();
+
   const handleGenerateQuestions = async () => {
+    if (
+      entitlements &&
+      !hasFeature("banca_dna_full") &&
+      (entitlements.quotas?.banca_dna_generations_per_month ?? 0) === 0
+    ) {
+      openUpgradeModal({ feature: "banca_dna_full" });
+      return;
+    }
     if (!selectedBoardId) return;
     setIsGenerating(true);
     setGenerateErrorMsg(null);

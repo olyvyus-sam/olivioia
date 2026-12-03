@@ -1,0 +1,31 @@
+{
+  "name": "OLIVIO AI — Inteligência para conquistar.",
+  "short_name": "OLIVIO AI",
+  "description": "Plataforma de inteligência estratégica aplicada à preparação para concursos públicos.",
+  "start_url": "/dashboard",
+  "display": "standalone",
+  "background_color": "#F4F1E8",
+  "theme_color": "#142B45",
+  "lang": "pt-BR",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/brand/marca_check.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

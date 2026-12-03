@@ -96,6 +96,7 @@ export function Sidebar({
   userRole,
 }: SidebarProps) {
   const pathname = usePathname();
+  const isCollapsedDesktop = collapsed && !isOpen;
 
   return (
     <>
@@ -112,11 +113,12 @@ export function Sidebar({
       )}
 
       <aside
+        aria-label="Menu principal"
         className={`bg-navy text-cream border-end border-forest d-flex flex-column position-fixed top-0 start-0 vh-100 shadow-lg ${
           isOpen ? "d-flex" : "d-none d-lg-flex"
         }`}
         style={{
-          width: collapsed && !isOpen ? "var(--sidebar-collapsed-width)" : "var(--sidebar-width)",
+          width: isCollapsedDesktop ? "var(--sidebar-collapsed-width)" : "var(--sidebar-width)",
           zIndex: 1045,
           transition: "width 0.24s cubic-bezier(0.22, 1, 0.36, 1)",
         }}
@@ -124,21 +126,20 @@ export function Sidebar({
         {/* Header da Sidebar */}
         <div
           className={`d-flex align-items-center ${
-            collapsed && !isOpen ? "justify-content-center px-2" : "justify-content-between px-4"
+            isCollapsedDesktop ? "justify-content-center px-2" : "justify-content-between px-3"
           } border-bottom border-forest bg-navy-deep flex-shrink-0`}
           style={{ height: "var(--navbar-height)" }}
         >
           <Link
             href="/dashboard"
             onClick={onClose}
-            className="d-flex align-items-center gap-2 text-decoration-none"
-            title="OLIVIO AI — Painel Geral"
+            className="d-flex align-items-center text-decoration-none"
+            title="OLIVIO AI — Inteligência para conquistar."
           >
-            <BrandLogo size={38} />
-            {(!collapsed || isOpen) && (
-              <span className="fw-extrabold fs-5 text-cream tracking-tight text-nowrap">
-                OLIVIO <span className="text-gold">AI</span>
-              </span>
+            {isCollapsedDesktop ? (
+              <BrandLogo variant="compact" size={38} theme="dark" />
+            ) : (
+              <BrandLogo variant="horizontal" size={34} theme="dark" showTagline />
             )}
           </Link>
 
@@ -148,7 +149,7 @@ export function Sidebar({
             className="btn btn-sm btn-link text-cream d-lg-none p-1"
             aria-label="Fechar menu"
           >
-            <X className="w-5 h-5" />
+            <X size={20} strokeWidth={1.8} />
           </button>
         </div>
 
@@ -162,10 +163,10 @@ export function Sidebar({
 
             return (
               <div key={group.label}>
-                {(!collapsed || isOpen) && (
+                {!isCollapsedDesktop && (
                   <div
                     className="px-3 mb-1 text-uppercase fw-bold text-gold-light opacity-75"
-                    style={{ fontSize: "10px", letterSpacing: "0.1em" }}
+                    style={{ fontSize: "10.5px", letterSpacing: "0.1em" }}
                   >
                     {group.label}
                   </div>
@@ -181,8 +182,9 @@ export function Sidebar({
                           href={item.href}
                           onClick={onClose}
                           title={item.name}
+                          aria-current={isActive ? "page" : undefined}
                           className={`nav-link d-flex align-items-center ${
-                            collapsed && !isOpen ? "justify-content-center px-2" : "gap-3 px-3"
+                            isCollapsedDesktop ? "justify-content-center px-2" : "gap-3 px-3"
                           } py-2 rounded-3 small fw-semibold ${
                             isActive
                               ? "bg-forest text-gold border-start border-4 border-gold shadow-sm"
@@ -190,11 +192,13 @@ export function Sidebar({
                           }`}
                         >
                           <Icon
-                            className={`w-4 h-4 flex-shrink-0 ${
+                            size={17}
+                            strokeWidth={1.85}
+                            className={`flex-shrink-0 ${
                               isActive ? "text-gold" : "text-cream"
                             }`}
                           />
-                          {(!collapsed || isOpen) && (
+                          {!isCollapsedDesktop && (
                             <span className="text-truncate">{item.name}</span>
                           )}
                         </Link>
@@ -211,23 +215,23 @@ export function Sidebar({
         <div className="p-3 border-top border-forest bg-navy-deep small flex-shrink-0">
           <div
             className={`d-flex align-items-center ${
-              collapsed && !isOpen ? "justify-content-center" : "gap-2"
+              isCollapsedDesktop ? "justify-content-center" : "gap-2"
             } text-gold fw-bold`}
-            title="Ambiente de Estudos Ativo"
+            title="OLIVIO AI — Ambiente Ativo"
           >
             <span
               className="rounded-circle bg-emerald d-inline-block flex-shrink-0"
               style={{ width: "8px", height: "8px" }}
             />
-            {(!collapsed || isOpen) && (
+            {!isCollapsedDesktop && (
               <span className="text-truncate" style={{ fontSize: "12px" }}>
                 Ambiente Ativo
               </span>
             )}
           </div>
-          {(!collapsed || isOpen) && (
+          {!isCollapsedDesktop && (
             <div className="text-cream opacity-75 mt-1" style={{ fontSize: "11px" }}>
-              Preparação Focada na Aprovação
+              Inteligência para conquistar.
             </div>
           )}
         </div>

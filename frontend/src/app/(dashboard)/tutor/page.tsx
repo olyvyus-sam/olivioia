@@ -22,6 +22,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { fetchApi } from "@/lib/api";
+import { useEntitlements } from "@/contexts/entitlements-context";
 
 interface Citation {
   document_title: string;
@@ -134,7 +135,14 @@ export default function TutorPage() {
     }
   }, []);
 
+  const { hasFeature, openUpgradeModal } = useEntitlements();
+  const canTutorVoice = hasFeature("tutor_voice");
+
   const handleToggleVoice = () => {
+    if (!canTutorVoice) {
+      openUpgradeModal({ feature: "tutor_voice" });
+      return;
+    }
     if (typeof window === "undefined") return;
     const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRec) {

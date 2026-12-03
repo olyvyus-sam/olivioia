@@ -51,6 +51,7 @@ export default function GestaoUsuariosPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [grantDays, setGrantDays] = useState<number>(30);
+  const [grantPlan, setGrantPlan] = useState<string>("ANUAL");
   const [busyUserId, setBusyUserId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
@@ -76,9 +77,13 @@ export default function GestaoUsuariosPage() {
     try {
       await fetchAdminApi(`/subscriptions/admin/users/${user.id}/grant-access`, {
         method: "POST",
-        body: JSON.stringify({ days: grantDays, reason: `Concessão via Console /gestao (${grantDays}d)` }),
+        body: JSON.stringify({
+          days: grantDays,
+          plan_code: grantPlan,
+          reason: `Concessão via Console /gestao (${grantPlan} • ${grantDays}d)`,
+        }),
       });
-      setFeedback({ type: "success", text: `Acesso de ${grantDays} dias concedido para ${user.email}.` });
+      setFeedback({ type: "success", text: `Plano ${grantPlan} (${grantDays} dias) concedido para ${user.email}.` });
       await loadUsers();
     } catch (err: any) {
       setFeedback({ type: "error", text: err?.message || "Falha ao conceder acesso." });
@@ -241,18 +246,29 @@ export default function GestaoUsuariosPage() {
               onChange={(e) => setStatusFilter(e.target.value)}
             >
               <option value="all">Todos ({data?.users?.length || 0})</option>
-              <option value="trial_active">Trial Ativo</option>
-              <option value="trial_expired">Trial Expirado</option>
-              <option value="paid_active">Assinante Pago</option>
-              <option value="access_granted_admin">Acesso Concedido / Admin</option>
-              <option value="access_blocked">Bloqueado</option>
+              <option value="TRIAL_ACTIVE">Trial Ativo</option>
+              <option value="TRIAL_EXPIRED">Trial Expirado</option>
+              <option value="SUBSCRIPTION_ACTIVE">Assinante Pago</option>
+              <option value="ACCESS_GRANTED_ADMIN">Acesso Concedido / Admin</option>
+              <option value="ACCESS_BLOCKED">Bloqueado</option>
             </select>
           </div>
 
-          <div className="col-12 col-md-2 text-md-end">
-            <span className="badge rounded-pill px-3 py-2" style={subtleBlock}>
-              {filteredUsers.length} exibidos
-            </span>
+          <div className="col-12 col-md-2">
+            <label htmlFor="grant-plan-select" className="form-label small fw-semibold mb-1" style={{ color: "var(--muted-text)" }}>
+              Plano p/ concessão
+            </label>
+            <select
+              id="grant-plan-select"
+              className="form-select"
+              style={{ minHeight: "42px" }}
+              value={grantPlan}
+              onChange={(e) => setGrantPlan(e.target.value)}
+            >
+              <option value="ANUAL">ANUAL</option>
+              <option value="SEMESTRAL">SEMESTRAL</option>
+              <option value="TRIMESTRAL">TRIMESTRAL</option>
+            </select>
           </div>
         </div>
 

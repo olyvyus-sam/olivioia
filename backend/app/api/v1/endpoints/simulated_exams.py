@@ -64,6 +64,10 @@ async def create_simulated_exam(
     db: AsyncSession = Depends(get_db),
 ):
     """Cria simulado cronometrado (Padrão ou Adaptativo focado nas lacunas e questões inéditas)."""
+    if (exam_in.mode or "standard").lower() == "adaptive":
+        from app.services.entitlement_service import entitlement_service
+        await entitlement_service.enforce_feature(db, current_user, "adaptive_simulated_exams")
+
     base_stmt = select(Question.id, Question.discipline_id).where(Question.is_annulled == False)  # noqa: E712
     if exam_in.exam_id:
         base_stmt = base_stmt.where(Question.exam_id == exam_in.exam_id)

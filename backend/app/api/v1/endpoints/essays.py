@@ -17,6 +17,7 @@ from app.schemas.essay import (
     EssayTopicSuggestion,
 )
 from app.services.access_control import access_control_service
+from app.services.entitlement_service import entitlement_service
 from app.services.ollama_client import ollama_service
 
 router = APIRouter()
@@ -97,6 +98,7 @@ async def evaluate_essay(
 ):
     """Avalia uma redação/discursiva segundo os critérios da banca e persiste no histórico."""
     await access_control_service.enforce_active_access(db, current_user)
+    await entitlement_service.enforce_quota(db, current_user, "essays_per_month")
 
     words = [w for w in re.split(r"\s+", payload.essay_text.strip()) if w]
     word_count = len(words)

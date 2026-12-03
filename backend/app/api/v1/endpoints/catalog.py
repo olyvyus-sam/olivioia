@@ -29,6 +29,7 @@ from app.models.exam import Discipline, Exam, ExamBoard, ExamNotice, ExamPositio
 from app.models.question import Question, QuestionAttempt
 from app.models.user import User, UserRoleEnum
 from app.services.access_control import access_control_service
+from app.services.entitlement_service import entitlement_service
 from app.services.catalog_pipeline import catalog_pipeline_service
 
 router = APIRouter()
@@ -361,6 +362,14 @@ async def join_catalog_exam(
             detail="Acesso negado: este documento é privado e pertence a outro usuário.",
         )
 
+    existing_ue = (
+        await db.execute(
+            select(UserExam).where(UserExam.user_id == current_user.id, UserExam.exam_id == exam_id)
+        )
+    ).scalar_one_or_none()
+    if not existing_ue:
+        await entitlement_service.enforce_quota(db, current_user, "max_active_exams")
+
     pos_id = payload.position_id if payload else None
     ue = await catalog_pipeline_service.link_exam_to_user(db, current_user.id, exam_id, position_id=pos_id)
     plan = await catalog_pipeline_service._ensure_user_study_plan_from_exam(db, current_user.id, exam_id)
@@ -513,6 +522,8 @@ async def upload_catalog_notice(
     e inicia o processamento autônomo em segundo plano retornando imediatamente o card de status.
     """
     await access_control_service.enforce_active_access(db, current_user)
+    if not exam_id:
+        await entitlement_service.enforce_quota(db, current_user, "max_active_exams")
 
     file_bytes = await file.read()
     if not file_bytes:

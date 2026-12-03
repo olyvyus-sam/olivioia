@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { fetchApi } from "@/lib/api";
+import { PlanLockBadge, useEntitlements } from "@/contexts/entitlements-context";
 
 interface LegalNormSummary {
   id: string;
@@ -199,7 +200,14 @@ export default function LeiSecaPage() {
     }
   };
 
+  const { hasFeature, openUpgradeModal } = useEntitlements();
+  const canToFlashcard = hasFeature("vade_mecum_to_flashcard");
+
   const handleToFlashcard = async (articleId: string) => {
+    if (!canToFlashcard) {
+      openUpgradeModal({ feature: "vade_mecum_to_flashcard" });
+      return;
+    }
     try {
       const res = await fetchApi<{ created: boolean; message: string }>(
         `/vade-mecum/articles/${articleId}/to-flashcard`,
@@ -462,6 +470,7 @@ export default function LeiSecaPage() {
                         >
                           <Layers className="w-3.5 h-3.5" />
                           <span>Virar Flashcard FSRS</span>
+                          {!canToFlashcard && <PlanLockBadge plan="SEMESTRAL" />}
                         </button>
                         <Link
                           href={`/tutor?q=${encodeURIComponent(

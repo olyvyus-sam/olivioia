@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { fetchApi } from "@/lib/api";
+import { PlanLockBadge, useEntitlements } from "@/contexts/entitlements-context";
 import {
   AlertTriangle,
   ArrowRight,
@@ -110,6 +111,7 @@ interface AnalyticsDashboardData {
   daily_questions_goal?: number;
   daily_flashcards_goal?: number;
   score_prediction?: ScorePrediction | null;
+  score_prediction_locked?: boolean;
   daily_evolution?: DailyEvolutionPoint[];
   disciplines_performance?: DisciplinePerformance[];
   weak_topics?: WeakTopic[];
@@ -291,9 +293,15 @@ export default function DesempenhoPage() {
     [analytics?.recommendations]
   );
 
-  const prediction = analytics?.score_prediction ?? null;
+  const { hasFeature, openUpgradeModal } = useEntitlements();
+  const canPredict = hasFeature("score_prediction_pdf") && !analytics?.score_prediction_locked;
+  const prediction = canPredict ? (analytics?.score_prediction ?? null) : null;
 
   const handlePrint = () => {
+    if (!canPredict) {
+      openUpgradeModal({ feature: "score_prediction_pdf" });
+      return;
+    }
     if (typeof window !== "undefined") {
       window.print();
     }
@@ -610,7 +618,26 @@ export default function DesempenhoPage() {
             )}
           </div>
 
-          {prediction &&
+          {!canPredict ? (
+            <div className="p-5 rounded-xl border border-dashed border-amber-400/60 bg-cream/50 dark:bg-slate-800/50 text-center space-y-3">
+              <div className="flex justify-center">
+                <PlanLockBadge plan="ANUAL" />
+              </div>
+              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                Previsão Estatística de Nota (IC 95%) + Relatório PDF
+              </h3>
+              <p className="text-xs text-slate-600 dark:text-slate-300 max-w-md mx-auto">
+                Descubra sua nota projetada na prova com intervalo de confiança de 95% e exporte relatórios de evolução completos em PDF no Plano Anual.
+              </p>
+              <button
+                type="button"
+                onClick={() => openUpgradeModal({ feature: "score_prediction_pdf" })}
+                className="px-4 py-2 rounded-xl bg-navy text-gold text-xs font-extrabold hover:opacity-95"
+              >
+                Desbloquear no Plano Anual
+              </button>
+            </div>
+          ) : prediction &&
           prediction.predicted_score !== null &&
           prediction.predicted_score !== undefined ? (
             <div className="space-y-4">

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { PlanLockBadge, useEntitlements } from "@/contexts/entitlements-context";
 import {
   ChevronDown,
   ChevronRight,
@@ -71,6 +72,8 @@ export function AudioSummaryPlayer({
   title: string;
   markdown: string;
 }) {
+  const { hasFeature, openUpgradeModal } = useEntitlements();
+  const canUseAudio = hasFeature("audio_summaries");
   const [isPlaying, setIsPlaying] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [rate, setRate] = useState(1.25);
@@ -140,6 +143,10 @@ export function AudioSummaryPlayer({
   };
 
   const handlePlayPause = () => {
+    if (!canUseAudio) {
+      openUpgradeModal({ feature: "audio_summaries" });
+      return;
+    }
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
     if (!isPlaying) {
       window.speechSynthesis.cancel();
@@ -206,7 +213,8 @@ export function AudioSummaryPlayer({
             className="btn btn-sm btn-gold text-navy fw-extrabold d-inline-flex align-items-center gap-1 px-3"
           >
             {isPlaying && !isPaused ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-            <span>{isPlaying && !isPaused ? "Pausar" : isPaused ? "Retomar" : "Ouvir Resumo"}</span>
+            <span>{!canUseAudio ? "Áudio-Resumo" : isPlaying && !isPaused ? "Pausar" : isPaused ? "Retomar" : "Ouvir Resumo"}</span>
+            {!canUseAudio && <PlanLockBadge plan="ANUAL" />}
           </button>
 
           {isPlaying && (
@@ -252,6 +260,8 @@ export function InteractiveMindMap({
   title: string;
   markdown: string;
 }) {
+  const { hasFeature, openUpgradeModal } = useEntitlements();
+  const canUseMindMap = hasFeature("mind_maps");
   const branches = useMemo(() => parseMarkdownToMindMap(title, markdown), [title, markdown]);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
@@ -270,6 +280,30 @@ export function InteractiveMindMap({
     });
     setExpanded(next);
   };
+
+  if (!canUseMindMap) {
+    return (
+      <div className="rounded-4 border border-gold p-4 d-flex flex-wrap align-items-center justify-content-between gap-3" style={{ backgroundColor: "var(--surface-subtle)" }}>
+        <div>
+          <div className="d-flex align-items-center gap-2 mb-1">
+            <Network className="w-4 h-4 text-gold" />
+            <span className="fw-extrabold small" style={{ color: "var(--charcoal)" }}>Mapa Mental Interativo</span>
+            <PlanLockBadge plan="SEMESTRAL" />
+          </div>
+          <p className="small mb-0" style={{ color: "var(--muted-text)" }}>
+            Transforme este resumo em ramos interativos para revisão visual rápida a partir do Plano Semestral.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => openUpgradeModal({ feature: "mind_maps" })}
+          className="btn btn-sm btn-gold text-navy fw-extrabold px-3"
+        >
+          Desbloquear Mapas Mentais
+        </button>
+      </div>
+    );
+  }
 
   const palette = [
     "border-gold bg-navy text-cream",

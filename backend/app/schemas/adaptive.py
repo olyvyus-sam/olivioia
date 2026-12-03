@@ -108,4 +108,5 @@ class PerformanceDashboardResponse(BaseModel):
     average_simulated_score: float = 0.0
     fsrs_retention_estimate: float = 0.0
     daily_evolution: List[Dict[str, Any]] = []
-    score_prediction: Dict[str, Any] = {}
+    score_prediction: Optional[Dict[str, Any]] = None
+    score_prediction_locked: bool = False

@@ -1,49 +1,72 @@
 import type { Metadata, Viewport } from "next";
+import { Manrope } from "next/font/google";
 import "bootstrap/dist/css/bootstrap.min.css";
 import "./globals.css";
+
+const manrope = Manrope({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+  display: "swap",
+  variable: "--font-manrope",
+});
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
-  themeColor: "#142B45",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#142B45" },
+    { media: "(prefers-color-scheme: dark)", color: "#0F2136" },
+  ],
 };
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://olivio.com.br"),
-  title:
-    "OLIVIO AI — Plataforma de Estudos para Concursos Públicos com Inteligência Artificial",
+  title: {
+    default: "OLIVIO AI — Inteligência para conquistar.",
+    template: "%s | OLIVIO AI",
+  },
   description:
-    "Menos tempo organizando materiais, mais tempo estudando para o seu concurso. Transforme editais em plano de estudos personalizado, questões comentadas, simulados, resumos e revisões. Experimente 7 dias grátis sem cartão.",
+    "Plataforma de inteligência estratégica aplicada à preparação para concursos públicos. Transforme editais em plano adaptativo, questões comentadas, simulados, BancaDNA, Vade Mecum e revisões FSRS.",
   keywords: [
+    "OLIVIO AI",
     "IA para concursos",
     "inteligência artificial para concursos públicos",
     "plataforma de estudos para concursos",
     "plano de estudos com IA",
     "questões para concursos",
     "simulados para concursos",
+    "BancaDNA",
     "análise de edital com IA",
-    "resumos para concursos",
     "concursos públicos 2026",
   ],
   alternates: {
     canonical: "https://olivio.com.br",
   },
+  manifest: "/manifest.webmanifest",
   openGraph: {
     type: "website",
     locale: "pt_BR",
     url: "https://olivio.com.br",
     siteName: "OLIVIO AI",
-    title:
-      "OLIVIO AI — Seu Concurso, Seu Plano de Estudos e Sua Preparação com Inteligência Artificial",
+    title: "OLIVIO AI — Inteligência para conquistar.",
     description:
-      "Envie seu edital ou escolha um concurso disponível no catálogo e receba um plano de estudos estruturado, questões comentadas, simulados, resumos e cartões de revisão. Comece seus 7 dias grátis.",
+      "Plataforma de inteligência estratégica para concursos públicos: plano adaptativo, BancaDNA, questões comentadas, simulados, Vade Mecum e revisão espaçada FSRS.",
+    images: [
+      {
+        url: "/og-image.png",
+        width: 1200,
+        height: 630,
+        alt: "OLIVIO AI — Inteligência para conquistar.",
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "OLIVIO AI — Preparação Inteligente para Concursos Públicos",
+    title: "OLIVIO AI — Inteligência para conquistar.",
     description:
-      "Transforme editais em plano de estudos personalizado, questões, simulados e revisões com Inteligência Artificial. 7 dias grátis sem cartão.",
+      "Inteligência estratégica aplicada à preparação para concursos públicos. 7 dias grátis sem cartão.",
+    images: ["/og-image.png"],
   },
   robots: {
     index: true,
@@ -51,10 +74,12 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: "/favicon.ico?v=2", sizes: "any" },
-      { url: "/icon.png?v=2", type: "image/png" },
+      { url: "/brand/marca_check.svg", type: "image/svg+xml" },
+      { url: "/favicon.ico?v=3", sizes: "any" },
+      { url: "/favicon-32x32.png?v=3", sizes: "32x32", type: "image/png" },
+      { url: "/icon.png?v=3", sizes: "512x512", type: "image/png" },
     ],
-    apple: "/apple-touch-icon.png?v=2",
+    apple: "/apple-touch-icon.png?v=3",
   },
 };
 
@@ -64,13 +89,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="pt-BR" data-bs-theme="light">
-      <head>
-        <link rel="icon" href="/favicon.ico?v=2" sizes="any" />
-        <link rel="icon" href="/icon.png?v=2" type="image/png" />
-        <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2" />
-      </head>
-      <body className="min-vh-100 bg-cream text-charcoal overflow-x-hidden">
+    <html lang="pt-BR" data-bs-theme="light" className={manrope.variable}>
+      <body className={`${manrope.className} min-vh-100 bg-cream text-charcoal overflow-x-hidden`}>
         {children}
       </body>
     </html>
