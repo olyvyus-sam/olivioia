@@ -324,7 +324,7 @@ class AccessControlService:
             now = now.replace(tzinfo=timezone.utc)
 
         # Administradores possuem acesso administrativo permanente
-        if user.role == UserRoleEnum.ADMIN or user.email.lower() == "olyvyus@gmail.com":
+        if user.role == UserRoleEnum.ADMIN:
             return {
                 "has_access": True,
                 "state": AccessStateEnum.ACCESS_GRANTED_ADMIN.value,

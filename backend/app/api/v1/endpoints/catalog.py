@@ -45,7 +45,7 @@ class MergeExamsRequest(BaseModel):
 
 def _is_admin_user(user: User) -> bool:
     role_str = user.role.value if hasattr(user.role, "value") else str(user.role)
-    return role_str == "admin" or user.role == UserRoleEnum.ADMIN or user.email.lower() == "olyvyus@gmail.com"
+    return role_str == "admin" or user.role == UserRoleEnum.ADMIN
 
 
 def _require_admin_user(user: User) -> None:

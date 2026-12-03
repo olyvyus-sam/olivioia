@@ -1,7 +1,8 @@
+from pydantic import BaseModel
 from datetime import timedelta
 import re
 from typing import Annotated
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select, or_
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,7 +15,7 @@ from app.core.security import (
     get_password_hash,
     verify_password,
 )
-from app.models.user import User, UserPreference
+from app.models.user import User, UserRoleEnum, UserPreference
 from app.services.access_control import access_control_service
 from app.schemas.user import (
     ForgotPasswordCpfRequest,
@@ -198,6 +199,73 @@ async def login_json(
         refresh_token=refresh_token,
         token_type="bearer",
         expires_in=30 * 24 * 3600,
+    )
+
+
+class AdminLoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+@router.post("/admin/login", response_model=Token, summary="Autenticação Isolada do Console Gerencial (/gestao)")
+async def admin_login_json(
+    login_data: AdminLoginRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+):
+    """Autentica exclusivamente administradores autorizados emitindo JWT com TTL de 8h e scope=admin."""
+    from app.models.admin_audit import AdminAuditLog
+
+    ident = login_data.email.strip()
+    user = await _find_user_by_identifier(db, ident)
+    if not user and "@" not in ident:
+        user = await _find_user_by_identifier(db, f"{ident}@olivio.com.br")
+    if not user or not verify_password(login_data.password, user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Credenciais administrativas inválidas.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Conta administrativa desativada.",
+        )
+
+    user_role_str = user.role.value if hasattr(user.role, "value") else str(user.role)
+    if user_role_str != UserRoleEnum.ADMIN.value:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Acesso restrito a administradores autorizados.",
+        )
+
+    admin_exp = timedelta(hours=8)
+    access_token = create_access_token(
+        subject=user.id,
+        expires_delta=admin_exp,
+        extra_claims={"scope": "admin"},
+    )
+    refresh_token = create_refresh_token(subject=user.id)
+
+    db.add(
+        AdminAuditLog(
+            admin_user_id=user.id,
+            admin_email=user.email,
+            action="admin_login",
+            target_type="session",
+            target_id=str(user.id),
+            details_json={"scope": "admin", "ttl_hours": 8},
+            ip_address=request.client.host if request.client else None,
+        )
+    )
+    await db.commit()
+
+    return Token(
+        access_token=access_token,
+        refresh_token=refresh_token,
+        token_type="bearer",
+        expires_in=8 * 3600,
     )
 
 

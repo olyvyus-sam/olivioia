@@ -50,17 +50,17 @@ async def get_current_user(
     return user
 
 
-def require_role(allowed_roles: list[UserRoleEnum]):
+def require_role(allowed_roles):
     """Decorator/Dependency para autorização baseada em papéis (RBAC)."""
+    roles_seq = allowed_roles if isinstance(allowed_roles, (list, tuple, set)) else [allowed_roles]
+
     async def role_checker(current_user: Annotated[User, Depends(get_current_user)]) -> User:
         user_role_str = current_user.role.value if hasattr(current_user.role, "value") else str(current_user.role)
-        allowed_strs = [r.value if hasattr(r, "value") else str(r) for r in allowed_roles]
+        allowed_strs = [r.value if hasattr(r, "value") else str(r) for r in roles_seq]
         if user_role_str == "admin" or user_role_str in allowed_strs:
             return current_user
-        if current_user.role not in allowed_roles:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Acesso não autorizado para este perfil",
-            )
-        return current_user
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Acesso não autorizado para este perfil",
+        )
     return role_checker

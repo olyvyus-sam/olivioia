@@ -86,7 +86,7 @@ def _format_brl(cents: int) -> str:
 
 def _require_admin_user(user: User) -> None:
     role_str = user.role.value if hasattr(user.role, "value") else str(user.role)
-    if role_str != "admin" and user.role != UserRoleEnum.ADMIN and user.email.lower() != "olyvyus@gmail.com":
+    if role_str != "admin" and user.role != UserRoleEnum.ADMIN:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Acesso restrito a administradores autorizados.",

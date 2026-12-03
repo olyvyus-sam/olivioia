@@ -12,7 +12,6 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Search,
-  ShieldCheck,
   Sun,
 } from "lucide-react";
 import { fetchApi } from "@/lib/api";
@@ -128,7 +127,6 @@ export function Navbar({
     router.push("/login");
   };
 
-  const isAdmin = profile?.role === "admin";
   const unreadCount = notifications.filter((n) => !n.is_read).length;
 
   return (
@@ -291,21 +289,9 @@ export function Navbar({
                   {profile?.full_name || "Olívio"}
                 </span>
                 <div className="mt-1">
-                  {isAdmin ? (
-                    <a
-                      href="/admin"
-                      className="badge rounded-pill bg-forest text-gold border border-gold d-inline-flex align-items-center gap-1 text-decoration-none"
-                      style={{ fontSize: "9px" }}
-                      title="Abrir Painel Administrativo de Acessos e Usuários"
-                    >
-                      <ShieldCheck className="w-2.5 h-2.5 text-emerald" />
-                      ADMIN MASTER
-                    </a>
-                  ) : (
-                    <span className="text-secondary" style={{ fontSize: "11px" }}>
-                      {profile?.role || "Estudante"}
-                    </span>
-                  )}
+                  <span className="text-secondary" style={{ fontSize: "11px" }}>
+                    {profile?.role === "admin" ? "Administrador" : (profile?.role || "Estudante")}
+                  </span>
                 </div>
               </div>
 

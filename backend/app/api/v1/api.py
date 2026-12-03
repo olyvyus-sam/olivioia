@@ -1,5 +1,6 @@
 from fastapi import APIRouter
 from app.api.v1.endpoints import (
+    admin_console,
     agents,
     analytics,
     auth,
@@ -53,3 +54,4 @@ api_router.include_router(essays.router, prefix="/essays", tags=["Redação & Pr
 api_router.include_router(verticalized_edital.router, prefix="/study-plans", tags=["Edital Verticalizado Vivo"])
 
 api_router.include_router(lei_seca.router, prefix="/vade-mecum", tags=["Vade Mecum Interativo"])
+api_router.include_router(admin_console.router, prefix="/admin", tags=["Console Gerencial Administrativo"])

@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
-import { fetchApi } from "@/lib/api";
+import { fetchAdminApi } from "@/lib/admin-api";
 import {
   AlertCircle,
   BookOpen,
@@ -114,7 +114,7 @@ const subtleBlockStyle: React.CSSProperties = {
   border: "1px solid var(--border-subtle)",
 };
 
-export default function AdminBancasPage() {
+export default function GestaoBancasPage() {
   const [activeTab, setActiveTab] = useState<
     "dna" | "review" | "sources" | "documents" | "inventory" | "taxonomy"
   >("dna");
@@ -146,14 +146,14 @@ export default function AdminBancasPage() {
     setLoading(true);
     try {
       const [boardsRes, statsRes, invRes, srcRes, cntRes, docRes, taxRes, revRes] = await Promise.all([
-        fetchApi<BoardOption[]>("/bancas").catch(() => []),
-        fetchApi<AdminStats>("/bancas/admin/stats").catch(() => null),
-        fetchApi<InventoryData>("/banca-dna/inventory").catch(() => null),
-        fetchApi<OfficialSource[]>("/banca-dna/sources").catch(() => []),
-        fetchApi<MonitoredContest[]>("/banca-dna/contests").catch(() => []),
-        fetchApi<UnifiedDoc[]>("/banca-dna/documents").catch(() => []),
-        fetchApi<{ taxonomias?: DistractorTaxonomy[] }>("/banca-dna/distractor-taxonomy").catch(() => ({ taxonomias: [] })),
-        fetchApi<{ total?: number; items?: PendingReviewItem[] }>("/bancas/admin/pending-review?limit=30").catch(() => ({ total: 0, items: [] })),
+        fetchAdminApi<BoardOption[]>("/bancas").catch(() => []),
+        fetchAdminApi<AdminStats>("/bancas/admin/stats").catch(() => null),
+        fetchAdminApi<InventoryData>("/banca-dna/inventory").catch(() => null),
+        fetchAdminApi<OfficialSource[]>("/banca-dna/sources").catch(() => []),
+        fetchAdminApi<MonitoredContest[]>("/banca-dna/contests").catch(() => []),
+        fetchAdminApi<UnifiedDoc[]>("/banca-dna/documents").catch(() => []),
+        fetchAdminApi<{ taxonomias?: DistractorTaxonomy[] }>("/banca-dna/distractor-taxonomy").catch(() => ({ taxonomias: [] })),
+        fetchAdminApi<{ total?: number; items?: PendingReviewItem[] }>("/bancas/admin/pending-review?limit=30").catch(() => ({ total: 0, items: [] })),
       ]);
 
       const bList = Array.isArray(boardsRes) ? boardsRes : [];
@@ -188,7 +188,7 @@ export default function AdminBancasPage() {
     async function loadDna() {
       setLoadingDna(true);
       try {
-        const dnaRes = await fetchApi(`/banca-dna/profiles/${selectedBoardId}`);
+        const dnaRes = await fetchAdminApi(`/banca-dna/profiles/${selectedBoardId}`);
         if (!cancelled) setDnaProfile(dnaRes);
       } catch {
         if (!cancelled) setDnaProfile(null);
@@ -206,7 +206,7 @@ export default function AdminBancasPage() {
     setCheckingSourceId(sourceId);
     setFeedback(null);
     try {
-      await fetchApi(`/banca-dna/sources/${sourceId}/check-now`, { method: "POST" });
+      await fetchAdminApi(`/banca-dna/sources/${sourceId}/check-now`, { method: "POST" });
       setFeedback({
         type: "success",
         text: `Verificação da fonte "${sourceName}" executada com sucesso.`,
@@ -226,7 +226,7 @@ export default function AdminBancasPage() {
     setReviewingId(questionId);
     setFeedback(null);
     try {
-      await fetchApi(`/bancas/admin/questions/${questionId}/review`, {
+      await fetchAdminApi(`/bancas/admin/questions/${questionId}/review`, {
         method: "PATCH",
         body: JSON.stringify({ action }),
       });

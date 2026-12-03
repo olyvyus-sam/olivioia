@@ -6,7 +6,7 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: "*",
         allow: ["/", "/login", "/register"],
-        disallow: ["/api/", "/admin", "/dashboard", "/agentes", "/cronograma"],
+        disallow: ["/api/", "/admin", "/gestao", "/dashboard", "/agentes", "/cronograma"],
       },
     ],
     sitemap: "https://olivio.com.br/sitemap.xml",
