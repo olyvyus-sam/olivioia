@@ -30,8 +30,9 @@ export function MobileBottomNav() {
             <Link
               key={tab.href}
               href={tab.href}
+              aria-current={isActive ? "page" : undefined}
               className={`d-flex flex-column align-items-center justify-content-center gap-0.5 px-2 py-1 rounded-3 text-decoration-none transition-all ${
-                isActive ? "text-gold fw-extrabold" : "text-cream opacity-75"
+                isActive ? "text-gold fw-bold" : "text-cream opacity-80"
               }`}
               style={{ minWidth: "58px" }}
             >
@@ -40,9 +41,9 @@ export function MobileBottomNav() {
                   isActive ? "bg-forest border border-gold" : ""
                 }`}
               >
-                <Icon className="w-4 h-4" />
+                <Icon size={17} strokeWidth={1.85} aria-hidden="true" />
               </div>
-              <span style={{ fontSize: "10px", lineHeight: 1.1 }}>{tab.name}</span>
+              <span style={{ fontSize: "10.5px", lineHeight: 1.15 }}>{tab.name}</span>
             </Link>
           );
         })}

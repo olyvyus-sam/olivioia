@@ -367,7 +367,7 @@ export default function DashboardPage() {
               className="text-gold-deep fw-extrabold text-uppercase"
               style={{ fontSize: "11px", letterSpacing: "0.14em" }}
             >
-              Painel Multi-Certames • Dados 100% Reais do Banco de Dados
+              OLIVIO AI • Painel Estratégico de Preparação
             </span>
             <h1 className="h4 fw-extrabold text-navy mb-0">
               Meus Concursos Cadastrados
