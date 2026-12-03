@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, CreditCard, RefreshCw, ShieldCheck, Sparkles, Zap } from "lucide-react";
 import { fetchApi } from "@/lib/api";
+import { PLAN_OFFERS } from "@/lib/plan-offers";
 
 interface QuotaItem {
   key: string;
@@ -164,43 +165,55 @@ export default function AssinaturaPage() {
                 Planos Disponíveis (Liberação Automática via PIX / Cartão)
               </h2>
               <div className="row g-3">
-                {plans.map((plan) => (
-                  <div className="col-12 col-md-4" key={plan.code}>
-                    <div className="p-4 rounded-4 bg-navy text-cream border border-gold h-100 d-flex flex-column justify-content-between">
-                      <div>
-                        <div className="small fw-extrabold text-gold text-uppercase mb-1">
-                          {plan.name}
+                {plans.map((plan) => {
+                  const codeKey = plan.code.toUpperCase();
+                  const offer = PLAN_OFFERS[codeKey] || PLAN_OFFERS.TRIMESTRAL;
+                  const isAnual = codeKey === "ANUAL";
+                  return (
+                    <div className="col-12 col-md-4" key={plan.code}>
+                      <div className={`p-4 rounded-4 text-cream border h-100 d-flex flex-column justify-content-between ${isAnual ? "bg-forest border-2 border-gold" : "bg-navy border-gold"}`}>
+                        <div>
+                          <div className="d-flex justify-content-between align-items-center gap-2 mb-1">
+                            <span className="small fw-extrabold text-gold text-uppercase">{plan.name}</span>
+                            <span className="badge rounded-pill bg-gold text-navy fw-extrabold" style={{ fontSize: "10px" }}>
+                              {offer.badge}
+                            </span>
+                          </div>
+                          <p className="text-cream opacity-80 mb-2" style={{ fontSize: "12.5px" }}>
+                            {offer.subtitle}
+                          </p>
+                          <div className="h4 fw-extrabold text-gold mb-1">
+                            {plan.pix_price_formatted || plan.price_formatted}
+                          </div>
+                          {offer.savingsNote && (
+                            <div className="small fw-bold text-emerald mb-2">{offer.savingsNote}</div>
+                          )}
+                          {plan.pix_label && (
+                            <span className="badge bg-gold text-navy mb-3">{plan.pix_label}</span>
+                          )}
+                          <ul className="list-unstyled small text-cream d-flex flex-column gap-1.5 mb-3">
+                            {offer.included.map((item, idx) => (
+                              <li key={idx} className="d-flex align-items-start gap-1.5">
+                                <CheckCircle2 className={`w-3.5 h-3.5 flex-shrink-0 mt-1 ${isAnual ? "text-gold" : "text-emerald"}`} />
+                                <span className={item.highlight ? "fw-bold" : "opacity-85"}>{item.text}</span>
+                              </li>
+                            ))}
+                          </ul>
                         </div>
-                        <div className="h4 fw-extrabold text-cream mb-1">
-                          {plan.pix_price_formatted || plan.price_formatted}
-                        </div>
-                        {plan.pix_label && (
-                          <span className="badge bg-gold text-navy mb-3">{plan.pix_label}</span>
+                        {plan.asaas_link && (
+                          <a
+                            href={plan.asaas_link}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="btn btn-gold text-navy fw-extrabold w-100"
+                          >
+                            {isAnual ? "Garantir Plano Anual →" : "Assinar Agora →"}
+                          </a>
                         )}
-                        <ul className="list-unstyled small text-cream opacity-85 d-flex flex-column gap-1 mb-3">
-                          <li className="d-flex align-items-center gap-1">
-                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald" />
-                            <span>Acesso completo a todos os módulos de IA</span>
-                          </li>
-                          <li className="d-flex align-items-center gap-1">
-                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald" />
-                            <span>Vade Mecum Interativo + Caderno de Erros + FSRS + BancaDNA</span>
-                          </li>
-                        </ul>
                       </div>
-                      {plan.asaas_link && (
-                        <a
-                          href={plan.asaas_link}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="btn btn-gold text-navy fw-extrabold w-100"
-                        >
-                          Assinar Agora →
-                        </a>
-                      )}
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}

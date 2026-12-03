@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { BrandLogo } from "@/components/ui/brand-logo";
+import { PLAN_COMPARISON_ROWS, PLAN_OFFERS } from "@/lib/plan-offers";
 import {
   AlertCircle,
   ArrowRight,
@@ -11,6 +12,7 @@ import {
   Bot,
   Brain,
   CheckCircle2,
+  Minus,
   ChevronDown,
   ChevronRight,
   Clock,
@@ -108,7 +110,7 @@ const DEFAULT_PUBLIC_PLANS: PublicPlan[] = [
     is_active: true,
     checkout_enabled: true,
     status_label: "PIX com 8% OFF",
-    badge_text: "MAIS TEMPO PARA SE PREPARAR",
+    badge_text: "MAIS ESCOLHIDO",
     pix_discount_percentage: 8,
     pix_price_cents: 22071,
     pix_price_formatted: "R$ 220,71",
@@ -126,7 +128,7 @@ const DEFAULT_PUBLIC_PLANS: PublicPlan[] = [
     is_active: true,
     checkout_enabled: true,
     status_label: "PIX com 10% OFF",
-    badge_text: "MELHOR CUSTO-BENEFÍCIO",
+    badge_text: "APROVAÇÃO TOTAL",
     pix_discount_percentage: 10,
     pix_price_cents: 35991,
     pix_price_formatted: "R$ 359,91",
@@ -1049,22 +1051,39 @@ export default function HomePage() {
             </p>
           </div>
 
-          <div className="row row-cols-1 row-cols-lg-3 g-4 align-items-stretch mb-4">
+          <div className="row row-cols-1 row-cols-lg-3 g-4 align-items-stretch mb-5">
             {publicPlans.map((plan) => {
               const codeKey = plan.code.toUpperCase();
-              const benefits = PLAN_BENEFITS[codeKey] || PLAN_BENEFITS.TRIMESTRAL;
+              const offer = PLAN_OFFERS[codeKey] || PLAN_OFFERS.TRIMESTRAL;
               const isHighlighted = codeKey === "ANUAL";
+              const isPopular = codeKey === "SEMESTRAL";
 
               return (
                 <div className="col" key={plan.code}>
-                  <div className={`card h-100 rounded-4 p-4 d-flex flex-column justify-content-between shadow-lg ${isHighlighted ? "bg-forest text-cream border-2 border-gold" : "bg-navy text-cream border border-gold"}`}>
+                  <div
+                    className={`card h-100 rounded-4 p-4 d-flex flex-column justify-content-between shadow-lg ${
+                      isHighlighted
+                        ? "bg-forest text-cream border-2 border-gold"
+                        : isPopular
+                        ? "bg-navy text-cream border-2 border-gold"
+                        : "bg-navy text-cream border border-gold border-opacity-50"
+                    }`}
+                  >
                     <div>
-                      <div className="d-flex align-items-center justify-content-between gap-2 mb-3">
+                      <div className="d-flex align-items-center justify-content-between gap-2 mb-2">
                         <span className="small fw-extrabold text-uppercase text-gold">{plan.name}</span>
-                        {plan.badge_text && (
-                          <span className="badge rounded-pill bg-gold text-navy fw-extrabold px-2 py-1" style={{ fontSize: "10px" }}>{plan.badge_text}</span>
-                        )}
+                        <span
+                          className={`badge rounded-pill fw-extrabold px-2.5 py-1 ${
+                            isHighlighted || isPopular ? "bg-gold text-navy" : "bg-white bg-opacity-10 text-gold-light border border-gold"
+                          }`}
+                          style={{ fontSize: "10px" }}
+                        >
+                          {offer.badge}
+                        </span>
                       </div>
+                      <p className="text-cream opacity-80 mb-3" style={{ fontSize: "13px", lineHeight: 1.45 }}>
+                        {offer.subtitle}
+                      </p>
 
                       <div className="mb-3 pb-3 border-bottom border-secondary border-opacity-25">
                         {plan.pix_discount_percentage ? (
@@ -1080,10 +1099,18 @@ export default function HomePage() {
                             <div className="display-5 fw-extrabold text-gold mb-1">
                               {plan.pix_price_formatted}
                             </div>
-                            <div className="small text-gold-light fw-bold">Duração: {plan.duration_months} meses</div>
-                            <div className="small text-cream opacity-75 mt-1">
-                              Equivalente a <strong>R$ {(plan.pix_price_cents ? (plan.pix_price_cents / 100 / plan.duration_months).toFixed(2).replace('.', ',') : plan.monthly_equivalent_formatted)}</strong> por mês no PIX.
+                            <div className="small text-gold-light fw-bold">
+                              Duração: {plan.duration_months} meses • R${" "}
+                              {plan.pix_price_cents
+                                ? (plan.pix_price_cents / 100 / plan.duration_months).toFixed(2).replace(".", ",")
+                                : plan.monthly_equivalent_formatted}
+                              /mês
                             </div>
+                            {offer.savingsNote && (
+                              <div className="small fw-bold text-emerald mt-1">
+                                {offer.savingsNote}
+                              </div>
+                            )}
                             <div className="text-cream opacity-60 mt-1" style={{ fontSize: "11px" }}>
                               *Desconto PIX válido 1x por CPF (Asaas)
                             </div>
@@ -1099,14 +1126,40 @@ export default function HomePage() {
                         )}
                       </div>
 
-                      <ul className="list-unstyled d-flex flex-column gap-2 small mb-4">
-                        {benefits.map((b, i) => (
+                      {offer.anchorCallout && (
+                        <div
+                          className="rounded-3 p-2.5 mb-3 small fw-semibold"
+                          style={{
+                            backgroundColor: isHighlighted ? "rgba(214, 180, 106, 0.16)" : "rgba(28, 164, 93, 0.14)",
+                            border: "1px solid rgba(214, 180, 106, 0.35)",
+                            color: "#F4F1E8",
+                            fontSize: "12.5px",
+                            lineHeight: 1.45,
+                          }}
+                        >
+                          {offer.anchorCallout}
+                        </div>
+                      )}
+
+                      <ul className="list-unstyled d-flex flex-column gap-2 small mb-3">
+                        {offer.included.map((b, i) => (
                           <li key={i} className="d-flex align-items-start gap-2">
-                            <CheckCircle2 className={`w-4 h-4 flex-shrink-0 mt-1 ${isHighlighted ? "text-gold" : "text-emerald"}`} />
-                            <span className="text-cream opacity-90">{b}</span>
+                            <CheckCircle2 className={`w-4 h-4 flex-shrink-0 mt-0.5 ${isHighlighted ? "text-gold" : "text-emerald"}`} />
+                            <span className={b.highlight ? "text-cream fw-bold" : "text-cream opacity-90"}>{b.text}</span>
                           </li>
                         ))}
                       </ul>
+
+                      {offer.excluded && offer.excluded.length > 0 && (
+                        <ul className="list-unstyled d-flex flex-column gap-1.5 small mb-4 pt-2 border-top border-secondary border-opacity-25">
+                          {offer.excluded.map((ex, i) => (
+                            <li key={i} className="d-flex align-items-start gap-2 text-cream opacity-50" style={{ fontSize: "12px" }}>
+                              <Minus className="w-3.5 h-3.5 flex-shrink-0 mt-1" />
+                              <span className="text-decoration-line-through">{ex}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                     </div>
 
                     <div className="pt-3 border-top border-secondary border-opacity-25 text-center">
@@ -1115,9 +1168,13 @@ export default function HomePage() {
                           href={plan.asaas_link}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="btn btn-gold w-100 py-2 fw-extrabold small text-uppercase d-flex align-items-center justify-content-center gap-2 shadow"
+                          className="btn btn-gold w-100 py-2.5 fw-extrabold small text-uppercase d-flex align-items-center justify-content-center gap-2 shadow"
                         >
-                          <span>Assinar com {plan.pix_discount_percentage ? `${plan.pix_discount_percentage}% OFF` : "Desconto"}</span>
+                          <span>
+                            {isHighlighted
+                              ? `Garantir Anual (${plan.pix_discount_percentage || 10}% OFF)`
+                              : `Assinar com ${plan.pix_discount_percentage ? `${plan.pix_discount_percentage}% OFF` : "Desconto"}`}
+                          </span>
                           <ArrowRight className="w-4 h-4" />
                         </a>
                       ) : (
@@ -1130,6 +1187,35 @@ export default function HomePage() {
                 </div>
               );
             })}
+          </div>
+
+          {/* Mini Tabela Comparativa de Valor */}
+          <div className="rounded-4 p-4 bg-navy border border-gold border-opacity-50 mb-4">
+            <h3 className="h6 fw-extrabold text-gold text-uppercase text-center mb-3">
+              Compare os Diferenciais de Cada Plano
+            </h3>
+            <div className="table-responsive">
+              <table className="table table-dark table-borderless align-middle mb-0 small" style={{ backgroundColor: "transparent" }}>
+                <thead>
+                  <tr className="border-bottom border-secondary border-opacity-25 text-gold-light">
+                    <th className="py-2 bg-transparent">Recurso da Plataforma</th>
+                    <th className="py-2 text-center bg-transparent">Trimestral</th>
+                    <th className="py-2 text-center bg-transparent">Semestral</th>
+                    <th className="py-2 text-center bg-transparent text-gold">Anual (Aprovação Total)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {PLAN_COMPARISON_ROWS.map((row) => (
+                    <tr key={row.feature} className="border-bottom border-secondary border-opacity-10">
+                      <td className="py-2.5 bg-transparent text-cream fw-semibold">{row.feature}</td>
+                      <td className="py-2.5 text-center bg-transparent text-cream opacity-75">{row.trimestral}</td>
+                      <td className="py-2.5 text-center bg-transparent text-cream fw-semibold">{row.semestral}</td>
+                      <td className="py-2.5 text-center bg-transparent text-gold fw-extrabold">{row.anual}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
 
           <div className="text-center">
