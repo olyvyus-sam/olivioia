@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { BrandLogo } from "@/components/ui/brand-logo";
 import {
   AlertCircle,
   ArrowRight,
@@ -16,7 +17,6 @@ import {
   FileCheck2,
   Flame,
   Gift,
-  GraduationCap,
   HelpCircle,
   Layers,
   Lock,
@@ -472,12 +472,7 @@ export default function HomePage() {
       <nav className="navbar navbar-expand-md navbar-dark bg-navy border-bottom border-gold sticky-top py-3">
         <div className="container">
           <Link href="/" className="navbar-brand d-flex align-items-center gap-2">
-            <div
-              className="rounded-3 bg-forest border border-gold d-flex align-items-center justify-content-center shadow"
-              style={{ width: "40px", height: "40px" }}
-            >
-              <GraduationCap className="w-5 h-5 text-gold" />
-            </div>
+            <BrandLogo size={42} className="shadow" />
             <div className="d-flex flex-column">
               <span className="fw-extrabold fs-5 text-cream lh-1">
                 OLIVIO <span className="text-gold">AI</span>
@@ -1306,9 +1301,7 @@ export default function HomePage() {
           <div className="row g-4 pb-4 border-bottom border-secondary border-opacity-25">
             <div className="col-12 col-md-5">
               <div className="d-flex align-items-center gap-2 mb-2">
-                <div className="rounded-3 bg-forest border border-gold d-flex align-items-center justify-content-center" style={{ width: "34px", height: "34px" }}>
-                  <GraduationCap className="w-5 h-5 text-gold" />
-                </div>
+                <BrandLogo size={36} />
                 <span className="fw-extrabold fs-5 text-cream">OLIVIO <span className="text-gold">AI</span></span>
               </div>
               <p className="small text-cream opacity-75 mb-0" style={{ maxWidth: "380px" }}>

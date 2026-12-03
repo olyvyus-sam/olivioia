@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, BookOpen, CheckCircle2, GraduationCap, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowRight, BookOpen, CheckCircle2, ShieldCheck, Sparkles } from "lucide-react";
+import { BrandLogo } from "@/components/ui/brand-logo";
 
 interface PublicExam {
   id: string;
@@ -93,12 +94,7 @@ export default async function PublicConcursoPage({
       <nav className="navbar navbar-dark bg-navy border-bottom border-gold py-3">
         <div className="container d-flex align-items-center justify-content-between">
           <Link href="/" className="navbar-brand d-flex align-items-center gap-2 text-decoration-none">
-            <div
-              className="rounded-3 bg-forest border border-gold d-flex align-items-center justify-content-center"
-              style={{ width: "36px", height: "36px" }}
-            >
-              <GraduationCap className="w-5 h-5 text-gold" />
-            </div>
+            <BrandLogo size={38} />
             <span className="fw-extrabold fs-5 text-cream">
               OLIVIO <span className="text-gold">AI</span>
             </span>

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { BrandLogo } from "@/components/ui/brand-logo";
 import { usePathname } from "next/navigation";
 import {
   Award,
@@ -137,12 +138,7 @@ export function Sidebar({
             className="d-flex align-items-center gap-2 text-decoration-none"
             title="OLIVIO AI — Painel Geral"
           >
-            <div
-              className="rounded-3 bg-forest border border-gold d-flex align-items-center justify-content-center shadow-sm flex-shrink-0"
-              style={{ width: "36px", height: "36px" }}
-            >
-              <GraduationCap className="w-5 h-5 text-gold" />
-            </div>
+            <BrandLogo size={38} />
             {(!collapsed || isOpen) && (
               <span className="fw-extrabold fs-5 text-cream tracking-tight text-nowrap">
                 OLIVIO <span className="text-gold">AI</span>

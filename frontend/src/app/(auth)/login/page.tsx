@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { BrandLogo } from "@/components/ui/brand-logo";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -9,7 +10,6 @@ import {
   CreditCard,
   Eye,
   EyeOff,
-  GraduationCap,
   KeyRound,
   Lock,
   Mail,
@@ -103,12 +103,8 @@ export default function LoginPage() {
       <div className="card bg-cream text-charcoal border border-gold rounded-4 shadow-lg w-100" style={{ maxWidth: "440px" }}>
         <div className="card-header bg-transparent border-0 text-center pt-4 px-4 pb-2">
           <div className="d-flex justify-content-center mb-3">
-            <Link
-              href="/"
-              className="rounded-3 bg-navy border border-gold d-flex align-items-center justify-content-center text-gold shadow-sm"
-              style={{ width: "48px", height: "48px" }}
-            >
-              <GraduationCap className="w-7 h-7" />
+            <Link href="/" className="text-decoration-none d-inline-flex">
+              <BrandLogo size={56} />
             </Link>
           </div>
           <h1 className="h4 fw-extrabold text-navy mb-1">
