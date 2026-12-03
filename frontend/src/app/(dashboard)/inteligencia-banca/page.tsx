@@ -8,11 +8,11 @@ import {
   Award,
   BarChart3,
   BookOpen,
-  Calendar,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Compass,
   Cpu,
-  FileCheck,
   Filter,
   Flame,
   Lightbulb,
@@ -180,30 +180,83 @@ function normalizeQuestion(q: any): BoardQuestion {
   };
 }
 
-function renderDistributionBars(
-  entries: [string, number][],
-  barColorClass: string,
-  emptyMsg: string
-) {
+/** Formata títulos extensos de edital em título principal limpo + detalhe opcional */
+function splitTopicTitle(raw: string): { shortTitle: string; fullDetail: string | null } {
+  const cleaned = (raw || "").replace(/^[a-z0-9]{1,2}\.\s*/i, "").trim();
+  if (cleaned.length <= 88) {
+    return { shortTitle: cleaned || raw, fullDetail: null };
+  }
+  const colonIdx = cleaned.indexOf(":");
+  if (colonIdx > 12 && colonIdx <= 72) {
+    return {
+      shortTitle: cleaned.slice(0, colonIdx).trim(),
+      fullDetail: cleaned.slice(colonIdx + 1).trim(),
+    };
+  }
+  const dotIdx = cleaned.indexOf(".");
+  if (dotIdx > 18 && dotIdx <= 88) {
+    return {
+      shortTitle: cleaned.slice(0, dotIdx).trim(),
+      fullDetail: cleaned.slice(dotIdx + 1).trim() || null,
+    };
+  }
+  return {
+    shortTitle: cleaned.slice(0, 84).trim() + "…",
+    fullDetail: cleaned,
+  };
+}
+
+const surfaceCardStyle: React.CSSProperties = {
+  backgroundColor: "var(--surface)",
+  color: "var(--charcoal)",
+  border: "1px solid var(--border-subtle)",
+};
+
+const subtleBlockStyle: React.CSSProperties = {
+  backgroundColor: "var(--surface-subtle)",
+  color: "var(--charcoal)",
+  border: "1px solid var(--border-subtle)",
+};
+
+function DistributionList({
+  entries,
+  accentColor,
+  emptyMsg,
+}: {
+  entries: [string, number][];
+  accentColor: string;
+  emptyMsg: string;
+}) {
   if (!entries.length) {
-    return <p className="small text-secondary mb-0">{emptyMsg}</p>;
+    return (
+      <p className="mb-0" style={{ fontSize: "0.9375rem", color: "var(--muted-text)" }}>
+        {emptyMsg}
+      </p>
+    );
   }
   return (
     <div className="d-flex flex-column gap-3">
       {entries.slice(0, 6).map(([label, pct]) => (
         <div key={label}>
-          <div className="d-flex justify-content-between align-items-center small fw-semibold mb-1">
-            <span className="text-truncate pe-2" title={label}>{label}</span>
-            <span className="fw-extrabold text-navy">{pct}%</span>
+          <div className="d-flex justify-content-between align-items-baseline gap-2 mb-1.5">
+            <span style={{ fontSize: "0.9375rem", fontWeight: 600, color: "var(--charcoal)" }}>
+              {label}
+            </span>
+            <span className="fw-extrabold flex-shrink-0" style={{ fontSize: "0.9375rem", color: "var(--charcoal)" }}>
+              {pct}%
+            </span>
           </div>
-          <div className="progress" style={{ height: "8px" }}>
+          <div
+            className="rounded-pill overflow-hidden"
+            style={{ height: "10px", backgroundColor: "var(--surface-subtle)", border: "1px solid var(--border-subtle)" }}
+          >
             <div
-              className={`progress-bar ${barColorClass}`}
-              role="progressbar"
-              style={{ width: `${Math.min(100, Math.max(2, pct))}%` }}
-              aria-valuenow={pct}
-              aria-valuemin={0}
-              aria-valuemax={100}
+              className="h-100 rounded-pill"
+              style={{
+                width: `${Math.min(100, Math.max(3, pct))}%`,
+                backgroundColor: accentColor,
+                transition: "width 0.35s ease",
+              }}
             />
           </div>
         </div>
@@ -237,6 +290,10 @@ export default function InteligenciaBancaPage() {
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"perfil" | "prioridades" | "treinar" | "estrategia">("perfil");
 
+  // Conforto de leitura: expandir tópicos sob demanda
+  const [showAllTopics, setShowAllTopics] = useState(false);
+  const [expandedTopicDetails, setExpandedTopicDetails] = useState<Record<string, boolean>>({});
+
   // Geração de questões calibradas
   const [showGeneratePanel, setShowGeneratePanel] = useState(false);
   const [genDiscipline, setGenDiscipline] = useState("");
@@ -247,13 +304,13 @@ export default function InteligenciaBancaPage() {
   const [generateSuccessMsg, setGenerateSuccessMsg] = useState<string | null>(null);
   const [generateErrorMsg, setGenerateErrorMsg] = useState<string | null>(null);
 
-  // Estado interativo de resolução persistente na aba Treinar
+  // Resolução persistente na aba Treinar
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, string>>({});
   const [revealedQuestions, setRevealedQuestions] = useState<Record<string, { isCorrect: boolean; saved: boolean }>>({});
   const [submittingId, setSubmittingId] = useState<string | null>(null);
   const questionStartTimeRef = useRef<Record<string, number>>({});
 
-  // 1. Carrega lista real de bancas ordenadas por volume de questões
+  // 1. Carrega bancas reais ordenadas por amostra
   useEffect(() => {
     async function loadBoards() {
       try {
@@ -264,14 +321,13 @@ export default function InteligenciaBancaPage() {
 
         if (list.length > 0 && !selectedBoardId) {
           const activeBoardName = activeContext?.exam?.board_name?.toLowerCase() || "";
-          let matched: BoardSummary | undefined;
-          if (activeBoardName) {
-            matched = list.find(
-              (b) =>
-                b.name.toLowerCase().includes(activeBoardName) ||
-                activeBoardName.includes(b.name.toLowerCase())
-            );
-          }
+          const matched = activeBoardName
+            ? list.find(
+                (b) =>
+                  b.name.toLowerCase().includes(activeBoardName) ||
+                  activeBoardName.includes(b.name.toLowerCase())
+              )
+            : undefined;
           setSelectedBoardId((matched || list[0]).id);
         }
       } catch (err: any) {
@@ -289,7 +345,6 @@ export default function InteligenciaBancaPage() {
     [boards, selectedBoardId]
   );
 
-  // Lista combinada de disciplinas reais (da banca + do cargo ativo)
   const disciplineOptions = useMemo(() => {
     const set = new Set<string>();
     (profile?.available_disciplines || currentBoard?.available_disciplines || []).forEach((d) => {
@@ -301,7 +356,7 @@ export default function InteligenciaBancaPage() {
     return Array.from(set).sort((a, b) => a.localeCompare(b, "pt-BR"));
   }, [profile?.available_disciplines, currentBoard?.available_disciplines, activeContext?.disciplines]);
 
-  // 2. Carrega perfil empírico + estratégia adaptativa
+  // 2. Perfil + Estratégia
   const loadBoardProfileAndStrategy = useCallback(
     async (forceRefresh = false) => {
       if (!selectedBoardId) return;
@@ -337,8 +392,8 @@ export default function InteligenciaBancaPage() {
     loadBoardProfileAndStrategy(false);
   }, [loadBoardProfileAndStrategy]);
 
-  // 3. Carrega questões reais da banca com filtros combinados
-  const PAGE_SIZE = 15;
+  // 3. Questões reais da banca
+  const PAGE_SIZE = 10;
   const loadBoardQuestions = useCallback(
     async (offset = 0, append = false) => {
       if (!selectedBoardId) return;
@@ -383,7 +438,7 @@ export default function InteligenciaBancaPage() {
     loadBoardQuestions(0, false);
   }, [loadBoardQuestions]);
 
-  // Resolução real com persistência no banco (POST /questions/{id}/attempt)
+  // Resolução persistente
   const handleSelectOption = (qId: string, optKey: string) => {
     if (revealedQuestions[qId]) return;
     if (!questionStartTimeRef.current[qId]) {
@@ -413,16 +468,14 @@ export default function InteligenciaBancaPage() {
         ...prev,
         [q.id]: { isCorrect: Boolean(res?.is_correct), saved: true },
       }));
-      // Atualiza estratégia adaptativa em segundo plano para refletir a nova tentativa
       try {
         const examQuery = activeContext?.exam?.id ? `?exam_id=${encodeURIComponent(activeContext.exam.id)}` : "";
         const updatedStrat = await fetchApi<StudentStrategy>(`/bancas/${selectedBoardId}/estrategia${examQuery}`);
         setStrategy(updatedStrat);
       } catch {
-        // Silencioso se o recálculo de estratégia falhar
+        // Silencioso
       }
     } catch {
-      // Fallback visual caso a questão não aceite tentativa repetida
       setRevealedQuestions((prev) => ({
         ...prev,
         [q.id]: { isCorrect: selectedOpt === q.correct_option, saved: false },
@@ -432,21 +485,24 @@ export default function InteligenciaBancaPage() {
     }
   };
 
-  // Abre aba Treinar filtrando um assunto clicado no Raio-X ou na Matriz
   const jumpToTrainTopic = (topicName: string) => {
     setActiveTopicFilter(topicName);
     setActiveTab("treinar");
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
   };
 
-  // Abre painel gerador pré-preenchido com disciplina/assunto
   const openGeneratorForTopic = (disc?: string, topic?: string) => {
     setGenDiscipline(disc || selectedDiscipline || disciplineOptions[0] || "");
-    setGenTopic(topic || "");
+    setGenTopic(topic ? splitTopicTitle(topic).shortTitle : "");
     setShowGeneratePanel(true);
     setActiveTab("treinar");
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
   };
 
-  // Gera novas questões calibradas no DNA da banca
   const handleGenerateQuestions = async () => {
     if (!selectedBoardId) return;
     setIsGenerating(true);
@@ -470,7 +526,7 @@ export default function InteligenciaBancaPage() {
         const normalized = generated.map(normalizeQuestion);
         setQuestions((prev) => [...normalized, ...prev]);
         setGenerateSuccessMsg(
-          `${generated.length} novas questões inéditas geradas no padrão ${currentBoard?.name || "da banca"} para "${effectiveDisc}" e adicionadas ao topo do caderno.`
+          `${generated.length} novas questões inéditas geradas no padrão ${currentBoard?.name || "da banca"} e adicionadas ao topo do caderno.`
         );
         setShowGeneratePanel(false);
         setActiveTab("treinar");
@@ -484,7 +540,6 @@ export default function InteligenciaBancaPage() {
     }
   };
 
-  // Placar da sessão atual na aba Treinar
   const sessionStats = useMemo(() => {
     const entries = Object.values(revealedQuestions);
     const total = entries.length;
@@ -492,108 +547,140 @@ export default function InteligenciaBancaPage() {
     return { total, correct, pct: total > 0 ? Math.round((correct / total) * 100) : 0 };
   }, [revealedQuestions]);
 
-  const directives = useMemo(() => {
-    return (
-      profile?.quick_directives ||
-      profile?.distractor_analysis?.diretrizes_rapidas ||
-      []
-    );
-  }, [profile]);
+  const directives = useMemo(
+    () => profile?.quick_directives || profile?.distractor_analysis?.diretrizes_rapidas || [],
+    [profile]
+  );
 
   const topicEntries = useMemo(
     () => Object.entries(profile?.topic_frequencies || {}),
     [profile?.topic_frequencies]
   );
 
+  const visibleTopics = showAllTopics ? topicEntries : topicEntries.slice(0, 6);
+
   return (
-    <div className="container-fluid px-0 pb-5" style={{ maxWidth: "1320px" }}>
-      {/* HERO HEADER & SELETORES PRINCIPAIS */}
-      <div className="bg-navy text-cream border border-gold rounded-4 p-4 p-md-5 shadow-sm mb-4">
-        <div className="d-flex flex-column lg:flex-row justify-content-between align-items-start gap-4">
-          <div className="flex-grow-1">
-            <div className="d-flex flex-wrap align-items-center gap-2 mb-2">
-              <span className="badge bg-forest text-gold border border-gold px-2.5 py-1.5 d-inline-flex align-items-center gap-1">
+    <div className="mx-auto pb-5" style={{ maxWidth: "1180px" }}>
+      {/* ═══ CABEÇALHO LIMPO & SELETORES ERGÔNOMICOS ═══ */}
+      <section
+        className="rounded-4 p-4 p-md-5 mb-4 shadow-sm"
+        style={{
+          backgroundColor: "var(--navy)",
+          color: "#F4F1E8",
+          border: "1px solid rgba(214, 180, 106, 0.35)",
+        }}
+      >
+        <div className="d-flex flex-column flex-lg-row justify-content-between align-items-start gap-4 mb-4">
+          <div style={{ maxWidth: "68ch" }}>
+            <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
+              <span
+                className="badge rounded-pill px-3 py-2 fw-bold d-inline-flex align-items-center gap-1.5"
+                style={{ backgroundColor: "rgba(23, 77, 58, 0.9)", color: "#DFC079", fontSize: "0.78rem" }}
+              >
                 <Cpu className="w-3.5 h-3.5" />
-                Inteligência Empírica &amp; BancaDNA
+                Inteligência Empírica • BancaDNA
               </span>
               {activeContext?.exam?.title && (
-                <span className="badge bg-white bg-opacity-10 text-cream border border-white border-opacity-25 px-2.5 py-1.5 d-inline-flex align-items-center gap-1">
+                <span
+                  className="badge rounded-pill px-3 py-2 fw-medium d-inline-flex align-items-center gap-1.5"
+                  style={{ backgroundColor: "rgba(255,255,255,0.1)", color: "#F4F1E8", fontSize: "0.78rem" }}
+                >
                   <ShieldCheck className="w-3.5 h-3.5 text-gold" />
                   {activeContext.exam.title}
-                  {activeContext.position?.title ? ` • ${activeContext.position.title}` : ""}
                 </span>
               )}
             </div>
 
-            <h1 className="h3 fw-extrabold text-cream mb-2 d-flex align-items-center gap-2">
+            <h1 className="h2 fw-extrabold mb-2 d-flex align-items-center gap-2.5" style={{ color: "#F4F1E8" }}>
               <Compass className="w-7 h-7 text-gold flex-shrink-0" />
-              <span>Inteligência da Banca Examinadora</span>
+              <span>Inteligência da Banca</span>
             </h1>
-            <p className="small text-cream opacity-75 mb-0" style={{ maxWidth: "740px" }}>
-              Descubra como a banca realmente cobra na sua prova a partir do acervo real de questões, identifique os temas de maior incidência e treine com correção integrada ao seu Caderno de Erros e Desempenho.
+            <p className="mb-0" style={{ fontSize: "1rem", lineHeight: 1.6, color: "rgba(244, 241, 232, 0.85)" }}>
+              Entenda exatamente como a banca cobra, priorize os assuntos de maior retorno e resolva questões com registro automático no seu Desempenho e Caderno de Erros.
             </p>
           </div>
 
           <div className="d-flex flex-wrap gap-2 flex-shrink-0">
             <button
               type="button"
-              onClick={() => openSelectorModal && openSelectorModal()}
-              className="btn btn-sm btn-outline-light border-gold text-cream fw-semibold"
-            >
-              Trocar Cargo / Edital
-            </button>
-            <button
-              type="button"
               onClick={() => openGeneratorForTopic(selectedDiscipline, activeTopicFilter)}
-              className="btn btn-sm btn-gold text-navy fw-bold d-inline-flex align-items-center gap-1.5"
+              className="btn btn-gold px-3 py-2 d-inline-flex align-items-center gap-2"
+              style={{ minHeight: "44px" }}
             >
               <Sparkles className="w-4 h-4" />
-              Gerar Questões no DNA
+              Gerar Questões IA
             </button>
             <Link
               href="/simulados"
-              className="btn btn-sm bg-forest text-cream border border-gold fw-semibold d-inline-flex align-items-center gap-1.5"
+              className="btn btn-forest px-3 py-2 border border-gold d-inline-flex align-items-center gap-2"
+              style={{ minHeight: "44px" }}
             >
               <Target className="w-4 h-4 text-gold" />
               Criar Simulado
             </Link>
+            <button
+              type="button"
+              onClick={() => openSelectorModal && openSelectorModal()}
+              className="btn btn-outline-light px-3 py-2"
+              style={{ minHeight: "44px", borderColor: "rgba(244,241,232,0.3)", color: "#F4F1E8" }}
+            >
+              Trocar Cargo
+            </button>
           </div>
         </div>
 
-        {/* BARRA DE SELEÇÃO DE BANCA + DISCIPLINA */}
-        <div className="row g-3 mt-3 pt-3 border-top border-white border-opacity-10 align-items-end">
+        {/* Barra de Filtros Globais com Conforto Visual */}
+        <div
+          className="row g-3 pt-4 align-items-end"
+          style={{ borderTop: "1px solid rgba(244, 241, 232, 0.14)" }}
+        >
           <div className="col-12 col-md-5">
-            <label className="form-label small fw-bold text-gold mb-1">
+            <label
+              htmlFor="select-banca"
+              className="form-label fw-bold mb-1.5"
+              style={{ fontSize: "0.875rem", color: "#DFC079" }}
+            >
               Banca Examinadora
             </label>
             <select
-              className="form-select form-select-sm bg-white text-navy fw-bold border-gold"
+              id="select-banca"
+              className="form-select fw-semibold"
+              style={{ minHeight: "44px", fontSize: "0.9375rem" }}
               value={selectedBoardId}
               disabled={loadingBoards}
               onChange={(e) => {
                 setSelectedBoardId(e.target.value);
                 setSelectedDiscipline("");
                 setActiveTopicFilter("");
+                setShowAllTopics(false);
               }}
             >
               {boards.map((b) => (
                 <option key={b.id} value={b.id}>
-                  {b.name} — {b.sample_questions_count} {b.sample_questions_count === 1 ? "questão" : "questões"} ({b.robustness_level})
+                  {b.name} — {b.sample_questions_count.toLocaleString("pt-BR")}{" "}
+                  {b.sample_questions_count === 1 ? "questão" : "questões"}
                 </option>
               ))}
             </select>
           </div>
 
           <div className="col-12 col-md-5">
-            <label className="form-label small fw-bold text-gold mb-1">
-              Filtrar por Disciplina
+            <label
+              htmlFor="select-disciplina"
+              className="form-label fw-bold mb-1.5"
+              style={{ fontSize: "0.875rem", color: "#DFC079" }}
+            >
+              Disciplina
             </label>
             <select
-              className="form-select form-select-sm bg-white text-navy fw-semibold border-gold"
+              id="select-disciplina"
+              className="form-select"
+              style={{ minHeight: "44px", fontSize: "0.9375rem" }}
               value={selectedDiscipline}
               onChange={(e) => {
                 setSelectedDiscipline(e.target.value);
                 setActiveTopicFilter("");
+                setShowAllTopics(false);
               }}
             >
               <option value="">Todas as Disciplinas da Banca</option>
@@ -610,74 +697,78 @@ export default function InteligenciaBancaPage() {
               type="button"
               disabled={loadingDetails || !selectedBoardId}
               onClick={() => loadBoardProfileAndStrategy(true)}
-              className="btn btn-sm btn-outline-light border-gold text-cream fw-semibold d-inline-flex align-items-center justify-content-center gap-1.5"
+              className="btn btn-outline-light d-inline-flex align-items-center justify-content-center gap-2 fw-semibold"
+              style={{ minHeight: "44px", borderColor: "rgba(214, 180, 106, 0.55)", color: "#F4F1E8" }}
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${loadingDetails ? "animate-spin" : ""}`} />
+              <RefreshCw className={`w-4 h-4 ${loadingDetails ? "animate-spin" : ""}`} />
               Atualizar
             </button>
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* ERRO GLOBAL */}
+      {/* ALERTAS */}
       {error && (
-        <div className="alert alert-danger d-flex align-items-center gap-2 rounded-3 mb-4">
+        <div className="alert alert-danger d-flex align-items-center gap-2 rounded-3 mb-4" style={{ fontSize: "0.9375rem" }}>
           <AlertCircle className="w-5 h-5 flex-shrink-0" />
-          <span className="small">{error}</span>
+          <span>{error}</span>
         </div>
       )}
 
-      {/* FEEDBACK DE GERAÇÃO */}
       {generateSuccessMsg && (
-        <div className="alert alert-success d-flex align-items-center justify-content-between gap-2 rounded-3 mb-4">
-          <div className="d-flex align-items-center gap-2 small fw-semibold">
+        <div className="alert alert-success d-flex align-items-center justify-content-between gap-2 rounded-3 mb-4" style={{ fontSize: "0.9375rem" }}>
+          <div className="d-flex align-items-center gap-2 fw-semibold">
             <CheckCircle2 className="w-5 h-5 flex-shrink-0" />
             <span>{generateSuccessMsg}</span>
           </div>
-          <button type="button" className="btn btn-sm btn-link text-success p-0" onClick={() => setGenerateSuccessMsg(null)}>
+          <button type="button" className="btn btn-sm btn-link text-success p-1" onClick={() => setGenerateSuccessMsg(null)} aria-label="Fechar aviso">
             <X className="w-4 h-4" />
           </button>
         </div>
       )}
 
       {generateErrorMsg && (
-        <div className="alert alert-danger d-flex align-items-center justify-content-between gap-2 rounded-3 mb-4">
-          <div className="d-flex align-items-center gap-2 small">
+        <div className="alert alert-danger d-flex align-items-center justify-content-between gap-2 rounded-3 mb-4" style={{ fontSize: "0.9375rem" }}>
+          <div className="d-flex align-items-center gap-2">
             <AlertCircle className="w-5 h-5 flex-shrink-0" />
             <span>{generateErrorMsg}</span>
           </div>
-          <button type="button" className="btn btn-sm btn-link text-danger p-0" onClick={() => setGenerateErrorMsg(null)}>
+          <button type="button" className="btn btn-sm btn-link text-danger p-1" onClick={() => setGenerateErrorMsg(null)} aria-label="Fechar erro">
             <X className="w-4 h-4" />
           </button>
         </div>
       )}
 
-      {/* PAINEL DE GERAÇÃO CALIBRADA NO DNA DA BANCA */}
+      {/* PAINEL GERADOR DE QUESTÕES (SOB DEMANDA) */}
       {showGeneratePanel && (
-        <div className="card border border-gold rounded-4 shadow-sm mb-4">
-          <div className="card-header bg-navy text-cream d-flex justify-content-between align-items-center py-3 px-4 rounded-top-4">
-            <div className="d-flex align-items-center gap-2">
+        <section className="rounded-4 shadow-sm mb-4 overflow-hidden" style={{ ...surfaceCardStyle, border: "1.5px solid var(--gold)" }}>
+          <div
+            className="d-flex justify-content-between align-items-center px-4 py-3"
+            style={{ backgroundColor: "var(--navy)", color: "#F4F1E8" }}
+          >
+            <div className="d-flex align-items-center gap-2 fw-bold" style={{ fontSize: "1rem" }}>
               <Sparkles className="w-5 h-5 text-gold" />
-              <span className="fw-bold">
-                Gerar Questões Inéditas no Padrão {currentBoard?.name || "da Banca"}
-              </span>
+              Gerar Questões Inéditas • {currentBoard?.name || "Banca"}
             </div>
             <button
               type="button"
               onClick={() => setShowGeneratePanel(false)}
-              className="btn btn-sm btn-link text-cream p-0"
+              className="btn btn-sm btn-link text-cream p-1"
               aria-label="Fechar gerador"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
-          <div className="card-body p-4">
+          <div className="p-4">
             <div className="row g-3">
               <div className="col-12 col-md-4">
-                <label className="form-label small fw-bold text-navy">Disciplina</label>
+                <label className="form-label fw-semibold mb-1.5" style={{ fontSize: "0.875rem" }}>
+                  Disciplina
+                </label>
                 {disciplineOptions.length > 0 ? (
                   <select
-                    className="form-select form-select-sm"
+                    className="form-select"
+                    style={{ minHeight: "44px" }}
                     value={genDiscipline}
                     onChange={(e) => setGenDiscipline(e.target.value)}
                   >
@@ -688,27 +779,36 @@ export default function InteligenciaBancaPage() {
                 ) : (
                   <input
                     type="text"
-                    className="form-control form-control-sm"
+                    className="form-control"
+                    style={{ minHeight: "44px" }}
                     placeholder="Ex.: Direito Administrativo"
                     value={genDiscipline}
                     onChange={(e) => setGenDiscipline(e.target.value)}
                   />
                 )}
               </div>
+
               <div className="col-12 col-md-4">
-                <label className="form-label small fw-bold text-navy">Assunto Específico (opcional)</label>
+                <label className="form-label fw-semibold mb-1.5" style={{ fontSize: "0.875rem" }}>
+                  Assunto (opcional)
+                </label>
                 <input
                   type="text"
-                  className="form-control form-control-sm"
-                  placeholder="Ex.: Atos Administrativos, Crase, Licitações..."
+                  className="form-control"
+                  style={{ minHeight: "44px" }}
+                  placeholder="Ex.: Crase, Licitações, Lei Maria da Penha..."
                   value={genTopic}
                   onChange={(e) => setGenTopic(e.target.value)}
                 />
               </div>
+
               <div className="col-6 col-md-2">
-                <label className="form-label small fw-bold text-navy">Quantidade</label>
+                <label className="form-label fw-semibold mb-1.5" style={{ fontSize: "0.875rem" }}>
+                  Quantidade
+                </label>
                 <select
-                  className="form-select form-select-sm"
+                  className="form-select"
+                  style={{ minHeight: "44px" }}
                   value={generateQuantity}
                   onChange={(e) => setGenerateQuantity(Number(e.target.value))}
                 >
@@ -717,35 +817,43 @@ export default function InteligenciaBancaPage() {
                   <option value={5}>5 questões</option>
                 </select>
               </div>
+
               <div className="col-6 col-md-2">
-                <label className="form-label small fw-bold text-navy">Dificuldade</label>
+                <label className="form-label fw-semibold mb-1.5" style={{ fontSize: "0.875rem" }}>
+                  Dificuldade
+                </label>
                 <select
-                  className="form-select form-select-sm"
+                  className="form-select"
+                  style={{ minHeight: "44px" }}
                   value={generateDifficulty}
                   onChange={(e) => setGenerateDifficulty(Number(e.target.value))}
                 >
-                  <option value={2}>Nível 2 (Fácil)</option>
-                  <option value={3}>Nível 3 (Médio)</option>
-                  <option value={4}>Nível 4 (Difícil)</option>
-                  <option value={5}>Nível 5 (Pesada)</option>
+                  <option value={2}>Nível 2</option>
+                  <option value={3}>Nível 3</option>
+                  <option value={4}>Nível 4</option>
+                  <option value={5}>Nível 5</option>
                 </select>
               </div>
             </div>
-            <div className="d-flex flex-column sm:flex-row justify-content-between align-items-center gap-3 mt-4 pt-3 border-top">
-              <span className="small text-secondary d-flex align-items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-emerald flex-shrink-0" />
-                As questões geradas são salvas no seu banco e podem ser respondidas imediatamente com registro no Desempenho.
+
+            <div
+              className="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mt-4 pt-3"
+              style={{ borderTop: "1px solid var(--border-subtle)" }}
+            >
+              <span style={{ fontSize: "0.875rem", color: "var(--muted-text)" }}>
+                As questões ficam salvas no seu banco e contabilizam normalmente em Desempenho e Caderno de Erros.
               </span>
               <button
                 type="button"
                 disabled={isGenerating}
                 onClick={handleGenerateQuestions}
-                className="btn btn-gold text-navy fw-bold d-inline-flex align-items-center gap-2"
+                className="btn btn-gold px-4 py-2 fw-bold d-inline-flex align-items-center justify-content-center gap-2 flex-shrink-0"
+                style={{ minHeight: "44px" }}
               >
                 {isGenerating ? (
                   <>
                     <RefreshCw className="w-4 h-4 animate-spin" />
-                    Gerando com BancaDNA...
+                    Gerando...
                   </>
                 ) : (
                   <>
@@ -756,385 +864,452 @@ export default function InteligenciaBancaPage() {
               </button>
             </div>
           </div>
-        </div>
+        </section>
       )}
 
       {/* LOADING INICIAL */}
       {(loadingBoards || (loadingDetails && !profile)) && (
-        <div className="card border-0 shadow-sm rounded-4 p-5 text-center mb-4">
+        <div className="rounded-4 p-5 text-center mb-4 shadow-sm" style={surfaceCardStyle}>
           <RefreshCw className="w-8 h-8 text-gold animate-spin mx-auto mb-3" />
-          <p className="fw-semibold text-navy mb-0">Calculando estatísticas reais da banca examinadora...</p>
+          <p className="fw-semibold mb-0" style={{ fontSize: "1rem" }}>
+            Calculando estatísticas reais da banca examinadora...
+          </p>
         </div>
       )}
 
-      {/* RESUMO DA AMOSTRA + ABAS */}
       {profile && (
         <>
-          {/* KPIs REAIS DA AMOSTRA */}
-          <div className="row g-3 mb-4">
+          {/* ═══ 4 KPIs ESPAÇOSOS E ESCANEÁVEIS ═══ */}
+          <section className="row g-3 mb-4">
             <div className="col-6 col-lg-3">
-              <div className="card border-0 shadow-sm rounded-4 h-100 p-3">
-                <div className="small text-secondary fw-semibold mb-1 d-flex align-items-center gap-1.5">
-                  <Target className="w-4 h-4 text-gold" />
-                  Amostra Real Analisada
+              <div className="rounded-4 p-4 h-100 shadow-sm" style={surfaceCardStyle}>
+                <div className="d-flex align-items-center gap-2 mb-2" style={{ fontSize: "0.875rem", color: "var(--muted-text)", fontWeight: 600 }}>
+                  <Target className="w-4 h-4 text-gold flex-shrink-0" />
+                  <span>Questões Analisadas</span>
                 </div>
-                <div className="h4 fw-extrabold text-navy mb-1">
-                  {profile.sample_questions_count.toLocaleString("pt-BR")} <span className="fs-6 fw-normal text-secondary">questões</span>
+                <div className="fw-extrabold mb-1" style={{ fontSize: "1.65rem", lineHeight: 1.2 }}>
+                  {profile.sample_questions_count.toLocaleString("pt-BR")}
                 </div>
-                <div className="small text-secondary">
+                <div style={{ fontSize: "0.825rem", color: "var(--muted-text)" }}>
                   {profile.cognitive_distribution?.origem
-                    ? `${profile.cognitive_distribution.origem.oficiais} oficiais • ${profile.cognitive_distribution.origem.calibradas_ia} calibradas IA`
+                    ? `${profile.cognitive_distribution.origem.oficiais} oficiais • ${profile.cognitive_distribution.origem.calibradas_ia} calibradas`
                     : `${profile.sample_exams_count} provas catalogadas`}
                 </div>
               </div>
             </div>
 
             <div className="col-6 col-lg-3">
-              <div className="card border-0 shadow-sm rounded-4 h-100 p-3">
-                <div className="small text-secondary fw-semibold mb-1 d-flex align-items-center gap-1.5">
-                  <ShieldCheck className="w-4 h-4 text-emerald" />
-                  Robustez Estatística
+              <div className="rounded-4 p-4 h-100 shadow-sm" style={surfaceCardStyle}>
+                <div className="d-flex align-items-center gap-2 mb-2" style={{ fontSize: "0.875rem", color: "var(--muted-text)", fontWeight: 600 }}>
+                  <ShieldCheck className="w-4 h-4 text-emerald flex-shrink-0" />
+                  <span>Confiabilidade</span>
                 </div>
-                <div className="h4 fw-extrabold text-navy mb-1 text-capitalize">
+                <div className="fw-extrabold text-capitalize mb-1" style={{ fontSize: "1.65rem", lineHeight: 1.2 }}>
                   {profile.robustness_level}
                 </div>
-                <div className="small text-secondary">
+                <div style={{ fontSize: "0.825rem", color: "var(--muted-text)" }}>
                   Período: {profile.sample_years_range || "Recente"}
-                  {profile.banca_dna?.evidence_gate_status ? ` • DNA: ${profile.banca_dna.evidence_gate_status}` : ""}
                 </div>
               </div>
             </div>
 
             <div className="col-6 col-lg-3">
-              <div className="card border-0 shadow-sm rounded-4 h-100 p-3">
-                <div className="small text-secondary fw-semibold mb-1 d-flex align-items-center gap-1.5">
-                  <BarChart3 className="w-4 h-4 text-gold" />
-                  Dificuldade Média
+              <div className="rounded-4 p-4 h-100 shadow-sm" style={surfaceCardStyle}>
+                <div className="d-flex align-items-center gap-2 mb-2" style={{ fontSize: "0.875rem", color: "var(--muted-text)", fontWeight: 600 }}>
+                  <BarChart3 className="w-4 h-4 text-gold flex-shrink-0" />
+                  <span>Dificuldade Média</span>
                 </div>
-                <div className="h4 fw-extrabold text-navy mb-1">
+                <div className="fw-extrabold mb-1" style={{ fontSize: "1.65rem", lineHeight: 1.2 }}>
                   {profile.cognitive_distribution?.dificuldade_media
                     ? `${profile.cognitive_distribution.dificuldade_media} / 5`
                     : "—"}
                 </div>
-                <div className="small text-secondary">
-                  Estilo: {Object.keys(profile.cognitive_distribution?.estilos || {})[0] || "Sem amostra"}
+                <div className="text-truncate" style={{ fontSize: "0.825rem", color: "var(--muted-text)" }}>
+                  {Object.keys(profile.cognitive_distribution?.modalidades || {})[0] || "Sem amostra"}
                 </div>
               </div>
             </div>
 
             <div className="col-6 col-lg-3">
-              <div className="card border-0 shadow-sm rounded-4 h-100 p-3">
-                <div className="small text-secondary fw-semibold mb-1 d-flex align-items-center gap-1.5">
-                  <Scale className="w-4 h-4 text-emerald" />
-                  Exigência Normativa
+              <div className="rounded-4 p-4 h-100 shadow-sm" style={surfaceCardStyle}>
+                <div className="d-flex align-items-center gap-2 mb-2" style={{ fontSize: "0.875rem", color: "var(--muted-text)", fontWeight: 600 }}>
+                  <Scale className="w-4 h-4 text-emerald flex-shrink-0" />
+                  <span>Carga de Legislação</span>
                 </div>
-                <div className="h4 fw-extrabold text-navy mb-1">
+                <div className="fw-extrabold mb-1" style={{ fontSize: "1.65rem", lineHeight: 1.2 }}>
                   {profile.cognitive_distribution?.exigencia_normativa_pct !== undefined
                     ? `${profile.cognitive_distribution.exigencia_normativa_pct}%`
                     : "—"}
                 </div>
-                <Link href="/vade-mecum" className="small fw-semibold text-decoration-none text-emerald d-inline-flex align-items-center gap-1">
-                  Abrir Vade Mecum <ArrowRight className="w-3 h-3" />
+                <Link
+                  href="/vade-mecum"
+                  className="fw-semibold text-emerald d-inline-flex align-items-center gap-1"
+                  style={{ fontSize: "0.825rem" }}
+                >
+                  Estudar no Vade Mecum <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
               </div>
             </div>
-          </div>
+          </section>
 
-          {/* SÍNTESE EMPÍRICA + DIRETRIZES DINÂMICAS */}
-          <div className="card border-0 shadow-sm rounded-4 mb-4 overflow-hidden">
-            <div className="card-body p-4">
-              <div className="row g-4 align-items-center">
-                <div className="col-12 col-lg-7">
-                  <div className="d-flex flex-wrap align-items-center gap-2 mb-2">
-                    <h2 className="h5 fw-extrabold text-navy mb-0">{profile.board_name}</h2>
-                    <span className="badge bg-navy text-gold">
-                      {profile.discipline_name}
-                    </span>
-                    <span
-                      className={`badge ${
-                        profile.robustness_level === "alta"
-                          ? "bg-success"
-                          : profile.robustness_level === "moderada"
-                          ? "bg-warning text-dark"
-                          : "bg-secondary"
-                      }`}
-                    >
-                      Amostra {profile.robustness_level}
-                    </span>
-                  </div>
-                  <p className="small text-secondary mb-0 lh-base">{profile.style_summary}</p>
-                </div>
-
-                <div className="col-12 col-lg-5">
-                  <div className="bg-navy text-cream rounded-3 p-3 border border-gold">
-                    <div className="small fw-bold text-gold text-uppercase d-flex align-items-center gap-1.5 mb-2">
-                      <Zap className="w-4 h-4" />
-                      Diretrizes Táticas Desta Banca
-                    </div>
-                    {directives.length > 0 ? (
-                      <ul className="list-unstyled small mb-0 d-flex flex-column gap-2">
-                        {directives.map((dir, i) => (
-                          <li key={i} className="d-flex gap-2">
-                            <span className="text-gold fw-bold">{i + 1}.</span>
-                            <span className="opacity-90">{dir}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="small opacity-75 mb-0">
-                        Gere ou ingira questões desta banca para ativar recomendações táticas personalizadas.
-                      </p>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* BARRA DE ABAS */}
-            <div className="card-footer bg-light border-top px-3 px-md-4 py-2 d-flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => setActiveTab("perfil")}
-                className={`btn btn-sm fw-bold d-inline-flex align-items-center gap-1.5 ${
-                  activeTab === "perfil" ? "btn-navy text-gold border-gold" : "btn-outline-secondary border-0"
-                }`}
-              >
-                <BarChart3 className="w-4 h-4" />
-                Raio-X &amp; Incidência ({topicEntries.length})
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveTab("prioridades")}
-                className={`btn btn-sm fw-bold d-inline-flex align-items-center gap-1.5 ${
-                  activeTab === "prioridades" ? "btn-navy text-gold border-gold" : "btn-outline-secondary border-0"
-                }`}
-              >
-                <Award className="w-4 h-4" />
-                O Que Estudar Primeiro
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveTab("treinar")}
-                className={`btn btn-sm fw-bold d-inline-flex align-items-center gap-1.5 ${
-                  activeTab === "treinar" ? "btn-navy text-gold border-gold" : "btn-outline-secondary border-0"
-                }`}
-              >
-                <Target className="w-4 h-4" />
-                Treinar Questões ({questions.length}{hasMoreQuestions ? "+" : ""})
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveTab("estrategia")}
-                className={`btn btn-sm fw-bold d-inline-flex align-items-center gap-1.5 ${
-                  activeTab === "estrategia" ? "btn-navy text-gold border-gold" : "btn-outline-secondary border-0"
-                }`}
-              >
-                <Sparkles className="w-4 h-4" />
-                Minha Estratégia
-              </button>
-            </div>
-          </div>
+          {/* ═══ NAVEGAÇÃO POR ABAS (SEGMENTED PILLS DE ALTO CONTRASTE) ═══ */}
+          <nav
+            aria-label="Seções de Inteligência da Banca"
+            className="rounded-4 p-2 mb-4 shadow-sm d-flex flex-wrap gap-2"
+            style={surfaceCardStyle}
+          >
+            {[
+              { id: "perfil" as const, label: `Raio-X da Banca (${topicEntries.length})`, icon: BarChart3 },
+              { id: "prioridades" as const, label: "O Que Estudar Primeiro", icon: Award },
+              { id: "treinar" as const, label: `Treinar Questões (${questions.length}${hasMoreQuestions ? "+" : ""})`, icon: Target },
+              { id: "estrategia" as const, label: "Minha Estratégia", icon: Sparkles },
+            ].map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`btn d-inline-flex align-items-center gap-2 px-3 py-2 rounded-3 fw-bold ${
+                    isActive ? "btn-navy" : ""
+                  }`}
+                  style={
+                    isActive
+                      ? { minHeight: "44px", fontSize: "0.9375rem", color: "#DFC079" }
+                      : {
+                          minHeight: "44px",
+                          fontSize: "0.9375rem",
+                          backgroundColor: "transparent",
+                          color: "var(--charcoal)",
+                          border: "1px solid transparent",
+                        }
+                  }
+                >
+                  <Icon className="w-4 h-4 flex-shrink-0" />
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
+          </nav>
 
           {/* =================================================================
-              ABA 1: RAIO-X PSICOMÉTRICO & INCIDÊNCIA REAL
+              ABA 1: RAIO-X DA BANCA (LEITURA CALMA & ACIONÁVEL)
              ================================================================= */}
           {activeTab === "perfil" && (
-            <div className="row g-4">
-              {/* Coluna Esquerda: Distribuições Reais */}
-              <div className="col-12 col-lg-5 d-flex flex-column gap-4">
-                <div className="card border-0 shadow-sm rounded-4 p-4">
-                  <h3 className="h6 fw-extrabold text-navy mb-3 d-flex align-items-center gap-2">
-                    <BarChart3 className="w-4 h-4 text-gold" />
-                    Estilos de Cobrança Observados
-                  </h3>
-                  {renderDistributionBars(
-                    Object.entries(profile.cognitive_distribution?.estilos || {}),
-                    "bg-navy",
-                    "Sem dados suficientes para calcular estilos nesta amostra."
-                  )}
-                </div>
-
-                <div className="card border-0 shadow-sm rounded-4 p-4">
-                  <h3 className="h6 fw-extrabold text-navy mb-3 d-flex align-items-center gap-2">
-                    <Cpu className="w-4 h-4 text-gold" />
-                    Tipo de Raciocínio &amp; Dificuldade
-                  </h3>
-                  <div className="mb-4">
-                    <div className="small fw-bold text-secondary text-uppercase mb-2">Raciocínio</div>
-                    {renderDistributionBars(
-                      Object.entries(profile.cognitive_distribution?.raciocinios || {}),
-                      "bg-success",
-                      "Sem dados de raciocínio."
-                    )}
-                  </div>
-                  <div className="mb-4">
-                    <div className="small fw-bold text-secondary text-uppercase mb-2">Distribuição de Dificuldade</div>
-                    {renderDistributionBars(
-                      Object.entries(profile.cognitive_distribution?.dificuldade || {}),
-                      "bg-warning",
-                      "Sem dados de dificuldade."
-                    )}
-                  </div>
-                  <div>
-                    <div className="small fw-bold text-secondary text-uppercase mb-2">Modalidades de Questão</div>
-                    {renderDistributionBars(
-                      Object.entries(profile.cognitive_distribution?.modalidades || {}),
-                      "bg-info",
-                      "Sem dados de modalidade."
-                    )}
-                  </div>
-                </div>
-
-                {/* Padrão de Distratores */}
-                <div className="card border-0 shadow-sm rounded-4 p-4">
-                  <h3 className="h6 fw-extrabold text-navy mb-2 d-flex align-items-center gap-2">
-                    <Lightbulb className="w-4 h-4 text-gold" />
-                    Padrão de Distratores (Pegadinhas da Banca)
-                  </h3>
-                  <p className="small text-secondary mb-3">
-                    {profile.distractor_analysis?.caracteristicas_observadas ||
-                      "Ainda não há metadados suficientes de distratores para esta banca."}
-                  </p>
-                  {Object.keys(profile.distractor_analysis?.mecanismos_frequentes || {}).length > 0 && (
-                    <div className="d-flex flex-wrap gap-2">
-                      {Object.entries(profile.distractor_analysis?.mecanismos_frequentes || {}).map(([mech, pct]) => (
-                        <span key={mech} className="badge bg-light text-navy border">
-                          {mech}: {pct}%
-                        </span>
-                      ))}
+            <div className="d-flex flex-column gap-4">
+              {/* Síntese + Diretrizes Táticas */}
+              <div className="rounded-4 p-4 p-md-5 shadow-sm" style={surfaceCardStyle}>
+                <div className="row g-4 align-items-start">
+                  <div className="col-12 col-lg-7">
+                    <div className="d-flex flex-wrap align-items-center gap-2 mb-2">
+                      <h2 className="h4 fw-extrabold mb-0">{profile.board_name}</h2>
+                      <span
+                        className="badge rounded-pill px-3 py-1.5"
+                        style={{ backgroundColor: "var(--navy)", color: "#DFC079", fontSize: "0.8rem" }}
+                      >
+                        {profile.discipline_name}
+                      </span>
                     </div>
-                  )}
+                    <p className="mb-0" style={{ fontSize: "1rem", lineHeight: 1.7, color: "var(--muted-text)", maxWidth: "66ch" }}>
+                      {profile.style_summary}
+                    </p>
+                  </div>
+
+                  <div className="col-12 col-lg-5">
+                    <div className="rounded-4 p-4" style={subtleBlockStyle}>
+                      <div className="fw-bold d-flex align-items-center gap-2 mb-3" style={{ fontSize: "0.9rem", color: "var(--gold-deep)" }}>
+                        <Zap className="w-4 h-4" />
+                        Diretrizes Práticas de Estudo
+                      </div>
+                      {directives.length > 0 ? (
+                        <ul className="list-unstyled mb-0 d-flex flex-column gap-3" style={{ fontSize: "0.9375rem", lineHeight: 1.55 }}>
+                          {directives.map((dir, i) => (
+                            <li key={i} className="d-flex gap-2.5">
+                              <span
+                                className="rounded-circle fw-bold d-inline-flex align-items-center justify-content-center flex-shrink-0 mt-0.5"
+                                style={{
+                                  width: "24px",
+                                  height: "24px",
+                                  fontSize: "0.78rem",
+                                  backgroundColor: "var(--navy)",
+                                  color: "#DFC079",
+                                }}
+                              >
+                                {i + 1}
+                              </span>
+                              <span>{dir}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="mb-0" style={{ fontSize: "0.9375rem", color: "var(--muted-text)" }}>
+                          Gere questões calibradas para ativar diretrizes específicas desta banca.
+                        </p>
+                      )}
+                    </div>
+                  </div>
                 </div>
               </div>
 
-              {/* Coluna Direita: Assuntos Mais Recorrentes com Ação Direta */}
-              <div className="col-12 col-lg-7">
-                <div className="card border-0 shadow-sm rounded-4 p-4 h-100">
-                  <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 pb-2 border-bottom">
-                    <h3 className="h6 fw-extrabold text-navy mb-0 d-flex align-items-center gap-2">
-                      <BookOpen className="w-4 h-4 text-gold" />
-                      Assuntos Mais Cobrados pela {profile.board_name}
-                    </h3>
-                    <span className="badge bg-forest text-gold">
-                      Top {topicEntries.length} por incidência real
-                    </span>
-                  </div>
-
-                  {topicEntries.length === 0 ? (
-                    <div className="text-center py-5">
-                      <BookOpen className="w-10 h-10 text-secondary opacity-50 mx-auto mb-2" />
-                      <p className="small text-secondary mb-3">
-                        Nenhuma questão encontrada para este filtro de banca/disciplina.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => openGeneratorForTopic(selectedDiscipline, "")}
-                        className="btn btn-sm btn-gold text-navy fw-bold"
+              {/* Grade Principal: Assuntos Recorrentes (Esquerda) + Perfil Psicométrico (Direita) */}
+              <div className="row g-4">
+                <div className="col-12 col-lg-7">
+                  <div className="rounded-4 p-4 p-md-5 shadow-sm h-100" style={surfaceCardStyle}>
+                    <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 pb-3" style={{ borderBottom: "1px solid var(--border-subtle)" }}>
+                      <div>
+                        <h3 className="h5 fw-extrabold mb-1 d-flex align-items-center gap-2">
+                          <BookOpen className="w-5 h-5 text-gold" />
+                          Assuntos Mais Cobrados
+                        </h3>
+                        <p className="mb-0" style={{ fontSize: "0.875rem", color: "var(--muted-text)" }}>
+                          Clique em qualquer tema para treinar as questões reais correspondentes.
+                        </p>
+                      </div>
+                      <span
+                        className="badge rounded-pill px-3 py-2 fw-bold"
+                        style={{ backgroundColor: "var(--surface-subtle)", color: "var(--charcoal)", border: "1px solid var(--border-subtle)" }}
                       >
-                        Gerar Questões Calibradas
-                      </button>
+                        {topicEntries.length} temas
+                      </span>
                     </div>
-                  ) : (
-                    <div className="d-flex flex-column gap-3">
-                      {topicEntries.map(([tName, tData]) => (
-                        <div key={tName} className="p-3 rounded-3 border bg-light bg-opacity-50">
-                          <div className="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
-                            <div>
-                              <div className="fw-bold text-navy small">{tName}</div>
-                              <div className="text-secondary" style={{ fontSize: "11px" }}>
-                                {tData.discipline ? `${tData.discipline} • ` : ""}
-                                {tData.count} {tData.count === 1 ? "questão" : "questões"} na amostra
+
+                    {topicEntries.length === 0 ? (
+                      <div className="text-center py-5">
+                        <BookOpen className="w-10 h-10 mx-auto mb-3 opacity-50" />
+                        <p className="mb-3" style={{ fontSize: "0.95rem", color: "var(--muted-text)" }}>
+                          Ainda não há questões cadastradas para este filtro.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => openGeneratorForTopic(selectedDiscipline, "")}
+                          className="btn btn-gold px-4 py-2 fw-bold"
+                        >
+                          Gerar Questões Calibradas
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="d-flex flex-column gap-3">
+                        {visibleTopics.map(([tName, tData]) => {
+                          const { shortTitle, fullDetail } = splitTopicTitle(tName);
+                          const isExpanded = Boolean(expandedTopicDetails[tName]);
+
+                          return (
+                            <div key={tName} className="rounded-4 p-3 p-md-4" style={subtleBlockStyle}>
+                              <div className="d-flex justify-content-between align-items-start gap-3 mb-2">
+                                <div className="flex-grow-1">
+                                  <div className="fw-bold" style={{ fontSize: "1rem", lineHeight: 1.45 }}>
+                                    {shortTitle}
+                                  </div>
+                                  {fullDetail && (
+                                    <div className="mt-1">
+                                      {isExpanded && (
+                                        <p className="mb-1" style={{ fontSize: "0.875rem", lineHeight: 1.55, color: "var(--muted-text)" }}>
+                                          {fullDetail}
+                                        </p>
+                                      )}
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setExpandedTopicDetails((prev) => ({ ...prev, [tName]: !prev[tName] }))
+                                        }
+                                        className="btn btn-link p-0 fw-semibold d-inline-flex align-items-center gap-1"
+                                        style={{ fontSize: "0.825rem", color: "var(--muted-text)" }}
+                                      >
+                                        {isExpanded ? (
+                                          <>Ocultar ementa completa <ChevronUp className="w-3.5 h-3.5" /></>
+                                        ) : (
+                                          <>Ver ementa completa <ChevronDown className="w-3.5 h-3.5" /></>
+                                        )}
+                                      </button>
+                                    </div>
+                                  )}
+                                  <div className="mt-1" style={{ fontSize: "0.85rem", color: "var(--muted-text)" }}>
+                                    {tData.discipline ? `${tData.discipline} • ` : ""}
+                                    <strong>{tData.count}</strong> {tData.count === 1 ? "questão" : "questões"}
+                                  </div>
+                                </div>
+
+                                <div className="d-flex flex-column align-items-end gap-1 flex-shrink-0">
+                                  <span
+                                    className="badge rounded-pill px-3 py-1.5 fw-extrabold"
+                                    style={{ backgroundColor: "var(--navy)", color: "#DFC079", fontSize: "0.875rem" }}
+                                  >
+                                    {tData.percentage}%
+                                  </span>
+                                  {tData.trend === "alta" && (
+                                    <span className="text-danger fw-bold d-inline-flex align-items-center gap-1" style={{ fontSize: "0.78rem" }}>
+                                      <TrendingUp className="w-3.5 h-3.5" /> Em Alta
+                                    </span>
+                                  )}
+                                  {tData.trend === "queda" && (
+                                    <span style={{ fontSize: "0.78rem", color: "var(--muted-text)" }} className="d-inline-flex align-items-center gap-1">
+                                      <TrendingDown className="w-3.5 h-3.5" /> Em Queda
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+
+                              <div
+                                className="rounded-pill overflow-hidden my-3"
+                                style={{ height: "8px", backgroundColor: "var(--surface)", border: "1px solid var(--border-subtle)" }}
+                              >
+                                <div
+                                  className="h-100 rounded-pill"
+                                  style={{
+                                    width: `${Math.min(100, Math.max(4, tData.percentage * 2.5))}%`,
+                                    backgroundColor: "var(--emerald)",
+                                  }}
+                                />
+                              </div>
+
+                              <div className="d-flex flex-wrap gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => jumpToTrainTopic(tName)}
+                                  className="btn btn-sm btn-navy px-3 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5"
+                                  style={{ fontSize: "0.85rem" }}
+                                >
+                                  <Target className="w-3.5 h-3.5 text-gold" />
+                                  Treinar este tema
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => openGeneratorForTopic(tData.discipline || selectedDiscipline, tName)}
+                                  className="btn btn-sm px-3 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5"
+                                  style={{
+                                    fontSize: "0.85rem",
+                                    backgroundColor: "var(--surface)",
+                                    color: "var(--charcoal)",
+                                    border: "1px solid var(--border-subtle)",
+                                  }}
+                                >
+                                  <Sparkles className="w-3.5 h-3.5 text-gold" />
+                                  Gerar inéditas
+                                </button>
                               </div>
                             </div>
-                            <div className="d-flex align-items-center gap-2">
-                              {tData.trend === "alta" && (
-                                <span className="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25 d-inline-flex align-items-center gap-1">
-                                  <TrendingUp className="w-3 h-3" /> Em Alta
-                                </span>
-                              )}
-                              {tData.trend === "queda" && (
-                                <span className="badge bg-secondary bg-opacity-10 text-secondary border d-inline-flex align-items-center gap-1">
-                                  <TrendingDown className="w-3 h-3" /> Em Queda
-                                </span>
-                              )}
-                              <span className="badge bg-navy text-gold fw-extrabold">
-                                {tData.percentage}%
-                              </span>
-                            </div>
-                          </div>
+                          );
+                        })}
 
-                          <div className="progress mb-2" style={{ height: "6px" }}>
-                            <div
-                              className="progress-bar bg-forest"
-                              style={{ width: `${Math.min(100, Math.max(3, tData.percentage))}%` }}
-                            />
-                          </div>
+                        {topicEntries.length > 6 && (
+                          <button
+                            type="button"
+                            onClick={() => setShowAllTopics((prev) => !prev)}
+                            className="btn py-2.5 fw-bold d-inline-flex align-items-center justify-content-center gap-2 rounded-3"
+                            style={{
+                              backgroundColor: "var(--surface-subtle)",
+                              color: "var(--charcoal)",
+                              border: "1px solid var(--border-subtle)",
+                              fontSize: "0.9375rem",
+                            }}
+                          >
+                            {showAllTopics ? (
+                              <>Mostrar menos assuntos <ChevronUp className="w-4 h-4" /></>
+                            ) : (
+                              <>Ver todos os {topicEntries.length} assuntos <ChevronDown className="w-4 h-4" /></>
+                            )}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
 
-                          {tData.subtopics && tData.subtopics.length > 0 && (
-                            <div className="d-flex flex-wrap gap-1 mb-2">
-                              {tData.subtopics.map((st, idx) => (
-                                <span key={idx} className="badge bg-white text-secondary border fw-normal" style={{ fontSize: "11px" }}>
-                                  {st.subassunto} ({st.pct}%)
-                                </span>
-                              ))}
-                            </div>
-                          )}
+                {/* Coluna Direita: Perfil Psicométrico Limpo */}
+                <div className="col-12 col-lg-5 d-flex flex-column gap-4">
+                  <div className="rounded-4 p-4 p-md-5 shadow-sm" style={surfaceCardStyle}>
+                    <h3 className="h5 fw-extrabold mb-4 pb-3 d-flex align-items-center gap-2" style={{ borderBottom: "1px solid var(--border-subtle)" }}>
+                      <BarChart3 className="w-5 h-5 text-gold" />
+                      Como a Banca Cobra
+                    </h3>
 
-                          <div className="d-flex flex-wrap gap-2 pt-1">
-                            <button
-                              type="button"
-                              onClick={() => jumpToTrainTopic(tName)}
-                              className="btn btn-sm btn-outline-primary py-0 px-2 fw-semibold d-inline-flex align-items-center gap-1"
-                              style={{ fontSize: "12px" }}
-                            >
-                              <Target className="w-3 h-3" />
-                              Treinar questões ({tData.count})
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => openGeneratorForTopic(tData.discipline || selectedDiscipline, tName)}
-                              className="btn btn-sm btn-outline-secondary py-0 px-2 fw-semibold d-inline-flex align-items-center gap-1"
-                              style={{ fontSize: "12px" }}
-                            >
-                              <Sparkles className="w-3 h-3" />
-                              Gerar inéditas
-                            </button>
-                          </div>
+                    <div className="d-flex flex-column gap-4">
+                      <div>
+                        <div className="fw-bold text-uppercase mb-3" style={{ fontSize: "0.78rem", letterSpacing: "0.06em", color: "var(--muted-text)" }}>
+                          Estilo das Questões
                         </div>
-                      ))}
+                        <DistributionList
+                          entries={Object.entries(profile.cognitive_distribution?.estilos || {})}
+                          accentColor="#142B45"
+                          emptyMsg="Sem dados suficientes de estilo."
+                        />
+                      </div>
+
+                      <div className="pt-3" style={{ borderTop: "1px solid var(--border-subtle)" }}>
+                        <div className="fw-bold text-uppercase mb-3" style={{ fontSize: "0.78rem", letterSpacing: "0.06em", color: "var(--muted-text)" }}>
+                          Nível de Dificuldade
+                        </div>
+                        <DistributionList
+                          entries={Object.entries(profile.cognitive_distribution?.dificuldade || {})}
+                          accentColor="#D6B46A"
+                          emptyMsg="Sem dados suficientes de dificuldade."
+                        />
+                      </div>
+
+                      <div className="pt-3" style={{ borderTop: "1px solid var(--border-subtle)" }}>
+                        <div className="fw-bold text-uppercase mb-3" style={{ fontSize: "0.78rem", letterSpacing: "0.06em", color: "var(--muted-text)" }}>
+                          Raciocínio Exigido
+                        </div>
+                        <DistributionList
+                          entries={Object.entries(profile.cognitive_distribution?.raciocinios || {})}
+                          accentColor="#1CA45D"
+                          emptyMsg="Sem dados suficientes de raciocínio."
+                        />
+                      </div>
                     </div>
-                  )}
+                  </div>
+
+                  {/* Padrão de Distratores */}
+                  <div className="rounded-4 p-4 p-md-5 shadow-sm" style={surfaceCardStyle}>
+                    <h3 className="h5 fw-extrabold mb-3 d-flex align-items-center gap-2">
+                      <Lightbulb className="w-5 h-5 text-gold" />
+                      Pegadinhas &amp; Distratores
+                    </h3>
+                    <p className="mb-3" style={{ fontSize: "0.95rem", lineHeight: 1.65, color: "var(--muted-text)" }}>
+                      {profile.distractor_analysis?.caracteristicas_observadas ||
+                        "Ainda não há metadados suficientes de distratores para esta banca."}
+                    </p>
+                    {Object.keys(profile.distractor_analysis?.mecanismos_frequentes || {}).length > 0 && (
+                      <div className="d-flex flex-wrap gap-2">
+                        {Object.entries(profile.distractor_analysis?.mecanismos_frequentes || {}).map(([mech, pct]) => (
+                          <span
+                            key={mech}
+                            className="badge rounded-pill px-3 py-2 fw-semibold"
+                            style={{ ...subtleBlockStyle, fontSize: "0.825rem" }}
+                          >
+                            {mech}: {pct}%
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
           )}
 
           {/* =================================================================
-              ABA 2: O QUE ESTUDAR PRIMEIRO (MATRIZ DE PRIORIDADES REAL)
+              ABA 2: O QUE ESTUDAR PRIMEIRO (CARDS ESPAÇOSOS EM 2 COLUNAS)
              ================================================================= */}
           {activeTab === "prioridades" && (
             <div className="d-flex flex-column gap-4">
-              <div className="card border-0 shadow-sm rounded-4 p-4 bg-navy text-cream">
-                <div className="d-flex flex-column sm:flex-row justify-content-between align-items-start sm:align-items-center gap-3">
-                  <div>
-                    <h3 className="h6 fw-extrabold text-gold mb-1 d-flex align-items-center gap-2">
-                      <Award className="w-5 h-5" />
-                      Matriz de Prioridades — {profile.board_name}
-                    </h3>
-                    <p className="small text-cream opacity-75 mb-0">
-                      Cruzamento real entre a incidência histórica da banca e o seu percentual individual de acertos em cada tema.
-                    </p>
-                  </div>
-                  <div className="text-sm-end">
-                    <div className="small text-gold fw-bold">Seu Histórico Nesta Banca</div>
-                    <div className="h5 fw-extrabold mb-0">
-                      {strategy?.student_weaknesses?.board_attempts_total
-                        ? `${strategy.student_weaknesses.board_accuracy_pct}% (${strategy.student_weaknesses.board_attempts_correct}/${strategy.student_weaknesses.board_attempts_total})`
-                        : "0 questões respondidas"}
-                    </div>
+              <div className="rounded-4 p-4 shadow-sm d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3" style={surfaceCardStyle}>
+                <div style={{ maxWidth: "64ch" }}>
+                  <h2 className="h5 fw-extrabold mb-1 d-flex align-items-center gap-2">
+                    <Award className="w-5 h-5 text-gold" />
+                    Matriz de Prioridades — {profile.board_name}
+                  </h2>
+                  <p className="mb-0" style={{ fontSize: "0.95rem", lineHeight: 1.6, color: "var(--muted-text)" }}>
+                    Ordem recomendada de estudo cruzando a recorrência histórica da banca com a sua taxa pessoal de acertos.
+                  </p>
+                </div>
+                <div className="rounded-3 px-4 py-3 flex-shrink-0" style={subtleBlockStyle}>
+                  <div style={{ fontSize: "0.8rem", color: "var(--muted-text)", fontWeight: 600 }}>Seu Desempenho na Banca</div>
+                  <div className="fw-extrabold" style={{ fontSize: "1.2rem" }}>
+                    {strategy?.student_weaknesses?.board_attempts_total
+                      ? `${strategy.student_weaknesses.board_accuracy_pct}% (${strategy.student_weaknesses.board_attempts_correct}/${strategy.student_weaknesses.board_attempts_total})`
+                      : "Nenhuma questão respondida"}
                   </div>
                 </div>
               </div>
@@ -1142,79 +1317,97 @@ export default function InteligenciaBancaPage() {
               {strategy ? (
                 <>
                   {/* Urgência Imediata */}
-                  <div className="card border border-danger border-opacity-50 shadow-sm rounded-4 overflow-hidden">
-                    <div className="card-header bg-danger bg-opacity-10 d-flex justify-content-between align-items-center py-3 px-4">
-                      <span className="fw-extrabold text-danger d-flex align-items-center gap-2 small">
-                        <Flame className="w-4 h-4" />
-                        Prioridade Muito Alta (Urgência Imediata)
-                      </span>
-                      <span className="badge bg-danger">
-                        {(strategy.priority_matrix?.muito_alta || []).length} assuntos
+                  <div className="rounded-4 p-4 p-md-5 shadow-sm" style={{ ...surfaceCardStyle, borderLeft: "5px solid #dc3545" }}>
+                    <div className="d-flex justify-content-between align-items-center mb-4">
+                      <h3 className="h5 fw-extrabold mb-0 d-flex align-items-center gap-2 text-danger">
+                        <Flame className="w-5 h-5" />
+                        Prioridade Muito Alta (Comece Aqui)
+                      </h3>
+                      <span className="badge rounded-pill bg-danger px-3 py-2">
+                        {(strategy.priority_matrix?.muito_alta || []).length} temas
                       </span>
                     </div>
-                    <div className="card-body p-4">
-                      {(strategy.priority_matrix?.muito_alta || []).length === 0 ? (
-                        <p className="small text-secondary mb-0">Nenhum assunto classificado como urgência imediata no momento.</p>
-                      ) : (
-                        <div className="row g-3">
-                          {(strategy.priority_matrix?.muito_alta || []).map((item, idx) => (
-                            <div key={idx} className="col-12 col-md-6 col-lg-4">
-                              <div className="p-3 rounded-3 border h-100 d-flex flex-column justify-content-between bg-light bg-opacity-50">
+
+                    {(strategy.priority_matrix?.muito_alta || []).length === 0 ? (
+                      <p className="mb-0" style={{ fontSize: "0.95rem", color: "var(--muted-text)" }}>
+                        Nenhum assunto classificado como urgência imediata no momento.
+                      </p>
+                    ) : (
+                      <div className="row g-3">
+                        {(strategy.priority_matrix?.muito_alta || []).map((item, idx) => {
+                          const { shortTitle } = splitTopicTitle(item.assunto);
+                          return (
+                            <div key={idx} className="col-12 col-md-6">
+                              <div className="rounded-4 p-4 h-100 d-flex flex-column justify-content-between" style={subtleBlockStyle}>
                                 <div>
-                                  <div className="d-flex justify-content-between align-items-start gap-2 mb-1">
-                                    <h4 className="small fw-extrabold text-navy mb-0">{item.assunto}</h4>
-                                    <span className="badge bg-navy text-gold flex-shrink-0">{item.frequencia_banca_pct}%</span>
-                                  </div>
-                                  <p className="text-secondary mb-3" style={{ fontSize: "12px" }}>{item.motivo}</p>
-                                </div>
-                                <div className="d-flex justify-content-between align-items-center pt-2 border-top">
-                                  <span className="text-secondary" style={{ fontSize: "11px" }}>
-                                    Acerto: <strong>{item.taxa_acerto_pct !== null ? `${item.taxa_acerto_pct}%` : "Não treinado"}</strong>
-                                  </span>
-                                  <div className="d-flex gap-2">
-                                    <button
-                                      type="button"
-                                      onClick={() => jumpToTrainTopic(item.assunto)}
-                                      className="btn btn-link btn-sm p-0 text-decoration-none fw-bold text-navy d-inline-flex align-items-center gap-1"
-                                      style={{ fontSize: "12px" }}
+                                  <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                    <h4 className="fw-bold mb-0" style={{ fontSize: "1rem", lineHeight: 1.45 }}>
+                                      {shortTitle}
+                                    </h4>
+                                    <span
+                                      className="badge rounded-pill px-2.5 py-1.5 fw-bold flex-shrink-0"
+                                      style={{ backgroundColor: "var(--navy)", color: "#DFC079", fontSize: "0.82rem" }}
                                     >
-                                      Treinar <ArrowRight className="w-3 h-3" />
-                                    </button>
+                                      {item.frequencia_banca_pct}%
+                                    </span>
                                   </div>
+                                  <p className="mb-3" style={{ fontSize: "0.9rem", lineHeight: 1.55, color: "var(--muted-text)" }}>
+                                    {item.motivo}
+                                  </p>
+                                </div>
+                                <div className="d-flex justify-content-between align-items-center pt-3" style={{ borderTop: "1px solid var(--border-subtle)" }}>
+                                  <span style={{ fontSize: "0.85rem", color: "var(--muted-text)" }}>
+                                    Seu acerto:{" "}
+                                    <strong style={{ color: "var(--charcoal)" }}>
+                                      {item.taxa_acerto_pct !== null ? `${item.taxa_acerto_pct}%` : "Ainda não treinado"}
+                                    </strong>
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => jumpToTrainTopic(item.assunto)}
+                                    className="btn btn-sm btn-navy px-3 py-1.5 fw-bold d-inline-flex align-items-center gap-1"
+                                  >
+                                    Treinar agora <ArrowRight className="w-3.5 h-3.5 text-gold" />
+                                  </button>
                                 </div>
                               </div>
                             </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
 
                   {/* Alta & Moderada */}
                   <div className="row g-4">
                     <div className="col-12 col-md-6">
-                      <div className="card border-0 shadow-sm rounded-4 h-100 p-4">
-                        <div className="d-flex justify-content-between align-items-center pb-2 mb-3 border-bottom">
-                          <h4 className="small fw-extrabold text-warning-emphasis text-uppercase mb-0">Prioridade Alta</h4>
-                          <span className="badge bg-warning text-dark">{(strategy.priority_matrix?.alta || []).length}</span>
+                      <div className="rounded-4 p-4 shadow-sm h-100" style={{ ...surfaceCardStyle, borderLeft: "5px solid var(--gold)" }}>
+                        <div className="d-flex justify-content-between align-items-center mb-3 pb-2" style={{ borderBottom: "1px solid var(--border-subtle)" }}>
+                          <h4 className="h6 fw-extrabold mb-0">Prioridade Alta</h4>
+                          <span className="badge rounded-pill px-3 py-1.5" style={{ backgroundColor: "var(--gold)", color: "#142B45" }}>
+                            {(strategy.priority_matrix?.alta || []).length}
+                          </span>
                         </div>
                         {(strategy.priority_matrix?.alta || []).length === 0 ? (
-                          <p className="small text-secondary mb-0">Nenhum assunto nesta faixa.</p>
+                          <p className="mb-0" style={{ fontSize: "0.9375rem", color: "var(--muted-text)" }}>Nenhum tema nesta faixa.</p>
                         ) : (
-                          <div className="d-flex flex-column gap-2">
+                          <div className="d-flex flex-column gap-3">
                             {(strategy.priority_matrix?.alta || []).map((item, idx) => (
-                              <div key={idx} className="p-3 rounded-3 border bg-light bg-opacity-50 d-flex justify-content-between align-items-start gap-2">
+                              <div key={idx} className="rounded-3 p-3 d-flex justify-content-between align-items-center gap-3" style={subtleBlockStyle}>
                                 <div>
-                                  <div className="small fw-bold text-navy">{item.assunto}</div>
-                                  <div className="text-secondary" style={{ fontSize: "11px" }}>{item.motivo}</div>
+                                  <div className="fw-bold" style={{ fontSize: "0.9375rem", lineHeight: 1.4 }}>
+                                    {splitTopicTitle(item.assunto).shortTitle}
+                                  </div>
+                                  <div style={{ fontSize: "0.825rem", color: "var(--muted-text)" }}>
+                                    Incidência: {item.frequencia_banca_pct}%
+                                  </div>
                                 </div>
                                 <button
                                   type="button"
                                   onClick={() => jumpToTrainTopic(item.assunto)}
-                                  className="btn btn-sm btn-outline-primary py-0 px-2 flex-shrink-0"
-                                  style={{ fontSize: "11px" }}
+                                  className="btn btn-sm btn-navy px-3 py-1.5 flex-shrink-0"
                                 >
-                                  Treinar ({item.frequencia_banca_pct}%)
+                                  Treinar
                                 </button>
                               </div>
                             ))}
@@ -1224,28 +1417,33 @@ export default function InteligenciaBancaPage() {
                     </div>
 
                     <div className="col-12 col-md-6">
-                      <div className="card border-0 shadow-sm rounded-4 h-100 p-4">
-                        <div className="d-flex justify-content-between align-items-center pb-2 mb-3 border-bottom">
-                          <h4 className="small fw-extrabold text-info-emphasis text-uppercase mb-0">Prioridade Moderada</h4>
-                          <span className="badge bg-info text-dark">{(strategy.priority_matrix?.moderada || []).length}</span>
+                      <div className="rounded-4 p-4 shadow-sm h-100" style={{ ...surfaceCardStyle, borderLeft: "5px solid var(--emerald)" }}>
+                        <div className="d-flex justify-content-between align-items-center mb-3 pb-2" style={{ borderBottom: "1px solid var(--border-subtle)" }}>
+                          <h4 className="h6 fw-extrabold mb-0">Prioridade Moderada</h4>
+                          <span className="badge rounded-pill bg-emerald text-white px-3 py-1.5">
+                            {(strategy.priority_matrix?.moderada || []).length}
+                          </span>
                         </div>
                         {(strategy.priority_matrix?.moderada || []).length === 0 ? (
-                          <p className="small text-secondary mb-0">Nenhum assunto nesta faixa.</p>
+                          <p className="mb-0" style={{ fontSize: "0.9375rem", color: "var(--muted-text)" }}>Nenhum tema nesta faixa.</p>
                         ) : (
-                          <div className="d-flex flex-column gap-2">
+                          <div className="d-flex flex-column gap-3">
                             {(strategy.priority_matrix?.moderada || []).map((item, idx) => (
-                              <div key={idx} className="p-3 rounded-3 border bg-light bg-opacity-50 d-flex justify-content-between align-items-start gap-2">
+                              <div key={idx} className="rounded-3 p-3 d-flex justify-content-between align-items-center gap-3" style={subtleBlockStyle}>
                                 <div>
-                                  <div className="small fw-bold text-navy">{item.assunto}</div>
-                                  <div className="text-secondary" style={{ fontSize: "11px" }}>{item.motivo}</div>
+                                  <div className="fw-bold" style={{ fontSize: "0.9375rem", lineHeight: 1.4 }}>
+                                    {splitTopicTitle(item.assunto).shortTitle}
+                                  </div>
+                                  <div style={{ fontSize: "0.825rem", color: "var(--muted-text)" }}>
+                                    Incidência: {item.frequencia_banca_pct}%
+                                  </div>
                                 </div>
                                 <button
                                   type="button"
                                   onClick={() => jumpToTrainTopic(item.assunto)}
-                                  className="btn btn-sm btn-outline-secondary py-0 px-2 flex-shrink-0"
-                                  style={{ fontSize: "11px" }}
+                                  className="btn btn-sm btn-outline-secondary px-3 py-1.5 flex-shrink-0"
                                 >
-                                  Treinar ({item.frequencia_banca_pct}%)
+                                  Treinar
                                 </button>
                               </div>
                             ))}
@@ -1256,9 +1454,9 @@ export default function InteligenciaBancaPage() {
                   </div>
                 </>
               ) : (
-                <div className="card border-0 shadow-sm rounded-4 p-5 text-center">
-                  <p className="small text-secondary mb-0">
-                    Não foi possível carregar a estratégia personalizada agora. Tente atualizar a página.
+                <div className="rounded-4 p-5 text-center shadow-sm" style={surfaceCardStyle}>
+                  <p className="mb-0" style={{ fontSize: "0.95rem", color: "var(--muted-text)" }}>
+                    Não foi possível carregar a estratégia personalizada agora. Clique em Atualizar no topo.
                   </p>
                 </div>
               )}
@@ -1266,20 +1464,24 @@ export default function InteligenciaBancaPage() {
           )}
 
           {/* =================================================================
-              ABA 3: TREINAR NO ESTILO DA BANCA (PERSISTENTE NO BANCO)
+              ABA 3: TREINAR QUESTÕES (MODO LEITURA CONFORTÁVEL — MAX 880px)
              ================================================================= */}
           {activeTab === "treinar" && (
-            <div className="d-flex flex-column gap-4">
-              {/* Filtros & Placar da Sessão */}
-              <div className="card border-0 shadow-sm rounded-4 p-4">
+            <div className="mx-auto d-flex flex-column gap-4" style={{ maxWidth: "880px" }}>
+              {/* Barra de Filtros Limpa */}
+              <div className="rounded-4 p-4 shadow-sm" style={surfaceCardStyle}>
                 <div className="row g-3 align-items-end">
-                  <div className="col-12 col-md-4">
-                    <label className="form-label small fw-bold text-navy mb-1">Buscar no enunciado</label>
-                    <div className="input-group input-group-sm">
+                  <div className="col-12 col-md-5">
+                    <label htmlFor="search-banca-q" className="form-label fw-semibold mb-1" style={{ fontSize: "0.875rem" }}>
+                      Buscar no enunciado
+                    </label>
+                    <div className="input-group">
                       <input
+                        id="search-banca-q"
                         type="text"
                         className="form-control"
-                        placeholder="Palavra-chave, artigo, tema..."
+                        style={{ minHeight: "42px", fontSize: "0.9375rem" }}
+                        placeholder="Palavra-chave, lei ou tema..."
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
                         onKeyDown={(e) => {
@@ -1288,35 +1490,44 @@ export default function InteligenciaBancaPage() {
                       />
                       <button
                         type="button"
-                        className="btn btn-navy text-gold"
+                        className="btn btn-navy px-3"
                         onClick={() => setAppliedSearch(searchTerm.trim())}
+                        aria-label="Buscar questões"
                       >
-                        <Search className="w-3.5 h-3.5" />
+                        <Search className="w-4 h-4 text-gold" />
                       </button>
                     </div>
                   </div>
 
                   <div className="col-6 col-md-2">
-                    <label className="form-label small fw-bold text-navy mb-1">Origem</label>
+                    <label htmlFor="filter-origin" className="form-label fw-semibold mb-1" style={{ fontSize: "0.875rem" }}>
+                      Origem
+                    </label>
                     <select
-                      className="form-select form-select-sm"
+                      id="filter-origin"
+                      className="form-select"
+                      style={{ minHeight: "42px" }}
                       value={originFilter}
                       onChange={(e) => setOriginFilter(e.target.value)}
                     >
                       <option value="all">Todas</option>
                       <option value="official">Oficiais</option>
-                      <option value="ai">Inéditas IA</option>
+                      <option value="ai">Inéditas</option>
                     </select>
                   </div>
 
                   <div className="col-6 col-md-2">
-                    <label className="form-label small fw-bold text-navy mb-1">Dificuldade</label>
+                    <label htmlFor="filter-diff" className="form-label fw-semibold mb-1" style={{ fontSize: "0.875rem" }}>
+                      Nível
+                    </label>
                     <select
-                      className="form-select form-select-sm"
+                      id="filter-diff"
+                      className="form-select"
+                      style={{ minHeight: "42px" }}
                       value={difficultyFilter}
                       onChange={(e) => setDifficultyFilter(e.target.value)}
                     >
-                      <option value="">Todas</option>
+                      <option value="">Todos</option>
                       <option value="1">Nível 1</option>
                       <option value="2">Nível 2</option>
                       <option value="3">Nível 3</option>
@@ -1325,60 +1536,71 @@ export default function InteligenciaBancaPage() {
                     </select>
                   </div>
 
-                  <div className="col-12 col-md-4 d-flex justify-content-md-end align-items-center gap-3">
+                  <div className="col-12 col-md-3 d-flex justify-content-md-end align-items-center gap-2">
                     {sessionStats.total > 0 && (
-                      <div className="badge bg-navy text-cream px-3 py-2">
-                        Sessão: <span className="text-gold">{sessionStats.correct}/{sessionStats.total}</span> ({sessionStats.pct}%)
-                      </div>
+                      <span
+                        className="badge rounded-pill px-3 py-2 fw-bold"
+                        style={{ backgroundColor: "var(--navy)", color: "#F4F1E8", fontSize: "0.85rem" }}
+                      >
+                        {sessionStats.correct}/{sessionStats.total} ({sessionStats.pct}%)
+                      </span>
                     )}
                     <button
                       type="button"
                       onClick={() => openGeneratorForTopic(selectedDiscipline, activeTopicFilter)}
-                      className="btn btn-sm btn-gold text-navy fw-bold d-inline-flex align-items-center gap-1"
+                      className="btn btn-gold px-3 py-2 fw-bold d-inline-flex align-items-center gap-1.5"
+                      style={{ minHeight: "42px" }}
                     >
-                      <Sparkles className="w-3.5 h-3.5" />
-                      Gerar Mais
+                      <Sparkles className="w-4 h-4" />
+                      Gerar
                     </button>
                   </div>
                 </div>
 
-                {/* Chips de filtros ativos */}
                 {(activeTopicFilter || appliedSearch || originFilter !== "all" || difficultyFilter) && (
-                  <div className="d-flex flex-wrap align-items-center gap-2 mt-3 pt-3 border-top">
-                    <span className="small text-secondary d-inline-flex align-items-center gap-1">
-                      <Filter className="w-3.5 h-3.5" /> Filtros ativos:
+                  <div className="d-flex flex-wrap align-items-center gap-2 mt-3 pt-3" style={{ borderTop: "1px solid var(--border-subtle)" }}>
+                    <span className="d-inline-flex align-items-center gap-1" style={{ fontSize: "0.85rem", color: "var(--muted-text)" }}>
+                      <Filter className="w-3.5 h-3.5" /> Filtros:
                     </span>
                     {activeTopicFilter && (
-                      <span className="badge bg-forest text-gold d-inline-flex align-items-center gap-1">
-                        Assunto: {activeTopicFilter}
+                      <span
+                        className="badge rounded-pill px-3 py-2 d-inline-flex align-items-center gap-1.5"
+                        style={{ backgroundColor: "var(--forest)", color: "#DFC079", fontSize: "0.825rem" }}
+                      >
+                        {splitTopicTitle(activeTopicFilter).shortTitle}
                         <button
                           type="button"
-                          className="btn btn-link text-gold p-0 ms-1"
+                          className="btn btn-link p-0 text-gold"
                           onClick={() => setActiveTopicFilter("")}
-                          aria-label="Remover filtro de assunto"
+                          aria-label="Remover assunto"
                         >
-                          <X className="w-3 h-3" />
+                          <X className="w-3.5 h-3.5" />
                         </button>
                       </span>
                     )}
                     {appliedSearch && (
-                      <span className="badge bg-navy text-cream d-inline-flex align-items-center gap-1">
-                        Busca: &ldquo;{appliedSearch}&rdquo;
+                      <span
+                        className="badge rounded-pill px-3 py-2 d-inline-flex align-items-center gap-1.5"
+                        style={{ backgroundColor: "var(--navy)", color: "#F4F1E8", fontSize: "0.825rem" }}
+                      >
+                        &ldquo;{appliedSearch}&rdquo;
                         <button
                           type="button"
-                          className="btn btn-link text-cream p-0 ms-1"
+                          className="btn btn-link p-0 text-cream"
                           onClick={() => {
                             setSearchTerm("");
                             setAppliedSearch("");
                           }}
+                          aria-label="Remover busca"
                         >
-                          <X className="w-3 h-3" />
+                          <X className="w-3.5 h-3.5" />
                         </button>
                       </span>
                     )}
                     <button
                       type="button"
-                      className="btn btn-link btn-sm text-secondary p-0 ms-auto"
+                      className="btn btn-link btn-sm p-0 ms-auto fw-semibold"
+                      style={{ color: "var(--muted-text)", fontSize: "0.85rem" }}
                       onClick={() => {
                         setActiveTopicFilter("");
                         setSearchTerm("");
@@ -1387,39 +1609,43 @@ export default function InteligenciaBancaPage() {
                         setDifficultyFilter("");
                       }}
                     >
-                      Limpar filtros
+                      Limpar tudo
                     </button>
                   </div>
                 )}
               </div>
 
-              {/* Lista de Questões */}
+              {/* Lista de Questões com Leitura Confortável (16px, line-height 1.7) */}
               {loadingQuestions ? (
-                <div className="card border-0 shadow-sm rounded-4 p-5 text-center">
+                <div className="rounded-4 p-5 text-center shadow-sm" style={surfaceCardStyle}>
                   <RefreshCw className="w-7 h-7 text-gold animate-spin mx-auto mb-2" />
-                  <p className="small text-secondary mb-0">Carregando questões da {profile.board_name}...</p>
+                  <p className="mb-0" style={{ fontSize: "0.95rem", color: "var(--muted-text)" }}>
+                    Carregando questões da {profile.board_name}...
+                  </p>
                 </div>
               ) : questions.length === 0 ? (
-                <div className="card border-0 shadow-sm rounded-4 p-5 text-center">
-                  <Target className="w-10 h-10 text-secondary opacity-50 mx-auto mb-2" />
-                  <p className="fw-bold text-navy mb-1">Nenhuma questão encontrada para esses filtros</p>
-                  <p className="small text-secondary mb-3">
-                    Limpe os filtros acima ou gere novas questões inéditas calibradas no padrão da {profile.board_name}.
+                <div className="rounded-4 p-5 text-center shadow-sm" style={surfaceCardStyle}>
+                  <Target className="w-10 h-10 mx-auto mb-3 opacity-50" />
+                  <p className="fw-bold mb-1" style={{ fontSize: "1.05rem" }}>
+                    Nenhuma questão encontrada para esses filtros
+                  </p>
+                  <p className="mb-4" style={{ fontSize: "0.9375rem", color: "var(--muted-text)" }}>
+                    Limpe os filtros ativos ou gere novas questões calibradas no padrão da {profile.board_name}.
                   </p>
                   <div className="d-flex justify-content-center gap-2">
                     {activeTopicFilter && (
                       <button
                         type="button"
                         onClick={() => setActiveTopicFilter("")}
-                        className="btn btn-sm btn-outline-secondary"
+                        className="btn btn-outline-secondary px-3 py-2"
                       >
-                        Remover filtro de assunto
+                        Limpar filtro de tema
                       </button>
                     )}
                     <button
                       type="button"
                       onClick={() => openGeneratorForTopic(selectedDiscipline, activeTopicFilter)}
-                      className="btn btn-sm btn-gold text-navy fw-bold"
+                      className="btn btn-gold px-4 py-2 fw-bold"
                     >
                       Gerar Questões com BancaDNA
                     </button>
@@ -1432,55 +1658,99 @@ export default function InteligenciaBancaPage() {
                     const selectedOpt = selectedAnswers[q.id];
 
                     return (
-                      <div key={q.id || idx} className="card border-0 shadow-sm rounded-4 p-4">
-                        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 pb-3 mb-3 border-bottom">
+                      <article key={q.id || idx} className="rounded-4 p-4 p-md-5 shadow-sm" style={surfaceCardStyle}>
+                        {/* Cabeçalho limpo da questão */}
+                        <div
+                          className="d-flex flex-wrap justify-content-between align-items-center gap-2 pb-3 mb-4"
+                          style={{ borderBottom: "1px solid var(--border-subtle)" }}
+                        >
                           <div className="d-flex flex-wrap align-items-center gap-2">
-                            <span className="badge bg-navy text-gold">#{idx + 1}</span>
-                            {q.is_ai_generated ? (
-                              <span className="badge bg-warning bg-opacity-25 text-dark border border-warning">
-                                Inédita Calibrada • BancaDNA
-                              </span>
-                            ) : (
-                              <span className="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25">
-                                Oficial da Banca
-                              </span>
-                            )}
-                            {q.discipline_name && (
-                              <span className="badge bg-light text-navy border">{q.discipline_name}</span>
-                            )}
-                            {q.topic_title && (
-                              <span className="badge bg-light text-secondary border">{q.topic_title}</span>
-                            )}
-                            <span className="badge bg-light text-secondary border">
-                              Nível {q.difficulty_level || 3}/5
+                            <span
+                              className="badge rounded-pill px-3 py-1.5 fw-bold"
+                              style={{ backgroundColor: "var(--navy)", color: "#DFC079", fontSize: "0.825rem" }}
+                            >
+                              Questão {idx + 1}
                             </span>
+                            <span
+                              className="badge rounded-pill px-3 py-1.5 fw-semibold"
+                              style={
+                                q.is_ai_generated
+                                  ? { backgroundColor: "rgba(214, 180, 106, 0.2)", color: "var(--charcoal)", border: "1px solid var(--gold)", fontSize: "0.8rem" }
+                                  : { backgroundColor: "rgba(28, 164, 93, 0.14)", color: "var(--emerald)", border: "1px solid rgba(28,164,93,0.3)", fontSize: "0.8rem" }
+                              }
+                            >
+                              {q.is_ai_generated ? "Inédita • BancaDNA" : "Oficial da Banca"}
+                            </span>
+                            {q.discipline_name && (
+                              <span
+                                className="badge rounded-pill px-3 py-1.5 fw-medium"
+                                style={{ ...subtleBlockStyle, fontSize: "0.8rem" }}
+                              >
+                                {q.discipline_name}
+                              </span>
+                            )}
                           </div>
-                          <span className="text-secondary" style={{ fontSize: "11px" }}>
-                            {q.official_exam_name || q.source_reference}
+                          <span style={{ fontSize: "0.825rem", color: "var(--muted-text)" }}>
+                            Nível {q.difficulty_level || 3}/5
                           </span>
                         </div>
 
-                        <p className="text-navy fw-medium lh-base mb-3" style={{ whiteSpace: "pre-line" }}>
+                        {/* Enunciado com ergonomia de leitura */}
+                        <p
+                          className="mb-4"
+                          style={{
+                            fontSize: "1.05rem",
+                            lineHeight: 1.72,
+                            color: "var(--charcoal)",
+                            whiteSpace: "pre-line",
+                          }}
+                        >
                           {q.statement}
                         </p>
 
-                        <div className="d-flex flex-column gap-2 mb-3">
+                        {/* Alternativas espaçosas e fáceis de clicar */}
+                        <div className="d-flex flex-column gap-2.5 mb-4">
                           {q.options.map((opt) => {
                             const optKey = opt.key || opt.letter || "";
                             const isSelected = selectedOpt === optKey;
                             const isCorrectOpt = optKey === q.correct_option;
 
-                            let cls = "border bg-white text-charcoal";
+                            let optionStyle: React.CSSProperties = {
+                              backgroundColor: "var(--surface-subtle)",
+                              color: "var(--charcoal)",
+                              border: "1.5px solid var(--border-subtle)",
+                            };
+
                             if (reveal) {
                               if (isCorrectOpt) {
-                                cls = "border-success bg-success bg-opacity-10 text-success fw-bold";
+                                optionStyle = {
+                                  backgroundColor: "rgba(28, 164, 93, 0.14)",
+                                  color: "var(--charcoal)",
+                                  border: "2px solid var(--emerald)",
+                                  fontWeight: 700,
+                                };
                               } else if (isSelected && !reveal.isCorrect) {
-                                cls = "border-danger bg-danger bg-opacity-10 text-danger fw-bold";
+                                optionStyle = {
+                                  backgroundColor: "rgba(220, 53, 69, 0.12)",
+                                  color: "var(--charcoal)",
+                                  border: "2px solid #dc3545",
+                                  fontWeight: 700,
+                                };
                               } else {
-                                cls = "border bg-light text-secondary opacity-75";
+                                optionStyle = {
+                                  backgroundColor: "var(--surface-subtle)",
+                                  color: "var(--muted-text)",
+                                  border: "1px solid var(--border-subtle)",
+                                  opacity: 0.72,
+                                };
                               }
                             } else if (isSelected) {
-                              cls = "border-gold bg-navy text-cream fw-semibold";
+                              optionStyle = {
+                                backgroundColor: "var(--navy)",
+                                color: "#F4F1E8",
+                                border: "2px solid var(--gold)",
+                                fontWeight: 600,
+                              };
                             }
 
                             return (
@@ -1489,82 +1759,92 @@ export default function InteligenciaBancaPage() {
                                 type="button"
                                 disabled={Boolean(reveal)}
                                 onClick={() => handleSelectOption(q.id, optKey)}
-                                className={`text-start p-3 rounded-3 d-flex align-items-start gap-3 transition-all ${cls}`}
+                                className="text-start p-3 rounded-3 d-flex align-items-start gap-3"
+                                style={{ ...optionStyle, transition: "all 0.15s ease", cursor: reveal ? "default" : "pointer" }}
                               >
                                 <span
-                                  className="rounded-circle border d-inline-flex align-items-center justify-content-center fw-bold flex-shrink-0"
-                                  style={{ width: "26px", height: "26px", fontSize: "12px" }}
+                                  className="rounded-circle d-inline-flex align-items-center justify-content-center fw-bold flex-shrink-0"
+                                  style={{
+                                    width: "30px",
+                                    height: "30px",
+                                    fontSize: "0.875rem",
+                                    border: "1.5px solid currentColor",
+                                  }}
                                 >
                                   {optKey}
                                 </span>
-                                <span className="small lh-sm pt-0.5">{opt.text}</span>
+                                <span style={{ fontSize: "0.975rem", lineHeight: 1.55, paddingTop: "2px" }}>
+                                  {opt.text}
+                                </span>
                               </button>
                             );
                           })}
                         </div>
 
+                        {/* Confirmação ou Gabarito Comentado */}
                         {!reveal ? (
                           <button
                             type="button"
                             disabled={!selectedOpt || submittingId === q.id}
                             onClick={() => handleConfirmAnswer(q)}
-                            className="btn btn-sm btn-navy text-gold fw-bold align-self-start px-4"
+                            className="btn btn-navy px-4 py-2 fw-bold"
+                            style={{ minHeight: "44px", fontSize: "0.95rem", color: "#DFC079" }}
                           >
-                            {submittingId === q.id ? "Registrando..." : "Confirmar Resposta"}
+                            {submittingId === q.id ? "Registrando resposta..." : "Confirmar Resposta"}
                           </button>
                         ) : (
-                          <div className="p-3 rounded-3 border bg-light mt-2">
-                            <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                          <div className="rounded-4 p-4" style={subtleBlockStyle}>
+                            <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                               {reveal.isCorrect ? (
-                                <span className="small fw-extrabold text-success d-inline-flex align-items-center gap-1.5">
-                                  <CheckCircle2 className="w-4 h-4" />
-                                  Resposta Correta! {reveal.saved ? "• Registrada no seu Desempenho" : ""}
+                                <span className="fw-extrabold text-emerald d-inline-flex align-items-center gap-2" style={{ fontSize: "1rem" }}>
+                                  <CheckCircle2 className="w-5 h-5" />
+                                  Resposta Correta! {reveal.saved ? "Salva no seu Desempenho." : ""}
                                 </span>
                               ) : (
-                                <span className="small fw-extrabold text-danger d-inline-flex align-items-center gap-1.5">
-                                  <XCircle className="w-4 h-4" />
-                                  Incorreta (Gabarito: {q.correct_option}) {reveal.saved ? "• Adicionada ao Caderno de Erros" : ""}
+                                <span className="fw-extrabold text-danger d-inline-flex align-items-center gap-2" style={{ fontSize: "1rem" }}>
+                                  <XCircle className="w-5 h-5" />
+                                  Gabarito: {q.correct_option} {reveal.saved ? "• Adicionada ao Caderno de Erros" : ""}
                                 </span>
                               )}
 
                               {!reveal.isCorrect && (
                                 <Link
                                   href="/caderno-erros"
-                                  className="btn btn-sm btn-outline-danger py-0 px-2 fw-semibold d-inline-flex align-items-center gap-1"
-                                  style={{ fontSize: "12px" }}
+                                  className="btn btn-sm btn-outline-danger fw-semibold d-inline-flex align-items-center gap-1.5"
                                 >
-                                  <RotateCcw className="w-3 h-3" />
-                                  Abrir Caderno de Erros
+                                  <RotateCcw className="w-3.5 h-3.5" />
+                                  Revisar no Caderno de Erros
                                 </Link>
                               )}
                             </div>
 
                             {q.justification && (
-                              <div className="small text-charcoal lh-base mb-2">
-                                <strong className="text-navy d-block mb-1">Gabarito Comentado:</strong>
+                              <div style={{ fontSize: "0.95rem", lineHeight: 1.68, color: "var(--charcoal)" }}>
+                                <strong className="d-block mb-1">Gabarito Comentado</strong>
                                 {q.justification}
                               </div>
                             )}
 
                             {q.distractor_explanations?.analise_distratores && (
-                              <div className="small text-secondary border-top pt-2 mt-2">
-                                <strong className="text-navy">Análise dos Distratores: </strong>
+                              <div className="mt-3 pt-3" style={{ borderTop: "1px solid var(--border-subtle)", fontSize: "0.9rem", color: "var(--muted-text)" }}>
+                                <strong style={{ color: "var(--charcoal)" }}>Análise dos Distratores: </strong>
                                 {q.distractor_explanations.analise_distratores}
                               </div>
                             )}
                           </div>
                         )}
-                      </div>
+                      </article>
                     );
                   })}
 
                   {hasMoreQuestions && (
-                    <div className="text-center">
+                    <div className="text-center pt-2">
                       <button
                         type="button"
                         disabled={loadingMore}
                         onClick={() => loadBoardQuestions(questionsOffset, true)}
-                        className="btn btn-outline-primary fw-bold px-4"
+                        className="btn btn-navy px-5 py-2.5 fw-bold"
+                        style={{ minHeight: "46px", color: "#DFC079" }}
                       >
                         {loadingMore ? "Carregando mais..." : "Carregar mais questões"}
                       </button>
@@ -1576,47 +1856,50 @@ export default function InteligenciaBancaPage() {
           )}
 
           {/* =================================================================
-              ABA 4: ESTRATÉGIA ADAPTATIVA & LACUNAS
+              ABA 4: MINHA ESTRATÉGIA ADAPTATIVA
              ================================================================= */}
           {activeTab === "estrategia" && (
             <div className="row g-4">
               <div className="col-12 col-lg-7">
-                <div className="card border-0 shadow-sm rounded-4 p-4 h-100">
-                  <h3 className="h6 fw-extrabold text-navy mb-3 pb-2 border-bottom d-flex align-items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-gold" />
-                    Plano Tático Individual Recomendado
-                  </h3>
+                <div className="rounded-4 p-4 p-md-5 shadow-sm h-100" style={surfaceCardStyle}>
+                  <h2 className="h5 fw-extrabold mb-4 pb-3 d-flex align-items-center gap-2" style={{ borderBottom: "1px solid var(--border-subtle)" }}>
+                    <Sparkles className="w-5 h-5 text-gold" />
+                    Plano Tático Individual
+                  </h2>
+
                   {(strategy?.recommended_actions || []).length > 0 ? (
                     <div className="d-flex flex-column gap-3 mb-4">
                       {(strategy?.recommended_actions || []).map((act, idx) => (
-                        <div key={idx} className="p-3 rounded-3 border bg-light bg-opacity-50 d-flex align-items-start gap-3">
+                        <div key={idx} className="rounded-4 p-3 p-md-4 d-flex align-items-start gap-3" style={subtleBlockStyle}>
                           <span
-                            className="rounded-circle bg-navy text-gold fw-bold d-inline-flex align-items-center justify-content-center flex-shrink-0"
-                            style={{ width: "26px", height: "26px", fontSize: "12px" }}
+                            className="rounded-circle fw-bold d-inline-flex align-items-center justify-content-center flex-shrink-0"
+                            style={{ width: "28px", height: "28px", backgroundColor: "var(--navy)", color: "#DFC079", fontSize: "0.85rem" }}
                           >
                             {idx + 1}
                           </span>
-                          <p className="small text-navy mb-0 lh-base">{act}</p>
+                          <p className="mb-0" style={{ fontSize: "0.975rem", lineHeight: 1.6 }}>
+                            {act}
+                          </p>
                         </div>
                       ))}
                     </div>
                   ) : (
-                    <p className="small text-secondary mb-4">
+                    <p className="mb-4" style={{ fontSize: "0.95rem", color: "var(--muted-text)" }}>
                       Resolva algumas questões na aba Treinar para gerar seu plano tático personalizado nesta banca.
                     </p>
                   )}
 
-                  <div className="d-flex flex-wrap gap-2 pt-3 border-top">
-                    <Link href="/simulados" className="btn btn-sm btn-navy text-gold fw-bold">
+                  <div className="d-flex flex-wrap gap-2 pt-3" style={{ borderTop: "1px solid var(--border-subtle)" }}>
+                    <Link href="/simulados" className="btn btn-navy px-3 py-2 fw-bold" style={{ color: "#DFC079" }}>
                       Simulado Adaptativo
                     </Link>
-                    <Link href="/caderno-erros" className="btn btn-sm btn-outline-danger fw-semibold">
+                    <Link href="/caderno-erros" className="btn btn-outline-danger px-3 py-2 fw-semibold">
                       Caderno de Erros
                     </Link>
-                    <Link href="/flashcards" className="btn btn-sm btn-outline-primary fw-semibold">
-                      Revisar Flashcards FSRS
+                    <Link href="/flashcards" className="btn btn-outline-primary px-3 py-2 fw-semibold">
+                      Flashcards FSRS
                     </Link>
-                    <Link href="/vade-mecum" className="btn btn-sm btn-outline-success fw-semibold">
+                    <Link href="/vade-mecum" className="btn btn-outline-success px-3 py-2 fw-semibold">
                       Vade Mecum
                     </Link>
                   </div>
@@ -1624,26 +1907,32 @@ export default function InteligenciaBancaPage() {
               </div>
 
               <div className="col-12 col-lg-5">
-                <div className="card border-0 shadow-sm rounded-4 p-4 h-100">
-                  <h3 className="h6 fw-extrabold text-navy mb-3 pb-2 border-bottom d-flex align-items-center gap-2">
-                    <AlertCircle className="w-4 h-4 text-danger" />
-                    Lacunas Detectadas Nesta Banca
-                  </h3>
+                <div className="rounded-4 p-4 p-md-5 shadow-sm h-100" style={surfaceCardStyle}>
+                  <h2 className="h5 fw-extrabold mb-4 pb-3 d-flex align-items-center gap-2" style={{ borderBottom: "1px solid var(--border-subtle)" }}>
+                    <AlertCircle className="w-5 h-5 text-danger" />
+                    Lacunas Detectadas
+                  </h2>
+
                   {(strategy?.student_weaknesses?.items || []).length > 0 ? (
-                    <div className="d-flex flex-column gap-2">
+                    <div className="d-flex flex-column gap-3">
                       {(strategy?.student_weaknesses?.items || []).map((w, idx) => (
-                        <div key={idx} className="p-3 rounded-3 border border-danger border-opacity-25 bg-danger bg-opacity-10 d-flex justify-content-between align-items-center gap-2">
+                        <div
+                          key={idx}
+                          className="rounded-4 p-3 d-flex justify-content-between align-items-center gap-3"
+                          style={{ ...subtleBlockStyle, borderLeft: "4px solid #dc3545" }}
+                        >
                           <div>
-                            <div className="small fw-bold text-danger">{w.assunto}</div>
-                            <div className="text-secondary" style={{ fontSize: "11px" }}>
-                              Acerto: {w.taxa_acerto_pct}% ({w.questoes_respondidas} respondidas) • Banca: {w.frequencia_banca_pct}%
+                            <div className="fw-bold" style={{ fontSize: "0.95rem", lineHeight: 1.4 }}>
+                              {splitTopicTitle(w.assunto).shortTitle}
+                            </div>
+                            <div style={{ fontSize: "0.825rem", color: "var(--muted-text)" }}>
+                              Acerto: <strong className="text-danger">{w.taxa_acerto_pct}%</strong> ({w.questoes_respondidas} resp.)
                             </div>
                           </div>
                           <button
                             type="button"
                             onClick={() => jumpToTrainTopic(w.assunto)}
-                            className="btn btn-sm btn-danger py-0 px-2 flex-shrink-0"
-                            style={{ fontSize: "12px" }}
+                            className="btn btn-sm btn-danger px-3 py-1.5 flex-shrink-0"
                           >
                             Treinar
                           </button>
@@ -1651,17 +1940,18 @@ export default function InteligenciaBancaPage() {
                       ))}
                     </div>
                   ) : (
-                    <div className="p-3 rounded-3 bg-light border text-center">
-                      <CheckCircle2 className="w-7 h-7 text-emerald mx-auto mb-2" />
-                      <p className="small text-secondary mb-2">
+                    <div className="rounded-4 p-4 text-center" style={subtleBlockStyle}>
+                      <CheckCircle2 className="w-8 h-8 text-emerald mx-auto mb-2" />
+                      <p className="mb-3" style={{ fontSize: "0.95rem", color: "var(--muted-text)" }}>
                         Nenhuma lacuna crítica (&lt;70%) detectada ainda nesta banca.
                       </p>
                       <button
                         type="button"
                         onClick={() => setActiveTab("treinar")}
-                        className="btn btn-sm btn-outline-primary fw-semibold"
+                        className="btn btn-navy px-4 py-2 fw-bold"
+                        style={{ color: "#DFC079" }}
                       >
-                        Resolver questões para calibrar
+                        Treinar Questões Agora
                       </button>
                     </div>
                   )}

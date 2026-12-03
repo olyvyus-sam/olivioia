@@ -349,17 +349,27 @@ class BoardStatisticalEngineService:
             predominant_style = sorted_styles[0][0] if sorted_styles else "Equilibrado"
             predominant_style_pct = cognitive_dist["estilos"].get(predominant_style, 0)
             predominant_mod = sorted_modalities[0][0] if sorted_modalities else "Múltipla Escolha"
-            top_topics_str = ", ".join([f"{k} ({v['percentage']}%)" for k, v in list(topic_freqs.items())[:3]])
 
-            # Diretrizes táticas 100% dinâmicas derivadas da amostra real
+            def _short_label(raw: str, max_len: int = 58) -> str:
+                cleaned = re.sub(r"^[a-z0-9]{1,2}\.\s*", "", raw.strip(), flags=re.IGNORECASE)
+                first_part = cleaned.split(".")[0].strip() if "." in cleaned[:max_len + 15] else cleaned
+                if len(first_part) > max_len:
+                    return first_part[: max_len - 1].rstrip(" ,;:") + "…"
+                return first_part
+
+            top_topics_str = ", ".join(
+                [f"{_short_label(k)} ({v['percentage']}%)" for k, v in list(topic_freqs.items())[:3]]
+            )
+
+            # Diretrizes táticas 100% dinâmicas derivadas da amostra real (concisas e legíveis)
             directives: List[str] = [
                 f"Formato predominante: {predominant_mod} com estilo {predominant_style.lower()} ({predominant_style_pct}%) e dificuldade média {avg_difficulty}/5.",
             ]
             if top_topics_str:
-                directives.append(f"Foco de alta incidência: concentre revisão ativa em {top_topics_str}.")
+                directives.append(f"Temas de maior incidência: {top_topics_str}.")
             if cognitive_dist["exigencia_normativa_pct"] >= 35:
                 directives.append(
-                    f"Exigência legal relevante ({cognitive_dist['exigencia_normativa_pct']}%): combine questões com leitura dirigida no Vade Mecum."
+                    f"Alta carga normativa ({cognitive_dist['exigencia_normativa_pct']}%): combine questões com leitura dirigida no Vade Mecum."
                 )
             else:
                 directives.append(
@@ -367,10 +377,9 @@ class BoardStatisticalEngineService:
                 )
 
             summary_text = (
-                f"Com base na análise de {total_questions} questões ({official_count} oficiais e {ai_count} calibradas, período {years_range_str}), "
-                f"a banca {board.name} apresenta cobrança predominantemente orientada a {predominant_style.lower()} ({predominant_style_pct}%), "
-                f"em formato {predominant_mod.lower()}, com dificuldade média {avg_difficulty}/5. "
-                f"Assuntos com maior incidência: {top_topics_str}."
+                f"Análise de {total_questions} questões ({official_count} oficiais e {ai_count} calibradas, período {years_range_str}). "
+                f"A {board.name} cobra predominantemente em formato {predominant_mod.lower()}, com foco em {predominant_style.lower()} ({predominant_style_pct}%) "
+                f"e dificuldade média {avg_difficulty}/5."
             )
 
             profile_data = {
