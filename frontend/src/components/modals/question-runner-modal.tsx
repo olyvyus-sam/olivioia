@@ -191,6 +191,9 @@ export function QuestionRunnerModal({
       };
       setFeedbackMap((prev) => ({ ...prev, [currentQ.id]: fb }));
       config.onAnswerSubmitted?.(currentQ.id, currentSelected, fb);
+      if (config.isReviewContext) {
+        fetchApi(`/error-notebook/${currentQ.id}/mark-reviewed`, { method: "POST" }).catch(() => {});
+      }
     } catch {
       // Fallback caso seja uma questão local sem persistência no endpoint /attempt
       if (currentQ.correct_option) {
@@ -203,6 +206,9 @@ export function QuestionRunnerModal({
         };
         setFeedbackMap((prev) => ({ ...prev, [currentQ.id]: fb }));
         config.onAnswerSubmitted?.(currentQ.id, currentSelected, fb);
+      if (config.isReviewContext) {
+        fetchApi(`/error-notebook/${currentQ.id}/mark-reviewed`, { method: "POST" }).catch(() => {});
+      }
       } else {
         showToast("Não foi possível registrar a resposta agora.");
       }
@@ -623,7 +629,7 @@ export function QuestionRunnerModal({
                 className="card bg-white border border-gold rounded-4 p-3 p-md-4 shadow-sm text-charcoal"
                 style={{ fontSize: fontSizePx, lineHeight: 1.68 }}
               >
-                <p className="mb-0 fw-medium" style={{ whiteSpace: "pre-line" }}>
+                <p className="mb-0 fw-medium olivio-reading-text" style={{ whiteSpace: "pre-line" }}>
                   {currentQ.statement}
                 </p>
               </div>
@@ -684,8 +690,9 @@ export function QuestionRunnerModal({
                           {opt.letter}
                         </span>
                         <span
+                          className="olivio-reading-text flex-grow-1"
                           style={{
-                            lineHeight: 1.55,
+                            lineHeight: 1.6,
                             textDecoration: isStriked && !isCorrect ? "line-through" : "none",
                           }}
                         >
@@ -763,7 +770,7 @@ export function QuestionRunnerModal({
                   </div>
 
                   {currentFeedback.justification && (
-                    <p className="small text-charcoal mb-2" style={{ lineHeight: 1.65 }}>
+                    <p className="small text-charcoal mb-2 olivio-reading-text" style={{ lineHeight: 1.68 }}>
                       <strong>Justificativa:</strong> {currentFeedback.justification}
                     </p>
                   )}
@@ -779,75 +786,79 @@ export function QuestionRunnerModal({
           )}
         </div>
 
-        {/* ═══ RODAPÉ FIXO DE AÇÕES ═══ */}
+        {/* ═══ RODAPÉ FIXO DE AÇÕES (ZERO CORTE NO MOBILE) ═══ */}
         {!config.isLoading && !examSummary && currentQ && (
-          <div className="olivio-qmodal-footer bg-white border-top border-gold px-3 px-md-4 py-2.5 d-flex align-items-center justify-content-between gap-2 flex-wrap">
-            <div className="d-flex align-items-center gap-2">
-              <button
-                type="button"
-                disabled={safeIndex <= 0}
-                onClick={() => setCurrentIndex(safeIndex - 1)}
-                className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1 fw-semibold"
-              >
-                <ChevronLeft className="w-4 h-4" />
-                <span className="d-none d-sm-inline">Anterior</span>
-              </button>
-
-              {config.onGenerateAnother && mode === "practice" && (
+          <div className="olivio-qmodal-footer bg-white border-top border-gold px-3 px-md-4 py-2.5">
+            <div className="olivio-qmodal-footer-grid">
+              <div className="olivio-qmodal-footer-nav">
                 <button
                   type="button"
-                  disabled={generatingMore}
-                  onClick={handleGenerateAnother}
-                  className="btn btn-sm btn-outline-secondary border-gold text-navy fw-bold d-inline-flex align-items-center gap-1"
+                  disabled={safeIndex <= 0}
+                  onClick={() => setCurrentIndex(safeIndex - 1)}
+                  className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1 fw-semibold"
                 >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>{generatingMore ? "Gerando..." : "+1 Questão"}</span>
+                  <ChevronLeft className="w-4 h-4 flex-shrink-0" />
+                  <span>Anterior</span>
                 </button>
-              )}
-            </div>
 
-            <div className="d-flex align-items-center gap-2">
-              {mode === "practice" && !currentFeedback && (
-                <button
-                  type="button"
-                  disabled={!currentSelected || Boolean(submittingId)}
-                  onClick={handleConfirmPracticeAnswer}
-                  className="btn btn-gold text-navy fw-extrabold px-4 shadow-sm"
-                >
-                  {submittingId ? "Corrigindo..." : "Confirmar Resposta"}
-                </button>
-              )}
-
-              {mode === "exam" && (
-                <button
-                  type="button"
-                  disabled={submittingExam}
-                  onClick={handleFinishExam}
-                  className="btn btn-emerald fw-extrabold px-3 px-md-4 shadow-sm"
-                >
-                  {submittingExam ? "Finalizando..." : "Finalizar Simulado"}
-                </button>
-              )}
-
-              {safeIndex < visibleQuestions.length - 1 ? (
-                <button
-                  type="button"
-                  onClick={() => setCurrentIndex(safeIndex + 1)}
-                  className="btn btn-navy text-gold fw-bold d-inline-flex align-items-center gap-1 px-3"
-                >
-                  <span>Próxima</span>
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              ) : (
-                mode !== "exam" && (
+                {config.onGenerateAnother && mode === "practice" && (
                   <button
                     type="button"
-                    onClick={onClose}
-                    className="btn btn-navy text-gold fw-bold px-3"
+                    disabled={generatingMore}
+                    onClick={handleGenerateAnother}
+                    className="btn btn-sm btn-outline-secondary border-gold text-navy fw-bold d-inline-flex align-items-center gap-1"
                   >
-                    Concluir
+                    <Plus className="w-3.5 h-3.5 flex-shrink-0" />
+                    <span>{generatingMore ? "Gerando..." : "+1 Questão"}</span>
                   </button>
-                )
+                )}
+
+                {safeIndex < visibleQuestions.length - 1 ? (
+                  <button
+                    type="button"
+                    onClick={() => setCurrentIndex(safeIndex + 1)}
+                    className="btn btn-sm btn-navy text-gold fw-bold d-inline-flex align-items-center gap-1 px-3"
+                  >
+                    <span>Próxima</span>
+                    <ChevronRight className="w-4 h-4 flex-shrink-0" />
+                  </button>
+                ) : (
+                  mode !== "exam" && (
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      className="btn btn-sm btn-navy text-gold fw-bold px-3"
+                    >
+                      Concluir
+                    </button>
+                  )
+                )}
+              </div>
+
+              {(mode === "exam" || (mode === "practice" && !currentFeedback)) && (
+                <div className="olivio-qmodal-footer-primary">
+                  {mode === "practice" && !currentFeedback && (
+                    <button
+                      type="button"
+                      disabled={!currentSelected || Boolean(submittingId)}
+                      onClick={handleConfirmPracticeAnswer}
+                      className="btn btn-gold text-navy fw-extrabold px-4 shadow-sm"
+                    >
+                      {submittingId ? "Corrigindo..." : "Confirmar Resposta"}
+                    </button>
+                  )}
+
+                  {mode === "exam" && (
+                    <button
+                      type="button"
+                      disabled={submittingExam}
+                      onClick={handleFinishExam}
+                      className="btn btn-emerald fw-extrabold px-4 shadow-sm"
+                    >
+                      {submittingExam ? "Finalizando..." : "Finalizar Simulado"}
+                    </button>
+                  )}
+                </div>
               )}
             </div>
           </div>

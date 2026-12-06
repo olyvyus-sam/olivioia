@@ -204,17 +204,20 @@ class CatalogPipelineService:
             q_stmt = q_stmt.where(Question.discipline_id == discipline_id)
         existing_pool = list((await db.execute(q_stmt.order_by(Question.created_at.desc()))).scalars().all())
 
-        # Identifica questões já respondidas recentemente pelo aluno para dar prioridade às inéditas para ele
-        answered_ids = set()
+        # REGRA INEGOCIÁVEL ANTI-REPETIÇÃO:
+        # Exclui 100% das questões já respondidas OU já exibidas ao aluno (UserQuestionExposure).
+        # JAMAIS recicla questões já vistas/respondidas na geração normal.
+        from app.models.question import UserQuestionExposure
+
+        excluded_ids = set()
         if user_id:
             att_stmt = select(QuestionAttempt.question_id).where(QuestionAttempt.user_id == user_id)
-            answered_ids = set((await db.execute(att_stmt)).scalars().all())
+            excluded_ids.update((await db.execute(att_stmt)).scalars().all())
+            exp_stmt = select(UserQuestionExposure.question_id).where(UserQuestionExposure.user_id == user_id)
+            excluded_ids.update((await db.execute(exp_stmt)).scalars().all())
 
-        unanswered_First = [q for q in existing_pool if q.id not in answered_ids]
-        answered_later = [q for q in existing_pool if q.id in answered_ids]
-        ordered_existing = unanswered_First + answered_later
-
-        selected_questions: List[Question] = ordered_existing[:quantity]
+        unseen_pool = [q for q in existing_pool if q.id not in excluded_ids]
+        selected_questions: List[Question] = unseen_pool[:quantity]
         reused_count = len(selected_questions)
         missing_count = max(0, quantity - reused_count)
         newly_generated_count = 0
@@ -292,6 +295,37 @@ class CatalogPipelineService:
             await db.commit()
             newly_generated_count = len(new_entities)
             selected_questions.extend(new_entities)
+
+        # Registra exposição de TODAS as questões entregues para que nunca repitam na geração normal
+        if user_id and selected_questions:
+            from datetime import datetime, timezone
+            from app.models.question import UserQuestionExposure
+
+            now_utc = datetime.now(timezone.utc)
+            sel_ids = [q.id for q in selected_questions]
+            existing_exps_res = await db.execute(
+                select(UserQuestionExposure).where(
+                    UserQuestionExposure.user_id == user_id,
+                    UserQuestionExposure.question_id.in_(sel_ids),
+                )
+            )
+            exp_map = {e.question_id: e for e in existing_exps_res.scalars().all()}
+            for q in selected_questions:
+                exp = exp_map.get(q.id)
+                if not exp:
+                    db.add(
+                        UserQuestionExposure(
+                            user_id=user_id,
+                            question_id=q.id,
+                            seen_in_practice_count=1,
+                            review_served_count=0,
+                            last_seen_at=now_utc,
+                        )
+                    )
+                else:
+                    exp.seen_in_practice_count += 1
+                    exp.last_seen_at = now_utc
+            await db.commit()
 
         questions_read: List[QuestionDetailRead] = []
         for q in selected_questions:

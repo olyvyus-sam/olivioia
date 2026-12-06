@@ -8,6 +8,7 @@ from app.models.adaptive import (
     StudentTopicMastery,
     StudyPlan,
     StudyPlanItem,
+    StudySessionGuide,
 )
 from app.models.catalog import (
     Notification,
@@ -119,3 +120,5 @@ __all__ = [
 from app.models.essay import Essay  # noqa: F401
 from app.models.lei_seca import LegalNorm, LegalArticle, UserArticleProgress, UserFeedback  # noqa: F401
 from app.models.admin_audit import AdminAuditLog  # noqa: F401
+
+from app.models.question import UserQuestionExposure  # noqa: F401

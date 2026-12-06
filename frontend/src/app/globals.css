@@ -771,3 +771,82 @@ pre, code {
     min-height: 52px;
   }
 }
+
+/* ═══ LEITURA JUSTIFICADA DE ALTO CONFORTO (PT-BR) ═══ */
+.olivio-reading-text {
+  text-align: justify !important;
+  text-justify: inter-word;
+  hyphens: auto;
+  -webkit-hyphens: auto;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  line-height: 1.72;
+}
+
+/* ═══ TRAVA MOBILE ANTI-BOTÕES CORTADOS ═══ */
+.olivio-qmodal-shell,
+.olivio-qmodal-header,
+.olivio-qmodal-body,
+.olivio-qmodal-footer {
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-x: clip;
+}
+
+.olivio-qmodal-footer-grid {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.olivio-qmodal-footer-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.olivio-qmodal-footer-primary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+@media (max-width: 639.98px) {
+  .olivio-qmodal-footer-grid {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+  }
+  .olivio-qmodal-footer-primary {
+    order: 1;
+    width: 100%;
+  }
+  .olivio-qmodal-footer-primary > button {
+    flex: 1 1 100%;
+    width: 100%;
+    justify-content: center;
+    white-space: normal;
+  }
+  .olivio-qmodal-footer-nav {
+    order: 2;
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+    gap: 0.4rem;
+  }
+  .olivio-qmodal-footer-nav > button {
+    width: 100%;
+    justify-content: center;
+    padding-left: 0.5rem !important;
+    padding-right: 0.5rem !important;
+    font-size: 12px !important;
+    white-space: nowrap;
+  }
+  /* Evita botões cortados nos cabeçalhos das páginas em telas estreitas */
+  .card .btn {
+    max-width: 100%;
+    white-space: normal;
+  }
+}

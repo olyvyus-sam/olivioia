@@ -524,7 +524,7 @@ export default function LeiSecaPage() {
                       </div>
                     </div>
 
-                    <p className="mb-0 text-charcoal" style={{ lineHeight: 1.65, fontSize: "14px" }}>
+                    <p className="mb-0 text-charcoal olivio-reading-text" style={{ fontSize: "14.5px" }}>
                       {art.text}
                     </p>
 

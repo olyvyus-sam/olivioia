@@ -220,7 +220,7 @@ export function FlashcardRunnerModal({
                 ) : (
                   <div className="d-flex flex-column gap-3">
                     <div className="p-3 p-md-4 rounded-3 bg-cream border border-gold text-charcoal">
-                      <p className="mb-0 fw-medium" style={{ whiteSpace: "pre-line", lineHeight: 1.65 }}>
+                      <p className="mb-0 fw-medium olivio-reading-text" style={{ whiteSpace: "pre-line", lineHeight: 1.68 }}>
                         {cleanText(currentCard.back)}
                       </p>
                     </div>

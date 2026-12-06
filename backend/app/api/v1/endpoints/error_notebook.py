@@ -10,7 +10,8 @@ from app.api.v1.endpoints.auth import get_current_user
 from app.core.database import get_db
 from app.models.adaptive import Flashcard, FlashcardStateEnum
 from app.models.exam import Discipline
-from app.models.question import Question, QuestionAttempt
+from datetime import datetime, timezone
+from app.models.question import Question, QuestionAttempt, UserQuestionExposure
 from app.models.user import User
 
 router = APIRouter()
@@ -60,11 +61,22 @@ async def get_error_notebook(
         else:
             by_question[qid]["wrong_count"] += 1
 
+    # Busca exposições de revisão: cada questão errada só pode voltar em revisão UMA ÚNICA VEZ (review_served_count < 1)
+    exp_res = await db.execute(
+        select(UserQuestionExposure).where(
+            UserQuestionExposure.user_id == current_user.id,
+            UserQuestionExposure.review_served_count >= 1,
+        )
+    )
+    already_reviewed_once_ids = {e.question_id for e in exp_res.scalars().all()}
+
     active_errors = []
     mastered_errors = []
 
     for qid, info in by_question.items():
         if info["wrong_count"] == 0:
+            continue
+        if qid in already_reviewed_once_ids and not include_mastered:
             continue
         q: Question = info["question"]
         item = {
@@ -169,3 +181,39 @@ async def create_flashcards_from_errors(
             else "Todas as questões erradas selecionadas já possuem flashcards FSRS."
         ),
     }
+
+
+@router.post("/{question_id}/mark-reviewed")
+async def mark_error_reviewed(
+    question_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Any:
+    """
+    Marca que a questão já foi revisada sua ÚNICA vez permitida (review_served_count = 1),
+    impedindo que volte a aparecer novamente em qualquer revisão futura.
+    """
+    now_utc = datetime.now(timezone.utc)
+    res = await db.execute(
+        select(UserQuestionExposure).where(
+            UserQuestionExposure.user_id == current_user.id,
+            UserQuestionExposure.question_id == question_id,
+        )
+    )
+    exp = res.scalar_one_or_none()
+    if not exp:
+        db.add(
+            UserQuestionExposure(
+                user_id=current_user.id,
+                question_id=question_id,
+                seen_in_practice_count=1,
+                review_served_count=1,
+                last_seen_at=now_utc,
+                last_reviewed_at=now_utc,
+            )
+        )
+    else:
+        exp.review_served_count = max(1, (exp.review_served_count or 0) + 1)
+        exp.last_reviewed_at = now_utc
+    await db.commit()
+    return {"question_id": str(question_id), "review_served_count": 1}

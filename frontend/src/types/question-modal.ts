@@ -48,6 +48,7 @@ export interface QuestionModalConfig {
   initialIndex?: number;
   isLoading?: boolean;
   loadingMessage?: string;
+  isReviewContext?: boolean;
   // Callbacks opcionais
   onAnswerSubmitted?: (questionId: string, selectedOption: string, result: QuestionAttemptFeedback) => void;
   onSubmitExam?: (

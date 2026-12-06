@@ -1,6 +1,7 @@
+from datetime import datetime
 import enum
 from typing import List, Optional
-from sqlalchemy import Boolean, Enum, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import func, DateTime, UniqueConstraint, Boolean, Enum, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.database import Base
@@ -104,6 +105,11 @@ class SimulatedExam(Base, UUIDMixin, TimestampMixin):
     total_questions: Mapped[int] = mapped_column(Integer, default=20, nullable=False)
     duration_minutes: Mapped[int] = mapped_column(Integer, default=60, nullable=False)
     question_ids: Mapped[list] = mapped_column(JSONB, default=list, nullable=False)
+    study_session_id: Mapped[Optional[UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("study_plan_items.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    question_format: Mapped[str] = mapped_column(String(30), default="multipla_escolha_5", nullable=False)
+    answers_draft: Mapped[dict] = mapped_column(JSONB, default=dict, nullable=False)
 
 
 class SimulatedExamAttempt(Base, UUIDMixin, TimestampMixin):
@@ -121,3 +127,28 @@ class SimulatedExamAttempt(Base, UUIDMixin, TimestampMixin):
     incorrect_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     time_spent_seconds: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     breakdown_by_discipline: Mapped[dict] = mapped_column(JSONB, default=dict, nullable=False)
+
+
+class UserQuestionExposure(Base, UUIDMixin, TimestampMixin):
+    """
+    Controle rígido anti-repetição por usuário:
+    - seen_in_practice_count > 0: questão já entregue/vista na geração normal (NUNCA mais repetir em geração normal).
+    - review_served_count >= 1: questão já retornou na sua ÚNICA revisão permitida (NUNCA mais retornar).
+    """
+    __tablename__ = "user_question_exposures"
+    __table_args__ = (UniqueConstraint("user_id", "question_id", name="uq_user_question_exposure"),)
+
+    user_id: Mapped[UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    question_id: Mapped[UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("questions.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    seen_in_practice_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    review_served_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    last_seen_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=True
+    )
+    last_reviewed_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )

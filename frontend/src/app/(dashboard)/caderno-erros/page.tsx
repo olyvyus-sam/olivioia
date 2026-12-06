@@ -74,6 +74,7 @@ export default function CadernoErrosPage() {
       title: "Caderno de Erros — Treino Focado",
       subtitle: `${data.items.length} questão(ões) na fila de revisão`,
       mode: "practice",
+      isReviewContext: true,
       questions: data.items.map((it) => normalizeQuestion(it)),
       initialIndex: startIndex,
       onClose: () => loadNotebook(includeMastered),
