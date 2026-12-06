@@ -119,13 +119,13 @@ export default function RootLayout({
         />
         <script
           async
-          src="https://www.googletagmanager.com/gtm.js?id=GTM-54Q4D3PR"
+          src="https://www.googletagmanager.com/gtm.js?id=GTM-NBLQRKXJ"
         />
       </head>
       <body className="min-vh-100 bg-cream text-charcoal overflow-x-hidden">
         <noscript>
           <iframe
-            src="https://www.googletagmanager.com/ns.html?id=GTM-54Q4D3PR"
+            src="https://www.googletagmanager.com/ns.html?id=GTM-NBLQRKXJ"
             height="0"
             width="0"
             style={{ display: "none", visibility: "hidden" }}

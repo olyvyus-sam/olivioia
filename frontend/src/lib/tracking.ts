@@ -94,7 +94,7 @@ export function getAttribution(): AttributionParams {
 }
 
 /**
- * Emite evento padronizado no dataLayer (GTM-54Q4D3PR) evitando disparos duplicados de visualização.
+ * Emite evento padronizado no dataLayer (GTM-NBLQRKXJ) evitando disparos duplicados de visualização.
  */
 export function trackMarketingEvent(
   eventName:
