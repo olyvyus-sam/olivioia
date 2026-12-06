@@ -30,8 +30,11 @@ import {
   Zap,
 } from "lucide-react";
 import { fetchApi } from "@/lib/api";
+import { useQuestionModal } from "@/contexts/question-modal-context";
+import { normalizeQuestion as normalizeModalQuestion } from "@/types/question-modal";
 import { useEntitlements } from "@/contexts/entitlements-context";
 import { useStudyContext } from "@/contexts/study-context";
+import EstudarBancaContent from "@/components/banca/estudar-banca-content";
 
 interface BoardSummary {
   id: string;
@@ -288,6 +291,7 @@ export default function InteligenciaBancaPage() {
   const [loadingBoards, setLoadingBoards] = useState(true);
   const [loadingDetails, setLoadingDetails] = useState(false);
   const [loadingQuestions, setLoadingQuestions] = useState(false);
+  const { openQuestionModal } = useQuestionModal();
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"perfil" | "prioridades" | "treinar" | "estrategia">("perfil");
 
@@ -569,9 +573,49 @@ export default function InteligenciaBancaPage() {
   );
 
   const visibleTopics = showAllTopics ? topicEntries : topicEntries.slice(0, 6);
+  const [viewMode, setViewMode] = useState<"raiox" | "padrao">("raiox");
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const qs = new URLSearchParams(window.location.search);
+      if (qs.get("aba") === "treinar") {
+        setViewMode("padrao");
+      }
+    }
+  }, []);
 
   return (
     <div className="mx-auto pb-5" style={{ maxWidth: "1180px" }}>
+      {/* Seletor Unificado: Raio-X da Banca vs Treinar no Padrão da Banca */}
+      <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <div className="d-inline-flex p-1 rounded-3 bg-white border border-gold shadow-sm">
+          <button
+            type="button"
+            onClick={() => setViewMode("raiox")}
+            className={`btn btn-sm fw-bold rounded-3 px-3 py-2 d-inline-flex align-items-center gap-2 ${
+              viewMode === "raiox" ? "btn-navy text-gold" : "btn-link text-navy text-decoration-none"
+            }`}
+          >
+            <Compass className="w-4 h-4" />
+            <span>Raio-X da Banca</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("padrao")}
+            className={`btn btn-sm fw-bold rounded-3 px-3 py-2 d-inline-flex align-items-center gap-2 ${
+              viewMode === "padrao" ? "btn-navy text-gold" : "btn-link text-navy text-decoration-none"
+            }`}
+          >
+            <Target className="w-4 h-4" />
+            <span>Treinar no Padrão da Banca</span>
+          </button>
+        </div>
+      </div>
+
+      {viewMode === "padrao" ? (
+        <EstudarBancaContent />
+      ) : (
+        <>
       {/* ═══ CABEÇALHO LIMPO & SELETORES ERGÔNOMICOS ═══ */}
       <section
         className="rounded-4 p-4 p-md-5 mb-4 shadow-sm"
@@ -1669,182 +1713,63 @@ export default function InteligenciaBancaPage() {
                     const selectedOpt = selectedAnswers[q.id];
 
                     return (
-                      <article key={q.id || idx} className="rounded-4 p-4 p-md-5 shadow-sm" style={surfaceCardStyle}>
-                        {/* Cabeçalho limpo da questão */}
-                        <div
-                          className="d-flex flex-wrap justify-content-between align-items-center gap-2 pb-3 mb-4"
-                          style={{ borderBottom: "1px solid var(--border-subtle)" }}
-                        >
-                          <div className="d-flex flex-wrap align-items-center gap-2">
+                      <button
+                        key={q.id || idx}
+                        type="button"
+                        onClick={() =>
+                          openQuestionModal({
+                            title: `Treino no Padrão da Banca • ${"BancaDNA"}`,
+                            subtitle: `${questions.length} questão(ões) carregadas`,
+                            mode: "practice",
+                            questions: questions.map((item) =>
+                              normalizeModalQuestion({
+                                ...item,
+                              })
+                            ),
+                            initialIndex: idx,
+                          })
+                        }
+                        className="w-100 text-start rounded-4 p-3 p-md-4 shadow-sm d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-2"
+                        style={surfaceCardStyle}
+                      >
+                        <div className="min-w-0 flex-grow-1">
+                          <div className="d-flex flex-wrap align-items-center gap-2 mb-1">
                             <span
-                              className="badge rounded-pill px-3 py-1.5 fw-bold"
-                              style={{ backgroundColor: "var(--navy)", color: "#DFC079", fontSize: "0.825rem" }}
+                              className="badge rounded-pill px-2.5 py-1 fw-bold"
+                              style={{ backgroundColor: "var(--navy)", color: "#DFC079", fontSize: "0.75rem" }}
                             >
                               Questão {idx + 1}
                             </span>
                             <span
-                              className="badge rounded-pill px-3 py-1.5 fw-semibold"
+                              className="badge rounded-pill px-2.5 py-1 fw-semibold"
                               style={
                                 q.is_ai_generated
-                                  ? { backgroundColor: "rgba(214, 180, 106, 0.2)", color: "var(--charcoal)", border: "1px solid var(--gold)", fontSize: "0.8rem" }
-                                  : { backgroundColor: "rgba(28, 164, 93, 0.14)", color: "var(--emerald)", border: "1px solid rgba(28,164,93,0.3)", fontSize: "0.8rem" }
+                                  ? { backgroundColor: "rgba(214, 180, 106, 0.2)", color: "var(--charcoal)", border: "1px solid var(--gold)", fontSize: "0.75rem" }
+                                  : { backgroundColor: "rgba(28, 164, 93, 0.14)", color: "var(--emerald)", border: "1px solid rgba(28,164,93,0.3)", fontSize: "0.75rem" }
                               }
                             >
                               {q.is_ai_generated ? "Inédita • BancaDNA" : "Oficial da Banca"}
                             </span>
                             {q.discipline_name && (
                               <span
-                                className="badge rounded-pill px-3 py-1.5 fw-medium"
-                                style={{ ...subtleBlockStyle, fontSize: "0.8rem" }}
+                                className="badge rounded-pill px-2.5 py-1 fw-medium"
+                                style={{ ...subtleBlockStyle, fontSize: "0.75rem" }}
                               >
                                 {q.discipline_name}
                               </span>
                             )}
+                            <span style={{ fontSize: "0.75rem", color: "var(--muted-text)" }}>
+                              Nível {q.difficulty_level || 3}/5
+                            </span>
                           </div>
-                          <span style={{ fontSize: "0.825rem", color: "var(--muted-text)" }}>
-                            Nível {q.difficulty_level || 3}/5
-                          </span>
-                        </div>
-
-                        {/* Enunciado com ergonomia de leitura */}
-                        <p
-                          className="mb-4"
-                          style={{
-                            fontSize: "1.05rem",
-                            lineHeight: 1.72,
-                            color: "var(--charcoal)",
-                            whiteSpace: "pre-line",
-                          }}
-                        >
-                          {q.statement}
-                        </p>
-
-                        {/* Alternativas espaçosas e fáceis de clicar */}
-                        <div className="d-flex flex-column gap-2.5 mb-4">
-                          {q.options.map((opt) => {
-                            const optKey = opt.key || opt.letter || "";
-                            const isSelected = selectedOpt === optKey;
-                            const isCorrectOpt = optKey === q.correct_option;
-
-                            let optionStyle: React.CSSProperties = {
-                              backgroundColor: "var(--surface-subtle)",
-                              color: "var(--charcoal)",
-                              border: "1.5px solid var(--border-subtle)",
-                            };
-
-                            if (reveal) {
-                              if (isCorrectOpt) {
-                                optionStyle = {
-                                  backgroundColor: "rgba(28, 164, 93, 0.14)",
-                                  color: "var(--charcoal)",
-                                  border: "2px solid var(--emerald)",
-                                  fontWeight: 700,
-                                };
-                              } else if (isSelected && !reveal.isCorrect) {
-                                optionStyle = {
-                                  backgroundColor: "rgba(220, 53, 69, 0.12)",
-                                  color: "var(--charcoal)",
-                                  border: "2px solid #dc3545",
-                                  fontWeight: 700,
-                                };
-                              } else {
-                                optionStyle = {
-                                  backgroundColor: "var(--surface-subtle)",
-                                  color: "var(--muted-text)",
-                                  border: "1px solid var(--border-subtle)",
-                                  opacity: 0.72,
-                                };
-                              }
-                            } else if (isSelected) {
-                              optionStyle = {
-                                backgroundColor: "var(--navy)",
-                                color: "#F4F1E8",
-                                border: "2px solid var(--gold)",
-                                fontWeight: 600,
-                              };
-                            }
-
-                            return (
-                              <button
-                                key={optKey}
-                                type="button"
-                                disabled={Boolean(reveal)}
-                                onClick={() => handleSelectOption(q.id, optKey)}
-                                className="text-start p-3 rounded-3 d-flex align-items-start gap-3"
-                                style={{ ...optionStyle, transition: "all 0.15s ease", cursor: reveal ? "default" : "pointer" }}
-                              >
-                                <span
-                                  className="rounded-circle d-inline-flex align-items-center justify-content-center fw-bold flex-shrink-0"
-                                  style={{
-                                    width: "30px",
-                                    height: "30px",
-                                    fontSize: "0.875rem",
-                                    border: "1.5px solid currentColor",
-                                  }}
-                                >
-                                  {optKey}
-                                </span>
-                                <span style={{ fontSize: "0.975rem", lineHeight: 1.55, paddingTop: "2px" }}>
-                                  {opt.text}
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-
-                        {/* Confirmação ou Gabarito Comentado */}
-                        {!reveal ? (
-                          <button
-                            type="button"
-                            disabled={!selectedOpt || submittingId === q.id}
-                            onClick={() => handleConfirmAnswer(q)}
-                            className="btn btn-navy px-4 py-2 fw-bold"
-                            style={{ minHeight: "44px", fontSize: "0.95rem", color: "#DFC079" }}
-                          >
-                            {submittingId === q.id ? "Registrando resposta..." : "Confirmar Resposta"}
-                          </button>
-                        ) : (
-                          <div className="rounded-4 p-4" style={subtleBlockStyle}>
-                            <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                              {reveal.isCorrect ? (
-                                <span className="fw-extrabold text-emerald d-inline-flex align-items-center gap-2" style={{ fontSize: "1rem" }}>
-                                  <CheckCircle2 className="w-5 h-5" />
-                                  Resposta Correta! {reveal.saved ? "Salva no seu Desempenho." : ""}
-                                </span>
-                              ) : (
-                                <span className="fw-extrabold text-danger d-inline-flex align-items-center gap-2" style={{ fontSize: "1rem" }}>
-                                  <XCircle className="w-5 h-5" />
-                                  Gabarito: {q.correct_option} {reveal.saved ? "• Adicionada ao Caderno de Erros" : ""}
-                                </span>
-                              )}
-
-                              {!reveal.isCorrect && (
-                                <Link
-                                  href="/caderno-erros"
-                                  className="btn btn-sm btn-outline-danger fw-semibold d-inline-flex align-items-center gap-1.5"
-                                >
-                                  <RotateCcw className="w-3.5 h-3.5" />
-                                  Revisar no Caderno de Erros
-                                </Link>
-                              )}
-                            </div>
-
-                            {q.justification && (
-                              <div style={{ fontSize: "0.95rem", lineHeight: 1.68, color: "var(--charcoal)" }}>
-                                <strong className="d-block mb-1">Gabarito Comentado</strong>
-                                {q.justification}
-                              </div>
-                            )}
-
-                            {q.distractor_explanations?.analise_distratores && (
-                              <div className="mt-3 pt-3" style={{ borderTop: "1px solid var(--border-subtle)", fontSize: "0.9rem", color: "var(--muted-text)" }}>
-                                <strong style={{ color: "var(--charcoal)" }}>Análise dos Distratores: </strong>
-                                {q.distractor_explanations.analise_distratores}
-                              </div>
-                            )}
+                          <div className="small fw-semibold text-truncate" style={{ color: "var(--charcoal)" }}>
+                            {q.statement}
                           </div>
-                        )}
-                      </article>
+                        </div>
+                        <span className="btn btn-sm btn-gold text-navy fw-bold flex-shrink-0">
+                          Resolver no Modal →
+                        </span>
+                      </button>
                     );
                   })}
 
@@ -1908,7 +1833,7 @@ export default function InteligenciaBancaPage() {
                       Caderno de Erros
                     </Link>
                     <Link href="/flashcards" className="btn btn-outline-primary px-3 py-2 fw-semibold">
-                      Flashcards FSRS
+                      Flashcards
                     </Link>
                     <Link href="/vade-mecum" className="btn btn-outline-success px-3 py-2 fw-semibold">
                       Vade Mecum
@@ -1970,6 +1895,8 @@ export default function InteligenciaBancaPage() {
               </div>
             </div>
           )}
+        </>
+      )}
         </>
       )}
     </div>
