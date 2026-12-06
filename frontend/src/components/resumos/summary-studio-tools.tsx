@@ -12,6 +12,8 @@ import {
   Play,
   RotateCcw,
   RotateCw,
+  SkipBack,
+  SkipForward,
   Volume2,
 } from "lucide-react";
 import { fetchApi } from "@/lib/api";
@@ -58,6 +60,44 @@ function parseMarkdownToMindMap(title: string, markdown: string): MindMapBranch[
   return branches.filter((b) => b.title || b.items.length > 0);
 }
 
+function splitSummaryIntoAudioBlocks(title: string, markdown: string, maxChars = 680): string[] {
+  const full = `${title}.\n\n${markdown || ""}`
+    .replace(/\r/g, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  const paragraphs = full
+    .split(/\n+/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  const blocks: string[] = [];
+  let acc = "";
+  for (const p of paragraphs) {
+    if ((acc + "\n" + p).length <= maxChars) {
+      acc = acc ? `${acc}\n${p}` : p;
+    } else {
+      if (acc) blocks.push(acc);
+      if (p.length > maxChars) {
+        const sentences = p.split(/(?<=[.!?])\s+/);
+        let sub = "";
+        for (const s of sentences) {
+          if ((sub + " " + s).length <= maxChars) {
+            sub = sub ? `${sub} ${s}` : s;
+          } else {
+            if (sub) blocks.push(sub);
+            sub = s;
+          }
+        }
+        acc = sub;
+      } else {
+        acc = p;
+      }
+    }
+  }
+  if (acc) blocks.push(acc);
+  return blocks.length > 0 ? blocks : [full || "Resumo vazio."];
+}
+
 function formatClock(sec: number): string {
   if (!Number.isFinite(sec) || sec < 0) return "00:00";
   const m = Math.floor(sec / 60);
@@ -72,16 +112,20 @@ export function AudioSummaryPlayer({
   title: string;
   markdown: string;
 }) {
+  const blocks = useMemo(() => splitSummaryIntoAudioBlocks(title, markdown, 680), [title, markdown]);
   const [voice, setVoice] = useState<"thalita" | "antonio">("thalita");
+  const [blockIndex, setBlockIndex] = useState(0);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
-  const [loadedVoice, setLoadedVoice] = useState<string | null>(null);
   const [loadingAudio, setLoadingAudio] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [rate, setRate] = useState(1.25);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
+
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const cacheRef = useRef<Record<string, string>>({});
+  const inflightRef = useRef<Record<string, Promise<string> | undefined>>({});
 
   // Detecta voz padrão personalizada do usuário (Homem -> Thalita, Mulher -> Antônio)
   useEffect(() => {
@@ -94,12 +138,13 @@ export function AudioSummaryPlayer({
       .catch(() => {});
   }, []);
 
-  // Limpa Blob URL ao desmontar
+  // Limpa Blob URLs ao desmontar
   useEffect(() => {
     return () => {
-      if (audioUrl) URL.revokeObjectURL(audioUrl);
+      Object.values(cacheRef.current).forEach((u) => URL.revokeObjectURL(u));
+      cacheRef.current = {};
     };
-  }, [audioUrl]);
+  }, []);
 
   useEffect(() => {
     if (audioRef.current) {
@@ -108,10 +153,12 @@ export function AudioSummaryPlayer({
     }
   }, [rate, audioUrl]);
 
-  const loadAndPlay = async (targetVoice: "thalita" | "antonio") => {
-    setErrorMsg(null);
-    setLoadingAudio(true);
-    try {
+  const fetchBlockAudio = async (idx: number, targetVoice: "thalita" | "antonio"): Promise<string> => {
+    const key = `${targetVoice}::${idx}`;
+    if (cacheRef.current[key]) return cacheRef.current[key];
+    if (inflightRef.current[key]) return inflightRef.current[key];
+
+    const promise = (async () => {
       const token =
         typeof window !== "undefined" ? localStorage.getItem("concurso_token") : null;
       const res = await fetch("/api/v1/audio/synthesize", {
@@ -121,8 +168,8 @@ export function AudioSummaryPlayer({
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
-          title,
-          markdown,
+          title: "",
+          markdown: blocks[idx] || "",
           voice: targetVoice,
         }),
       });
@@ -130,17 +177,44 @@ export function AudioSummaryPlayer({
         throw new Error("Não foi possível preparar o áudio agora.");
       }
       const blob = await res.blob();
-      const nextUrl = URL.createObjectURL(blob);
-      if (audioUrl) URL.revokeObjectURL(audioUrl);
-      setAudioUrl(nextUrl);
-      setLoadedVoice(targetVoice);
+      const url = URL.createObjectURL(blob);
+      cacheRef.current[key] = url;
+      return url;
+    })();
+
+    inflightRef.current[key] = promise;
+    try {
+      return await promise;
+    } finally {
+      delete inflightRef.current[key];
+    }
+  };
+
+  const prefetchNext = (currentIdx: number, targetVoice: "thalita" | "antonio") => {
+    if (currentIdx + 1 < blocks.length) {
+      fetchBlockAudio(currentIdx + 1, targetVoice).catch(() => {});
+    }
+  };
+
+  const playBlock = async (idx: number, targetVoice: "thalita" | "antonio") => {
+    if (idx < 0 || idx >= blocks.length) return;
+    setErrorMsg(null);
+    setBlockIndex(idx);
+    const key = `${targetVoice}::${idx}`;
+    const alreadyCached = Boolean(cacheRef.current[key]);
+    if (!alreadyCached) setLoadingAudio(true);
+
+    try {
+      const url = await fetchBlockAudio(idx, targetVoice);
+      setAudioUrl(url);
       setCurrentTime(0);
+      prefetchNext(idx, targetVoice);
       setTimeout(() => {
         if (audioRef.current) {
           audioRef.current.playbackRate = rate;
           audioRef.current.play().catch(() => {});
         }
-      }, 60);
+      }, 40);
     } catch (err: any) {
       setErrorMsg(err?.message || "Erro ao gerar áudio.");
     } finally {
@@ -150,8 +224,8 @@ export function AudioSummaryPlayer({
 
   const handlePlayPause = async () => {
     if (loadingAudio) return;
-    if (!audioUrl || loadedVoice !== voice) {
-      await loadAndPlay(voice);
+    if (!audioUrl) {
+      await playBlock(blockIndex, voice);
       return;
     }
     if (!audioRef.current) return;
@@ -167,7 +241,15 @@ export function AudioSummaryPlayer({
     setVoice(nextVoice);
     if (isPlaying || audioUrl) {
       if (audioRef.current) audioRef.current.pause();
-      await loadAndPlay(nextVoice);
+      await playBlock(blockIndex, nextVoice);
+    }
+  };
+
+  const handleBlockEnded = () => {
+    if (blockIndex + 1 < blocks.length) {
+      playBlock(blockIndex + 1, voice);
+    } else {
+      setIsPlaying(false);
     }
   };
 
@@ -195,8 +277,8 @@ export function AudioSummaryPlayer({
             </div>
             <div className="text-cream opacity-75 text-truncate" style={{ fontSize: "11px" }}>
               {loadingAudio
-                ? `Preparando narração natural com ${voice === "thalita" ? "Thalita" : "Antônio"}...`
-                : `Voz brasileira natural • ${voice === "thalita" ? "Thalita" : "Antônio"}`}
+                ? `Preparando parte ${blockIndex + 1} de ${blocks.length} (${voice === "thalita" ? "Thalita" : "Antônio"})...`
+                : `Voz ${voice === "thalita" ? "Thalita" : "Antônio"} • Parte ${blockIndex + 1} de ${blocks.length}`}
             </div>
           </div>
         </div>
@@ -241,17 +323,25 @@ export function AudioSummaryPlayer({
             ) : (
               <Play className="w-3.5 h-3.5" />
             )}
-            <span>{loadingAudio ? "Gerando..." : isPlaying ? "Pausar" : "Ouvir Resumo"}</span>
+            <span>{loadingAudio ? "Carregando..." : isPlaying ? "Pausar" : "Ouvir Resumo"}</span>
           </button>
 
           {audioUrl && (
             <>
               <button
                 type="button"
+                disabled={blockIndex <= 0 || loadingAudio}
+                onClick={() => playBlock(blockIndex - 1, voice)}
+                title="Parte anterior"
+                className="btn btn-sm btn-outline-light border-secondary text-cream px-2"
+              >
+                <SkipBack className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
                 onClick={() => seekBy(-15)}
                 title="Voltar 15 segundos"
                 className="btn btn-sm btn-outline-light border-secondary text-cream px-2"
-                style={{ fontSize: "11px" }}
               >
                 <RotateCcw className="w-3.5 h-3.5" />
               </button>
@@ -260,9 +350,17 @@ export function AudioSummaryPlayer({
                 onClick={() => seekBy(15)}
                 title="Avançar 15 segundos"
                 className="btn btn-sm btn-outline-light border-secondary text-cream px-2"
-                style={{ fontSize: "11px" }}
               >
                 <RotateCw className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                disabled={blockIndex >= blocks.length - 1 || loadingAudio}
+                onClick={() => playBlock(blockIndex + 1, voice)}
+                title="Próxima parte"
+                className="btn btn-sm btn-outline-light border-secondary text-cream px-2"
+              >
+                <SkipForward className="w-3.5 h-3.5" />
               </button>
             </>
           )}
@@ -316,7 +414,7 @@ export function AudioSummaryPlayer({
         src={audioUrl || undefined}
         onPlay={() => setIsPlaying(true)}
         onPause={() => setIsPlaying(false)}
-        onEnded={() => setIsPlaying(false)}
+        onEnded={handleBlockEnded}
         onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
         onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
         className="d-none"
