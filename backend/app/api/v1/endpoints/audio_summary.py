@@ -185,6 +185,51 @@ async def get_default_voice(
     }
 
 
+def _split_into_chunks(text: str, max_chars: int = 750) -> list[str]:
+    sentences = re.split(r"(?<=[.!?])\s+", text)
+    chunks: list[str] = []
+    acc = ""
+    for s in sentences:
+        s = s.strip()
+        if not s:
+            continue
+        if len(acc) + len(s) + 1 <= max_chars:
+            acc = f"{acc} {s}".strip() if acc else s
+        else:
+            if acc:
+                chunks.append(acc)
+            if len(s) > max_chars:
+                for i in range(0, len(s), max_chars):
+                    chunks.append(s[i : i + max_chars].strip())
+                acc = ""
+            else:
+                acc = s
+    if acc:
+        chunks.append(acc)
+    return chunks or [text]
+
+
+async def _synthesize_chunk(chunk_text: str, voice_id: str, sem: "asyncio.Semaphore") -> bytes:
+    import asyncio
+    import edge_tts
+
+    async with sem:
+        last_err = None
+        for _ in range(2):
+            try:
+                buf = bytearray()
+                comm = edge_tts.Communicate(text=chunk_text, voice=voice_id, rate="+0%")
+                async for item in comm.stream():
+                    if item.get("type") == "audio":
+                        buf.extend(item["data"])
+                if len(buf) > 100:
+                    return bytes(buf)
+            except Exception as exc:
+                last_err = exc
+                await asyncio.sleep(0.3)
+        raise RuntimeError(f"Falha ao sintetizar trecho: {last_err}")
+
+
 @router.post("/synthesize")
 async def synthesize_audio_summary(
     payload: SynthesizeAudioPayload,
@@ -192,9 +237,9 @@ async def synthesize_audio_summary(
 ):
     """
     Gera áudio neural em Português Brasileiro autêntico (Thalita Multilingual ou Antônio)
-    com normalização jurídica e cache em disco.
+    com síntese paralela em blocos (até 6x mais rápido), normalização jurídica e cache em disco.
     """
-    import edge_tts
+    import asyncio
 
     voice_key = (payload.voice or "auto").strip().lower()
     if voice_key not in VOICES:
@@ -211,12 +256,15 @@ async def synthesize_audio_summary(
     if not mp3_path.exists() or mp3_path.stat().st_size < 500:
         tmp_path = AUDIO_CACHE_DIR / f"{cache_key}.tmp.mp3"
         try:
-            communicate = edge_tts.Communicate(
-                text=speech_text,
-                voice=voice_id,
-                rate="+0%",
+            chunks = _split_into_chunks(speech_text, max_chars=750)
+            sem = asyncio.Semaphore(6)
+            parts = await asyncio.wait_for(
+                asyncio.gather(*[_synthesize_chunk(c, voice_id, sem) for c in chunks]),
+                timeout=45.0,
             )
-            await communicate.save(str(tmp_path))
+            with open(tmp_path, "wb") as fh:
+                for p in parts:
+                    fh.write(p)
             os.replace(tmp_path, mp3_path)
         except Exception as exc:
             if tmp_path.exists():
