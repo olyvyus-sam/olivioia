@@ -272,7 +272,7 @@ export function QuestionRunnerModal({
           source_reference: currentQ.source_reference || `Questão • ${currentQ.id.slice(0, 8)}`,
         }),
       });
-      showToast("Questão salva nos seus Flashcards FSRS!");
+      showToast("Questão salva nos seus Flashcards!");
     } catch {
       showToast("Não foi possível salvar nos Flashcards agora.");
     }
@@ -753,7 +753,7 @@ export function QuestionRunnerModal({
                         style={{ fontSize: "11px" }}
                       >
                         <Layers className="w-3.5 h-3.5" />
-                        <span>Virar Flashcard FSRS</span>
+                        <span>Criar Flashcard</span>
                       </button>
                       <Link
                         href={`/tutor?q=${encodeURIComponent(

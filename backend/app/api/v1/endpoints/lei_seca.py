@@ -402,7 +402,7 @@ async def convert_article_to_flashcard(
     if existing.scalar_one_or_none():
         return {
             "created": False,
-            "message": "Este artigo já está nos seus Flashcards FSRS.",
+            "message": "Este artigo já está nos seus Flashcards.",
             "source_reference": source_ref,
         }
 
@@ -419,7 +419,7 @@ async def convert_article_to_flashcard(
     return {
         "created": True,
         "flashcard_id": str(card.id),
-        "message": f"Flashcard FSRS criado a partir de {norm.short_name} ({article.article_number})!",
+        "message": f"Flashcard criado a partir de {norm.short_name} ({article.article_number})!",
         "source_reference": source_ref,
     }
 

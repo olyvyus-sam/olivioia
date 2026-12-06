@@ -123,7 +123,7 @@ export function FlashcardRunnerModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Revisão de Flashcards FSRS"
+      aria-label="Revisão de Flashcards"
       className="olivio-qmodal-backdrop"
       onClick={onClose}
     >
@@ -136,7 +136,7 @@ export function FlashcardRunnerModal({
         <div className="olivio-qmodal-header bg-navy text-cream border-bottom border-gold px-3 px-md-4 py-2.5 d-flex align-items-center justify-content-between gap-2">
           <div className="d-flex align-items-center gap-2 min-w-0">
             <span className="badge rounded-pill bg-forest text-gold border border-gold flex-shrink-0">
-              FSRS
+              REVISÃO
             </span>
             <div className="min-w-0">
               <div className="fw-extrabold small text-cream text-truncate">
@@ -177,9 +177,9 @@ export function FlashcardRunnerModal({
               >
                 <Trophy className="w-7 h-7" />
               </div>
-              <h2 className="h4 fw-extrabold text-navy mb-2">Rodada FSRS Concluída!</h2>
+              <h2 className="h4 fw-extrabold text-navy mb-2">Rodada de Revisão Concluída!</h2>
               <p className="small text-secondary mb-4">
-                Você revisou <strong>{reviewedInSession}</strong> cartão(ões). O algoritmo FSRS já agendou a próxima revisão no momento exato antes do esquecimento.
+                Você revisou <strong>{reviewedInSession}</strong> cartão(ões). O sistema de revisão inteligente já agendou a próxima revisão no momento ideal para você não esquecer.
               </p>
               <button
                 type="button"

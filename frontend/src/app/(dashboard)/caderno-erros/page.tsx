@@ -134,7 +134,7 @@ export default function CadernoErrosPage() {
               className="btn btn-gold text-navy fw-extrabold d-inline-flex align-items-center gap-2 shadow-sm"
             >
               <Layers className="w-4 h-4" />
-              <span>{creatingCards ? "Gerando..." : "Criar Flashcards FSRS"}</span>
+              <span>{creatingCards ? "Gerando..." : "Criar Flashcards"}</span>
             </button>
             <button
               type="button"

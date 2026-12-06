@@ -108,7 +108,7 @@ export function AudioSummaryPlayer({
 
   const speakFrom = (index: number, playbackRate = rate) => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-      alert("Seu navegador não suporta síntese de voz (TTS).");
+      alert("Seu navegador não suporta leitura em áudio.");
       return;
     }
     if (index >= chunks.length) {
@@ -194,7 +194,7 @@ export function AudioSummaryPlayer({
           <div>
             <div className="small fw-extrabold text-gold d-flex align-items-center gap-1.5">
               <Volume2 className="w-3.5 h-3.5" />
-              Áudio-Resumo Inteligente (TTS pt-BR)
+              Áudio-Resumo Inteligente
             </div>
             <div className="text-cream opacity-75" style={{ fontSize: "11px" }}>
               {isPlaying

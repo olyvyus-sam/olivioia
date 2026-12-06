@@ -176,9 +176,9 @@ async def create_flashcards_from_errors(
         "created_count": created_count,
         "skipped_count": skipped_count,
         "message": (
-            f"{created_count} flashcard(s) FSRS criado(s) a partir do seu Caderno de Erros!"
+            f"{created_count} flashcard(s) criado(s) a partir do seu Caderno de Erros!"
             if created_count > 0
-            else "Todas as questões erradas selecionadas já possuem flashcards FSRS."
+            else "Todas as questões erradas selecionadas já possuem flashcards."
         ),
     }
 

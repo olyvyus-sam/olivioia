@@ -268,7 +268,7 @@ export default function EditalVerticalizadoPage() {
                             style={{ fontSize: "11px" }}
                           >
                             <Layers className="w-3.5 h-3.5" />
-                            <span>FSRS</span>
+                            <span>Flashcards</span>
                           </Link>
                         </div>
                       </div>

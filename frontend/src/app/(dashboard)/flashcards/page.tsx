@@ -93,7 +93,7 @@ export default function FlashcardsPage() {
       return normalizeQuestion(q);
     };
     openQuestionModal({
-      title: "Prática Rápida — Flashcard FSRS",
+      title: "Prática Rápida — Flashcard",
       subtitle: card.source_reference || "Consolidação de Memória",
       mode: "practice",
       questions: [],
@@ -144,7 +144,7 @@ export default function FlashcardsPage() {
           <div>
             <div className="d-inline-flex align-items-center gap-2 badge rounded-pill bg-forest text-gold border border-gold px-3 py-1 mb-2">
               <Layers className="w-3.5 h-3.5" />
-              <span>MEMORIZAÇÃO ATIVA • ALGORITMO FSRS</span>
+              <span>MEMORIZAÇÃO ATIVA • REVISÃO INTELIGENTE</span>
             </div>
             <h1 className="h4 fw-extrabold text-cream mb-1">
               Cartões de Memorização no <span className="text-gold">momento exato da retenção</span>
@@ -200,7 +200,7 @@ export default function FlashcardsPage() {
           <div className="card bg-white border border-gold rounded-4 p-3 shadow-sm h-100">
             <div className="small text-secondary fw-bold">REVISADOS NESTA SESSÃO</div>
             <div className="h3 fw-extrabold text-emerald mb-0">{reviewedCount}</div>
-            <small className="text-secondary">Agendados automaticamente pelo FSRS</small>
+            <small className="text-secondary">Agendados automaticamente no melhor momento</small>
           </div>
         </div>
         <div className="col-12 col-md-4">
@@ -215,14 +215,14 @@ export default function FlashcardsPage() {
       {/* Fila Compacta (zero cartões abertos inline na página) */}
       {loading ? (
         <div className="card bg-white border border-gold rounded-4 p-5 text-center text-secondary">
-          Preparando seu lote de Flashcards FSRS...
+          Preparando seu lote de Flashcards...
         </div>
       ) : cards.length === 0 ? (
         <div className="card bg-white border border-gold rounded-4 p-5 text-center shadow-sm">
           <CheckCircle2 className="w-10 h-10 text-emerald mx-auto mb-3" />
           <h2 className="h5 fw-extrabold text-navy mb-2">Nenhum cartão pendente nesta rodada</h2>
           <p className="small text-secondary mb-3">
-            Gere novos cartões por tema ou transforme artigos do Vade Mecum e erros em Flashcards FSRS.
+            Gere novos cartões por tema ou transforme artigos do Vade Mecum e erros em Flashcards.
           </p>
           <div>
             <button
@@ -306,7 +306,7 @@ export default function FlashcardsPage() {
             <div className="card-header bg-navy text-cream d-flex align-items-center justify-content-between py-3 px-4">
               <span className="fw-extrabold small d-flex align-items-center gap-2">
                 <Sparkles className="w-4 h-4 text-gold" />
-                Gerar Flashcards FSRS com IA
+                Gerar Flashcards com IA
               </span>
               <button
                 type="button"

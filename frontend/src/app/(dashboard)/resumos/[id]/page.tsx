@@ -315,7 +315,7 @@ export default function ResumoDetailPage() {
         <Card>
           <CardHeader>
             <CardTitle className="text-sm font-semibold flex items-center justify-between">
-              <span>Editor Markdown</span>
+              <span>Editor de Texto</span>
               <Button variant="ghost" size="sm" onClick={() => setIsEditing(false)} className="text-xs">
                 Cancelar Edição
               </Button>
