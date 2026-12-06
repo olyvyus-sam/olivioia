@@ -276,7 +276,7 @@ class CatalogPipelineService:
                 # Busca trechos REAIS das apostilas/edital deste concurso no banco (DocumentChunk)
                 from app.models.document import Document, DocumentChunk
                 chunk_stmt = (
-                    select(DocumentChunk.content, Document.title)
+                    select(DocumentChunk.text_content, Document.title)
                     .join(Document, Document.id == DocumentChunk.document_id)
                     .where(Document.exam_id == exam.id)
                 )
