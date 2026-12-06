@@ -68,7 +68,15 @@ async def create_simulated_exam(
         from app.services.entitlement_service import entitlement_service
         await entitlement_service.enforce_feature(db, current_user, "adaptive_simulated_exams")
 
-    base_stmt = select(Question.id, Question.discipline_id).where(Question.is_annulled == False)  # noqa: E712
+    from app.services.question_dedup import (
+        canonical_statement_signature,
+        get_user_excluded_ids_and_signatures,
+        record_practice_exposures,
+    )
+
+    excluded_ids, excluded_sigs = await get_user_excluded_ids_and_signatures(db, current_user.id)
+
+    base_stmt = select(Question.id, Question.discipline_id, Question.statement).where(Question.is_annulled == False)  # noqa: E712
     if exam_in.exam_id:
         base_stmt = base_stmt.where(Question.exam_id == exam_in.exam_id)
     if exam_in.discipline_id:
@@ -81,12 +89,25 @@ async def create_simulated_exam(
         # Fallback para o banco geral caso o filtro específico não tenha questões suficientes
         candidates = (
             await db.execute(
-                select(Question.id, Question.discipline_id)
+                select(Question.id, Question.discipline_id, Question.statement)
                 .where(Question.is_annulled == False)  # noqa: E712
                 .order_by(func.random())
                 .limit(300)
             )
         ).all()
+
+    # Filtra estritamente questões inéditas (por ID e por assinatura de texto)
+    _filtered_cands = []
+    _seen_c_sigs = set()
+    for _c in candidates:
+        if _c.id in excluded_ids:
+            continue
+        _sig = canonical_statement_signature(getattr(_c, "statement", "") or "")
+        if _sig in excluded_sigs or _sig in _seen_c_sigs:
+            continue
+        _seen_c_sigs.add(_sig)
+        _filtered_cands.append(_c)
+    candidates = _filtered_cands
 
     if not candidates:
         raise HTTPException(

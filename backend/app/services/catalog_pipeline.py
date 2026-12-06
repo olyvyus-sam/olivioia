@@ -204,25 +204,36 @@ class CatalogPipelineService:
             q_stmt = q_stmt.where(Question.discipline_id == discipline_id)
         existing_pool = list((await db.execute(q_stmt.order_by(Question.created_at.desc()))).scalars().all())
 
-        # REGRA INEGOCIÁVEL ANTI-REPETIÇÃO:
-        # Exclui 100% das questões já respondidas OU já exibidas ao aluno (UserQuestionExposure).
-        # JAMAIS recicla questões já vistas/respondidas na geração normal.
-        from app.models.question import UserQuestionExposure
+        # REGRA INEGOCIÁVEL ANTI-REPETIÇÃO (POR ID + ASSINATURA CANÔNICA DE TEXTO):
+        from app.services.question_dedup import (
+            canonical_statement_signature,
+            filter_unseen_unique_questions,
+            get_user_excluded_ids_and_signatures,
+            record_practice_exposures,
+        )
 
         excluded_ids = set()
+        excluded_sigs = set()
         if user_id:
-            att_stmt = select(QuestionAttempt.question_id).where(QuestionAttempt.user_id == user_id)
-            excluded_ids.update((await db.execute(att_stmt)).scalars().all())
-            exp_stmt = select(UserQuestionExposure.question_id).where(UserQuestionExposure.user_id == user_id)
-            excluded_ids.update((await db.execute(exp_stmt)).scalars().all())
+            excluded_ids, excluded_sigs = await get_user_excluded_ids_and_signatures(db, user_id)
 
-        unseen_pool = [q for q in existing_pool if q.id not in excluded_ids]
-        selected_questions: List[Question] = unseen_pool[:quantity]
+        selected_questions: List[Question] = filter_unseen_unique_questions(
+            existing_pool, excluded_ids, excluded_sigs, quantity
+        )
         reused_count = len(selected_questions)
         missing_count = max(0, quantity - reused_count)
         newly_generated_count = 0
 
-        # 2. Gera SOMENTE as questões faltantes (missing_count)
+        # Assinaturas já ocupadas no banco + lote selecionado para bloquear 100% de duplicidade
+        all_known_sigs = set(excluded_sigs)
+        for q in existing_pool:
+            if q.statement:
+                all_known_sigs.add(canonical_statement_signature(q.statement))
+        for q in selected_questions:
+            if q.statement:
+                all_known_sigs.add(canonical_statement_signature(q.statement))
+
+        # 2. Gera SOMENTE as questões faltantes via IA REAL (nunca recicla templates estáticos!)
         if missing_count > 0:
             pool: List[Dict[str, Any]] = []
             for d in target_disciplines:
@@ -234,98 +245,91 @@ class CatalogPipelineService:
             if not pool:
                 pool = [{"discipline": None, "topic_title": exam.title, "topic_obj": None}]
 
+            import random
+            random.shuffle(pool)
+
             new_entities: List[Question] = []
-            attempt_idx = len(existing_pool)
-            max_tries = missing_count * 3
-            tries = 0
+            rounds = 0
+            max_rounds = 3
 
-            while len(new_entities) < missing_count and tries < max_tries:
-                selected_item = pool[(attempt_idx + tries) % len(pool)]
-                disc = selected_item["discipline"]
-                top_title = selected_item["topic_title"]
-                top_obj = selected_item["topic_obj"]
+            while len(new_entities) < missing_count and rounds < max_rounds:
+                rounds += 1
+                still_needed = missing_count - len(new_entities)
+                # Escolhe tópicos variados para o lote dinâmico
+                chosen = pool[(rounds - 1) % len(pool)]
+                disc = chosen["discipline"]
+                top_title = chosen["topic_title"]
+                top_obj = chosen["topic_obj"]
 
-                q_data = QuestionGeneratorService._build_calibrated_question_item(
+                recent_exclusions = [
+                    q.statement[:140] for q in (existing_pool[:12] + new_entities) if q.statement
+                ]
+                exclusion_hint = (
+                    "EVITE ABSOLUTAMENTE repetir ou parafrasear qualquer um destes enunciados já existentes:\n- "
+                    + "\n- ".join(recent_exclusions)
+                    if recent_exclusions
+                    else ""
+                )
+                extra_topics = ", ".join(
+                    dict.fromkeys(p["topic_title"] for p in pool[:8])
+                )
+                context_chunks = [
+                    f"Concurso: {exam.title}. Disciplina: {disc.name if disc else discipline_label}. "
+                    f"Tópicos do edital para variar o enfoque: {extra_topics}.\n{exclusion_hint}"
+                ]
+
+                ai_batch = await QuestionGeneratorService.generate_calibrated_batch_dynamic(
                     topic_title=top_title,
-                    discipline_name=disc.name if disc else "Geral",
+                    discipline_name=disc.name if disc else discipline_label,
                     board_name=b_name,
+                    chunks_context=context_chunks,
+                    quantity=min(still_needed + 2, 12),
                     difficulty_level=difficulty_level,
-                    index=attempt_idx + tries,
                 )
-                tries += 1
 
-                # Se a variação do template bater em duplicidade exata, acrescenta qualificador de contexto do tópico
-                is_dup, dup_reason, _ = cls.check_question_redundancy(
-                    candidate_statement=q_data["statement"],
-                    candidate_options=q_data["options"],
-                    candidate_correct=q_data["correct_option"],
-                    existing_questions=existing_pool + new_entities,
-                )
-                if is_dup:
-                    q_data["statement"] = (
-                        f"[Tópico: {top_title[:95]} • Questão #{attempt_idx + tries}] "
-                        f"{q_data['statement']}"
+                for q_data in ai_batch:
+                    if len(new_entities) >= missing_count:
+                        break
+                    stmt_text = str(q_data.get("statement", "")).strip()
+                    if not stmt_text or len(stmt_text) < 25:
+                        continue
+                    sig = canonical_statement_signature(stmt_text)
+                    if sig in all_known_sigs:
+                        continue
+                    all_known_sigs.add(sig)
+
+                    q_entity = Question(
+                        exam_id=exam.id,
+                        discipline_id=disc.id if disc else None,
+                        topic_id=top_obj.id if top_obj else None,
+                        board_id=exam.board_id,
+                        question_type=question_type,
+                        difficulty_level=difficulty_level,
+                        statement=stmt_text,
+                        options_json=q_data.get("options", []),
+                        correct_option=str(q_data.get("correct_option", "A")).strip().upper()[:1],
+                        justification=str(q_data.get("justification", "")).strip() or "Gabarito fundamentado no conteúdo programático.",
+                        distractor_explanations=q_data.get("distractor_explanations") or {},
+                        source_reference=str(q_data.get("source_reference") or f"{disc.name if disc else discipline_label}")[:255],
+                        cognitive_skill=str(q_data.get("cognitive_skill") or "Aplicação Conceitual")[:100],
+                        is_ai_generated=True,
+                        official_exam_name=f"Questão Inédita IA ({b_name})",
+                        content_hash=sig,
                     )
+                    db.add(q_entity)
+                    await db.flush()
+                    if top_obj:
+                        db.add(QuestionTopicLink(question_id=q_entity.id, topic_id=top_obj.id))
+                    new_entities.append(q_entity)
 
-                q_entity = Question(
-                    exam_id=exam.id,
-                    discipline_id=disc.id if disc else None,
-                    topic_id=top_obj.id if top_obj else None,
-                    board_id=exam.board_id,
-                    question_type=question_type,
-                    difficulty_level=difficulty_level,
-                    statement=q_data["statement"],
-                    options_json=q_data["options"],
-                    correct_option=q_data["correct_option"],
-                    justification=q_data["justification"],
-                    distractor_explanations=q_data["distractor_explanations"],
-                    source_reference=f"{q_data['source_reference']} [Origem: {QuestionOriginEnum.AI_GENERATED.value} | Modelo: gemini-flash-lite-latest]",
-                    cognitive_skill=q_data["cognitive_skill"],
-                    is_ai_generated=True,
-                    official_exam_name=f"Questão Autoral IA (Estilo {b_name})",
-                )
-                db.add(q_entity)
-                await db.flush()
+            if new_entities:
+                await db.commit()
+                newly_generated_count = len(new_entities)
+                selected_questions.extend(new_entities)
 
-                if top_obj:
-                    db.add(QuestionTopicLink(question_id=q_entity.id, topic_id=top_obj.id))
-
-                new_entities.append(q_entity)
-
-            await db.commit()
-            newly_generated_count = len(new_entities)
-            selected_questions.extend(new_entities)
-
-        # Registra exposição de TODAS as questões entregues para que nunca repitam na geração normal
+        # 3. Persiste exposição imediata de TODAS as questões entregues (nunca mais voltam na geração normal)
         if user_id and selected_questions:
-            from datetime import datetime, timezone
-            from app.models.question import UserQuestionExposure
-
-            now_utc = datetime.now(timezone.utc)
-            sel_ids = [q.id for q in selected_questions]
-            existing_exps_res = await db.execute(
-                select(UserQuestionExposure).where(
-                    UserQuestionExposure.user_id == user_id,
-                    UserQuestionExposure.question_id.in_(sel_ids),
-                )
-            )
-            exp_map = {e.question_id: e for e in existing_exps_res.scalars().all()}
-            for q in selected_questions:
-                exp = exp_map.get(q.id)
-                if not exp:
-                    db.add(
-                        UserQuestionExposure(
-                            user_id=user_id,
-                            question_id=q.id,
-                            seen_in_practice_count=1,
-                            review_served_count=0,
-                            last_seen_at=now_utc,
-                        )
-                    )
-                else:
-                    exp.seen_in_practice_count += 1
-                    exp.last_seen_at = now_utc
-            await db.commit()
+            await record_practice_exposures(db, user_id, [q.id for q in selected_questions])
 
         questions_read: List[QuestionDetailRead] = []
         for q in selected_questions:

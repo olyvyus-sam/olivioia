@@ -70,6 +70,8 @@ async def get_error_notebook(
     )
     already_reviewed_once_ids = {e.question_id for e in exp_res.scalars().all()}
 
+    from app.services.question_dedup import canonical_statement_signature
+    seen_error_sigs = set()
     active_errors = []
     mastered_errors = []
 
@@ -79,6 +81,10 @@ async def get_error_notebook(
         if qid in already_reviewed_once_ids and not include_mastered:
             continue
         q: Question = info["question"]
+        _esig = canonical_statement_signature(q.statement or "")
+        if _esig in seen_error_sigs:
+            continue
+        seen_error_sigs.add(_esig)
         item = {
             "question_id": str(q.id),
             "discipline_id": str(q.discipline_id) if q.discipline_id else None,
