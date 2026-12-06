@@ -1,3 +1,7 @@
+import asyncio
+import os
+import secrets
+import uuid
 from pydantic import BaseModel
 from datetime import timedelta
 import re
@@ -17,6 +21,7 @@ from app.core.security import (
 )
 from app.models.user import User, UserRoleEnum, UserPreference
 from app.services.access_control import access_control_service
+from app.services.email_service import send_password_reset_email
 from app.schemas.user import (
     ForgotPasswordCpfRequest,
     ForgotPasswordCpfResponse,
@@ -133,6 +138,42 @@ async def register(
     return user
 
 
+class ResetPasswordConfirmRequest(BaseModel):
+    token: str
+    new_password: str
+
+
+async def _store_reset_token(token: str, user_id: str, ttl_seconds: int = 1800) -> bool:
+    redis_url = os.getenv("REDIS_URL") or getattr(settings, "REDIS_URL", "")
+    if not redis_url:
+        return False
+    try:
+        import redis.asyncio as aioredis
+        client = aioredis.from_url(redis_url, decode_responses=True, socket_connect_timeout=2.0, socket_timeout=2.0)
+        await client.setex(f"olivio:pwdreset:{token}", ttl_seconds, user_id)
+        await client.aclose()
+        return True
+    except Exception:
+        return False
+
+
+async def _consume_reset_token(token: str):
+    redis_url = os.getenv("REDIS_URL") or getattr(settings, "REDIS_URL", "")
+    if not redis_url:
+        return None
+    try:
+        import redis.asyncio as aioredis
+        client = aioredis.from_url(redis_url, decode_responses=True, socket_connect_timeout=2.0, socket_timeout=2.0)
+        key = f"olivio:pwdreset:{token}"
+        uid = await client.get(key)
+        if uid:
+            await client.delete(key)
+        await client.aclose()
+        return uid
+    except Exception:
+        return None
+
+
 @router.post("/forgot-password-cpf", response_model=ForgotPasswordCpfResponse)
 async def forgot_password_by_cpf(
     payload: ForgotPasswordCpfRequest,
@@ -151,10 +192,60 @@ async def forgot_password_by_cpf(
     )
     user = result.scalar_one_or_none()
 
+    if user and user.email:
+        token = secrets.token_urlsafe(32)
+        stored = await _store_reset_token(token, str(user.id), ttl_seconds=1800)
+        if stored:
+            reset_url = f"https://olivio.com.br/redefinir-senha?token={token}"
+            await asyncio.to_thread(
+                send_password_reset_email,
+                user.email,
+                user.full_name or "Aluno",
+                reset_url,
+            )
+        return ForgotPasswordCpfResponse(
+            masked_email=mask_email_address(user.email),
+            message="Enviamos um link de redefinição de senha para o e-mail cadastrado. Verifique também sua caixa de spam.",
+        )
+
     return ForgotPasswordCpfResponse(
         masked_email="",
         message="Se o CPF informado estiver cadastrado, enviaremos as instruções de recuperação para o e-mail vinculado.",
     )
+
+
+@router.post("/reset-password")
+async def reset_password_confirm(
+    payload: ResetPasswordConfirmRequest,
+    db: AsyncSession = Depends(get_db),
+):
+    token = (payload.token or "").strip()
+    new_password = (payload.new_password or "").strip()
+    if len(token) < 16:
+        raise HTTPException(status_code=400, detail="Link de redefinição inválido ou expirado.")
+    if len(new_password) < 8:
+        raise HTTPException(status_code=400, detail="A nova senha deve ter pelo menos 8 caracteres.")
+
+    user_id_str = await _consume_reset_token(token)
+    if not user_id_str:
+        raise HTTPException(
+            status_code=400,
+            detail="Este link de redefinição expirou ou já foi utilizado. Solicite um novo na tela de login.",
+        )
+
+    try:
+        user_uuid = uuid.UUID(user_id_str)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Token de redefinição inválido.")
+
+    res = await db.execute(select(User).where(User.id == user_uuid))
+    user = res.scalar_one_or_none()
+    if not user:
+        raise HTTPException(status_code=404, detail="Conta não encontrada.")
+
+    user.hashed_password = get_password_hash(new_password)
+    await db.commit()
+    return {"message": "Senha redefinida com sucesso! Você já pode entrar com sua nova senha."}
 
 
 async def _find_user_by_identifier(db: AsyncSession, identifier: str):

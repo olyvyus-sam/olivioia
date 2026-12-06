@@ -49,6 +49,7 @@ export default function LoginPage() {
   const [recoveryLoading, setRecoveryLoading] = useState(false);
   const [recoveryError, setRecoveryError] = useState<string | null>(null);
   const [maskedEmailResult, setMaskedEmailResult] = useState<string | null>(null);
+  const [recoverySuccessMessage, setRecoverySuccessMessage] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -79,6 +80,7 @@ export default function LoginPage() {
     setRecoveryLoading(true);
     setRecoveryError(null);
     setMaskedEmailResult(null);
+                      setRecoverySuccessMessage(null);
 
     try {
       const res = await fetchApi<{ masked_email: string; message: string }>(
@@ -88,7 +90,8 @@ export default function LoginPage() {
           body: JSON.stringify({ cpf: recoveryCpf }),
         }
       );
-      setMaskedEmailResult(res.masked_email);
+      setMaskedEmailResult(res.masked_email || null);
+      setRecoverySuccessMessage(res.message || "Se o CPF informado estiver cadastrado, enviaremos as instruções de recuperação para o e-mail vinculado.");
     } catch (err: any) {
       setRecoveryError(
         err.message || "Não foi possível localizar o CPF informado."
@@ -201,6 +204,7 @@ export default function LoginPage() {
                       setRecoveryMode(true);
                       setRecoveryError(null);
                       setMaskedEmailResult(null);
+                      setRecoverySuccessMessage(null);
                     }}
                     className="btn btn-link btn-sm text-navy fw-semibold text-decoration-underline p-0"
                   >
@@ -217,17 +221,21 @@ export default function LoginPage() {
                 </div>
               )}
 
-              {maskedEmailResult ? (
+              {recoverySuccessMessage ? (
                 <div className="alert alert-success text-center p-3 mb-3">
                   <CheckCircle2 className="w-6 h-6 text-emerald mx-auto mb-2" />
                   <div className="fw-bold text-navy small mb-1">
-                    Recuperação de senha iniciada!
+                    Solicitação processada!
                   </div>
                   <div className="small text-charcoal">
-                    O link de recuperação foi enviado para o e-mail do cadastro:{" "}
-                    <strong className="font-monospace bg-white px-2 py-0.5 rounded border border-gold d-inline-block mt-1">
-                      {maskedEmailResult}
-                    </strong>
+                    {recoverySuccessMessage}
+                    {maskedEmailResult && (
+                      <div className="mt-2">
+                        <strong className="font-monospace bg-white px-2 py-0.5 rounded border border-gold d-inline-block">
+                          {maskedEmailResult}
+                        </strong>
+                      </div>
+                    )}
                   </div>
                 </div>
               ) : (
@@ -256,7 +264,7 @@ export default function LoginPage() {
                 </div>
               )}
 
-              {!maskedEmailResult && (
+              {!recoverySuccessMessage && (
                 <button
                   type="submit"
                   className="btn btn-gold w-100 py-2.5 rounded-3 mb-3 d-flex align-items-center justify-content-center gap-2"
@@ -275,6 +283,7 @@ export default function LoginPage() {
                     setRecoveryCpf("");
                     setRecoveryError(null);
                     setMaskedEmailResult(null);
+                      setRecoverySuccessMessage(null);
                   }}
                   className="btn btn-link btn-sm text-navy fw-semibold d-inline-flex align-items-center gap-1 text-decoration-none"
                 >

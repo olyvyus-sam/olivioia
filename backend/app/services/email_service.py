@@ -79,3 +79,21 @@ def send_payment_pending_email(
         f"suporte@olivio.com.br"
     )
     return _send_smtp_sync(to_email, subject, body)
+
+
+def send_password_reset_email(
+    to_email: str,
+    user_name: str,
+    reset_url: str,
+) -> bool:
+    subject = "Olívio AI — Redefinição de senha"
+    body = (
+        f"Olá, {user_name}!\n\n"
+        f"Recebemos uma solicitação para redefinir a senha da sua conta no Olívio AI.\n\n"
+        f"Para criar uma nova senha, acesse o link abaixo (válido por 30 minutos):\n"
+        f"{reset_url}\n\n"
+        f"Se você não solicitou esta alteração, pode ignorar este e-mail com segurança — sua senha atual permanece inalterada.\n\n"
+        f"Equipe Olívio AI\n"
+        f"contato@olivio.com.br"
+    )
+    return _send_smtp_sync(to_email, subject, body)
