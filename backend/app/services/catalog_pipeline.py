@@ -273,10 +273,41 @@ class CatalogPipelineService:
                 extra_topics = ", ".join(
                     dict.fromkeys(p["topic_title"] for p in pool[:8])
                 )
-                context_chunks = [
-                    f"Concurso: {exam.title}. Disciplina: {disc.name if disc else discipline_label}. "
-                    f"Tópicos do edital para variar o enfoque: {extra_topics}.\n{exclusion_hint}"
+                # Busca trechos REAIS das apostilas/edital deste concurso no banco (DocumentChunk)
+                from app.models.document import Document, DocumentChunk
+                chunk_stmt = (
+                    select(DocumentChunk.content, Document.title)
+                    .join(Document, Document.id == DocumentChunk.document_id)
+                    .where(Document.exam_id == exam.id)
+                )
+                if disc and disc.name:
+                    disc_keyword = disc.name.split(":")[0].split()[0][:18]
+                    disc_chunks = (
+                        await db.execute(
+                            chunk_stmt.where(Document.title.ilike(f"%{disc_keyword}%"))
+                            .order_by(func.random())
+                            .limit(4)
+                        )
+                    ).all()
+                else:
+                    disc_chunks = []
+
+                if not disc_chunks:
+                    disc_chunks = (
+                        await db.execute(chunk_stmt.order_by(func.random()).limit(4))
+                    ).all()
+
+                real_excerpts = [
+                    f"[Fonte: {doc_title}] {content[:650]}"
+                    for content, doc_title in disc_chunks
+                    if content and len(content.strip()) > 40
                 ]
+
+                header_ctx = (
+                    f"CONCURSO: {exam.title} | BANCA: {b_name} | DISCIPLINA OBRIGATÓRIA: {disc.name if disc else discipline_label}. "
+                    f"Tópicos do edital: {extra_topics}.\n{exclusion_hint}"
+                )
+                context_chunks = [header_ctx] + real_excerpts
 
                 ai_batch = await QuestionGeneratorService.generate_calibrated_batch_dynamic(
                     topic_title=top_title,

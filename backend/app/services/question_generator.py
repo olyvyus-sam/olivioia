@@ -91,7 +91,8 @@ class QuestionGeneratorService:
             f"5. Se a banca for Legalle, intercale enunciados com assertivas em algarismos romanos (I, II, III com 'Está(ão) CORRETA(S):') "
             f"e enunciados conceituais diretos ('assinale a alternativa CORRETA' / 'EXCETO').\n"
             f"6. O campo 'justification' deve fundamentar por que o gabarito é o correto.\n"
-            f"7. O campo 'source_reference' deve citar a norma, autor ou artigo pertinente."
+            f"7. O campo 'source_reference' deve citar a norma, autor ou artigo pertinente.\n"
+            f"8. REGRA INVIOLÁVEL DE ANCORAGEM: É TERMINANTEMENTE PROIBIDO criar perguntas genéricas de física, química, biologia, geografia ou cultura geral fora da DISCIPLINA ({discipline_name}) e do CONTEXTO DOCUMENTAL fornecido. Cada questão deve ter enunciado técnico completo (mínimo 80 caracteres) e cobrar exclusivamente o conteúdo da disciplina e do edital."
         )
 
         user_prompt = (
@@ -123,7 +124,7 @@ class QuestionGeneratorService:
             response_text = await ollama_service.generate_chat_response(
                 user_prompt=user_prompt,
                 system_prompt=system_prompt,
-                temperature=0.72,
+                temperature=0.35,
                 format_json=True,
                 num_ctx=4096,
                 num_predict=6000,
@@ -139,7 +140,7 @@ class QuestionGeneratorService:
                     opts = q.get("options", [])
                     stmt = q.get("statement", "")
                     corr = str(q.get("correct_option", "A")).upper().strip()
-                    if opts and stmt and len(opts) >= 4:
+                    if opts and stmt and len(stmt.strip()) >= 55 and len(opts) >= 4:
                         normalized_opts = []
                         for opt_idx, opt in enumerate(opts):
                             if isinstance(opt, dict):
