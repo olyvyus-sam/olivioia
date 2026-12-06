@@ -850,3 +850,114 @@ pre, code {
     white-space: normal;
   }
 }
+
+/* ═══ AUDITORIA MOBILE-FIRST & LEITURA JUSTIFICADA GLOBAL ═══ */
+html,
+body,
+main,
+section,
+.olivio-shell-content,
+.olivio-main-container {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+img,
+video,
+iframe {
+  max-width: 100%;
+}
+
+/* Container principal equilibrado (mobile full-bleed -> desktop 1360px centralizado) */
+.olivio-main-container {
+  width: 100%;
+  max-width: min(1360px, 100%);
+  margin-inline: auto;
+  padding-inline: clamp(0.75rem, 2.2vw, 2rem) !important;
+  padding-block: clamp(0.85rem, 2vw, 1.75rem) !important;
+}
+
+/* Justificação global inteligente em PT-BR para conforto de leitura */
+main p:not(.text-center):not(.text-end):not(.olivio-no-justify),
+article p:not(.text-center):not(.text-end):not(.olivio-no-justify),
+.card p:not(.text-center):not(.text-end):not(.olivio-no-justify),
+.olivio-reading-text {
+  text-align: justify !important;
+  text-justify: inter-word;
+  hyphens: auto;
+  -webkit-hyphens: auto;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  line-height: 1.68;
+}
+
+/* Preserva centralização explícita em heros, estados vazios e blocos .text-center */
+.text-center p,
+.text-center .olivio-reading-text {
+  text-align: center !important;
+  hyphens: none;
+}
+
+/* Evita badges e títulos longos vazarem em telas estreitas */
+.badge {
+  max-width: 100%;
+  white-space: normal;
+  line-height: 1.3;
+}
+
+/* ═══ REFINAMENTO MOBILE (SMARTPHONES 320px–575px) ═══ */
+@media (max-width: 575.98px) {
+  .container,
+  .container-fluid {
+    padding-inline: 0.75rem !important;
+  }
+
+  /* Devolve área útil horizontal em cards com p-4/p-5 no celular */
+  .card.p-4,
+  .card.p-5,
+  .card.p-sm-5,
+  .rounded-4.p-4,
+  .rounded-4.p-5 {
+    padding: 1rem !important;
+  }
+
+  .card-header,
+  .list-group-item {
+    padding-inline: 0.875rem !important;
+  }
+
+  /* Ritmo vertical mais compacto e natural em telas pequenas */
+  section.py-5 {
+    padding-block: 2.25rem !important;
+  }
+
+  .row {
+    --bs-gutter-x: 0.75rem;
+    --bs-gutter-y: 0.75rem;
+  }
+
+  .btn-lg {
+    font-size: 0.95rem !important;
+    padding: 0.75rem 1rem !important;
+  }
+
+  /* Modais flutuantes calibrados para leitura em telas de 360px–430px */
+  .olivio-qmodal-header,
+  .olivio-qmodal-body,
+  .olivio-qmodal-footer {
+    padding-inline: 0.85rem !important;
+  }
+
+  .olivio-qmodal-option {
+    padding: 0.75rem !important;
+    font-size: 14.5px !important;
+  }
+
+  /* Parágrafos com conforto de leitura em telas estreitas */
+  main p,
+  article p,
+  .card p {
+    font-size: 0.9375rem;
+    line-height: 1.65;
+  }
+}
