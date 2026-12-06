@@ -42,7 +42,7 @@ interface PaymentsPayload {
     discount_percentage: number;
     original_brl: number;
     discounted_brl: number;
-    asaas_payment_id?: string | null;
+    provider_payment_id?: string | null;
     status: string;
     user_email?: string | null;
     user_name?: string | null;
@@ -148,7 +148,7 @@ export default function GestaoFinanceiroPage() {
         <div>
           <h1 className="h4 fw-extrabold mb-1 d-flex align-items-center gap-2">
             <CreditCard className="w-6 h-6 text-gold" />
-            Financeiro, Planos Asaas PIX &amp; Cotas de IA
+            Financeiro, Planos AbacatePay PIX &amp; Cotas de IA
           </h1>
           <p className="mb-0" style={{ fontSize: "0.95rem", color: "var(--muted-text)" }}>
             Gerencie planos públicos, limites de consumo de IA no período gratuito e acompanhe assinaturas e cobranças PIX.
@@ -230,7 +230,7 @@ export default function GestaoFinanceiroPage() {
 
             <div className="mt-4 pt-3 d-flex flex-wrap gap-3" style={{ borderTop: "1px solid var(--border-subtle)", fontSize: "0.85rem" }}>
               <span>
-                Provedor: <strong>{gateway.PAYMENT_PROVIDER || "asaas"}</strong>
+                Provedor: <strong>{gateway.PAYMENT_PROVIDER || "abacatepay"}</strong>
               </span>
               <span>
                 Pagamentos: <strong>{gateway.PAYMENTS_ENABLED ? "Ativo" : "Desativado"}</strong>
@@ -303,7 +303,7 @@ export default function GestaoFinanceiroPage() {
       {/* Cobranças PIX & Assinaturas */}
       <div className="rounded-4 p-4 shadow-sm" style={surfaceCard}>
         <h2 className="h6 fw-extrabold mb-3 pb-2" style={{ borderBottom: "1px solid var(--border-subtle)" }}>
-          Cobranças PIX Asaas ({payments?.pix_charges?.length || 0}) &amp; Assinaturas ({payments?.subscriptions?.length || 0})
+          Cobranças PIX AbacatePay ({payments?.pix_charges?.length || 0}) &amp; Assinaturas ({payments?.subscriptions?.length || 0})
         </h2>
         {(payments?.pix_charges?.length || 0) === 0 && (payments?.subscriptions?.length || 0) === 0 ? (
           <p className="mb-0" style={{ fontSize: "0.9375rem", color: "var(--muted-text)" }}>
@@ -318,7 +318,7 @@ export default function GestaoFinanceiroPage() {
                   <th className="py-2.5">Plano</th>
                   <th className="py-2.5">Valor PIX</th>
                   <th className="py-2.5">Status</th>
-                  <th className="py-2.5">ID Asaas</th>
+                  <th className="py-2.5">ID AbacatePay</th>
                   <th className="py-2.5">Data</th>
                 </tr>
               </thead>
@@ -336,7 +336,7 @@ export default function GestaoFinanceiroPage() {
                     <td className="py-2.5">
                       <span className="badge rounded-pill bg-navy text-gold">{c.status}</span>
                     </td>
-                    <td className="py-2.5 font-monospace" style={{ fontSize: "0.8rem" }}>{c.asaas_payment_id || "—"}</td>
+                    <td className="py-2.5 font-monospace" style={{ fontSize: "0.8rem" }}>{c.provider_payment_id || "—"}</td>
                     <td className="py-2.5" style={{ color: "var(--muted-text)" }}>
                       {c.created_at ? new Date(c.created_at).toLocaleString("pt-BR") : "—"}
                     </td>

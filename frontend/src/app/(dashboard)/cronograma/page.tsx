@@ -2,32 +2,26 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Calendar as CalendarIcon,
-  CheckCircle2,
-  Circle,
   Clock,
   Sparkles,
   RefreshCw,
   BookOpen,
-  Award,
   ChevronRight,
-  Sliders,
   GraduationCap,
-  Plus,
-  AlertCircle,
-  RotateCcw,
-  Layers,
+  RotateCw,
   CalendarCheck,
   Check,
-  X,
-  ExternalLink,
+  Play,
+  SkipForward,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { fetchApi } from "@/lib/api";
+import { formatDateBR } from "@/lib/utils";
 
 interface ExamSummary {
   id: string;
@@ -50,6 +44,12 @@ interface StudyPlanItem {
   is_completed: boolean;
   completed_at?: string;
   created_at: string;
+  status?: string;
+  study_seconds?: number;
+  revision_index?: number | null;
+  source_item_id?: string | null;
+  topic_title?: string | null;
+  discipline_name?: string | null;
 }
 
 interface StudyPlan {
@@ -66,6 +66,7 @@ interface StudyPlan {
 }
 
 export default function CronogramaPage() {
+  const router = useRouter();
   const [exams, setExams] = useState<ExamSummary[]>([]);
   const [loadingExams, setLoadingExams] = useState(true);
   const [selectedExamId, setSelectedExamId] = useState<string>("");
@@ -82,12 +83,6 @@ export default function CronogramaPage() {
   const [daysPerWeek, setDaysPerWeek] = useState<number>(6);
   const [targetDate, setTargetDate] = useState<string>("");
   const [generatingPlan, setGeneratingPlan] = useState(false);
-
-  // Modal de Conteúdo Teórico (IA)
-  const [theoryItem, setTheoryItem] = useState<StudyPlanItem | null>(null);
-  const [theoryLoading, setTheoryLoading] = useState(false);
-  const [theoryContent, setTheoryContent] = useState<string>("");
-  const [theoryFormat, setTheoryFormat] = useState<string>("topicos");
 
   // Carrega lista de concursos disponíveis
   const loadExams = async () => {
@@ -137,71 +132,21 @@ export default function CronogramaPage() {
     }
   }, [selectedExamId, exams]);
 
-  // Alterna status da tarefa (completo/pendente)
-  const toggleItem = async (itemId: string) => {
-    if (!activePlan) return;
-    setActivePlan((prev) => {
-      if (!prev) return null;
-      return {
-        ...prev,
-        items: prev.items.map((it) =>
-          it.id === itemId ? { ...it, is_completed: !it.is_completed } : it
-        ),
-      };
-    });
-
+  // Pula uma sessão do cronograma
+  const handleSkipItem = async (itemId: string) => {
     try {
-      await fetchApi(`/study-plans/items/${itemId}/toggle`, { method: "PATCH" });
-    } catch (err) {
-      console.error("Erro ao alternar status do item:", err);
-      loadActivePlan(selectedExamId);
-    }
-  };
-
-  // Abre e sintetiza o conteúdo teórico com a IA
-  const openTheoryContent = async (item: StudyPlanItem, requestedFormat?: string) => {
-    setTheoryItem(item);
-    setTheoryLoading(true);
-    setTheoryContent("");
-    const fmt = requestedFormat || theoryFormat;
-
-    try {
-      // 1. Tenta buscar resumo existente na base
-      const summaries = await fetchApi<any[]>(`/summaries?exam_id=${selectedExamId}`);
-      const existing = summaries?.find(
-        (s) => s.title && s.title.toLowerCase().includes(item.title.toLowerCase())
-      );
-
-      if (existing && !requestedFormat) {
-        setTheoryContent(existing.content_markdown);
-      } else {
-        // 2. Se não existir ou mudou formato, sintetiza na hora via IA
-        const generated = await fetchApi<any>("/summaries/generate", {
-          method: "POST",
-          body: JSON.stringify({
-            topic_title: item.title,
-            summary_type: fmt,
-            exam_id: selectedExamId,
-            discipline_id: item.discipline_id || null,
-          }),
-        });
-        setTheoryContent(generated.content_markdown);
-      }
+      await fetchApi(`/study-sessions/${itemId}/skip`, { method: "POST" });
+      setActivePlan((prev) => {
+        if (!prev) return null;
+        return {
+          ...prev,
+          items: prev.items.map((it) =>
+            it.id === itemId ? { ...it, status: "skipped" } : it
+          ),
+        };
+      });
     } catch (err: any) {
-      setTheoryContent(
-        `### ${item.title}\n\n*A síntese pedagógica com IA está sendo processada ou não pôde ser gerada no momento (${err.message || "Erro de conexão"}).*\n\nVocê também pode consultar o material oficial deste tópico na seção **Biblioteca & Editais**.`
-      );
-    } finally {
-      setTheoryLoading(false);
-    }
-  };
-
-  // Clique no card de estudo: se for Teoria, abre o conteúdo a ser estudado
-  const handleCardClick = (item: StudyPlanItem) => {
-    if (item.item_type === "theory") {
-      openTheoryContent(item);
-    } else {
-      toggleItem(item.id);
+      alert(err?.message || "Erro ao pular sessão.");
     }
   };
 
@@ -249,11 +194,31 @@ export default function CronogramaPage() {
   };
 
   const selectedExam = exams.find((e) => e.id === selectedExamId);
+  const todayIso = new Date().toISOString().split("T")[0];
 
   // Métricas do plano
-  const items = activePlan?.items || [];
-  const completedCount = items.filter((s) => s.is_completed).length;
+  const items = (activePlan?.items || []).filter((s) => s.status !== "skipped");
+  const completedCount = items.filter((s) => s.is_completed || s.status === "completed").length;
   const progressPct = items.length > 0 ? Math.round((completedCount / items.length) * 100) : 0;
+
+  // Próxima sessão pendente (para o card PRÓXIMA SESSÃO — entrada em 2 cliques)
+  const sortedPending = [...items]
+    .filter((s) => !s.is_completed && s.status !== "completed")
+    .sort((a, b) => a.target_date.localeCompare(b.target_date));
+  const nextSession = sortedPending.find((s) => s.target_date >= todayIso) || sortedPending[0] || null;
+
+  // Contadores do motor de Revisões Espaçadas (1, 3, 7, 14, 21 dias)
+  const revisionItems = items.filter((s) => s.item_type === "revision");
+  const revForToday = revisionItems.filter(
+    (s) => !s.is_completed && s.status !== "completed" && s.target_date === todayIso
+  ).length;
+  const revOverdue = revisionItems.filter(
+    (s) => !s.is_completed && s.status !== "completed" && s.target_date < todayIso
+  ).length;
+  const revScheduled = revisionItems.filter(
+    (s) => !s.is_completed && s.status !== "completed" && s.target_date > todayIso
+  ).length;
+  const revDone = revisionItems.filter((s) => s.is_completed || s.status === "completed").length;
 
   // Dias restantes até a prova
   const calculateDaysRemaining = (dateStr?: string) => {
@@ -269,40 +234,165 @@ export default function CronogramaPage() {
 
   // Itens filtrados
   const filteredItems = items.filter((item) => {
-    if (selectedFilter === "pending") return !item.is_completed;
-    if (selectedFilter === "completed") return item.is_completed;
+    const done = item.is_completed || item.status === "completed";
+    if (selectedFilter === "pending") return !done;
+    if (selectedFilter === "completed") return done;
     if (selectedFilter === "theory") return item.item_type === "theory";
     if (selectedFilter === "questions") return item.item_type === "questions";
     if (selectedFilter === "revision") return item.item_type === "revision";
     return true;
   });
 
-  const getItemBadge = (type: string) => {
-    switch (type) {
+  const regularFiltered = filteredItems.filter((i) => i.item_type !== "revision");
+  const revisionFiltered = filteredItems.filter((i) => i.item_type === "revision");
+
+  const getItemBadge = (item: StudyPlanItem) => {
+    switch (item.item_type) {
       case "theory":
-        return <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300">Teoria</span>;
+        return (
+          <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-blue-50 text-[#142B45] border border-blue-200/70">
+            Teoria
+          </span>
+        );
       case "questions":
-        return <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">Questões</span>;
+        return (
+          <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-50 text-[#174D3A] border border-emerald-200">
+            Questões
+          </span>
+        );
       case "revision":
-        return <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300">Revisão Espaçada</span>;
+        return (
+          <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-800 border border-purple-200">
+            <RotateCw className="w-2.5 h-2.5" />
+            {item.revision_index ? `Revisão ${item.revision_index}/5` : "Revisão Espaçada"}
+          </span>
+        );
       case "simulated_exam":
-        return <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300">Simulado</span>;
+        return (
+          <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#F4F1E8] text-[#A9853F] border border-[#D6B46A]">
+            Simulado
+          </span>
+        );
       default:
-        return <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">Estudo</span>;
+        return (
+          <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700">
+            Estudo
+          </span>
+        );
     }
+  };
+
+  const renderSessionCard = (item: StudyPlanItem) => {
+    const done = item.is_completed || item.status === "completed";
+    const isRev = item.item_type === "revision";
+    return (
+      <div
+        key={item.id}
+        onClick={() => router.push(`/sessao/${item.id}`)}
+        className={`p-4 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-4 ${
+          done
+            ? "bg-[#F8F9F7] border-[#E5E7EB] hover:border-[#1CA45D]/60"
+            : isRev
+            ? "bg-white border-purple-200 hover:border-purple-400 shadow-sm"
+            : "bg-white border-[#E5E7EB] hover:border-[#D6B46A] shadow-sm"
+        }`}
+      >
+        <div className="flex items-start gap-3.5 flex-1 min-w-0">
+          <div
+            className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
+              done
+                ? "bg-emerald-100 text-[#1CA45D]"
+                : isRev
+                ? "bg-purple-100 text-purple-700"
+                : "bg-[#F4F1E8] text-[#142B45]"
+            }`}
+          >
+            {done ? (
+              <Check className="w-4 h-4 stroke-[3]" />
+            ) : isRev ? (
+              <RotateCw className="w-3.5 h-3.5" />
+            ) : (
+              <BookOpen className="w-3.5 h-3.5" />
+            )}
+          </div>
+
+          <div className="space-y-1 min-w-0 flex-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              {getItemBadge(item)}
+              <span className="text-[11px] font-semibold text-[#6B7280] tabular-nums">
+                {item.allocated_minutes}min
+              </span>
+              {done && (
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-[#174D3A]">
+                  Concluída
+                </span>
+              )}
+              {item.status === "paused" && !done && (
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                  Pausada
+                </span>
+              )}
+            </div>
+            <p className="text-sm font-bold text-[#142B45] truncate m-0">
+              {item.discipline_name || item.title}
+            </p>
+            {item.topic_title && (
+              <p className="text-xs text-[#292D32] truncate m-0">{item.topic_title}</p>
+            )}
+            <p className="text-[11px] text-[#6B7280] flex items-center gap-2 m-0">
+              <span>Programada para {formatDateBR(item.target_date)}</span>
+              {done && <span>• Clique para consultar o Guia de Estudo</span>}
+            </p>
+          </div>
+        </div>
+
+        {/* Ações diretas */}
+        <div
+          className="shrink-0 flex items-center gap-2"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {!done ? (
+            <>
+              <Link
+                href={`/sessao/${item.id}`}
+                className="px-3.5 py-1.5 rounded-lg bg-[#D6B46A] hover:bg-[#c5a155] text-[#142B45] font-bold text-xs inline-flex items-center gap-1.5 transition"
+              >
+                <Play className="w-3 h-3 fill-current" />
+                Iniciar
+              </Link>
+              <button
+                type="button"
+                onClick={() => handleSkipItem(item.id)}
+                className="px-2.5 py-1.5 rounded-lg border border-[#E5E7EB] text-xs font-semibold text-[#6B7280] hover:text-[#142B45] hover:bg-[#F4F1E8] inline-flex items-center gap-1 transition"
+              >
+                <SkipForward className="w-3 h-3" />
+                Pular
+              </button>
+            </>
+          ) : (
+            <Link
+              href={`/sessao/${item.id}`}
+              className="px-3 py-1.5 rounded-lg border border-[#E5E7EB] bg-white hover:bg-[#F4F1E8] text-xs font-semibold text-[#142B45] inline-flex items-center gap-1 transition"
+            >
+              Revisar Guia <ChevronRight className="w-3.5 h-3.5" />
+            </Link>
+          )}
+        </div>
+      </div>
+    );
   };
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto pb-16">
       {/* Top Header */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-[#E5E7EB] pb-5">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100 flex items-center gap-3">
-            <CalendarIcon className="w-8 h-8 text-blue-600 dark:text-blue-400" />
+          <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-[#142B45] flex items-center gap-3">
+            <CalendarIcon className="w-7 h-7 text-[#174D3A]" />
             Cronograma Adaptativo de Estudos
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Planejamento inteligente com prática intercalada de matérias e rebalanceamento dinâmico de tarefas.
+          <p className="text-sm text-[#6B7280] mt-1">
+            Inicie sua sessão em 2 cliques com Guia de Estudo gerado por IA, Tutor lateral e revisões espaçadas automáticas.
           </p>
         </div>
 
@@ -311,7 +401,7 @@ export default function CronogramaPage() {
             <button
               onClick={handleRecalculate}
               disabled={isRecalculating}
-              className="flex items-center gap-2 px-4 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-750 font-medium rounded-lg shadow-sm transition text-sm disabled:opacity-50"
+              className="flex items-center gap-2 px-4 py-2 border border-[#E5E7EB] bg-white text-[#142B45] hover:bg-[#F4F1E8] font-semibold rounded-xl shadow-sm transition text-sm disabled:opacity-50"
             >
               <RefreshCw className={`w-4 h-4 ${isRecalculating ? "animate-spin" : ""}`} />
               {isRecalculating ? "Rebalanceando..." : "Rebalancear Atrasos"}
@@ -325,31 +415,31 @@ export default function CronogramaPage() {
         </div>
       </div>
 
-      {/* Seletor do Concurso Alvo do Planejamento */}
-      <Card className="shadow-sm border-slate-200 dark:border-slate-800">
+      {/* Seletor do Concurso Alvo */}
+      <Card className="shadow-sm border-[#E5E7EB] bg-white">
         <CardContent className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-blue-100 text-blue-700 dark:bg-blue-900/60 dark:text-blue-300 flex items-center justify-center font-bold text-xs shrink-0">
+            <div className="w-9 h-9 rounded-lg bg-[#142B45] text-[#D6B46A] flex items-center justify-center font-bold text-xs shrink-0">
               <GraduationCap className="w-5 h-5" />
             </div>
             <div>
-              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+              <span className="text-[11px] font-bold text-[#6B7280] uppercase tracking-wider">
                 Concurso em Planejamento:
               </span>
-              <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
+              <p className="text-sm font-bold text-[#142B45] m-0">
                 {selectedExam ? selectedExam.title : "Carregando concursos..."}
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-3">
-            <label className="text-xs font-semibold text-slate-600 dark:text-slate-400 shrink-0">
+            <label className="text-xs font-semibold text-[#6B7280] shrink-0">
               Trocar Concurso:
             </label>
             <select
               value={selectedExamId}
               onChange={(e) => setSelectedExamId(e.target.value)}
-              className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="rounded-lg border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-semibold text-[#142B45] focus:outline-none focus:ring-2 focus:ring-[#D6B46A]"
             >
               {exams.map((ex) => (
                 <option key={ex.id} value={ex.id}>
@@ -363,19 +453,18 @@ export default function CronogramaPage() {
 
       {loadingPlan ? (
         <div className="py-20 text-center space-y-3">
-          <RefreshCw className="w-8 h-8 animate-spin text-blue-600 mx-auto" />
-          <p className="text-sm text-slate-500">Buscando cronograma adaptativo do concurso...</p>
+          <RefreshCw className="w-8 h-8 animate-spin text-[#142B45] mx-auto" />
+          <p className="text-sm text-[#6B7280]">Buscando cronograma adaptativo do concurso...</p>
         </div>
       ) : !activePlan ? (
-        /* Estado Vazio: Nenhum plano gerado ainda para este concurso */
-        <Card className="p-12 text-center space-y-4 border-dashed border-2">
-          <CalendarCheck className="w-12 h-12 text-blue-500 mx-auto" />
+        <Card className="p-12 text-center space-y-4 border-dashed border-2 bg-white">
+          <CalendarCheck className="w-12 h-12 text-[#174D3A] mx-auto" />
           <div className="space-y-1">
-            <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">
+            <h3 className="text-lg font-bold text-[#142B45]">
               Nenhum cronograma gerado para {selectedExam?.title || "este concurso"}
             </h3>
-            <p className="text-sm text-slate-500 max-w-md mx-auto">
-              A inteligência artificial distribuirá todas as disciplinas (Português, Legislação, Sociologia e Específicas) intercalando teoria, resolução de questões e revisões de acordo com sua disponibilidade diária.
+            <p className="text-sm text-[#6B7280] max-w-md mx-auto">
+              A inteligência artificial distribuirá todas as disciplinas intercalando teoria, resolução de questões e revisões espaçadas de acordo com sua disponibilidade diária.
             </p>
           </div>
           <Button onClick={() => setShowGenerateModal(true)} className="gap-2">
@@ -384,73 +473,147 @@ export default function CronogramaPage() {
           </Button>
         </Card>
       ) : (
-        /* Plano Ativo Encontrado */
         <div className="space-y-6">
-          {/* Cockpit de Progresso e Métricas */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 rounded-xl shadow-sm flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between text-xs text-slate-500 font-medium uppercase tracking-wider mb-2">
-                  <span>Progresso Geral</span>
-                  <span className="font-bold text-slate-800 dark:text-slate-200">{progressPct}%</span>
+          {/* Bloco Superior 65/35: Progresso + Card PRÓXIMA SESSÃO */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+            <div className="lg:col-span-7 bg-white border border-[#E5E7EB] p-5 rounded-2xl shadow-sm flex flex-col justify-between gap-4">
+              <div className="grid grid-cols-3 gap-3">
+                <div className="rounded-xl bg-[#F4F1E8]/70 p-3">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-[#6B7280]">
+                    DIAS ATÉ A PROVA
+                  </div>
+                  <div className="text-xl font-extrabold text-[#142B45] tabular-nums mt-0.5">
+                    {daysRemaining !== null ? daysRemaining : "—"}
+                  </div>
                 </div>
-                <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-2.5 overflow-hidden">
+                <div className="rounded-xl bg-[#F4F1E8]/70 p-3">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-[#6B7280]">
+                    CARGA DIÁRIA
+                  </div>
+                  <div className="text-xl font-extrabold text-[#142B45] tabular-nums mt-0.5">
+                    {activePlan.hours_per_day}h
+                  </div>
+                </div>
+                <div className="rounded-xl bg-[#F4F1E8]/70 p-3">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-[#6B7280]">
+                    SESSÕES
+                  </div>
+                  <div className="text-xl font-extrabold text-[#174D3A] tabular-nums mt-0.5">
+                    {completedCount}/{items.length}
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-xs font-semibold text-[#6B7280]">
+                  <span>
+                    {completedCount} de {items.length} sessões · {items.length - completedCount} restantes
+                  </span>
+                  <span className="font-bold text-[#142B45] tabular-nums">{progressPct}%</span>
+                </div>
+                <div className="w-full bg-[#EAEDE5] rounded-full h-2.5 overflow-hidden">
                   <div
-                    className="bg-blue-600 h-2.5 rounded-full transition-all duration-500"
+                    className="bg-[#174D3A] h-2.5 rounded-full transition-all duration-500"
                     style={{ width: `${progressPct}%` }}
                   />
                 </div>
               </div>
-              <p className="text-xs text-slate-500 mt-3">
-                {completedCount} de {items.length} blocos de estudo concluídos
+            </div>
+
+            {/* Card PRÓXIMA SESSÃO (CTA de entrada direta em 2 cliques) */}
+            <div className="lg:col-span-5 bg-[#142B45] text-[#F4F1E8] border border-[#142B45] p-5 rounded-2xl shadow-sm flex flex-col justify-between gap-4">
+              {nextSession ? (
+                <>
+                  <div className="space-y-1.5">
+                    <span className="text-[11px] font-extrabold uppercase tracking-widest text-[#D6B46A]">
+                      PRÓXIMA SESSÃO
+                    </span>
+                    <h2 className="text-base font-bold text-[#F4F1E8] leading-snug m-0">
+                      {nextSession.discipline_name || nextSession.title}
+                    </h2>
+                    {nextSession.topic_title && (
+                      <p className="text-xs text-[#E8D5A5] line-clamp-2 m-0">
+                        {nextSession.topic_title}
+                      </p>
+                    )}
+                    <p className="text-[11px] text-[#F4F1E8]/75 flex items-center gap-1.5 pt-1 m-0">
+                      <Clock className="w-3.5 h-3.5 text-[#D6B46A]" />
+                      {nextSession.item_type === "revision" ? "Revisão" : "Teoria"} ·{" "}
+                      {nextSession.target_date === todayIso ? "Hoje" : formatDateBR(nextSession.target_date)} ·{" "}
+                      {nextSession.allocated_minutes} min
+                    </p>
+                  </div>
+
+                  <Link
+                    href={`/sessao/${nextSession.id}`}
+                    className="w-full py-3 px-4 rounded-xl bg-[#D6B46A] hover:bg-[#c5a155] text-[#142B45] font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition"
+                  >
+                    <Play className="w-4 h-4 fill-current" />
+                    Iniciar sessão
+                  </Link>
+                </>
+              ) : (
+                <div className="py-4 text-center space-y-2">
+                  <Check className="w-8 h-8 text-[#D6B46A] mx-auto" />
+                  <p className="text-sm font-bold text-[#F4F1E8] m-0">
+                    Todas as sessões concluídas!
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Widget Revisões Espaçadas (1, 3, 7, 14 e 21 dias) */}
+          <div className="rounded-2xl bg-white border border-purple-200/80 p-4 sm:p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 text-sm font-bold text-[#142B45]">
+                <RotateCw className="w-4 h-4 text-purple-600" />
+                Revisões espaçadas
+              </div>
+              <p className="text-xs text-[#6B7280] m-0">
+                Cada assunto que você conclui volta para revisão em{" "}
+                <strong className="text-[#142B45]">1, 3, 7, 14 e 21 dias</strong>, até a véspera da prova.
               </p>
             </div>
 
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 rounded-xl shadow-sm">
-              <p className="text-xs text-slate-500 font-medium uppercase tracking-wider">Carga Horária Programada</p>
-              <div className="flex items-baseline gap-2 mt-1">
-                <span className="text-2xl font-bold text-slate-900 dark:text-slate-100">
-                  {activePlan.hours_per_day}h
-                </span>
-                <span className="text-xs text-slate-500">/ dia ({activePlan.days_per_week} dias/semana)</span>
+            <div className="grid grid-cols-4 gap-2 sm:gap-3 shrink-0">
+              <div className="rounded-xl bg-purple-50 px-3 py-2 text-center">
+                <div className="text-base font-extrabold text-purple-700 tabular-nums">{revForToday}</div>
+                <div className="text-[10px] font-semibold text-[#6B7280]">para hoje</div>
               </div>
-              <p className="text-xs text-emerald-600 dark:text-emerald-400 mt-2 font-medium">
-                ✓ Prática intercalada entre matérias
-              </p>
-            </div>
-
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 rounded-xl shadow-sm">
-              <p className="text-xs text-slate-500 font-medium uppercase tracking-wider">Previsão / Prova</p>
-              <div className="flex items-baseline gap-2 mt-1">
-                <span className="text-2xl font-bold text-indigo-600 dark:text-indigo-400">
-                  {daysRemaining !== null ? `${daysRemaining} dias` : "Em aberto"}
-                </span>
-                <span className="text-xs text-slate-500">{daysRemaining !== null ? "restantes" : ""}</span>
+              <div className="rounded-xl bg-amber-50 px-3 py-2 text-center">
+                <div className="text-base font-extrabold text-amber-700 tabular-nums">{revOverdue}</div>
+                <div className="text-[10px] font-semibold text-[#6B7280]">atrasadas</div>
               </div>
-              <p className="text-xs text-slate-500 mt-2 truncate">
-                {activePlan.title}
-              </p>
+              <div className="rounded-xl bg-[#F4F1E8] px-3 py-2 text-center">
+                <div className="text-base font-extrabold text-[#142B45] tabular-nums">{revScheduled}</div>
+                <div className="text-[10px] font-semibold text-[#6B7280]">programadas</div>
+              </div>
+              <div className="rounded-xl bg-emerald-50 px-3 py-2 text-center">
+                <div className="text-base font-extrabold text-[#1CA45D] tabular-nums">{revDone}</div>
+                <div className="text-[10px] font-semibold text-[#6B7280]">feitas</div>
+              </div>
             </div>
           </div>
 
           {/* Filtros de Tarefas */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E7EB] pb-3">
             <div className="flex items-center gap-1.5 overflow-x-auto text-xs">
               {[
-                { id: "all", label: "Todas as Tarefas" },
+                { id: "all", label: "Todas as Sessões" },
                 { id: "pending", label: "Pendentes" },
                 { id: "completed", label: "Concluídas" },
                 { id: "theory", label: "Teoria" },
+                { id: "revision", label: "Revisões Espaçadas" },
                 { id: "questions", label: "Questões" },
-                { id: "revision", label: "Revisão" },
               ].map((f) => (
                 <button
                   key={f.id}
                   onClick={() => setSelectedFilter(f.id)}
-                  className={`px-3 py-1.5 rounded-lg font-medium transition ${
+                  className={`px-3 py-1.5 rounded-lg font-semibold transition ${
                     selectedFilter === f.id
-                      ? "bg-blue-600 text-white font-bold"
-                      : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200"
+                      ? "bg-[#142B45] text-[#F4F1E8]"
+                      : "bg-white border border-[#E5E7EB] text-[#6B7280] hover:text-[#142B45]"
                   }`}
                 >
                   {f.label}
@@ -458,187 +621,34 @@ export default function CronogramaPage() {
               ))}
             </div>
 
-            <span className="text-xs text-slate-400">
-              Exibindo {filteredItems.length} blocos
+            <span className="text-xs text-[#6B7280]">
+              Exibindo {filteredItems.length} sessões
             </span>
           </div>
 
-          {/* Lista Interativa de Tarefas do Cronograma */}
+          {/* Lista de Sessões de Teoria/Questões */}
           <div className="space-y-2.5">
             {filteredItems.length === 0 ? (
-              <div className="py-12 text-center text-slate-400 text-sm">
-                Nenhuma tarefa encontrada com o filtro selecionado.
+              <div className="py-12 text-center text-[#6B7280] text-sm">
+                Nenhuma sessão encontrada com o filtro selecionado.
               </div>
             ) : (
-              filteredItems.map((item) => {
-                return (
-                  <div
-                    key={item.id}
-                    onClick={() => handleCardClick(item)}
-                    className={`p-4 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-4 ${
-                      item.is_completed
-                        ? "bg-slate-50/60 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800 opacity-60"
-                        : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-600 shadow-sm"
-                    }`}
-                  >
-                    <div className="flex items-center gap-3.5 flex-1 min-w-0">
-                      {/* Botão de Checkbox para marcar conclusão */}
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          toggleItem(item.id);
-                        }}
-                        className={`w-6 h-6 rounded-md border flex items-center justify-center transition shrink-0 ${
-                          item.is_completed
-                            ? "bg-emerald-600 border-emerald-600 text-white"
-                            : "border-slate-300 hover:border-blue-500 bg-white dark:bg-slate-800"
-                        }`}
-                      >
-                        {item.is_completed && <Check className="w-4 h-4 stroke-[3]" />}
-                      </button>
+              <>
+                {regularFiltered.map((item) => renderSessionCard(item))}
 
-                      <div className="space-y-1 min-w-0 flex-1">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          {getItemBadge(item.item_type)}
-                          <span
-                            className={`text-sm font-semibold truncate ${
-                              item.is_completed
-                                ? "line-through text-slate-400 dark:text-slate-500"
-                                : "text-slate-900 dark:text-slate-100"
-                            }`}
-                          >
-                            {item.title}
-                          </span>
-                        </div>
-                        <p className="text-xs text-slate-500 flex items-center gap-2">
-                          <span>Data planejada: {item.target_date}</span>
-                          <span>•</span>
-                          <span>Duração: {item.allocated_minutes} min</span>
-                        </p>
-                      </div>
+                {/* Seção roxa dedicada: REVISÕES ESPAÇADAS */}
+                {revisionFiltered.length > 0 && (
+                  <div className="pt-4 space-y-2.5">
+                    <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-purple-700">
+                      <RotateCw className="w-3.5 h-3.5" />
+                      REVISÕES ESPAÇADAS ({revisionFiltered.length})
                     </div>
-
-                    {/* Botões de Ação Direta */}
-                    <div className="shrink-0 flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                      {item.item_type === "theory" && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="text-xs gap-1.5 h-8 border-blue-200 dark:border-blue-900 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950"
-                          onClick={() => openTheoryContent(item)}
-                        >
-                          <BookOpen className="w-3.5 h-3.5" /> Estudar Teoria
-                        </Button>
-                      )}
-
-                      {item.item_type === "questions" && (
-                        <Link href="/questoes">
-                          <Button size="sm" variant="outline" className="text-xs gap-1.5 h-8">
-                            Resolver Questões <ChevronRight className="w-3.5 h-3.5" />
-                          </Button>
-                        </Link>
-                      )}
-                    </div>
+                    {revisionFiltered.map((item) => renderSessionCard(item))}
                   </div>
-                );
-              })
+                )}
+              </>
             )}
           </div>
-        </div>
-      )}
-
-      {/* MODAL DE CONTEÚDO TEÓRICO (IA) */}
-      {theoryItem && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <Card className="w-full max-w-3xl max-h-[85vh] flex flex-col shadow-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-            <CardHeader className="flex flex-row items-start justify-between border-b border-slate-200 dark:border-slate-800 pb-4">
-              <div className="space-y-1.5">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300">
-                    Conteúdo Teórico com IA
-                  </span>
-                  <span className="text-xs text-slate-500">
-                    {theoryItem.allocated_minutes} min de estudo planejado
-                  </span>
-                </div>
-                <CardTitle className="text-xl font-bold text-slate-900 dark:text-slate-100">
-                  {theoryItem.title}
-                </CardTitle>
-                <div className="flex items-center gap-2 pt-1">
-                  <label className="text-xs text-slate-500">Formato:</label>
-                  <select
-                    value={theoryFormat}
-                    onChange={(e) => {
-                      setTheoryFormat(e.target.value);
-                      openTheoryContent(theoryItem, e.target.value);
-                    }}
-                    className="rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1 text-xs font-medium"
-                  >
-                    <option value="topicos">Em Tópicos (Resumo Direto)</option>
-                    <option value="quadro_comparativo">Quadro Comparativo</option>
-                    <option value="completo">Completo & Aprofundado</option>
-                    <option value="mapa_conceitual">Mapa Conceitual</option>
-                    <option value="revisao_ultima_hora">Revisão de Véspera</option>
-                  </select>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setTheoryItem(null)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </CardHeader>
-
-            <CardContent className="flex-1 overflow-y-auto p-6 space-y-4">
-              {theoryLoading ? (
-                <div className="py-20 text-center space-y-3">
-                  <RefreshCw className="w-8 h-8 animate-spin text-blue-600 mx-auto" />
-                  <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
-                    Consultando acervo e sintetizando teoria com IA...
-                  </p>
-                </div>
-              ) : (
-                <div className="prose dark:prose-invert max-w-none text-sm leading-relaxed whitespace-pre-wrap font-sans text-slate-800 dark:text-slate-200">
-                  {theoryContent}
-                </div>
-              )}
-            </CardContent>
-
-            <div className="border-t border-slate-200 dark:border-slate-800 p-4 flex flex-wrap items-center justify-between gap-3 bg-slate-50 dark:bg-slate-900/50">
-              <Link href="/questoes">
-                <Button variant="outline" size="sm" className="gap-2 text-xs">
-                  Praticar Questões deste Tema <ChevronRight className="w-4 h-4" />
-                </Button>
-              </Link>
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setTheoryItem(null)}
-                  className="text-xs"
-                >
-                  Fechar
-                </Button>
-                <Button
-                  variant="default"
-                  size="sm"
-                  onClick={() => {
-                    if (!theoryItem.is_completed) {
-                      toggleItem(theoryItem.id);
-                    }
-                    setTheoryItem(null);
-                  }}
-                  className="gap-2 bg-emerald-600 hover:bg-emerald-700 text-xs"
-                >
-                  <Check className="w-4 h-4" /> Marcar como Estudado
-                </Button>
-              </div>
-            </div>
-          </Card>
         </div>
       )}
 

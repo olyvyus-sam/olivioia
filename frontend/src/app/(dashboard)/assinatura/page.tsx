@@ -1,10 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CheckCircle2, CreditCard, RefreshCw, ShieldCheck, Sparkles, Zap } from "lucide-react";
+import { CheckCircle2, CreditCard, Download, RefreshCw, ShieldCheck, Sparkles, Zap } from "lucide-react";
 import { fetchApi } from "@/lib/api";
 import { PLAN_OFFERS } from "@/lib/plan-offers";
+import { trackMarketingEvent } from "@/lib/tracking";
 import { PlanLockBadge, useEntitlements } from "@/contexts/entitlements-context";
+import {
+  ContractCheckoutModal,
+  type AcceptAndCheckoutResponse,
+} from "@/components/contracts/contract-checkout-modal";
+import {
+  MyContractsSection,
+  downloadAuthenticatedContractPdf,
+} from "@/components/contracts/my-contracts-section";
 
 interface QuotaItem {
   key: string;
@@ -31,9 +40,25 @@ interface PublicPlan {
   name: string;
   duration_months?: number;
   price_formatted?: string;
+  price_cents?: number;
+  pix_price_cents?: number;
   pix_price_formatted?: string;
   pix_label?: string;
-  asaas_link?: string;
+  payment_provider?: string;
+}
+
+interface AbacateCheckoutResult {
+  payment_id: string;
+  plan_code: string;
+  mode?: string;
+  url?: string;
+  pix_copy_paste?: string;
+  pix_qr_code_url?: string;
+  value?: number;
+  status?: string;
+  contract_id?: string;
+  contract_number?: string;
+  verification_code?: string;
 }
 
 export default function AssinaturaPage() {
@@ -42,7 +67,105 @@ export default function AssinaturaPage() {
   const [loading, setLoading] = useState(true);
   const [pauseBusy, setPauseBusy] = useState(false);
   const [pauseMsg, setPauseMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [checkoutBusyPlan, setCheckoutBusyPlan] = useState<string | null>(null);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [activePix, setActivePix] = useState<AbacateCheckoutResult | null>(null);
+  const [copiedPix, setCopiedPix] = useState(false);
+  const [checkingPix, setCheckingPix] = useState(false);
+  const [contractModalPlan, setContractModalPlan] = useState<string | null>(null);
+  const [contractsRefresh, setContractsRefresh] = useState(0);
+  const [cancelModalOpen, setCancelModalOpen] = useState(false);
+  const [cancelBusy, setCancelBusy] = useState(false);
   const { entitlements, hasFeature, refreshEntitlements, openUpgradeModal } = useEntitlements();
+
+  const handleOpenContractCheckout = (planCode: string) => {
+    setCheckoutError(null);
+    setCopiedPix(false);
+    setContractModalPlan(planCode);
+    const chosen = plans.find((p) => p.code.toUpperCase() === planCode.toUpperCase());
+    trackMarketingEvent("begin_checkout", {
+      plan_code: planCode,
+      value: chosen?.price_cents ? Number((chosen.price_cents / 100).toFixed(2)) : 0,
+      currency: "BRL",
+    });
+  };
+
+  const handleContractAccepted = (result: AcceptAndCheckoutResponse, planCode: string) => {
+    setContractModalPlan(null);
+    setContractsRefresh((prev) => prev + 1);
+    const ck = result.checkout;
+    if (ck.mode === "hosted_checkout" && ck.url) {
+      window.open(ck.url, "_blank", "noopener,noreferrer");
+    }
+    setActivePix({
+      ...ck,
+      plan_code: planCode,
+      contract_id: result.contract.contract_id,
+      contract_number: result.contract.contract_number,
+      verification_code: result.contract.verification_code,
+    });
+  };
+
+  const handleCheckPixStatus = async () => {
+    if (!activePix?.payment_id) return;
+    setCheckingPix(true);
+    setCheckoutError(null);
+    try {
+      const res = await fetchApi<{ status?: string }>(`/subscriptions/pix/status/${activePix.payment_id}`);
+      const newStatus = res.status || activePix.status || "PENDING";
+      setActivePix((prev) => (prev ? { ...prev, status: newStatus } : prev));
+      if (newStatus === "PAID" || newStatus === "COMPLETED") {
+        const chosen = plans.find((p) => p.code.toUpperCase() === activePix.plan_code.toUpperCase());
+        trackMarketingEvent("purchase", {
+          plan_code: activePix.plan_code,
+          payment_method: "pix",
+          value: chosen && (chosen.pix_price_cents || chosen.price_cents) ? Number((((chosen.pix_price_cents || chosen.price_cents) || 0) / 100).toFixed(2)) : 0,
+          currency: "BRL",
+        });
+        await Promise.all([loadData(), refreshEntitlements()]);
+      }
+    } catch (err: any) {
+      setCheckoutError(err?.message || "Não foi possível verificar o status do PIX agora.");
+    } finally {
+      setCheckingPix(false);
+    }
+  };
+
+
+  useEffect(() => {
+    if (!activePix?.payment_id) return;
+    const st = (activePix.status || "PENDING").toUpperCase();
+    if (st === "PAID" || st === "COMPLETED" || st === "EXPIRED" || st === "CANCELLED") return;
+    let polls = 0;
+    const interval = setInterval(async () => {
+      polls += 1;
+      if (polls > 120) {
+        clearInterval(interval);
+        return;
+      }
+      try {
+        const res = await fetchApi<{ status?: string }>(`/subscriptions/pix/status/${activePix.payment_id}`);
+        const nextSt = (res.status || "PENDING").toUpperCase();
+        if (nextSt !== st) {
+          setActivePix((prev) => (prev ? { ...prev, status: nextSt } : prev));
+          if (nextSt === "PAID" || nextSt === "COMPLETED") {
+            const chosen = plans.find((p) => p.code.toUpperCase() === activePix.plan_code.toUpperCase());
+            trackMarketingEvent("purchase", {
+              plan_code: activePix.plan_code,
+              payment_method: "pix",
+              value: chosen && (chosen.pix_price_cents || chosen.price_cents) ? Number((((chosen.pix_price_cents || chosen.price_cents) || 0) / 100).toFixed(2)) : 0,
+              currency: "BRL",
+            });
+            await Promise.all([loadData(), refreshEntitlements()]);
+            clearInterval(interval);
+          }
+        }
+      } catch {
+        /* polling silencioso */
+      }
+    }, 5000);
+    return () => clearInterval(interval);
+  }, [activePix?.payment_id, activePix?.status]);
 
   const handlePauseToggle = async () => {
     if (!entitlements?.is_paused && !hasFeature("subscription_pause_30d")) {
@@ -296,7 +419,7 @@ export default function AssinaturaPage() {
                       <div className={`p-4 rounded-4 text-cream border h-100 d-flex flex-column justify-content-between ${isAnual ? "bg-forest border-2 border-gold" : "bg-navy border-gold"}`}>
                         <div>
                           <div className="d-flex justify-content-between align-items-center gap-2 mb-1">
-                            <span className="small fw-extrabold text-gold text-uppercase">{plan.name}</span>
+                            <span className="small fw-extrabold text-gold-dark text-uppercase">{plan.name}</span>
                             <span className="badge rounded-pill bg-gold text-navy fw-extrabold" style={{ fontSize: "10px" }}>
                               {offer.badge}
                             </span>
@@ -322,25 +445,169 @@ export default function AssinaturaPage() {
                             ))}
                           </ul>
                         </div>
-                        {plan.asaas_link && (
-                          <a
-                            href={plan.asaas_link}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="btn btn-gold text-navy fw-extrabold w-100"
-                          >
-                            {isAnual ? "Garantir Plano Anual →" : "Assinar Agora →"}
-                          </a>
-                        )}
+                        <button
+                          type="button"
+                          disabled={checkoutBusyPlan === plan.code}
+                          onClick={() => handleOpenContractCheckout(plan.code)}
+                          className="btn btn-gold text-navy fw-extrabold w-100"
+                        >
+                          {isAnual
+                            ? "Revisar Contrato e Assinar Anual →"
+                            : "Revisar Contrato e Assinar →"}
+                        </button>
                       </div>
                     </div>
                   );
                 })}
               </div>
+
+              {checkoutError && (
+                <div className="alert alert-danger rounded-3 small mt-3 mb-0">
+                  {checkoutError}
+                </div>
+              )}
+
+              {activePix && (
+                <div className="mt-4 p-4 rounded-4 bg-cream border border-gold">
+                  <div className="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-2 mb-3">
+                    <div>
+                      <div className="d-flex flex-wrap gap-2 mb-1">
+                        <span className="badge bg-forest text-gold">PIX ABACATEPAY</span>
+                        {activePix.contract_number && (
+                          <span className="badge bg-navy text-cream font-monospace">
+                            Contrato {activePix.contract_number}
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="h6 fw-extrabold text-navy mb-0">
+                        Finalize seu Plano {activePix.plan_code} via PIX
+                        {typeof activePix.value === "number"
+                          ? ` — R$ ${activePix.value.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`
+                          : ""}
+                      </h3>
+                    </div>
+                    <span className="badge rounded-pill bg-navy text-gold">
+                      Status: {activePix.status || "PENDING"}
+                    </span>
+                  </div>
+
+                  <div className="row g-3 align-items-center">
+                    {activePix.pix_qr_code_url && (
+                      <div className="col-12 col-md-4 text-center">
+                        <img
+                          src={activePix.pix_qr_code_url}
+                          alt="QR Code PIX AbacatePay"
+                          className="img-fluid rounded-3 border bg-white p-2"
+                          style={{ maxWidth: "210px" }}
+                        />
+                      </div>
+                    )}
+                    <div className={activePix.pix_qr_code_url ? "col-12 col-md-8" : "col-12"}>
+                      {activePix.pix_copy_paste && (
+                        <div className="mb-3">
+                          <label className="form-label small fw-bold text-navy mb-1">
+                            PIX Copia e Cola:
+                          </label>
+                          <div className="input-group">
+                            <input
+                              type="text"
+                              readOnly
+                              value={activePix.pix_copy_paste}
+                              className="form-control form-control-sm font-monospace"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard?.writeText(activePix.pix_copy_paste || "");
+                                setCopiedPix(true);
+                              }}
+                              className="btn btn-sm btn-navy fw-bold"
+                            >
+                              {copiedPix ? "Copiado!" : "Copiar"}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                      <div className="d-flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          disabled={checkingPix}
+                          onClick={handleCheckPixStatus}
+                          className="btn btn-sm btn-forest text-cream fw-bold"
+                        >
+                          {checkingPix ? "Verificando..." : "Já paguei — Verificar status"}
+                        </button>
+                        {activePix.contract_id && activePix.contract_number && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              downloadAuthenticatedContractPdf(
+                                activePix.contract_id!,
+                                activePix.contract_number!,
+                                false
+                              ).catch((e) => setCheckoutError(e?.message || "Erro ao baixar PDF."))
+                            }
+                            className="btn btn-sm btn-navy text-cream fw-bold d-inline-flex align-items-center gap-1"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                            <span>Baixar PDF do Contrato</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setActivePix(null)}
+                          className="btn btn-sm btn-outline-secondary"
+                        >
+                          Fechar
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Transparência contratual pré-compra e Cancelamento / Direito de Arrependimento (CDC Art. 49) */}
+              <div className="mt-4 p-3 p-md-4 rounded-4 bg-white border small">
+                <div className="fw-bold text-navy mb-2">
+                  Condições contratuais, cancelamento e direito de arrependimento
+                </div>
+                <p className="text-muted mb-2" style={{ lineHeight: 1.55 }}>
+                  Os planos Trimestral (3 meses), Semestral (6 meses) e Anual (12 meses) possuem pagamento único via AbacatePay (sem renovação automática surpresa). Em contratações realizadas pela internet, você tem direito de arrependimento em até <strong>7 dias</strong> (Art. 49 do CDC) com reembolso integral e sem multas. Consulte os{" "}
+                  <a href="/termos-de-uso" target="_blank" rel="noopener noreferrer" className="text-forest fw-semibold text-decoration-underline">
+                    Termos de Uso
+                  </a>{" "}
+                  e a{" "}
+                  <a href="/politica-de-privacidade" target="_blank" rel="noopener noreferrer" className="text-forest fw-semibold text-decoration-underline">
+                    Política de Privacidade
+                  </a>
+                  .
+                </p>
+                <div className="d-flex flex-wrap gap-2 align-items-center">
+                  <button
+                    type="button"
+                    onClick={() => setCancelModalOpen(true)}
+                    className="btn btn-sm btn-outline-danger fw-semibold"
+                  >
+                    Cancelar assinatura / Solicitar arrependimento (7 dias)
+                  </button>
+                  <span className="text-muted" style={{ fontSize: "0.78rem" }}>
+                    Atendimento também por suporte@olivio.com.br
+                  </span>
+                </div>
+              </div>
             </div>
           )}
+
+          {/* Meus Contratos Eletrônicos */}
+          <MyContractsSection refreshTrigger={contractsRefresh} />
         </>
       )}
+
+      <ContractCheckoutModal
+        planCode={contractModalPlan}
+        onClose={() => setContractModalPlan(null)}
+        onSuccess={handleContractAccepted}
+      />
     </div>
   );
 }

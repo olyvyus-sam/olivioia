@@ -78,8 +78,14 @@ const config: Config = {
         },
         surface: {
           DEFAULT: "var(--surface)",
+          white: "#FFFFFF",
+          sage: "#EAEDE5",
           elevated: "var(--surface-elevated)",
           subtle: "var(--surface-subtle)",
+        },
+        neutral: {
+          border: "#E5E7EB",
+          muted: "#6B7280",
         },
         background: "hsl(var(--background))",
         foreground: "hsl(var(--foreground))",

@@ -62,6 +62,15 @@ class StudyPlanItemResponse(StudyPlanItemBase):
     study_plan_id: UUID
     completed_at: Optional[datetime] = None
     created_at: datetime
+    status: str = "pending"
+    study_seconds: int = 0
+    started_at: Optional[datetime] = None
+    notes: Optional[str] = None
+    topic_studied: bool = False
+    revision_index: Optional[int] = None
+    source_item_id: Optional[UUID] = None
+    topic_title: Optional[str] = None
+    discipline_name: Optional[str] = None
 
     class Config:
         from_attributes = True

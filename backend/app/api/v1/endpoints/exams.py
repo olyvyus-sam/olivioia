@@ -1,3 +1,5 @@
+import re
+import unicodedata
 import uuid
 from pathlib import Path
 from typing import Annotated, List, Optional
@@ -22,6 +24,13 @@ from app.services.document_parser import DocumentParserService
 from app.services.exam_notice_parser import ExamNoticeParserService
 
 router = APIRouter()
+
+
+def _slugify(value: str) -> str:
+    normalized = unicodedata.normalize("NFKD", value or "")
+    ascii_str = normalized.encode("ascii", "ignore").decode("ascii").lower()
+    slug = re.sub(r"[^a-z0-9]+", "-", ascii_str).strip("-")
+    return slug
 
 
 @router.post("", response_model=ExamRead, status_code=status.HTTP_201_CREATED)
@@ -93,20 +102,32 @@ async def list_exam_boards(
 
 @router.get("/{exam_id}", response_model=ExamRead)
 async def get_exam(
-    exam_id: uuid.UUID,
+    exam_id: str,
     db: AsyncSession = Depends(get_db),
 ):
-    """Retorna detalhes completos do concurso, editais, retificações, cargos e matérias."""
-    stmt = (
-        select(Exam)
-        .where(Exam.id == exam_id)
-        .options(
-            selectinload(Exam.notices).selectinload(ExamNotice.positions),
-            selectinload(Exam.notices).selectinload(ExamNotice.disciplines).selectinload(Discipline.topics),
-        )
-    )
-    res = await db.execute(stmt)
-    exam = res.scalar_one_or_none()
+    """Retorna detalhes completos do concurso por UUID ou slug amigável."""
+    options = [
+        selectinload(Exam.notices).selectinload(ExamNotice.positions),
+        selectinload(Exam.notices).selectinload(ExamNotice.disciplines).selectinload(Discipline.topics),
+    ]
+    exam = None
+    try:
+        parsed_uuid = uuid.UUID(exam_id)
+        stmt = select(Exam).where(Exam.id == parsed_uuid).options(*options)
+        res = await db.execute(stmt)
+        exam = res.scalar_one_or_none()
+    except ValueError:
+        target_slug = _slugify(exam_id)
+        stmt = select(Exam).options(*options).order_by(Exam.created_at.desc())
+        res = await db.execute(stmt)
+        all_exams = res.scalars().all()
+        for candidate in all_exams:
+            cand_slug = _slugify(candidate.title)
+            cand_slug_year = _slugify(f"{candidate.title}-{candidate.year}")
+            if target_slug in (cand_slug, cand_slug_year):
+                exam = candidate
+                break
+
     if not exam:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Concurso não encontrado.")
     return exam

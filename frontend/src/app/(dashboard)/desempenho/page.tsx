@@ -315,11 +315,10 @@ export default function DesempenhoPage() {
         </div>
         <div className="text-center">
           <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-            Consolidando telemetria de desempenho...
+            Atualizando seu desempenho...
           </h2>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Calculando curva de retenção FSRS, histórico real e diagnóstico de
-            lacunas.
+            Organizando seu histórico de questões, simulados e revisões de flashcards.
           </p>
         </div>
       </div>
@@ -362,14 +361,13 @@ export default function DesempenhoPage() {
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-gold text-xs font-semibold uppercase tracking-wider mb-3">
               <BarChart3 className="w-3.5 h-3.5" />
-              Inteligência Analítica Real • Olivio AI
+              Seu Progresso • Olivio AI
             </div>
             <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-white">
-              Desempenho &amp; Evolução Pedagógica
+              Desempenho nos Estudos
             </h1>
             <p className="text-sm md:text-base text-slate-200 mt-1.5 max-w-2xl">
-              Acompanhamento empírico baseado exclusivamente nas suas questões
-              resolvidas, simulados cronometrados e revisões espaçadas FSRS.
+              Acompanhe sua evolução com base nas questões resolvidas, simulados e revisões de flashcards.
             </p>
           </div>
 
@@ -443,7 +441,7 @@ export default function DesempenhoPage() {
         <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Constância (Streak)
+              Sequência de Estudos
             </span>
             <div className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-gold flex items-center justify-center">
               <Flame className="w-4 h-4" />
@@ -485,7 +483,7 @@ export default function DesempenhoPage() {
         <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Retenção FSRS
+              Fixação nos Flashcards
             </span>
             <div className="w-9 h-9 rounded-xl bg-forest/10 dark:bg-emerald-950/40 text-forest dark:text-emerald-400 flex items-center justify-center">
               <Brain className="w-4 h-4" />
@@ -497,11 +495,11 @@ export default function DesempenhoPage() {
               : "—"}
           </p>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Pendentes:{" "}
+            Para revisar:{" "}
             <strong className="text-slate-700 dark:text-slate-200">
               {flashcardsDue}
             </strong>{" "}
-            / {flashcardsTotal} cartões
+            de {flashcardsTotal} flashcards
           </p>
         </div>
       </section>
@@ -1080,7 +1078,7 @@ export default function DesempenhoPage() {
                 className="inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-forest text-white text-xs font-semibold hover:opacity-95 transition"
               >
                 <Brain className="w-3.5 h-3.5" />
-                Flashcards FSRS
+                Flashcards
               </Link>
               <Link
                 href="/vade-mecum"

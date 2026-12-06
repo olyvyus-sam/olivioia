@@ -41,15 +41,19 @@ export async function generateMetadata({
   const exam = exams.find((e) => e.id === params.id);
   if (!exam) {
     return {
-      title: "Concurso não encontrado | OLIVIO AI",
+      title: "Concurso não encontrado",
+      robots: { index: false, follow: true },
     };
   }
   const board = exam.board_name ? ` — Banca ${exam.board_name}` : "";
-  const title = `${exam.title}${board} | Plano de Estudos com IA — OLIVIO AI`;
-  const description = `Prepare-se para ${exam.title} (${exam.organization || "Concurso Público"}) com cronograma automático, questões no estilo ${exam.board_name || "da banca"}, Flashcards FSRS e Vade Mecum Interativo. Teste 7 dias grátis sem cartão.`;
+  const title = `${exam.title}${board} — Plano de Estudos com IA`;
+  const description = `Prepare-se para ${exam.title} (${exam.organization || "Concurso Público"}) com cronograma automático, questões no estilo ${exam.board_name || "da banca"}, Flashcards e Vade Mecum Interativo. Teste 7 dias grátis sem cartão.`;
   return {
     title,
     description,
+    alternates: {
+      canonical: `https://olivio.com.br/concurso/${exam.id}`,
+    },
     openGraph: {
       title,
       description,
@@ -76,7 +80,7 @@ export default async function PublicConcursoPage({
     "@context": "https://schema.org",
     "@type": "Course",
     name: `Preparatório com IA — ${exam.title}`,
-    description: `Plano de estudos inteligente, questões comentadas e revisão espaçada FSRS para ${exam.title}.`,
+    description: `Plano de estudos inteligente, questões comentadas e Flashcards com revisão inteligente para ${exam.title}.`,
     provider: {
       "@type": "Organization",
       name: "OLIVIO AI",
@@ -176,7 +180,7 @@ export default async function PublicConcursoPage({
                 </li>
                 <li className="d-flex align-items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-emerald flex-shrink-0" />
-                  <span>Flashcards com algoritmo FSRS (S/R/D), Caderno de Erros automático e Vade Mecum Interativo.</span>
+                  <span>Flashcards com revisão inteligente, Caderno de Erros automático e Vade Mecum Interativo.</span>
                 </li>
                 <li className="d-flex align-items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-emerald flex-shrink-0" />

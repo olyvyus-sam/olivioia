@@ -51,10 +51,10 @@ const LESSONS: TutorialLesson[] = [
   {
     id: "m2-vademecum",
     module: "Módulo 2 • Legislação & Memorização",
-    title: "Estude leis no Vade Mecum e crie Flashcards FSRS",
+    title: "Estude leis no Vade Mecum e crie Flashcards",
     duration: "3 min",
     description:
-      "Leia CF/88, 8.112, 14.133, LGPD ou importe qualquer lei municipal/estadual. Marque artigos lidos, anote pegadinhas e transforme qualquer artigo em cartão FSRS.",
+      "Leia CF/88, 8.112, 14.133, LGPD ou importe qualquer lei municipal/estadual. Marque artigos lidos, anote pegadinhas e transforme qualquer artigo em flashcard.",
     href: "/vade-mecum",
     actionLabel: "Abrir Vade Mecum",
     icon: Scale,
@@ -62,12 +62,12 @@ const LESSONS: TutorialLesson[] = [
   {
     id: "m2-fsrs",
     module: "Módulo 2 • Legislação & Memorização",
-    title: "Revisão Espaçada FSRS com atalhos de teclado",
+    title: "Flashcards com atalhos de teclado",
     duration: "3 min",
     description:
-      "Use Espaço para virar o cartão e as teclas 1, 2, 3 ou 4 para avaliar. O algoritmo FSRS (S/R/D) agenda cada revisão no momento exato antes de você esquecer.",
+      "Use Espaço para virar o cartão e as teclas 1, 2, 3 ou 4 para avaliar. A revisão inteligente agenda cada flashcard no momento certo para você lembrar por mais tempo.",
     href: "/flashcards",
-    actionLabel: "Revisar Cartões FSRS",
+    actionLabel: "Abrir Flashcards",
     icon: Layers,
   },
   {
@@ -76,15 +76,15 @@ const LESSONS: TutorialLesson[] = [
     title: "Caderno de Erros Automático + Padrão da Banca",
     duration: "3 min",
     description:
-      "Toda questão errada entra no Caderno de Erros. Refaça até dominar ou converta todos os erros em Flashcards FSRS com 1 clique.",
+      "Toda questão errada entra no Caderno de Erros. Refaça até dominar ou converta todos os erros em Flashcards com 1 clique.",
     href: "/caderno-erros",
     actionLabel: "Abrir Caderno de Erros",
     icon: RotateCcw,
   },
   {
     id: "m4-audio",
-    module: "Módulo 4 • IA Multimodal",
-    title: "Áudio-Resumos (TTS), Mapas Mentais e Tutor IA por Voz",
+    module: "Módulo 4 • Estudo em Áudio e Voz",
+    title: "Resumos em áudio, Mapas Mentais e Tutor IA por Voz",
     duration: "3 min",
     description:
       "Ouça seus resumos em até 2.0x no trânsito, visualize-os como Mapa Mental Interativo e tire dúvidas falando no microfone com o Professor Particular IA.",

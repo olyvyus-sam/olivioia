@@ -44,16 +44,26 @@ class Settings(BaseSettings):
     # MCP Server Dedicado
     CONCURSO_MCP_URL: str = "http://concurso-mcp:8080"
 
-    # Gateway de Pagamento — Ativado com Asaas (Produção)
+    # Gateway de Pagamento — AbacatePay (API v2 — PIX e Checkout)
     PAYMENTS_ENABLED: bool = True
-    PAYMENT_PROVIDER: str = "asaas"
+    PAYMENT_PROVIDER: str = "abacatepay"
     CHECKOUT_ENABLED: bool = True
     RECURRING_BILLING_ENABLED: bool = False
     PUBLIC_PRICING_ENABLED: bool = True
     TRIAL_DURATION_HOURS: int = 168  # Exatamente 7 dias (168 horas)
-    ASAAS_API_KEY: str = ""
-    ASAAS_API_URL: str = "https://api.asaas.com/v3"
-    ASAAS_WEBHOOK_TOKEN: str = "" 
+    ABACATEPAY_API_KEY: str = ""
+    ABACATEPAY_API_URL: str = "https://api.abacatepay.com/v2"
+    ABACATEPAY_WEBHOOK_SECRET: str = ""
+    ABACATEPAY_PUBLIC_KEY: str = (
+        "t9dXRhHHo3yDEj5pVDYz0frf7q6bMKyMRmxxCPIPp3RCplBfXRxqlC6ZpiWmOqj4"
+        "L63qEaeUOtrCI8P0VMUgo6iIga2ri9ogaHFs0WIIywSMg0q7RmBfybe1E5XJcfC4"
+        "IW3alNqym0tXoAKkzvfEjZxV6bE0oG2zJrNNYmUCKZyV0KZ3JS8Votf9EAWWYdiD"
+        "kMkpbMdPggfh1EqHlVkMiTady6jOR3hyzGEHrIz2Ret0xHKMbiqkr9HS1JhNHDX9"
+    )
+    ABACATEPAY_PRODUCT_TRIMESTRAL: str = ""
+    ABACATEPAY_PRODUCT_SEMESTRAL: str = ""
+    ABACATEPAY_PRODUCT_ANUAL: str = ""
+    FRONTEND_BASE_URL: str = "https://olivio.com.br"
 
     # Storage Local e Ingestão
     STORAGE_DIR: str = "/app/storage"

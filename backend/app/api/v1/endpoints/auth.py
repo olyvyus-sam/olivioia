@@ -49,7 +49,19 @@ def mask_email_address(email: str) -> str:
 
 
 @router.post("/register", response_model=UserRead, status_code=status.HTTP_201_CREATED)
-async def register(user_in: UserCreate, db: AsyncSession = Depends(get_db)):
+async def register(
+    user_in: UserCreate,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+):
+    from app.services.privacy_service import record_consent_event, record_user_acceptance
+
+    if not user_in.accepted_terms:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="É obrigatório ler e aceitar os Termos de Uso para concluir o cadastro.",
+        )
+
     result = await db.execute(select(User).where(User.email == user_in.email))
     existing_user = result.scalar_one_or_none()
     if existing_user:
@@ -97,6 +109,24 @@ async def register(user_in: UserCreate, db: AsyncSession = Depends(get_db)):
 
     # Concede o período gratuito único de exatamente 168 horas (7 dias em UTC)
     await access_control_service.create_single_trial_for_user(db, user.id)
+
+    # Registra aceite contratual dos Termos, ciência da Política e escolha opcional de marketing
+    client_ip = request.headers.get("cf-connecting-ip") or (request.client.host if request.client else None)
+    await record_user_acceptance(
+        db,
+        user.id,
+        origin="register",
+        ip_address=client_ip,
+        user_agent=request.headers.get("user-agent"),
+    )
+    await record_consent_event(
+        db,
+        user.id,
+        consent_type="marketing_promotional",
+        granted=bool(user_in.marketing_opt_in),
+        origin="register",
+        purpose="Novidades, informações sobre concursos, conteúdos educacionais e ofertas do Olívio AI",
+    )
 
     await db.commit()
     await db.refresh(user)

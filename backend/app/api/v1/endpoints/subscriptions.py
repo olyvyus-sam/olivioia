@@ -43,7 +43,7 @@ class PublicPlanRead(BaseModel):
     pix_price_cents: int = 0
     pix_price_formatted: str = ""
     pix_label: str = ""
-    asaas_link: str = ""
+    payment_provider: str = "abacatepay"
 
 
 class PixEligibilityResponse(BaseModel):
@@ -100,9 +100,8 @@ async def get_public_plans(
     db: AsyncSession = Depends(get_db),
 ):
     """
-    Endpoint EXCLUSIVAMENTE para a homepage pública.
-    Retorna os planos comerciais ativos com preços totais, equivalência mensal e selo 'EM BREVE'.
-    Checkout permanece sempre desativado nesta etapa.
+    Endpoint para a homepage e páginas públicas de planos.
+    Retorna os planos comerciais ativos com preços totais, equivalência mensal e desconto PIX AbacatePay.
     """
     if not settings.PUBLIC_PRICING_ENABLED:
         return []
@@ -117,11 +116,6 @@ async def get_public_plans(
     plans = (await db.execute(stmt)).scalars().all()
 
     PIX_DISCOUNTS = {"TRIMESTRAL": 5, "SEMESTRAL": 8, "ANUAL": 10}
-    ASAAS_LINKS = {
-        "TRIMESTRAL": "https://www.asaas.com/000/c/9plk4ubkohliud2k",
-        "SEMESTRAL":  "https://www.asaas.com/000/c/q5asmyncu00vluro",
-        "ANUAL":      "https://www.asaas.com/000/c/ntek1e38z4g03ykw",
-    }
 
     out: List[PublicPlanRead] = []
     for p in plans:
@@ -147,7 +141,7 @@ async def get_public_plans(
                 pix_price_cents=pix_price,
                 pix_price_formatted=_format_brl(pix_price),
                 pix_label=pix_label,
-                asaas_link=ASAAS_LINKS.get(p.code, ""),
+                payment_provider=settings.PAYMENT_PROVIDER,
             )
         )
     return out
@@ -172,12 +166,12 @@ async def get_my_access_status(
 
 
 @router.post("/checkout/{plan_code}")
-async def attempt_checkout_standby(
+async def create_abacatepay_checkout(
     plan_code: str,
     current_user: Annotated[User, Depends(get_current_user)],
 ):
     """
-    Endpoint de checkout padrão (redireciona para link Asaas do plano).
+    Cria sessão de checkout ou PIX transparente na AbacatePay para o plano escolhido.
     """
     return await payment_provider.create_checkout_session(current_user.id, plan_code)
 
@@ -190,7 +184,6 @@ async def check_pix_eligibility(
 ):
     """
     Verifica se o CPF informado tem direito ao desconto PIX (1 uso por CPF em toda a plataforma).
-    Público: pode ser consultado tanto na homepage quanto por usuários autenticados.
     """
     if not settings.PAYMENTS_ENABLED:
         raise HTTPException(status_code=503, detail="Pagamentos indisponíveis.")
@@ -209,21 +202,20 @@ async def create_pix_checkout(
     db: AsyncSession = Depends(get_db),
 ):
     """
-    Cria cobrança PIX no Asaas para o plano solicitado.
+    Cria cobrança PIX transparente na AbacatePay (API v2) para o plano solicitado.
     - Aplica desconto progressivo (5%/8%/10%) na primeira vez que o CPF usa PIX.
-    - Retorna QR Code e copia/cola PIX.
-    - Registra o uso do desconto na tabela pix_discount_usages.
+    - Retorna QR Code Base64 e Pix Copia e Cola (brCode).
+    - Registra a cobrança na tabela pix_discount_usages.
     """
     if not settings.PAYMENTS_ENABLED or not settings.CHECKOUT_ENABLED:
         raise HTTPException(status_code=503, detail="Pagamentos indisponíveis.")
     if body.plan_code.upper() not in ("TRIMESTRAL", "SEMESTRAL", "ANUAL"):
         raise HTTPException(status_code=400, detail="Plano inválido.")
-    
+
     clean_cpf = body.cpf.replace(".", "").replace("-", "").strip()
     if len(clean_cpf) != 11:
         raise HTTPException(status_code=422, detail="CPF inválido. Informe 11 dígitos.")
 
-    # Localizar usuário associado ao CPF caso já exista no banco
     u_res = await db.execute(select(User).where(User.cpf == clean_cpf))
     matched_user = u_res.scalar_one_or_none()
     user_id = matched_user.id if matched_user else None
@@ -232,6 +224,15 @@ async def create_pix_checkout(
         db, user_id, clean_cpf, body.plan_code.upper()
     )
     return result
+
+
+@router.get("/pix/status/{payment_id}")
+async def check_pix_payment_status(
+    payment_id: str,
+    current_user: Annotated[User, Depends(get_current_user)],
+):
+    """Consulta status em tempo real de uma cobrança PIX na AbacatePay."""
+    return await payment_provider.check_transparent_status(payment_id)
 
 
 # ==============================================================================
@@ -561,39 +562,74 @@ async def admin_update_ai_quotas(
     }
 
 
+import base64
+import hashlib
 import hmac
+import json
 from datetime import timedelta
 from fastapi import Header, Request
 from sqlalchemy import text as sa_text
 
 
-@router.post("/webhooks/asaas", status_code=status.HTTP_200_OK)
-async def asaas_payment_webhook(
+def _verify_abacatepay_signature(raw_body: bytes, signature_header: str) -> bool:
+    pub_key = (settings.ABACATEPAY_PUBLIC_KEY or "").strip()
+    if not pub_key or not signature_header:
+        return False
+    expected = hmac.new(pub_key.encode("utf-8"), raw_body, hashlib.sha256).digest()
+    expected_b64 = base64.b64encode(expected).decode("utf-8")
+    return hmac.compare_digest(expected_b64, signature_header.strip())
+
+
+@router.post("/webhooks/abacatepay", status_code=status.HTTP_200_OK)
+async def abacatepay_payment_webhook(
     request: Request,
     db: AsyncSession = Depends(get_db),
-    asaas_access_token: Optional[str] = Header(default=None, alias="asaas-access-token"),
+    webhook_secret_query: Optional[str] = Query(default=None, alias="webhookSecret"),
+    x_webhook_secret: Optional[str] = Header(default=None, alias="X-Webhook-Secret"),
+    x_webhook_signature: Optional[str] = Header(default=None, alias="X-Webhook-Signature"),
 ):
-    """Recebe notificações de pagamento Asaas com validação de token e idempotência."""
-    expected_token = (settings.ASAAS_WEBHOOK_TOKEN or "").strip()
-    if not expected_token or not asaas_access_token or not hmac.compare_digest(
-        asaas_access_token.strip(), expected_token
+    """Recebe notificações de pagamento AbacatePay (v2) com validação de secret, HMAC-SHA256 e idempotência."""
+    expected_secret = (settings.ABACATEPAY_WEBHOOK_SECRET or "").strip()
+    received_secret = (x_webhook_secret or webhook_secret_query or "").strip()
+
+    if not expected_secret or not received_secret or not hmac.compare_digest(
+        received_secret.encode("utf-8"), expected_secret.encode("utf-8")
     ):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token de webhook Asaas inválido ou não configurado.",
+            detail="Secret de webhook AbacatePay inválido ou não configurado.",
         )
 
-    payload = await request.json()
-    event_name = str(payload.get("event") or "").upper()
-    payment = payload.get("payment") or {}
-    payment_id = str(payment.get("id") or "").strip()
+    raw_body = await request.body()
+    if x_webhook_signature and not _verify_abacatepay_signature(raw_body, x_webhook_signature):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Assinatura HMAC AbacatePay inválida.",
+        )
+
+    try:
+        payload = json.loads(raw_body.decode("utf-8")) if raw_body else {}
+    except Exception:
+        raise HTTPException(status_code=400, detail="Payload JSON inválido.")
+
+    event_name = str(payload.get("event") or "").strip().lower()
+    data_obj = payload.get("data") or {}
+    # AbacatePay pode enviar o objeto direto em data ou aninhado em data.billing / data.transparent / data.checkout
+    inner_obj = (
+        data_obj.get("transparent")
+        or data_obj.get("checkout")
+        or data_obj.get("billing")
+        or data_obj
+    )
+    payment_id = str(inner_obj.get("id") or data_obj.get("id") or "").strip()
+    metadata = inner_obj.get("metadata") or data_obj.get("metadata") or {}
 
     if not payment_id:
         return {"received": True, "action": "ignored_no_payment_id"}
 
     now = datetime.now(timezone.utc)
 
-    if event_name in ("PAYMENT_RECEIVED", "PAYMENT_CONFIRMED"):
+    if event_name in ("transparent.completed", "checkout.completed", "billing.paid", "pix.paid"):
         existing_sub = (
             await db.execute(select(Subscription).where(Subscription.external_payment_id == payment_id))
         ).scalar_one_or_none()
@@ -602,23 +638,33 @@ async def asaas_payment_webhook(
 
         pix_row = (
             await db.execute(
-                sa_text("SELECT id, user_id, plan_code FROM pix_discount_usages WHERE asaas_payment_id = :pid LIMIT 1"),
+                sa_text("SELECT id, user_id, plan_code FROM pix_discount_usages WHERE provider_payment_id = :pid LIMIT 1"),
                 {"pid": payment_id},
             )
         ).mappings().first()
 
-        if not pix_row or not pix_row.get("user_id"):
+        user_id = pix_row["user_id"] if pix_row and pix_row.get("user_id") else None
+        plan_code = pix_row["plan_code"] if pix_row and pix_row.get("plan_code") else None
+
+        # Fallback por metadata caso o checkout tenha sido criado via /checkouts/create ou /checkout/{plan_code}
+        if not user_id and metadata.get("user_id"):
+            try:
+                user_id = uuid.UUID(str(metadata["user_id"]))
+            except Exception:
+                user_id = None
+        if not plan_code and metadata.get("plan_code"):
+            plan_code = str(metadata["plan_code"]).upper()
+
+        if not user_id or not plan_code:
             db.add(SubscriptionEvent(
                 user_id=None,
-                event_type="ASAAS_WEBHOOK_UNMATCHED_PAYMENT",
+                event_type="ABACATEPAY_WEBHOOK_UNMATCHED_PAYMENT",
                 event_metadata={"event": event_name, "payment_id": payment_id},
             ))
             await db.commit()
             return {"received": True, "action": "unmatched_payment_logged"}
 
-        user_id = pix_row["user_id"]
-        plan_code = pix_row["plan_code"]
-        plan = (await db.execute(select(SubscriptionPlan).where(SubscriptionPlan.code == plan_code))).scalar_one_or_none()
+        plan = (await db.execute(select(SubscriptionPlan).where(SubscriptionPlan.code == plan_code.upper()))).scalar_one_or_none()
         if not plan:
             return {"received": True, "action": "plan_not_found"}
 
@@ -627,34 +673,47 @@ async def asaas_payment_webhook(
         if prev_ent and prev_ent.expires_at and prev_ent.expires_at > now and prev_ent.access_type == "subscription":
             base_start = prev_ent.expires_at
         expires_at = base_start + timedelta(days=int(plan.duration_months) * 30)
-        await db.execute(
-            sa_text("UPDATE pix_discount_usages SET status = 'CONFIRMED', updated_at = NOW() WHERE id = :id"),
-            {"id": pix_row["id"]},
-        )
+
+        if pix_row:
+            await db.execute(
+                sa_text("UPDATE pix_discount_usages SET status = 'CONFIRMED', updated_at = NOW() WHERE id = :id"),
+                {"id": pix_row["id"]},
+            )
+
         db.add(Subscription(
             user_id=user_id, plan_id=plan.id, status="active",
-            starts_at=now, expires_at=expires_at, payment_provider="asaas", external_payment_id=payment_id,
+            starts_at=now, expires_at=expires_at, payment_provider="abacatepay", external_payment_id=payment_id,
         ))
         db.add(AccessEntitlement(
             user_id=user_id, access_type="subscription", starts_at=now, expires_at=expires_at,
-            status=AccessStateEnum.SUBSCRIPTION_ACTIVE.value, source=f"asaas_webhook:{payment_id}",
+            status=AccessStateEnum.SUBSCRIPTION_ACTIVE.value, source=f"abacatepay_webhook:{payment_id}",
             plan_code=plan_code.upper(),
         ))
         db.add(SubscriptionEvent(
-            user_id=user_id, event_type="ASAAS_PAYMENT_CONFIRMED",
-            event_metadata={"event": event_name, "payment_id": payment_id, "plan_code": plan_code, "expires_at": expires_at.isoformat()},
+            user_id=user_id, event_type="ABACATEPAY_PAYMENT_CONFIRMED",
+            event_metadata={"event": event_name, "payment_id": payment_id, "plan_code": plan_code.upper(), "expires_at": expires_at.isoformat()},
         ))
         await db.commit()
-        return {"received": True, "action": "subscription_activated", "plan_code": plan_code}
+        try:
+            from app.services.contracts_service import finalize_contract_on_payment_confirmed
+            contract_number = await finalize_contract_on_payment_confirmed(db, payment_id)
+        except Exception:
+            contract_number = None
+        return {
+            "received": True,
+            "action": "subscription_activated",
+            "plan_code": plan_code.upper(),
+            "contract_number": contract_number,
+        }
 
-    if event_name in ("PAYMENT_REFUNDED", "PAYMENT_OVERDUE", "PAYMENT_DELETED"):
+    if event_name in ("transparent.refunded", "checkout.refunded", "billing.refunded", "charge.refunded"):
         existing_sub = (
             await db.execute(select(Subscription).where(Subscription.external_payment_id == payment_id))
         ).scalar_one_or_none()
         if existing_sub and existing_sub.status == "active":
             existing_sub.status = AccessStateEnum.SUBSCRIPTION_EXPIRED.value
             db.add(SubscriptionEvent(
-                user_id=existing_sub.user_id, event_type=f"ASAAS_{event_name}",
+                user_id=existing_sub.user_id, event_type=f"ABACATEPAY_{event_name.upper()}",
                 event_metadata={"payment_id": payment_id, "subscription_id": str(existing_sub.id)},
             ))
             await db.commit()

@@ -14,6 +14,8 @@ class UserBase(BaseModel):
 
 class UserCreate(UserBase):
     password: str = Field(..., min_length=8, max_length=128)
+    accepted_terms: bool = False
+    marketing_opt_in: bool = False
 
 
 class UserUpdate(BaseModel):

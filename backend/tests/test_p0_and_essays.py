@@ -14,9 +14,9 @@ async def test_health_monitors_all_six_services():
 
 
 @pytest.mark.asyncio
-async def test_asaas_webhook_rejects_unauthenticated():
+async def test_abacatepay_webhook_rejects_unauthenticated():
     async with AsyncClient(base_url="http://127.0.0.1:8000") as client:
-        res = await client.post("/api/v1/subscriptions/webhooks/asaas", json={"event": "PAYMENT_RECEIVED"})
+        res = await client.post("/api/v1/subscriptions/webhooks/abacatepay", json={"event": "transparent.completed"})
     assert res.status_code == 401
 
 

@@ -118,7 +118,42 @@ class StudyPlanItem(Base, UUIDMixin, TimestampMixin):
     is_completed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, index=True)
     completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
 
+    # Ciclo de vida da Sessão de Estudo + Revisões Espaçadas (1, 3, 7, 14, 21 dias)
+    status: Mapped[str] = mapped_column(String(20), default="pending", nullable=False, index=True)
+    study_seconds: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    started_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    topic_studied: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    revision_index: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    source_item_id: Mapped[Optional[UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("study_plan_items.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    topic_title: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    discipline_name: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
+
     plan: Mapped["StudyPlan"] = relationship("StudyPlan", back_populates="items")
+
+
+class StudySessionGuide(Base, UUIDMixin, TimestampMixin):
+    __tablename__ = "study_session_guides"
+
+    user_id: Mapped[UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    exam_id: Mapped[Optional[UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("exams.id", ondelete="SET NULL"), nullable=True
+    )
+    discipline_id: Mapped[Optional[UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("disciplines.id", ondelete="SET NULL"), nullable=True
+    )
+    topic_id: Mapped[Optional[UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("topics.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    topic_key: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    topic_title: Mapped[str] = mapped_column(Text, nullable=False)
+    discipline_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    board_name: Mapped[str] = mapped_column(String(150), default="Geral", nullable=False)
+    guide_json: Mapped[dict] = mapped_column(JSONB, default=dict, nullable=False)
 
 
 class StudentTopicMastery(Base, UUIDMixin, TimestampMixin):

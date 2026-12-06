@@ -146,7 +146,7 @@ export default function LoginPage() {
               </div>
 
               <div className="mb-4">
-                <label className="form-label small fw-bold text-navy mb-1">
+                <label htmlFor="login-password" className="form-label small fw-bold text-navy mb-1">
                   Senha
                 </label>
                 <div className="input-group">
@@ -156,7 +156,9 @@ export default function LoginPage() {
                   <input
                     type={showPassword ? "text" : "password"}
                     required
-                    placeholder="••••••••"
+                    id="login-password"
+                  autoComplete="current-password"
+                  placeholder="••••••••"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     className="form-control bg-white text-charcoal"

@@ -1,9 +1,10 @@
 "use client";
 
 import { useStudyContext } from "@/contexts/study-context";
-
+import { useEntitlements } from "@/contexts/entitlements-context";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Award,
@@ -14,11 +15,13 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
+  Crown,
   FileText,
   Filter,
   GraduationCap,
   Layers,
   Loader2,
+  Lock,
   MapPin,
   PlusCircle,
   RefreshCw,
@@ -122,6 +125,7 @@ interface UploadNoticeResponse {
 
 export default function ConcursosCatalogPage() {
   const { openSelectorModal, activeContext } = useStudyContext();
+  const { entitlements, refreshEntitlements, openUpgradeModal } = useEntitlements();
   const router = useRouter();
 
   const [activeTab, setActiveTab] = useState<"catalog" | "my_exams" | "jobs">("catalog");
@@ -152,6 +156,23 @@ export default function ConcursosCatalogPage() {
   const [isSharedCatalog, setIsSharedCatalog] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [latestUploadReceipt, setLatestUploadReceipt] = useState<UploadNoticeResponse | null>(null);
+
+  // Limites por plano de pagamento (Trimestral = 1, Semestral = 3, Anual = Ilimitados)
+  const planCode = (entitlements?.plan_code || "TRIMESTRAL").toUpperCase();
+  const planLabel = entitlements?.plan_label || "Plano Trimestral";
+  const maxActiveExams = entitlements?.quotas?.max_active_exams ?? (planCode === "ANUAL" ? 999 : planCode === "SEMESTRAL" ? 3 : 1);
+  const isUnlimitedPlan = planCode === "ANUAL" || maxActiveExams >= 99 || maxActiveExams < 0;
+  const activeExamsCount = Math.max(myExams.length, entitlements?.usage?.active_exams ?? 0);
+  const hasReachedPlanLimit = !isUnlimitedPlan && activeExamsCount >= maxActiveExams;
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const qs = new URLSearchParams(window.location.search);
+      if (qs.get("importar") === "1") {
+        setShowUploadForm(true);
+      }
+    }
+  }, []);
 
   const loadAllData = async () => {
     try {
@@ -196,7 +217,19 @@ export default function ConcursosCatalogPage() {
     return () => clearInterval(interval);
   }, [jobs]);
 
-  const handleJoinExam = async (examId: string) => {
+  const handleJoinExam = async (examId: string, alreadyJoined: boolean = false) => {
+    if (!alreadyJoined && hasReachedPlanLimit) {
+      const nextPlan = planCode === "TRIMESTRAL" ? "SEMESTRAL" : "ANUAL";
+      const nextLimitText = nextPlan === "SEMESTRAL" ? "até 3 concursos simultâneos" : "concursos ilimitados";
+      openUpgradeModal({
+        required_plan: nextPlan,
+        current_plan: planCode,
+        title: "Limite de concursos do seu plano atingido",
+        message: `Seu ${planLabel} permite até ${maxActiveExams} ${maxActiveExams === 1 ? "concurso ativo" : "concursos ativos"} por vez. Faça upgrade para o Plano ${nextPlan === "SEMESTRAL" ? "Semestral" : "Anual"} para estudar ${nextLimitText}, ou remova um concurso em "Meus Concursos".`,
+      });
+      return;
+    }
+
     setJoiningId(examId);
     setErrorMsg(null);
     setSuccessBanner(null);
@@ -212,7 +245,7 @@ export default function ConcursosCatalogPage() {
         res.message ||
           "Concurso adicionado aos seus estudos pessoais! Seu plano de estudos já está disponível."
       );
-      await loadAllData();
+      await Promise.all([loadAllData(), refreshEntitlements()]);
     } catch (err: unknown) {
       setErrorMsg(
         err instanceof Error ? err.message : "Não foi possível adicionar o concurso."
@@ -226,12 +259,12 @@ export default function ConcursosCatalogPage() {
     try {
       await fetchApi(`/catalog/my-exams/${examId}`, { method: "DELETE" });
       setSuccessBanner(
-        "Concurso removido da sua lista pessoal. O catálogo central e a base permanente de questões permanecem preservados."
+        "Concurso removido da sua lista pessoal. Você já liberou uma vaga no seu plano."
       );
-      await loadAllData();
+      await Promise.all([loadAllData(), refreshEntitlements()]);
     } catch (err: unknown) {
       setErrorMsg(
-        err instanceof Error ? err.message : "Erro ao desvincular concurso."
+        err instanceof Error ? err.message : "Não foi possível remover o concurso."
       );
     }
   };
@@ -352,6 +385,61 @@ export default function ConcursosCatalogPage() {
               <Upload className="w-4 h-4" />
               Enviar Edital Não Cadastrado
             </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Faixa de Limite de Concursos por Plano (Trimestral, Semestral, Anual) */}
+      <div className="card border border-gold bg-cream rounded-4 shadow-sm mb-4">
+        <div className="card-body p-3 p-md-4 d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3">
+          <div className="d-flex align-items-start gap-3">
+            <div
+              className="rounded-3 bg-navy text-gold d-flex align-items-center justify-content-center shrink-0"
+              style={{ width: "42px", height: "42px" }}
+            >
+              <Crown className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="d-flex flex-wrap align-items-center gap-2 mb-1">
+                <span className="fw-extrabold text-navy small">{planLabel}</span>
+                <span
+                  className={`badge rounded-pill px-2.5 py-1 ${
+                    hasReachedPlanLimit
+                      ? "bg-warning text-navy fw-bold"
+                      : "bg-forest text-gold fw-bold"
+                  }`}
+                >
+                  {isUnlimitedPlan
+                    ? `${activeExamsCount} ${activeExamsCount === 1 ? "concurso ativo" : "concursos ativos"} • Ilimitados`
+                    : `${activeExamsCount} de ${maxActiveExams} ${maxActiveExams === 1 ? "concurso ativo" : "concursos ativos"}`}
+                </span>
+              </div>
+              <div className="d-flex flex-wrap gap-2 small text-secondary">
+                <span className={planCode === "TRIMESTRAL" ? "fw-bold text-navy" : ""}>
+                  Trimestral: <strong>1 concurso</strong>
+                </span>
+                <span>•</span>
+                <span className={planCode === "SEMESTRAL" ? "fw-bold text-navy" : ""}>
+                  Semestral: <strong>até 3 concursos</strong>
+                </span>
+                <span>•</span>
+                <span className={planCode === "ANUAL" ? "fw-bold text-navy" : ""}>
+                  Anual: <strong>ilimitados</strong>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="d-flex flex-wrap align-items-center gap-2 shrink-0">
+            {!isUnlimitedPlan && (
+              <Link
+                href="/assinatura"
+                className="btn btn-sm btn-navy text-gold fw-bold px-3 py-2 rounded-3 d-inline-flex align-items-center gap-1.5"
+              >
+                <Crown className="w-3.5 h-3.5" />
+                <span>Liberar mais concursos</span>
+              </Link>
+            )}
           </div>
         </div>
       </div>
@@ -791,17 +879,26 @@ export default function ConcursosCatalogPage() {
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => handleJoinExam(ex.id)}
+                                  onClick={() => handleJoinExam(ex.id, true)}
                                   className="btn btn-outline-light border-gold text-gold hover:bg-gold hover:text-navy fw-semibold small py-1 px-2 rounded-3"
                                 >
                                   Alterar Cargo Deste Edital
                                 </button>
                               </div>
+                            ) : hasReachedPlanLimit ? (
+                              <button
+                                type="button"
+                                onClick={() => handleJoinExam(ex.id, false)}
+                                className="btn btn-gold text-navy fw-bold d-flex align-items-center justify-content-center gap-2 py-2 px-3 rounded-3"
+                              >
+                                <Lock className="w-4 h-4" />
+                                <span>Limite do plano • Fazer upgrade</span>
+                              </button>
                             ) : (
                               <button
                                 type="button"
                                 disabled={joiningId === ex.id || ex.processing_status !== "COMPLETED"}
-                                onClick={() => handleJoinExam(ex.id)}
+                                onClick={() => handleJoinExam(ex.id, false)}
                                 className="btn btn-navy text-gold fw-bold d-flex align-items-center justify-content-center gap-2 py-2 px-3 rounded-3"
                               >
                                 {joiningId === ex.id ? (

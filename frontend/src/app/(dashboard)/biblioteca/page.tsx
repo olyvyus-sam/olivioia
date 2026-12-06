@@ -145,7 +145,7 @@ export default function BibliotecaPage() {
         throw new Error(detail);
       }
 
-      setSuccessMessage("Material enviado com sucesso! O processamento do documento está em andamento em segundo plano.");
+      setSuccessMessage("Material enviado! Estamos preparando seu arquivo para uso nos estudos.");
       setTitle("");
       setSelectedFile(null);
       if (fileInputRef.current) {
@@ -153,7 +153,7 @@ export default function BibliotecaPage() {
       }
       loadDocuments();
     } catch (err: any) {
-      setErrorMessage(err.message || "Erro no processamento do documento.");
+      setErrorMessage(err.message || "Não foi possível enviar o arquivo. Tente novamente.");
     } finally {
       setUploading(false);
     }
@@ -175,18 +175,26 @@ export default function BibliotecaPage() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100 flex items-center gap-3">
-            <BookOpen className="w-8 h-8 text-blue-600" />
-            Biblioteca & Editais
+            <BookOpen className="w-8 h-8 text-[#142B45] dark:text-[#D6B46A]" />
+            Meus Materiais
           </h1>
           <p className="text-slate-600 dark:text-slate-400 mt-1">
-            Envie editais, legislações e materiais de estudo para organizar sua preparação.
+            Envie apostilas, PDFs de estudo e legislações de apoio para usar com o Professor Particular e os resumos.
           </p>
         </div>
 
-        <Button onClick={loadDocuments} variant="outline" size="sm" className="gap-2">
-          <RefreshCw className="w-4 h-4" />
-          Atualizar
-        </Button>
+        <div className="flex items-center gap-2">
+          <a
+            href="/concursos/disponiveis?importar=1"
+            className="btn btn-sm btn-gold text-navy fw-bold rounded-3 px-3 py-2"
+          >
+            Enviar Edital de Concurso →
+          </a>
+          <Button onClick={loadDocuments} variant="outline" size="sm" className="gap-2">
+            <RefreshCw className="w-4 h-4" />
+            Atualizar
+          </Button>
+        </div>
       </div>
 
       {/* Formulário de Upload */}

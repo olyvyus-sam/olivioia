@@ -91,6 +91,13 @@ services:
   concurso-ollama:
     image: ollama/ollama:latest
     container_name: concurso-ollama
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     restart: unless-stopped
     networks:
       - concurso-network
@@ -122,7 +129,7 @@ services:
     networks:
       - concurso-network
     environment:
-      - ENVIRONMENT=development
+      - ENVIRONMENT=production
       - PORT=8080
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
@@ -140,6 +147,13 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     container_name: concurso-backend
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     restart: unless-stopped
     networks:
       - concurso-network
@@ -147,15 +161,25 @@ services:
       - ./backend:/app
       - ./data/storage:/app/storage
     environment:
-      - ENVIRONMENT=development
+      - ENVIRONMENT=production
       - DATABASE_URL=postgresql+asyncpg://${CONCURSO_DB_USER:-concurso_user}:${CONCURSO_DB_PASSWORD:-concurso_dev_password_secret}@concurso-postgres:5432/${CONCURSO_DB_NAME:-concurso_db}
       - REDIS_URL=redis://:${CONCURSO_REDIS_PASSWORD:-concurso_redis_dev_secret}@concurso-redis:6379/0
       - SECRET_KEY=${SECRET_KEY:-concurso_dev_insecure_secret_key_change_in_production_min_32_bytes}
       - CONCURSO_OLLAMA_BASE_URL=http://concurso-ollama:11434
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - LITELLM_BASE_URL=http://concurso-litellm:4000
+      - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY:-}
+      - GROQ_API_KEY=${GROQ_API_KEY:-}
+      - CEREBRAS_API_KEY=${CEREBRAS_API_KEY:-}
       - CONCURSO_QDRANT_URL=http://concurso-qdrant:6333
       - CONCURSO_MCP_URL=http://concurso-mcp:8080
-      - ASAAS_API_KEY=${ASAAS_API_KEY:-}
-      - ASAAS_WEBHOOK_TOKEN=${ASAAS_WEBHOOK_TOKEN:-}
+      - ABACATEPAY_API_KEY=${ABACATEPAY_API_KEY:-}
+      - ABACATEPAY_WEBHOOK_SECRET=${ABACATEPAY_WEBHOOK_SECRET:-}
+      - SMTP_HOST=${SMTP_HOST:-smtp-relay.brevo.com}
+      - SMTP_PORT=${SMTP_PORT:-587}
+      - SMTP_USER=${SMTP_USER:-}
+      - SMTP_PASSWORD=${SMTP_PASSWORD:-}
+      - SMTP_FROM=${SMTP_FROM:-Olivio AI <contato@olivio.com.br>}
       - SQL_ECHO=${SQL_ECHO:-false}
     depends_on:
       concurso-postgres:
@@ -172,7 +196,8 @@ services:
       timeout: 5s
       retries: 3
     ports:
-      - "${BACKEND_PORT:-8000}:8000"
+      - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
+      - "172.18.0.1:${BACKEND_PORT:-8000}:8000"
     deploy:
       resources:
         limits:
@@ -184,6 +209,13 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
     container_name: concurso-frontend
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     restart: unless-stopped
     networks:
       - concurso-network
@@ -193,9 +225,36 @@ services:
     depends_on:
       - concurso-backend
     ports:
-      - "${FRONTEND_PORT:-3030}:3000"
+      - "127.0.0.1:${FRONTEND_PORT:-3030}:3000"
+      - "172.18.0.1:${FRONTEND_PORT:-3030}:3000"
     deploy:
       resources:
         limits:
           cpus: '1.5'
           memory: 1024M
+
+  concurso-litellm:
+    image: ghcr.io/berriai/litellm:main-stable
+    container_name: concurso-litellm
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped
+    mem_limit: 2g
+    cpus: 2.0
+    networks:
+      - concurso-network
+    volumes:
+      - ./litellm_config.yaml:/app/config.yaml:ro
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    environment:
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY:-}
+      - GROQ_API_KEY=${GROQ_API_KEY:-}
+      - CEREBRAS_API_KEY=${CEREBRAS_API_KEY:-}
+    depends_on:
+      - concurso-ollama

@@ -4,103 +4,25 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BrandLogo } from "@/components/ui/brand-logo";
 import { ModuleIcon, type OlivioModuleKey } from "@/components/ui/module-icon";
-import { ContactModal } from "@/components/modals/contact-modal";
-import { TechnicalSupportTrigger } from "@/components/layout/technical-support-trigger";
-import { PLAN_COMPARISON_ROWS, PLAN_OFFERS } from "@/lib/plan-offers";
+import { PublicHeader } from "@/components/marketing/public-header";
+import { PublicFooter } from "@/components/marketing/public-footer";
+import { MobileStickyCta } from "@/components/marketing/mobile-sticky-cta";
+import {
+  DEFAULT_PUBLIC_PLANS,
+  PLAN_COMPARISON_ROWS,
+  PLAN_OFFERS,
+  type PublicPlan,
+} from "@/lib/plan-offers";
+import { captureAttribution, trackMarketingEvent } from "@/lib/tracking";
 import {
   ArrowRight,
   Check,
   CheckCircle2,
   ChevronDown,
-  LogIn,
-  Mail,
-  Menu,
   Minus,
   ShieldCheck,
   Sparkles,
-  X,
 } from "lucide-react";
-
-/* ─── Tipos ─────────────────────────────────────────────── */
-
-interface PublicPlan {
-  id?: string;
-  code: string;
-  name: string;
-  duration_months: number;
-  price_cents: number;
-  price_formatted: string;
-  monthly_equivalent_formatted: string;
-  currency: string;
-  is_active: boolean;
-  checkout_enabled: boolean;
-  status_label: string;
-  badge_text?: string | null;
-  pix_discount_percentage?: number;
-  pix_price_cents?: number;
-  pix_price_formatted?: string;
-  pix_label?: string;
-  asaas_link?: string;
-}
-
-/* ─── Dados Comerciais Reais (Fallback Seguro) ──────────── */
-
-const DEFAULT_PUBLIC_PLANS: PublicPlan[] = [
-  {
-    code: "TRIMESTRAL",
-    name: "PLANO TRIMESTRAL",
-    duration_months: 3,
-    price_cents: 12990,
-    price_formatted: "R$ 129,90",
-    monthly_equivalent_formatted: "R$ 43,30",
-    currency: "BRL",
-    is_active: true,
-    checkout_enabled: true,
-    status_label: "PIX com 5% OFF",
-    badge_text: null,
-    pix_discount_percentage: 5,
-    pix_price_cents: 12340,
-    pix_price_formatted: "R$ 123,40",
-    pix_label: "PIX com 5% OFF",
-    asaas_link: "https://www.asaas.com/000/c/9plk4ubkohliud2k",
-  },
-  {
-    code: "SEMESTRAL",
-    name: "PLANO SEMESTRAL",
-    duration_months: 6,
-    price_cents: 23990,
-    price_formatted: "R$ 239,90",
-    monthly_equivalent_formatted: "R$ 39,98",
-    currency: "BRL",
-    is_active: true,
-    checkout_enabled: true,
-    status_label: "PIX com 8% OFF",
-    badge_text: "MAIS ESCOLHIDO",
-    pix_discount_percentage: 8,
-    pix_price_cents: 22071,
-    pix_price_formatted: "R$ 220,71",
-    pix_label: "PIX com 8% OFF",
-    asaas_link: "https://www.asaas.com/000/c/q5asmyncu00vluro",
-  },
-  {
-    code: "ANUAL",
-    name: "PLANO ANUAL",
-    duration_months: 12,
-    price_cents: 39990,
-    price_formatted: "R$ 399,90",
-    monthly_equivalent_formatted: "R$ 33,33",
-    currency: "BRL",
-    is_active: true,
-    checkout_enabled: true,
-    status_label: "PIX com 10% OFF",
-    badge_text: "APROVAÇÃO TOTAL",
-    pix_discount_percentage: 10,
-    pix_price_cents: 35991,
-    pix_price_formatted: "R$ 359,91",
-    pix_label: "PIX com 10% OFF",
-    asaas_link: "https://www.asaas.com/000/c/ntek1e38z4g03ykw",
-  },
-];
 
 /* ─── Arquitetura Modular do Ecossistema ────────────────── */
 
@@ -130,21 +52,21 @@ const ECOSYSTEM_TABS: Array<{
         title: "Edital Verticalizado Vivo",
         summary: "Envie o PDF de qualquer edital ou inicie pela biblioteca interna. Extraímos cargos, disciplinas e cada tópico com barra de domínio.",
         metric: "Mapeamento automático de conteúdo",
-        href: "/edital-verticalizado",
+        href: "/plano-de-estudos",
       },
       {
         module: "cronograma",
         title: "Cronograma Adaptativo",
         summary: "Distribuição inteligente da sua carga horária com recálculo dinâmico conforme seu ritmo e data da prova.",
         metric: "Priorização por peso do edital",
-        href: "/cronograma",
+        href: "/plano-de-estudos",
       },
       {
         module: "desempenho",
         title: "Analytics de Evolução",
         summary: "Acompanhe acertos por disciplina, constância diária, lacunas críticas e relatório completo para impressão.",
         metric: "Métricas reais da sua jornada",
-        href: "/desempenho",
+        href: "/simulados-inteligentes",
       },
     ],
   },
@@ -158,77 +80,77 @@ const ECOSYSTEM_TABS: Array<{
         title: "BancaDNA & Inteligência de Bancas",
         summary: "Perfil empírico de bancas (Cebraspe, FGV, FCC, Legalle e mais) com taxonomia de distratores e estratégia dirigida.",
         metric: "Padrão real da banca examinadora",
-        href: "/inteligencia-banca",
+        href: "/inteligencia-artificial",
       },
       {
         module: "questoes",
         title: "Banco de Questões & Geração IA",
         summary: "Busca multi-filtro por disciplina, banca, status e geração sob demanda com gabarito comentado item a item.",
         metric: "Questões inéditas e comentadas",
-        href: "/questoes",
+        href: "/questoes-de-concursos",
       },
       {
         module: "simulados",
         title: "Simulados Adaptativos",
         summary: "Simulados cronometrados que priorizam questões inéditas e disciplinas abaixo de 70% de aproveitamento.",
         metric: "Integração direta com Caderno de Erros",
-        href: "/simulados",
+        href: "/simulados-inteligentes",
       },
     ],
   },
   {
     id: "memoria",
     label: "Memória & Tutor IA",
-    headline: "Retenção científica com algoritmo FSRS e orientação fundamentada no seu acervo.",
+    headline: "Revisão inteligente para memorizar por mais tempo e orientação baseada no seu material.",
     modules: [
       {
         module: "flashcards",
-        title: "Cartões de Revisão FSRS",
-        summary: "Algoritmo de repetição espaçada que agenda cada revisão exatamente antes da curva de esquecimento.",
-        metric: "Retenção de longo prazo otimizada",
-        href: "/flashcards",
+        title: "Flashcards",
+        summary: "Revise no momento certo e memorize por mais tempo, com revisões agendadas automaticamente.",
+        metric: "Fixação de longo prazo",
+        href: "/flashcards-para-concursos",
       },
       {
         module: "revisoes",
         title: "Caderno de Erros Inteligente",
         summary: "Cada questão errada vira revisão ativa até você dominar o tema e pode gerar flashcards em um clique.",
         metric: "Transforme erros em aprovação",
-        href: "/caderno-erros",
+        href: "/questoes-de-concursos",
       },
       {
         module: "tutor",
-        title: "Professor Particular IA (RAG)",
-        summary: "Tire dúvidas com respostas ancoradas nos seus PDFs, leis e editais — com transparência sobre a fonte.",
+        title: "Professor Particular IA",
+        summary: "Tire dúvidas com respostas baseadas nos seus PDFs, leis e editais — sempre indicando a fonte.",
         metric: "Sem invenções fora do seu material",
-        href: "/tutor",
+        href: "/inteligencia-artificial",
       },
     ],
   },
   {
     id: "legislacao",
     label: "Vade Mecum, Redação & Estúdio",
-    headline: "Estudo profundo com lei seca interativa, correção discursiva e multimídia.",
+    headline: "Estudo profundo com Vade Mecum interativo, correção discursiva e multimídia.",
     modules: [
       {
         module: "legislacao",
         title: "Vade Mecum Interativo",
         summary: "Leitura estruturada por artigo com grifos, anotações pessoais e conversão direta de dispositivos em flashcards.",
         metric: "Legislação essencial organizada",
-        href: "/vade-mecum",
+        href: "/teste-gratis",
       },
       {
         module: "redacoes",
         title: "Laboratório de Redação IA",
         summary: "Temas aderentes ao concurso, folha estruturada e avaliação detalhada de 0 a 100 pontos por critérios oficiais.",
         metric: "Feedback técnico critério a critério",
-        href: "/redacao",
+        href: "/redacao-para-concursos",
       },
       {
         module: "mapas-mentais",
         title: "Estúdio de Resumos, Mapas & Áudio",
         summary: "Resumos pedagógicos exportáveis em PDF institucional, mapas mentais interativos e áudio-resumos em português.",
         metric: "Estude lendo, visualizando ou ouvindo",
-        href: "/resumos",
+        href: "/inteligencia-artificial",
       },
     ],
   },
@@ -260,6 +182,16 @@ const COMO_FUNCIONA = [
 
 const FAQ_ITEMS = [
   {
+    pergunta: "O que é o Olivio AI?",
+    resposta:
+      "O Olivio AI é uma plataforma brasileira de inteligência estratégica para preparação em concursos públicos. A partir do PDF do seu edital, organiza Edital Verticalizado, cronograma adaptativo, questões comentadas no perfil da banca (BancaDNA), simulados, Caderno de Erros, Flashcards, Vade Mecum interativo, Áudio-Resumos e correção de redação.",
+  },
+  {
+    pergunta: "Quais são os diferenciais do Olivio AI?",
+    resposta:
+      "Em vez de oferecer apenas um banco genérico de questões ou aulas gravadas, o Olivio AI unifica todo o ciclo de estudo orientado pelo seu edital e pela sua banca: análise de edital, questões sem repetição com comentário fundamentado, revisão inteligente, Vade Mecum interativo, Áudio-Resumos em PT-BR e correção discursiva por critérios da banca.",
+  },
+  {
     pergunta: "Preciso cadastrar cartão de crédito para o teste gratuito de 7 dias?",
     resposta:
       "Não. O teste gratuito de 7 dias não exige cartão de crédito nem dados de pagamento. Você cria sua conta, testa a plataforma completa e decide depois.",
@@ -282,7 +214,7 @@ const FAQ_ITEMS = [
   {
     pergunta: "Como funcionam os descontos no PIX e as formas de pagamento?",
     resposta:
-      "Aceitamos PIX com descontos progressivos (5% no Trimestral, 8% no Semestral e 10% no Anual — válido 1x por CPF) e Cartão de Crédito com checkout seguro via Asaas.",
+      "Aceitamos PIX com descontos progressivos (5% no Trimestral, 8% no Semestral e 10% no Anual — válido 1x por CPF) e Cartão de Crédito com checkout seguro via AbacatePay.",
   },
   {
     pergunta: "Posso estudar pelo celular, tablet e computador?",
@@ -312,13 +244,12 @@ function isIncludedHighlightCell(value: string): boolean {
 /* ─── Componente Principal ──────────────────────────────── */
 
 export default function HomePage() {
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [publicPlans, setPublicPlans] = useState<PublicPlan[]>(DEFAULT_PUBLIC_PLANS);
   const [activeCategory, setActiveCategory] = useState<EcosystemCategory>("planejamento");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
-  const [contactModalOpen, setContactModalOpen] = useState(false);
 
   useEffect(() => {
+    captureAttribution();
     async function fetchPublicPlans() {
       try {
         const res = await fetch("/api/v1/subscriptions/public/plans");
@@ -342,6 +273,7 @@ export default function HomePage() {
   }, []);
 
   const handleCtaClick = () => {
+    trackMarketingEvent("cta_click", { cta_location: "homepage", cta_label: "7 Dias Grátis" });
     try {
       sessionStorage.setItem("cta_click", String(Date.now()));
     } catch {
@@ -358,10 +290,28 @@ export default function HomePage() {
         "@type": "Organization",
         name: "OLIVIO AI",
         url: "https://olivio.com.br",
-        logo: "https://olivio.com.br/brand/marca_check.svg",
+        logo: {
+          "@type": "ImageObject",
+          url: "https://olivio.com.br/brand-logo.png",
+          width: 512,
+          height: 512,
+        },
         slogan: "Inteligência para conquistar.",
         description:
           "Plataforma de inteligência estratégica aplicada à preparação para concursos públicos.",
+        contactPoint: {
+          "@type": "ContactPoint",
+          contactType: "customer support",
+          email: "contato@olivio.com.br",
+          availableLanguage: ["Portuguese"],
+          url: "https://olivio.com.br/contato",
+        },
+      },
+      {
+        "@type": "WebSite",
+        name: "OLIVIO AI",
+        url: "https://olivio.com.br",
+        inLanguage: "pt-BR",
       },
       {
         "@type": "SoftwareApplication",
@@ -375,6 +325,17 @@ export default function HomePage() {
         },
         operatingSystem: "Web",
       },
+      {
+        "@type": "FAQPage",
+        mainEntity: FAQ_ITEMS.map((faq) => ({
+          "@type": "Question",
+          name: faq.pergunta,
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: faq.resposta,
+          },
+        })),
+      },
     ],
   };
 
@@ -386,77 +347,9 @@ export default function HomePage() {
       />
 
       {/* ═══ 1. CABEÇALHO INSTITUCIONAL (#142B45) ═══════════════ */}
-      <header
-        className="sticky-top bg-navy"
-        style={{
-          zIndex: 1030,
-          borderBottom: "1px solid rgba(244, 241, 232, 0.1)",
-        }}
-      >
-        <nav className="navbar navbar-expand-lg navbar-dark py-3" aria-label="Navegação principal">
-          <div className="container">
-            <Link href="/" className="navbar-brand p-0 m-0 d-inline-flex align-items-center">
-              <BrandLogo variant="horizontal" theme="dark" size={38} showTagline />
-            </Link>
+      <PublicHeader />
 
-            <button
-              type="button"
-              onClick={() => setMobileNavOpen(!mobileNavOpen)}
-              className="navbar-toggler text-cream p-2 d-lg-none"
-              style={{ borderColor: "rgba(244, 241, 232, 0.28)" }}
-              aria-label={mobileNavOpen ? "Fechar menu" : "Abrir menu"}
-              aria-expanded={mobileNavOpen}
-            >
-              {mobileNavOpen ? <X size={20} strokeWidth={1.8} /> : <Menu size={20} strokeWidth={1.8} />}
-            </button>
-
-            <div
-              className={`${
-                mobileNavOpen ? "d-flex flex-column w-100 pt-3" : "d-none"
-              } d-lg-flex flex-lg-row align-items-lg-center flex-grow-1 justify-content-lg-between ms-lg-4`}
-            >
-              <ul className="navbar-nav mx-auto mb-3 mb-lg-0 gap-lg-2">
-                {[
-                  { href: "#como-funciona", label: "Como Funciona" },
-                  { href: "#ecossistema", label: "Ecossistema" },
-                  { href: "#planos", label: "Planos" },
-                  { href: "#faq", label: "FAQ" },
-                ].map((item) => (
-                  <li className="nav-item" key={item.href}>
-                    <a
-                      href={item.href}
-                      onClick={() => setMobileNavOpen(false)}
-                      className="nav-link landing-nav-link fw-semibold px-3"
-                    >
-                      {item.label}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-
-              <div className="d-flex flex-column flex-lg-row align-items-stretch align-items-lg-center gap-2">
-                <Link
-                  href="/login"
-                  className="btn btn-outline-cream d-inline-flex align-items-center justify-content-center gap-2 px-3 py-2 small fw-semibold"
-                >
-                  <LogIn size={16} strokeWidth={1.8} />
-                  <span>Entrar</span>
-                </Link>
-                <Link
-                  href="/register"
-                  onClick={handleCtaClick}
-                  className="btn btn-gold d-inline-flex align-items-center justify-content-center gap-2 px-4 py-2 small fw-bold"
-                >
-                  <span>7 Dias Grátis</span>
-                  <ArrowRight size={16} strokeWidth={2} />
-                </Link>
-              </div>
-            </div>
-          </div>
-        </nav>
-      </header>
-
-      <main className="flex-grow-1">
+      <main id="main-content" className="flex-grow-1">
         {/* ═══ 2. HERO SECTION (#0F2136 -> #142B45) ═══════════════ */}
         <section
           className="position-relative overflow-hidden py-5 text-cream"
@@ -489,7 +382,7 @@ export default function HomePage() {
                   style={{ color: "rgba(244, 241, 232, 0.86)", fontSize: "1.125rem", lineHeight: 1.65 }}
                 >
                   Transforme qualquer edital em um ecossistema completo de preparação: cronograma adaptativo,
-                  BancaDNA, questões comentadas, simulados, Vade Mecum interativo e revisão científica FSRS —
+                  BancaDNA, questões comentadas, simulados, Vade Mecum interativo e Flashcards com revisão inteligente —
                   tudo integrado em uma plataforma de precisão.
                 </p>
 
@@ -564,8 +457,8 @@ export default function HomePage() {
                       },
                       {
                         module: "flashcards" as OlivioModuleKey,
-                        title: "3. Retenção Científica FSRS",
-                        desc: "Revisões e Caderno de Erros programados no ponto ótimo de memória.",
+                        title: "3. Flashcards e Revisão Inteligente",
+                        desc: "Revise no momento certo e memorize por mais tempo, integrado ao Caderno de Erros.",
                       },
                       {
                         module: "desempenho" as OlivioModuleKey,
@@ -760,7 +653,7 @@ export default function HomePage() {
                 Planos claros para cada horizonte de preparação
               </h2>
               <p className="text-charcoal opacity-85 mb-0">
-                Comece com 7 dias grátis sem cartão ou garanta acesso imediato com descontos progressivos no PIX via Asaas.
+                Comece com 7 dias grátis sem cartão ou garanta acesso imediato com descontos progressivos no PIX via AbacatePay.
               </p>
             </div>
 
@@ -888,7 +781,7 @@ export default function HomePage() {
                                   color: isSemestral ? "rgba(244, 241, 232, 0.65)" : "#6B7280",
                                 }}
                               >
-                                *Desconto PIX válido 1x por CPF (Asaas)
+                                *Desconto PIX válido 1x por CPF (AbacatePay)
                               </div>
                             </>
                           ) : (
@@ -995,11 +888,10 @@ export default function HomePage() {
                             : "1px solid #E5E7EB",
                         }}
                       >
-                        {plan.checkout_enabled && plan.asaas_link ? (
-                          <a
-                            href={plan.asaas_link}
-                            target="_blank"
-                            rel="noopener noreferrer"
+                        {plan.checkout_enabled ? (
+                          <Link
+                            href={`/register?plano=${plan.code.toLowerCase()}`}
+                            onClick={handleCtaClick}
                             className={`btn w-100 py-2.5 fw-bold d-inline-flex align-items-center justify-content-center gap-2 ${
                               isSemestral
                                 ? "btn-gold"
@@ -1016,7 +908,7 @@ export default function HomePage() {
                                   }`}
                             </span>
                             <ArrowRight size={16} />
-                          </a>
+                          </Link>
                         ) : (
                           <div
                             className="w-100 py-2 px-3 rounded-3 text-center fw-bold small"
@@ -1216,104 +1108,8 @@ export default function HomePage() {
       </main>
 
       {/* ═══ 8. RODAPÉ INSTITUCIONAL (#142B45) ══════════════════ */}
-      <footer
-        className="bg-navy text-cream py-5 font-sans"
-        style={{ borderTop: "1px solid rgba(214, 180, 106, 0.24)" }}
-      >
-        <div className="container">
-          <div
-            className="row g-4 align-items-start justify-content-between pb-4"
-            style={{ borderBottom: "1px solid rgba(244, 241, 232, 0.12)" }}
-          >
-            {/* Coluna 1: Identidade institucional */}
-            <div className="col-12 col-md-6 col-lg-4">
-              <BrandLogo variant="horizontal" theme="dark" size={36} showTagline />
-              <p
-                className="small mt-3 mb-0 prose-measure"
-                style={{ color: "rgba(244, 241, 232, 0.8)" }}
-              >
-                Plataforma de inteligência estratégica aplicada à preparação para concursos públicos brasileiros.
-              </p>
-            </div>
-
-            {/* Coluna 2: Plataforma */}
-            <div className="col-6 col-md-6 col-lg-3">
-              <h3
-                className="small fw-bold text-gold text-uppercase mb-3 font-display"
-                style={{ letterSpacing: "0.08em", fontSize: "0.78rem" }}
-              >
-                Plataforma
-              </h3>
-              <ul className="list-unstyled d-flex flex-column gap-2 small mb-0">
-                <li><a href="#como-funciona" className="landing-footer-link">Como Funciona</a></li>
-                <li><a href="#ecossistema" className="landing-footer-link">Ecossistema</a></li>
-                <li><a href="#planos" className="landing-footer-link">Planos e Investimento</a></li>
-              </ul>
-            </div>
-
-            {/* Coluna 3: Acesso */}
-            <div className="col-6 col-md-6 col-lg-2">
-              <h3
-                className="small fw-bold text-gold text-uppercase mb-3 font-display"
-                style={{ letterSpacing: "0.08em", fontSize: "0.78rem" }}
-              >
-                Acesso
-              </h3>
-              <ul className="list-unstyled d-flex flex-column gap-2 small mb-0">
-                <li><Link href="/login" className="landing-footer-link">Entrar na conta</Link></li>
-                <li><Link href="/register" className="landing-footer-link">Testar 7 dias grátis</Link></li>
-                <li><a href="#faq" className="landing-footer-link">Perguntas Frequentes</a></li>
-              </ul>
-            </div>
-
-            {/* Coluna 4: Atendimento */}
-            <div className="col-12 col-md-6 col-lg-3">
-              <h3
-                className="small fw-bold text-gold text-uppercase mb-3 font-display"
-                style={{ letterSpacing: "0.08em", fontSize: "0.78rem" }}
-              >
-                Atendimento
-              </h3>
-              <ul className="list-unstyled d-flex flex-column gap-2.5 small mb-0">
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => setContactModalOpen(true)}
-                    className="landing-footer-link bg-transparent border-0 p-0 d-inline-flex align-items-center gap-2 font-sans text-start"
-                    style={{ cursor: "pointer" }}
-                    aria-haspopup="dialog"
-                    aria-expanded={contactModalOpen}
-                  >
-                    <Mail
-                      size={16}
-                      strokeWidth={1.8}
-                      className="text-gold flex-shrink-0"
-                      aria-hidden="true"
-                    />
-                    <span>Contato</span>
-                  </button>
-                </li>
-                <li>
-                  <TechnicalSupportTrigger />
-                </li>
-              </ul>
-            </div>
-          </div>
-
-          <div
-            className="pt-4 d-flex flex-column flex-sm-row justify-content-between align-items-center gap-2 small"
-            style={{ color: "rgba(244, 241, 232, 0.72)" }}
-          >
-            <span>© {new Date().getFullYear()} OLIVIO AI — Inteligência para conquistar.</span>
-            <span>olivio.com.br</span>
-          </div>
-        </div>
-      </footer>
-
-      <ContactModal
-        isOpen={contactModalOpen}
-        onClose={() => setContactModalOpen(false)}
-      />
+      <PublicFooter />
+      <MobileStickyCta source="homepage" />
     </div>
   );
 }

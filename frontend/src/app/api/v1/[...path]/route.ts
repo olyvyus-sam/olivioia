@@ -60,7 +60,7 @@ async function proxyRequest(
   } catch (error: any) {
     console.error(`[API Proxy Error] ${targetUrl}:`, error);
     return NextResponse.json(
-      { detail: `Falha na comunicação com o backend: ${error.message}` },
+      { detail: "Serviço temporariamente indisponível. Tente novamente em instantes." },
       { status: 502 }
     );
   }

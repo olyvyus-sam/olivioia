@@ -1,0 +1,11 @@
+import type { Metadata } from "next";
+import { LandingTemplate } from "@/components/marketing/landing-template";
+import { AREA_LANDING_PAGES } from "@/lib/landing-areas";
+import { buildLandingMetadata } from "@/lib/landing-seo";
+
+const config = AREA_LANDING_PAGES.educacao;
+export const metadata: Metadata = buildLandingMetadata(config);
+
+export default function ConcursosEducacaoPage() {
+  return <LandingTemplate config={config} />;
+}

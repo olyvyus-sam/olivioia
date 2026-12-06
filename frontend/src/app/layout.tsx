@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "bootstrap/dist/css/bootstrap.min.css";
 import "./globals.css";
+import { CookieConsentBanner } from "@/components/legal/cookie-consent-banner";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -19,7 +20,7 @@ export const metadata: Metadata = {
     template: "%s | OLIVIO AI",
   },
   description:
-    "Plataforma de inteligência estratégica aplicada à preparação para concursos públicos. Transforme editais em plano adaptativo, questões comentadas, simulados, BancaDNA, Vade Mecum e revisões FSRS.",
+    "Plataforma de IA para concursos públicos: transforme editais em plano adaptativo, questões comentadas, simulados, BancaDNA, Vade Mecum e Flashcards.",
   keywords: [
     "OLIVIO AI",
     "IA para concursos",
@@ -43,7 +44,7 @@ export const metadata: Metadata = {
     siteName: "OLIVIO AI",
     title: "OLIVIO AI — Inteligência para conquistar.",
     description:
-      "Plataforma de inteligência estratégica para concursos públicos: plano adaptativo, BancaDNA, questões comentadas, simulados, Vade Mecum e revisão espaçada FSRS.",
+      "Plataforma de inteligência estratégica para concursos públicos: plano adaptativo, BancaDNA, questões comentadas, simulados, Vade Mecum e Flashcards com revisão inteligente.",
     images: [
       {
         url: "/og-image.png",
@@ -97,9 +98,41 @@ export default function RootLayout({
           type="font/woff2"
           crossOrigin="anonymous"
         />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              window.dataLayer = window.dataLayer || [];
+              function gtag(){window.dataLayer.push(arguments);}
+              gtag('consent', 'default', {
+                ad_storage: 'denied',
+                ad_user_data: 'denied',
+                ad_personalization: 'denied',
+                analytics_storage: 'denied',
+                functionality_storage: 'denied',
+                security_storage: 'granted'
+              });
+              window.dataLayer.push({'gtm.start': new Date().getTime(), event: 'gtm.js'});
+              gtag('js', new Date());
+              gtag('config', 'AW-18613931323');
+            `,
+          }}
+        />
+        <script
+          async
+          src="https://www.googletagmanager.com/gtm.js?id=GTM-54Q4D3PR"
+        />
       </head>
       <body className="min-vh-100 bg-cream text-charcoal overflow-x-hidden">
+        <noscript>
+          <iframe
+            src="https://www.googletagmanager.com/ns.html?id=GTM-54Q4D3PR"
+            height="0"
+            width="0"
+            style={{ display: "none", visibility: "hidden" }}
+          />
+        </noscript>
         {children}
+        <CookieConsentBanner />
       </body>
     </html>
   );

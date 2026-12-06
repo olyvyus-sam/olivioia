@@ -41,34 +41,27 @@ interface NavGroup {
 
 const NAV_GROUPS: NavGroup[] = [
   {
-    label: "Estudo",
+    label: "Planejamento",
     items: [
       { name: "Painel Geral", href: "/dashboard", icon: Home },
-      { name: "Concursos Disponíveis", href: "/concursos", icon: GraduationCap },
+      { name: "Concursos Disponíveis", href: "/concursos/disponiveis", icon: GraduationCap },
       { name: "Meu Cronograma", href: "/cronograma", icon: Calendar },
       { name: "Edital Verticalizado", href: "/edital-verticalizado", icon: ListChecks },
-      { name: "Biblioteca & Editais", href: "/biblioteca", icon: BookOpen },
+      { name: "Meus Materiais", href: "/biblioteca", icon: BookOpen },
     ],
   },
   {
-    label: "Ferramentas",
+    label: "Estudo & Prática",
     items: [
-      { name: "Vade Mecum", href: "/vade-mecum", icon: Scale },
-      { name: "Questões & Banco IA", href: "/questoes", icon: CheckCircle2 },
-      { name: "Simulados Adaptativos", href: "/simulados", icon: Award },
+      { name: "Questões", href: "/questoes", icon: CheckCircle2 },
+      { name: "Simulados", href: "/simulados", icon: Award },
       { name: "Caderno de Erros", href: "/caderno-erros", icon: RotateCcw },
-      { name: "Cartões FSRS", href: "/flashcards", icon: Layers },
+      { name: "Flashcards", href: "/flashcards", icon: Layers },
+      { name: "Vade Mecum", href: "/vade-mecum", icon: Scale },
       { name: "Resumos Práticos", href: "/resumos", icon: FileText },
       { name: "Redação & Discursivas", href: "/redacao", icon: PenTool },
-    ],
-  },
-  {
-    label: "Inteligência",
-    items: [
       { name: "Professor Particular", href: "/tutor", icon: Sparkles },
       { name: "Inteligência da Banca", href: "/inteligencia-banca", icon: Compass },
-      { name: "Padrão da Banca", href: "/estudar-banca", icon: Target },
-      { name: "Central de Estudos", href: "/agentes", icon: Bot },
     ],
   },
   {
@@ -77,7 +70,7 @@ const NAV_GROUPS: NavGroup[] = [
       { name: "Meu Desempenho", href: "/desempenho", icon: TrendingUp },
       { name: "Perfil & Metas", href: "/perfil", icon: UserCog },
       { name: "Assinatura & Cotas", href: "/assinatura", icon: CreditCard },
-      { name: "Central de Tutoriais", href: "/tutoriais", icon: PlayCircle },
+      { name: "Tutoriais", href: "/tutoriais", icon: PlayCircle },
     ],
   },
 ];

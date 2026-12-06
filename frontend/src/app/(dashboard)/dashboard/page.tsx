@@ -1,6 +1,7 @@
 "use client";
 import { RankingWidget } from "@/components/dashboard/ranking-widget";
 import { StudyTimerWidget } from "@/components/dashboard/study-timer-widget";
+import { ContestDnaPanel } from "@/components/journey/contest-dna-panel";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -191,6 +192,7 @@ export default function DashboardPage() {
   const [newBoard, setNewBoard] = useState("LEGALLE");
   const [creating, setCreating] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [expandedDisciplines, setExpandedDisciplines] = useState<Record<string, boolean>>({});
 
   const loadRealStats = async (examId?: string) => {
     try {
@@ -359,6 +361,13 @@ export default function DashboardPage() {
 
   return (
     <div className="container-fluid px-0 pb-5">
+      <ContestDnaPanel
+        onContextUpdated={() => {
+          if (typeof window !== "undefined") {
+            window.location.reload();
+          }
+        }}
+      />
       {/* SEÇÃO 1: SELETOR DE CONCURSOS (CAIXAS CLICÁVEIS + BOTÃO ADICIONAR NOVO CONCURSO) */}
       <div className="mb-4">
         <div className="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2 mb-3">
@@ -370,21 +379,20 @@ export default function DashboardPage() {
               OLIVIO AI • Painel Estratégico de Preparação
             </span>
             <h1 className="h4 fw-extrabold text-navy mb-0">
-              Meus Concursos Cadastrados
+              Meus Concursos
             </h1>
             <p className="text-secondary small mb-0">
-              Clique em uma caixa de concurso para abrir seu painel estratégico abaixo ou adicione um novo certame.
+              Selecione um concurso para acompanhar sua preparação ou adicione um novo.
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setShowAddModal(true)}
-            className="btn btn-gold d-inline-flex align-items-center gap-2 px-3 py-2 rounded-3 shadow-sm align-self-start align-self-sm-auto"
+          <Link
+            href="/concursos/disponiveis"
+            className="btn btn-gold d-inline-flex align-items-center gap-2 px-3 py-2 rounded-3 shadow-sm align-self-start align-self-sm-auto text-decoration-none"
           >
             <Plus className="w-4 h-4" />
             <span>Adicionar Concurso</span>
-          </button>
+          </Link>
         </div>
 
         {/* Grid Bootstrap de Caixas de Concursos */}
@@ -472,12 +480,9 @@ export default function DashboardPage() {
 
           {/* Caixa Clicável "+ Adicionar Novo Concurso" */}
           <div className="col">
-            <div
-              onClick={() => setShowAddModal(true)}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => e.key === "Enter" && setShowAddModal(true)}
-              className="card h-100 rounded-4 p-3.5 bg-white border-2 border-dashed border-gold d-flex align-items-center justify-content-center text-center card-premium"
+            <Link
+              href="/concursos/disponiveis"
+              className="card h-100 rounded-4 p-3.5 bg-white border-2 border-dashed border-gold d-flex align-items-center justify-content-center text-center card-premium text-decoration-none"
               style={{ cursor: "pointer", minHeight: "155px" }}
             >
               <div className="p-2">
@@ -488,13 +493,13 @@ export default function DashboardPage() {
                   <Plus className="w-5 h-5" />
                 </div>
                 <div className="fw-extrabold text-navy small">
-                  Adicionar Novo Concurso
+                  Explorar ou Adicionar Concurso
                 </div>
                 <div className="text-secondary" style={{ fontSize: "12px" }}>
-                  Crie um novo painel com edital, cronograma e questões próprias
+                  Escolha do catálogo ou envie um novo edital PDF conforme seu plano
                 </div>
               </div>
-            </div>
+            </Link>
           </div>
         </div>
       </div>
@@ -545,11 +550,11 @@ export default function DashboardPage() {
 
                 <div className="d-flex flex-wrap gap-2">
                   <Link
-                    href="/agentes"
+                    href="/cronograma"
                     className="btn btn-gold fw-bold d-inline-flex align-items-center justify-content-center gap-2 rounded-3 shadow-sm px-4 py-2"
                   >
-                    <Bot className="w-5 h-5" />
-                    <span>Abrir Central de Estudos</span>
+                    <Play className="w-4 h-4" />
+                    <span>Começar Estudo de Hoje</span>
                   </Link>
                   <Link
                     href="/tutor"
@@ -559,11 +564,11 @@ export default function DashboardPage() {
                     <span>Professor Particular</span>
                   </Link>
                   <Link
-                    href={`/concursos/${selectedExam.id}`}
+                    href="/concursos/disponiveis"
                     className="btn btn-outline-light border-gold text-cream d-inline-flex align-items-center justify-content-center gap-1.5 rounded-3 px-3 py-2 small"
                   >
                     <BookOpen className="w-4 h-4 text-gold" />
-                    <span>Ver Edital</span>
+                    <span>Concursos Disponíveis</span>
                   </Link>
                 </div>
               </div>
@@ -738,9 +743,9 @@ export default function DashboardPage() {
                 <div className="small text-forest fw-semibold">
                   {realStats
                     ? realStats.questions.user_attempts_count > 0
-                      ? `Taxa de acerto: ${realStats.questions.user_accuracy_percent}% (${realStats.questions.user_correct_count}/${realStats.questions.user_attempts_count} acertos)`
-                      : `0 questões respondidas por você`
-                    : "Consultando base permanente..."}
+                      ? `Taxa de acerto: ${realStats.questions.user_accuracy_percent}% (${realStats.questions.user_correct_count}/${realStats.questions.user_attempts_count})`
+                      : "Nenhuma questão respondida ainda"
+                    : "Carregando..."}
                 </div>
               </div>
             </div>
@@ -748,7 +753,7 @@ export default function DashboardPage() {
             <div className="col">
               <div className="card card-premium h-100 bg-white p-3.5">
                 <div className="d-flex align-items-center justify-content-between mb-2">
-                  <span className="small fw-bold text-secondary">Cartões de Memorização</span>
+                  <span className="small fw-bold text-secondary">Flashcards</span>
                   <Layers className="w-4 h-4 text-gold-deep" />
                 </div>
                 <div className="h3 fw-extrabold text-navy mb-1">
@@ -756,8 +761,8 @@ export default function DashboardPage() {
                 </div>
                 <div className="small text-gold-deep fw-semibold">
                   {realStats
-                    ? `${realStats.flashcards.reviewed_cards} revisados • ${realStats.flashcards.due_cards} disponíveis hoje`
-                    : "Consultando cartões..."}
+                    ? `${realStats.flashcards.due_cards} para revisar hoje • ${realStats.flashcards.reviewed_cards} revisados`
+                    : "Carregando..."}
                 </div>
               </div>
             </div>
@@ -798,12 +803,20 @@ export default function DashboardPage() {
                       <strong>{selectedExam.title}</strong>
                     </p>
                   </div>
-                  <Link
-                    href={`/concursos/${selectedExam.id}`}
-                    className="btn btn-sm btn-outline-secondary rounded-3 small fw-bold"
-                  >
-                    Gerenciar Edital
-                  </Link>
+                  <div className="d-flex flex-wrap gap-2">
+                    <Link
+                      href="/edital-verticalizado"
+                      className="btn btn-sm btn-navy text-gold rounded-3 small fw-bold"
+                    >
+                      Edital Verticalizado
+                    </Link>
+                    <Link
+                      href="/concursos/disponiveis"
+                      className="btn btn-sm btn-outline-secondary rounded-3 small fw-bold"
+                    >
+                      Gerenciar Concursos
+                    </Link>
+                  </div>
                 </div>
 
                 {/* 🟢 BAIXA: Banner "Próximo passo sugerido pela IA" */}
@@ -993,53 +1006,75 @@ export default function DashboardPage() {
                             </div>
                           </div>
 
-                          {/* 🔥 ALTA: Chips de tópicos com status */}
-                          {topics.length > 0 && (
-                            <div className="mb-3">
-                              <div
-                                className="fw-bold text-secondary mb-1"
-                                style={{ fontSize: "11px", textTransform: "uppercase", letterSpacing: "0.07em" }}
-                              >
-                                {topics.length} tópicos verticalizados
-                              </div>
-                              <div className="d-flex flex-wrap gap-1">
-                                {topics.map((t) => {
-                                  const style = topicStatusStyle(t.status);
-                                  return (
-                                    <span
-                                      key={t.id}
-                                      title={`${t.title} — ${t.status === "studied" ? "Estudado" : t.status === "in_progress" ? "Em progresso" : "Não iniciado"}`}
-                                      className="rounded-pill px-2 py-0.5 d-inline-flex align-items-center gap-1"
-                                      style={{
-                                        background: style.bg,
-                                        color: style.color,
-                                        fontSize: "10px",
-                                        fontWeight: "600",
-                                        border: `1px solid ${style.color}30`,
-                                        cursor: "default",
-                                        maxWidth: "180px",
-                                        overflow: "hidden",
-                                        textOverflow: "ellipsis",
-                                        whiteSpace: "nowrap",
-                                      }}
+                          {/* Chips de tópicos com divulgação progressiva */}
+                          {topics.length > 0 && (() => {
+                            const isExpanded = Boolean(expandedDisciplines[disc.id]);
+                            const visibleTopics = isExpanded ? topics : topics.slice(0, 4);
+                            const hiddenCount = topics.length - visibleTopics.length;
+                            return (
+                              <div className="mb-3">
+                                <div className="d-flex align-items-center justify-content-between mb-1">
+                                  <div
+                                    className="fw-bold text-secondary"
+                                    style={{ fontSize: "11px", textTransform: "uppercase", letterSpacing: "0.07em" }}
+                                  >
+                                    {topics.length} {topics.length === 1 ? "tópico" : "tópicos"} no edital
+                                  </div>
+                                  {topics.length > 4 && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setExpandedDisciplines((prev) => ({
+                                          ...prev,
+                                          [disc.id]: !prev[disc.id],
+                                        }))
+                                      }
+                                      className="btn btn-link btn-sm p-0 text-navy fw-semibold text-decoration-none"
+                                      style={{ fontSize: "11px" }}
                                     >
-                                      <span style={{ fontSize: "9px" }}>{style.icon}</span>
+                                      {isExpanded ? "Mostrar menos" : `Ver mais ${hiddenCount}`}
+                                    </button>
+                                  )}
+                                </div>
+                                <div className="d-flex flex-wrap gap-1">
+                                  {visibleTopics.map((t) => {
+                                    const style = topicStatusStyle(t.status);
+                                    return (
                                       <span
+                                        key={t.id}
+                                        title={`${t.title} — ${t.status === "studied" ? "Estudado" : t.status === "in_progress" ? "Em andamento" : "Não iniciado"}`}
+                                        className="rounded-pill px-2 py-0.5 d-inline-flex align-items-center gap-1"
                                         style={{
+                                          background: style.bg,
+                                          color: style.color,
+                                          fontSize: "10px",
+                                          fontWeight: "600",
+                                          border: `1px solid ${style.color}30`,
+                                          cursor: "default",
+                                          maxWidth: "180px",
                                           overflow: "hidden",
                                           textOverflow: "ellipsis",
                                           whiteSpace: "nowrap",
-                                          maxWidth: "140px",
                                         }}
                                       >
-                                        {t.title}
+                                        <span style={{ fontSize: "9px" }}>{style.icon}</span>
+                                        <span
+                                          style={{
+                                            overflow: "hidden",
+                                            textOverflow: "ellipsis",
+                                            whiteSpace: "nowrap",
+                                            maxWidth: "140px",
+                                          }}
+                                        >
+                                          {t.title}
+                                        </span>
                                       </span>
-                                    </span>
-                                  );
-                                })}
+                                    );
+                                  })}
+                                </div>
                               </div>
-                            </div>
-                          )}
+                            );
+                          })()}
 
                           {/* 🔥 ALTA: Botões de ação por disciplina */}
                           {attCount === 0 ? (
@@ -1084,7 +1119,7 @@ export default function DashboardPage() {
                       Envie o PDF oficial do edital para extrair automaticamente os cargos, pesos e disciplinas verticalizadas.
                     </p>
                     <Link
-                      href={`/concursos/${selectedExam.id}`}
+                      href="/concursos/disponiveis?importar=1"
                       className="btn btn-navy btn-sm px-4 py-2 rounded-3"
                     >
                       Importar Edital PDF Agora
@@ -1109,7 +1144,7 @@ export default function DashboardPage() {
 
                 <div className="d-flex flex-column gap-3">
                   <Link
-                    href="/agentes"
+                    href="/tutor?aba=guiado"
                     className="p-3 rounded-3 border border-navy bg-cream hover:bg-white d-flex align-items-center justify-content-between text-decoration-none transition-all"
                   >
                     <div className="d-flex align-items-center gap-3">
@@ -1121,13 +1156,13 @@ export default function DashboardPage() {
                       </div>
                       <div>
                         <div className="fw-extrabold text-navy small">
-                          Central Interativa de Estudos
+                          Professor Particular & Estudo Guiado
                         </div>
                         <div
                           className="text-secondary"
                           style={{ fontSize: "12px" }}
                         >
-                          Estudar a matéria, praticar 10 questões e organizar rotina
+                          Tire dúvidas ou gere resumos, questões e flashcards por tópico
                         </div>
                       </div>
                     </div>

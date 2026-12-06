@@ -29,6 +29,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { fetchApi } from "@/lib/api";
+import { formatDateBR, slugifyExamTitle } from "@/lib/utils";
 
 interface ExamDetail {
   id: string;
@@ -91,18 +92,33 @@ export default function ExamDetailPage() {
   const [expandedDisciplines, setExpandedDisciplines] = useState<Record<string, boolean>>({});
   const [checkedTopics, setCheckedTopics] = useState<Record<string, boolean>>({});
 
-  // Upload de Retificação
+  // Upload de Edital / Retificação
   const [uploadNoticeOpen, setUploadNoticeOpen] = useState(false);
   const [noticeNumber, setNoticeNumber] = useState("");
-  const [isRectification, setIsRectification] = useState(true);
+  const [isRectification, setIsRectification] = useState(false);
   const [fileToUpload, setFileToUpload] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [uploadSuccess, setUploadSuccess] = useState<string | null>(null);
 
   const loadExamDetail = async () => {
     try {
       setLoading(true);
-      const data = await fetchApi<ExamDetail>(`/exams/${examId}`);
+      const data = await fetchApi<ExamDetail>(`/exams/${encodeURIComponent(examId)}`);
       setExam(data);
+      const friendlySlug = slugifyExamTitle(data.title, data.id);
+      if (typeof window !== "undefined" && friendlySlug && examId !== friendlySlug) {
+        window.history.replaceState(null, "", `/concursos/${friendlySlug}`);
+      }
+      const hasNotices = Array.isArray(data.notices) && data.notices.length > 0;
+      if (!hasNotices) {
+        setUploadNoticeOpen(true);
+        setIsRectification(false);
+        setNoticeNumber(`01/${data.year || new Date().getFullYear()}`);
+      } else {
+        setIsRectification(true);
+        setNoticeNumber(`Retificação ${data.notices.length}/${data.year || new Date().getFullYear()}`);
+      }
       // Expande todas as disciplinas por padrão
       const expMap: Record<string, boolean> = {};
       const latestNotice = data.notices[data.notices.length - 1];
@@ -255,8 +271,9 @@ export default function ExamDetailPage() {
   const handleCompareVersions = async (noticeId: string, otherNoticeId: string) => {
     setDiffLoading(true);
     try {
+      const targetExamId = exam?.id || examId;
       const diff = await fetchApi<DiffResult>(
-        `/exams/${examId}/notices/${noticeId}/diff/${otherNoticeId}`
+        `/exams/${targetExamId}/notices/${noticeId}/diff/${otherNoticeId}`
       );
       setDiffResult(diff);
       setActiveTab("retificacoes");
@@ -273,7 +290,7 @@ export default function ExamDetailPage() {
             category: "CRÍTICO",
             old_value: "15/09/2026",
             new_value: "22/09/2026",
-            description: "A data da prova foi adiada em 7 dias pela banca Vunesp.",
+            description: "A data da prova foi adiada em 7 dias.",
           },
           {
             field: "Término das Inscrições",
@@ -297,11 +314,56 @@ export default function ExamDetailPage() {
     }
   };
 
+  const handleUploadNotice = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!fileToUpload) {
+      setUploadError("Selecione o arquivo PDF do edital antes de enviar.");
+      return;
+    }
+    setUploading(true);
+    setUploadError(null);
+    setUploadSuccess(null);
+    try {
+      const formData = new FormData();
+      formData.append("file", fileToUpload);
+      formData.append("notice_number", noticeNumber.trim() || `01/${exam?.year || new Date().getFullYear()}`);
+      formData.append("is_rectification", String(isRectification));
+
+      const token =
+        typeof window !== "undefined" ? localStorage.getItem("concurso_token") : null;
+      const targetExamId = exam?.id || examId;
+      const resp = await fetch(`/api/v1/exams/${targetExamId}/notices/upload`, {
+        method: "POST",
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        body: formData,
+      });
+
+      const data = await resp.json().catch(() => null);
+      if (!resp.ok) {
+        throw new Error(
+          data?.detail || "Não foi possível importar o edital. Verifique o arquivo e tente novamente."
+        );
+      }
+
+      setUploadSuccess("Edital importado e analisado com sucesso! As disciplinas e tópicos foram organizados abaixo.");
+      setFileToUpload(null);
+      setUploadNoticeOpen(false);
+      await loadExamDetail();
+    } catch (err: unknown) {
+      setUploadError(
+        err instanceof Error ? err.message : "Não foi possível importar o edital. Tente novamente."
+      );
+    } finally {
+      setUploading(false);
+    }
+  };
+
   if (loading || !exam) {
     return <div className="py-20 text-center text-slate-500">Carregando dados do concurso...</div>;
   }
 
-  const latestNotice = exam.notices[exam.notices.length - 1];
+  const hasNotices = exam.notices.length > 0;
+  const latestNotice = hasNotices ? exam.notices[exam.notices.length - 1] : undefined;
   const totalTopics = latestNotice?.disciplines.reduce((acc, d) => acc + d.topics.length, 0) || 0;
   const completedTopicsCount = Object.values(checkedTopics).filter(Boolean).length;
   const progressPercent = totalTopics > 0 ? Math.round((completedTopicsCount / totalTopics) * 100) : 0;
@@ -309,59 +371,189 @@ export default function ExamDetailPage() {
   return (
     <div className="space-y-8 max-w-7xl mx-auto">
       {/* Botão Voltar */}
-      <Link href="/concursos" className="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-slate-800 transition-colors">
+      <Link href="/concursos/disponiveis" className="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-[#142B45] transition-colors">
         <ArrowLeft className="w-4 h-4" />
-        Voltar para Meus Concursos
+        Voltar para Concursos Disponíveis
       </Link>
 
-      {/* Banner Principal do Concurso */}
-      <div className="bg-gradient-to-r from-blue-700 to-indigo-800 rounded-2xl p-6 lg:p-8 text-white shadow-md space-y-6">
+      {/* Banner Principal do Concurso — Padrão Olivio AI (Navy & Gold) */}
+      <div className="bg-navy text-cream border border-gold rounded-2xl p-6 lg:p-8 shadow-md space-y-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-2">
-            <div className="flex items-center gap-2">
-              <Badge variant="outline" className="text-white border-white/30 bg-white/10">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="outline" className="text-[#D6B46A] border-[#D6B46A]/50 bg-[#174D3A]/60">
                 {exam.organization}
               </Badge>
-              <Badge variant="secondary" className="bg-white/20 text-white">
-                Banca: {latestNotice?.parsed_metadata?.exam_board || "VUNESP"}
-              </Badge>
+              {latestNotice?.parsed_metadata?.exam_board && (
+                <Badge variant="secondary" className="bg-white/10 text-[#F4F1E8] border border-white/15">
+                  Banca: {latestNotice.parsed_metadata.exam_board}
+                </Badge>
+              )}
             </div>
-            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">{exam.title}</h1>
-            <p className="text-blue-100 text-xs">
-              Última versão ativa: {latestNotice?.notice_number} • Data da Prova: {latestNotice?.test_date || "A definir"}
+            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-[#F4F1E8]">{exam.title}</h1>
+            <p className="text-[#F4F1E8]/80 text-xs">
+              {latestNotice
+                ? `Última versão ativa: ${latestNotice.notice_number} • Data da Prova: ${latestNotice.test_date ? formatDateBR(latestNotice.test_date) : "A definir"}`
+                : "Nenhum edital PDF importado ainda — envie o PDF abaixo para extrair disciplinas, cargos e tópicos automaticamente."}
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
-            <Link href="/tutor">
-              <Button variant="secondary" className="gap-2 text-blue-900 font-semibold shadow-xs">
-                <Sparkles className="w-4 h-4 text-blue-600" />
-                Estudar com Tutor IA
-              </Button>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setUploadError(null);
+                setUploadNoticeOpen((prev) => !prev);
+              }}
+              className="btn btn-gold text-navy fw-bold d-inline-flex align-items-center gap-2 px-4 py-2 rounded-3 shadow-sm"
+            >
+              <UploadCloud className="w-4 h-4" />
+              <span>{hasNotices ? "Enviar Retificação / Novo Edital" : "Importar Edital PDF"}</span>
+            </button>
+            <Link
+              href="/tutor"
+              className="btn btn-forest text-cream border border-gold d-inline-flex align-items-center gap-2 px-3.5 py-2 rounded-3 small fw-semibold"
+            >
+              <Sparkles className="w-4 h-4 text-gold" />
+              <span>Estudar com Tutor IA</span>
             </Link>
           </div>
         </div>
 
         {/* Barra de Progresso do Conteúdo Programático */}
-        <div className="bg-white/10 rounded-xl p-4 border border-white/15 space-y-2">
-          <div className="flex justify-between text-xs font-medium">
+        <div className="bg-navy-deep rounded-xl p-4 border border-[#D6B46A]/30 space-y-2">
+          <div className="flex justify-between text-xs font-medium text-[#F4F1E8]">
             <span>Progresso no Edital Verticalizado</span>
-            <span>{completedTopicsCount} de {totalTopics} tópicos concluídos ({progressPercent}%)</span>
+            <span className="text-[#D6B46A] font-bold">{completedTopicsCount} de {totalTopics} tópicos concluídos ({progressPercent}%)</span>
           </div>
-          <div className="w-full bg-white/20 h-2.5 rounded-full overflow-hidden">
-            <div className="bg-emerald-400 h-full rounded-full transition-all duration-300" style={{ width: `${progressPercent}%` }} />
+          <div className="w-full bg-white/15 h-2.5 rounded-full overflow-hidden">
+            <div className="bg-[#1CA45D] h-full rounded-full transition-all duration-300" style={{ width: `${progressPercent}%` }} />
           </div>
         </div>
       </div>
 
+      {/* Feedback de sucesso */}
+      {uploadSuccess && (
+        <div className="p-4 rounded-xl bg-emerald-50 border border-[#1CA45D]/40 text-[#174D3A] text-sm font-medium flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-5 h-5 text-[#1CA45D] shrink-0" />
+            <span>{uploadSuccess}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setUploadSuccess(null)}
+            className="text-xs font-bold underline"
+          >
+            Fechar
+          </button>
+        </div>
+      )}
+
+      {/* Card Funcional de Importação de Edital PDF */}
+      {uploadNoticeOpen && (
+        <Card className="border-2 border-[#D6B46A] bg-[#F4F1E8]/50 dark:bg-slate-900 shadow-md rounded-2xl">
+          <CardHeader>
+            <CardTitle className="text-lg font-bold text-[#142B45] dark:text-[#F4F1E8] flex items-center gap-2">
+              <UploadCloud className="w-5 h-5 text-[#A9853F]" />
+              {hasNotices ? "Enviar Nova Versão ou Retificação do Edital" : "Importar Edital PDF deste Concurso"}
+            </CardTitle>
+            <CardDescription className="text-slate-600 dark:text-slate-300">
+              Envie o arquivo PDF oficial do edital para extrair automaticamente os cargos, disciplinas, pesos e o conteúdo programático verticalizado.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleUploadNotice} className="space-y-4">
+              {uploadError && (
+                <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <span>{uploadError}</span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label className="text-sm font-semibold text-[#142B45] dark:text-slate-200">
+                    Número / Identificação do Edital
+                  </label>
+                  <Input
+                    type="text"
+                    required
+                    value={noticeNumber}
+                    onChange={(e) => setNoticeNumber(e.target.value)}
+                    placeholder={`Ex: 01/${exam.year || 2026}`}
+                    className="bg-white border-slate-300"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-sm font-semibold text-[#142B45] dark:text-slate-200">
+                    Arquivo do Edital (PDF ou TXT)
+                  </label>
+                  <Input
+                    type="file"
+                    required
+                    accept=".pdf,.txt"
+                    onChange={(e) => setFileToUpload(e.target.files?.[0] || null)}
+                    className="bg-white border-slate-300"
+                  />
+                </div>
+              </div>
+
+              {hasNotices && (
+                <label className="inline-flex items-center gap-2 text-sm text-[#142B45] dark:text-slate-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={isRectification}
+                    onChange={(e) => setIsRectification(e.target.checked)}
+                    className="w-4 h-4 rounded border-slate-300 accent-[#174D3A]"
+                  />
+                  <span>Este arquivo é uma retificação de um edital anterior</span>
+                </label>
+              )}
+
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <button
+                  type="submit"
+                  disabled={uploading || !fileToUpload}
+                  className="btn btn-navy text-gold fw-bold d-inline-flex align-items-center gap-2 px-4 py-2 rounded-3 shadow-sm disabled:opacity-50"
+                >
+                  {uploading ? (
+                    <>
+                      <RefreshCw className="w-4 h-4 animate-spin" />
+                      <span>Analisando edital...</span>
+                    </>
+                  ) : (
+                    <>
+                      <UploadCloud className="w-4 h-4" />
+                      <span>Enviar e Analisar Edital</span>
+                    </>
+                  )}
+                </button>
+
+                {hasNotices && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setUploadNoticeOpen(false)}
+                    disabled={uploading}
+                  >
+                    Cancelar
+                  </Button>
+                )}
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Navegação por Abas */}
-      <div className="flex border-b border-slate-200 dark:border-slate-800 gap-6 text-sm font-semibold">
+      <div className="flex flex-wrap border-b border-slate-200 dark:border-slate-800 gap-6 text-sm font-semibold">
         <button
           onClick={() => setActiveTab("verticalizado")}
           className={`pb-3 transition-colors flex items-center gap-2 ${
             activeTab === "verticalizado"
-              ? "border-b-2 border-blue-600 text-blue-600 dark:text-blue-400"
-              : "text-slate-500 hover:text-slate-800"
+              ? "border-b-2 border-[#D6B46A] text-[#142B45] dark:text-[#D6B46A] font-bold"
+              : "text-slate-500 hover:text-[#142B45]"
           }`}
         >
           <FileCheck2 className="w-4 h-4" />
@@ -372,8 +564,8 @@ export default function ExamDetailPage() {
           onClick={() => setActiveTab("cargos")}
           className={`pb-3 transition-colors flex items-center gap-2 ${
             activeTab === "cargos"
-              ? "border-b-2 border-blue-600 text-blue-600 dark:text-blue-400"
-              : "text-slate-500 hover:text-slate-800"
+              ? "border-b-2 border-[#D6B46A] text-[#142B45] dark:text-[#D6B46A] font-bold"
+              : "text-slate-500 hover:text-[#142B45]"
           }`}
         >
           <Users className="w-4 h-4" />
@@ -384,8 +576,8 @@ export default function ExamDetailPage() {
           onClick={() => setActiveTab("retificacoes")}
           className={`pb-3 transition-colors flex items-center gap-2 ${
             activeTab === "retificacoes"
-              ? "border-b-2 border-blue-600 text-blue-600 dark:text-blue-400"
-              : "text-slate-500 hover:text-slate-800"
+              ? "border-b-2 border-[#D6B46A] text-[#142B45] dark:text-[#D6B46A] font-bold"
+              : "text-slate-500 hover:text-[#142B45]"
           }`}
         >
           <GitCompare className="w-4 h-4" />
@@ -396,84 +588,108 @@ export default function ExamDetailPage() {
       {/* ABA 1: CONTEÚDO VERTICALIZADO */}
       {activeTab === "verticalizado" && (
         <div className="space-y-6">
-          <div className="flex items-center justify-between">
-            <p className="text-sm text-slate-500">
-              Assinale os tópicos conforme for avançando nas leituras e resolução de questões.
-            </p>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                const allExp = Object.values(expandedDisciplines).every(Boolean);
-                const nextState: Record<string, boolean> = {};
-                latestNotice?.disciplines.forEach((d) => (nextState[d.id] = !allExp));
-                setExpandedDisciplines(nextState);
-              }}
-            >
-              Expandir / Recolher Todas
-            </Button>
-          </div>
-
-          <div className="space-y-4">
-            {latestNotice?.disciplines.map((disc) => (
-              <Card key={disc.id}>
-                <div
-                  onClick={() => toggleDiscipline(disc.id)}
-                  className="p-5 flex items-center justify-between cursor-pointer select-none hover:bg-slate-50 dark:hover:bg-slate-950/50 rounded-xl transition-colors"
+          {!latestNotice || latestNotice.disciplines.length === 0 ? (
+            <Card className="p-8 text-center space-y-3 border-dashed border-[#D6B46A]">
+              <FileText className="w-10 h-10 text-[#A9853F] mx-auto" />
+              <h3 className="text-base font-bold text-[#142B45] dark:text-slate-200">
+                Nenhum conteúdo programático importado ainda
+              </h3>
+              <p className="text-sm text-slate-500 max-w-md mx-auto">
+                Envie o PDF do edital no formulário acima para gerar automaticamente a lista de disciplinas e tópicos deste concurso.
+              </p>
+              {!uploadNoticeOpen && (
+                <button
+                  type="button"
+                  onClick={() => setUploadNoticeOpen(true)}
+                  className="btn btn-gold text-navy fw-bold d-inline-flex align-items-center gap-2 px-4 py-2 rounded-3"
                 >
-                  <div className="flex items-center gap-3">
-                    {expandedDisciplines[disc.id] ? (
-                      <ChevronDown className="w-5 h-5 text-slate-400" />
-                    ) : (
-                      <ChevronRight className="w-5 h-5 text-slate-400" />
-                    )}
-                    <div>
-                      <h3 className="font-bold text-base text-slate-900 dark:text-slate-100">
-                        {disc.name}
-                      </h3>
-                      <p className="text-xs text-slate-500 mt-0.5">
-                        Peso: {disc.weight} • {disc.topics.length} Tópicos
-                      </p>
-                    </div>
-                  </div>
+                  <UploadCloud className="w-4 h-4" />
+                  <span>Importar Edital PDF</span>
+                </button>
+              )}
+            </Card>
+          ) : (
+            <>
+              <div className="flex items-center justify-between">
+                <p className="text-sm text-slate-500">
+                  Assinale os tópicos conforme for avançando nas leituras e resolução de questões.
+                </p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const allExp = Object.values(expandedDisciplines).every(Boolean);
+                    const nextState: Record<string, boolean> = {};
+                    latestNotice?.disciplines.forEach((d) => (nextState[d.id] = !allExp));
+                    setExpandedDisciplines(nextState);
+                  }}
+                >
+                  Expandir / Recolher Todas
+                </Button>
+              </div>
 
-                  <Badge variant="secondary">
-                    {disc.topics.filter((t) => checkedTopics[t.id]).length} / {disc.topics.length} dominados
-                  </Badge>
-                </div>
-
-                {expandedDisciplines[disc.id] && (
-                  <CardContent className="pt-0 pb-5 px-6 border-t border-slate-100 dark:border-slate-800/60 divide-y divide-slate-100 dark:divide-slate-800/40">
-                    {disc.topics.map((t) => {
-                      const isDone = !!checkedTopics[t.id];
-                      return (
-                        <div key={t.id} className="py-2.5 flex items-center justify-between gap-4">
-                          <label className="flex items-center gap-3 cursor-pointer text-sm">
-                            <input
-                              type="checkbox"
-                              checked={isDone}
-                              onChange={() => toggleTopicCheck(t.id)}
-                              className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 border-slate-300"
-                            />
-                            <span className={isDone ? "line-through text-slate-400" : "text-slate-700 dark:text-slate-300"}>
-                              {t.title}
-                            </span>
-                          </label>
-
-                          <Link href={`/tutor`}>
-                            <Button variant="ghost" size="sm" className="h-7 text-xs text-blue-600 gap-1">
-                              <Sparkles className="w-3 h-3" />
-                              Estudar
-                            </Button>
-                          </Link>
+              <div className="space-y-4">
+                {latestNotice.disciplines.map((disc) => (
+                  <Card key={disc.id} className="border-slate-200 dark:border-slate-800">
+                    <div
+                      onClick={() => toggleDiscipline(disc.id)}
+                      className="p-5 flex items-center justify-between cursor-pointer select-none hover:bg-[#F4F1E8]/40 dark:hover:bg-slate-950/50 rounded-xl transition-colors"
+                    >
+                      <div className="flex items-center gap-3">
+                        {expandedDisciplines[disc.id] ? (
+                          <ChevronDown className="w-5 h-5 text-[#A9853F]" />
+                        ) : (
+                          <ChevronRight className="w-5 h-5 text-slate-400" />
+                        )}
+                        <div>
+                          <h3 className="font-bold text-base text-[#142B45] dark:text-slate-100">
+                            {disc.name}
+                          </h3>
+                          <p className="text-xs text-slate-500 mt-0.5">
+                            Peso: {disc.weight} • {disc.topics.length} Tópicos
+                          </p>
                         </div>
-                      );
-                    })}
-                  </CardContent>
-                )}
-              </Card>
-            ))}
-          </div>
+                      </div>
+
+                      <Badge variant="secondary" className="bg-[#F4F1E8] text-[#142B45] border border-[#D6B46A]/50">
+                        {disc.topics.filter((t) => checkedTopics[t.id]).length} / {disc.topics.length} dominados
+                      </Badge>
+                    </div>
+
+                    {expandedDisciplines[disc.id] && (
+                      <CardContent className="pt-0 pb-5 px-6 border-t border-slate-100 dark:border-slate-800/60 divide-y divide-slate-100 dark:divide-slate-800/40">
+                        {disc.topics.map((t) => {
+                          const isDone = !!checkedTopics[t.id];
+                          return (
+                            <div key={t.id} className="py-2.5 flex items-center justify-between gap-4">
+                              <label className="flex items-center gap-3 cursor-pointer text-sm">
+                                <input
+                                  type="checkbox"
+                                  checked={isDone}
+                                  onChange={() => toggleTopicCheck(t.id)}
+                                  className="w-4 h-4 rounded accent-[#174D3A] border-slate-300"
+                                />
+                                <span className={isDone ? "line-through text-slate-400" : "text-slate-700 dark:text-slate-300"}>
+                                  {t.title}
+                                </span>
+                              </label>
+
+                              <Link href={`/tutor`}>
+                                <Button variant="ghost" size="sm" className="h-7 text-xs text-[#142B45] hover:text-[#174D3A] gap-1">
+                                  <Sparkles className="w-3 h-3 text-[#A9853F]" />
+                                  Estudar
+                                </Button>
+                              </Link>
+                            </div>
+                          );
+                        })}
+                      </CardContent>
+                    )}
+                  </Card>
+                ))}
+              </div>
+            </>
+          )}
         </div>
       )}
 
@@ -522,7 +738,7 @@ export default function ExamDetailPage() {
           <Card>
             <CardHeader>
               <CardTitle className="text-lg flex items-center gap-2">
-                <GitCompare className="w-5 h-5 text-indigo-600" />
+                <GitCompare className="w-5 h-5 text-[#A9853F]" />
                 Histórico de Versões do Edital
               </CardTitle>
               <CardDescription>

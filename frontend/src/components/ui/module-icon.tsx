@@ -79,7 +79,7 @@ export const MODULE_ICON_REGISTRY: Record<OlivioModuleKey, ModuleIconSpec> = {
   },
   flashcards: {
     icon: Layers,
-    label: "Flashcards FSRS",
+    label: "Flashcards",
     color: "#174D3A",
     bg: "rgba(28, 164, 93, 0.10)",
     border: "rgba(28, 164, 93, 0.24)",
@@ -174,6 +174,7 @@ export interface ModuleIconProps {
   module: OlivioModuleKey;
   size?: "sm" | "md" | "lg";
   surface?: "light" | "dark";
+  tone?: "default" | "forest";
   className?: string;
 }
 
@@ -181,6 +182,7 @@ export function ModuleIcon({
   module,
   size = "md",
   surface = "light",
+  tone = "default",
   className = "",
 }: ModuleIconProps) {
   const spec = MODULE_ICON_REGISTRY[module] || {
@@ -195,6 +197,22 @@ export function ModuleIcon({
   const boxSize = size === "sm" ? 32 : size === "lg" ? 48 : 40;
   const iconSize = size === "sm" ? 16 : size === "lg" ? 22 : 19;
 
+  const isForestLight = surface === "light" && tone === "forest";
+  const backgroundColor =
+    surface === "dark"
+      ? "rgba(214, 180, 106, 0.14)"
+      : isForestLight
+      ? "rgba(23, 77, 58, 0.09)"
+      : spec.bg;
+  const borderColor =
+    surface === "dark"
+      ? "rgba(214, 180, 106, 0.28)"
+      : isForestLight
+      ? "rgba(23, 77, 58, 0.18)"
+      : spec.border;
+  const iconColor =
+    surface === "dark" ? "#D6B46A" : isForestLight ? "#174D3A" : spec.color;
+
   return (
     <span
       className={`d-inline-flex align-items-center justify-content-center flex-shrink-0 ${className}`}
@@ -203,9 +221,9 @@ export function ModuleIcon({
         width: `${boxSize}px`,
         height: `${boxSize}px`,
         borderRadius: size === "lg" ? "12px" : "10px",
-        backgroundColor: surface === "dark" ? "rgba(214, 180, 106, 0.14)" : spec.bg,
-        border: `1px solid ${surface === "dark" ? "rgba(214, 180, 106, 0.34)" : spec.border}`,
-        color: surface === "dark" ? "#D6B46A" : spec.color,
+        backgroundColor,
+        border: `1px solid ${borderColor}`,
+        color: iconColor,
       }}
     >
       <Icon size={iconSize} strokeWidth={1.8} />

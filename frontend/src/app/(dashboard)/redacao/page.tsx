@@ -12,6 +12,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { fetchApi } from "@/lib/api";
+import { AiDisclaimerBanner } from "@/components/legal/ai-disclaimer-banner";
 
 interface EssayTopicSuggestion {
   title: string;
@@ -137,6 +138,8 @@ export default function RedacaoPage() {
           </p>
         </div>
       </div>
+
+      <AiDisclaimerBanner />
 
       {errorMsg && (
         <div className="alert alert-danger d-flex align-items-center gap-2 rounded-3 mb-4">

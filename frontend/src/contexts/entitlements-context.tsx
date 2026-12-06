@@ -73,10 +73,10 @@ const FEATURE_META: Record<string, { title: string; required_plan: string; messa
       "A geração de questões inéditas calibradas no DNA da sua banca examinadora está disponível a partir do Plano Semestral.",
   },
   vade_mecum_to_flashcard: {
-    title: "Vade Mecum → Flashcards FSRS",
+    title: "Vade Mecum → Flashcards",
     required_plan: "SEMESTRAL",
     message:
-      "A conversão em 1 clique de artigos do Vade Mecum em Flashcards de revisão espaçada FSRS está disponível a partir do Plano Semestral.",
+      "A conversão em 1 clique de artigos do Vade Mecum em Flashcards de revisão inteligente está disponível a partir do Plano Semestral.",
   },
   mind_maps: {
     title: "Mapas Mentais Interativos",

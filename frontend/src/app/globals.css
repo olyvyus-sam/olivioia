@@ -961,3 +961,9 @@ article p:not(.text-center):not(.text-end):not(.olivio-no-justify),
     line-height: 1.65;
   }
 }
+
+/* Acessibilidade WCAG AA para texto dourado sobre fundos claros */
+:root { --brand-gold-dark: #8A6A22; }
+.text-gold-dark {
+  color: var(--brand-gold-dark, #8A6A22) !important;
+}

@@ -1,7 +1,7 @@
 import { AdminShell } from "@/components/admin/admin-shell";
 
 export const metadata = {
-  title: "Console Gerencial | OLIVIO AI",
+  title: "Console Gerencial",
   robots: { index: false, follow: false },
 };
 

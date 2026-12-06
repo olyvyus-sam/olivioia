@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { fetchApi } from "@/lib/api";
+import { UserPrivacyCenter } from "@/components/privacy/user-privacy-center";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -642,8 +643,8 @@ export default function PerfilPage() {
                     Metas Individuais Diárias &amp; Ritmo de Estudo
                   </h2>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Esses parâmetros alimentam o Painel de Desempenho e o
-                    Cronograma Adaptativo.
+                    Suas metas atualizam automaticamente o Painel de Desempenho e o
+                    Cronograma de Estudos.
                   </p>
                 </div>
               </div>
@@ -677,10 +678,10 @@ export default function PerfilPage() {
                     htmlFor="daily_flashcards_goal"
                     className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1"
                   >
-                    Meta Diária de Flashcards FSRS
+                    Meta Diária de Flashcards
                   </label>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 mb-2">
-                    Cartões de memória ativa a revisar diariamente.
+                    Quantidade de flashcards para revisar por dia.
                   </p>
                   <input
                     id="daily_flashcards_goal"
@@ -725,7 +726,7 @@ export default function PerfilPage() {
                     Data Prevista da Prova (Opcional)
                   </label>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 mb-2">
-                    Usada para calibrar urgência de revisão e reta final.
+                    Usada para organizar o ritmo das revisões até a prova.
                   </p>
                   <input
                     id="target_exam_date"
@@ -742,7 +743,7 @@ export default function PerfilPage() {
                   htmlFor="preferred_study_mode"
                   className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5"
                 >
-                  Metodologia / Modo de Estudo Preferido
+                  Estilo de Estudo Preferido
                 </label>
                 <div className="relative">
                   <Sliders className="w-4 h-4 text-slate-400 absolute left-3.5 top-3 pointer-events-none" />
@@ -762,7 +763,7 @@ export default function PerfilPage() {
                       Blocos Pomodoro Focados (25–50 min com pausas curtas)
                     </option>
                     <option value="intensive">
-                      Reta Final Pós-Edital (Simulados Adaptativos + Revisão FSRS)
+                      Reta Final Pós-Edital (Simulados Adaptativos + Revisão Inteligente)
                     </option>
                   </select>
                 </div>
@@ -882,6 +883,9 @@ export default function PerfilPage() {
           </div>
         </form>
       </div>
+
+      {/* Central de Privacidade e Meus Dados (LGPD) */}
+      <UserPrivacyCenter />
     </div>
   );
 }

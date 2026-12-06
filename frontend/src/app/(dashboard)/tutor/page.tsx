@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { fetchApi } from "@/lib/api";
 import { useEntitlements } from "@/contexts/entitlements-context";
+import EstudoGuiadoWorkbench from "@/components/tutor/estudo-guiado-workbench";
 
 interface Citation {
   document_title: string;
@@ -307,8 +308,49 @@ export default function TutorPage() {
     }
   };
 
+  const [tutorTab, setTutorTab] = useState<"chat" | "guiado">("chat");
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const qs = new URLSearchParams(window.location.search);
+      if (qs.get("aba") === "guiado") {
+        setTutorTab("guiado");
+      }
+    }
+  }, []);
+
   return (
-    <div className="d-flex flex-column flex-lg-row gap-4 max-w-7xl mx-auto" style={{ minHeight: "calc(100vh - 7.5rem)" }}>
+    <div className="max-w-7xl mx-auto space-y-4">
+      {/* Seletor Unificado: Tirar Dúvidas (Chat) vs Estudo Guiado por Tópico */}
+      <div className="d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div className="d-inline-flex p-1 rounded-3 bg-white border border-gold shadow-sm">
+          <button
+            type="button"
+            onClick={() => setTutorTab("chat")}
+            className={`btn btn-sm fw-bold rounded-3 px-3 py-2 d-inline-flex align-items-center gap-2 ${
+              tutorTab === "chat" ? "btn-navy text-gold" : "btn-link text-navy text-decoration-none"
+            }`}
+          >
+            <Sparkles className="w-4 h-4" />
+            <span>Tirar Dúvidas (Chat)</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setTutorTab("guiado")}
+            className={`btn btn-sm fw-bold rounded-3 px-3 py-2 d-inline-flex align-items-center gap-2 ${
+              tutorTab === "guiado" ? "btn-navy text-gold" : "btn-link text-navy text-decoration-none"
+            }`}
+          >
+            <Bot className="w-4 h-4" />
+            <span>Estudo Guiado por Tópico</span>
+          </button>
+        </div>
+      </div>
+
+      {tutorTab === "guiado" ? (
+        <EstudoGuiadoWorkbench />
+      ) : (
+        <div className="d-flex flex-column flex-lg-row gap-4" style={{ minHeight: "calc(100vh - 10.5rem)" }}>
       {/* Área Principal de Chat */}
       <div className="flex-grow-1 d-flex flex-column bg-white border border-navy rounded-4 overflow-hidden shadow-sm">
         {/* Header Navy & Gold com Seletor de Certame, Banca Setada e Modo Pedagógico */}
@@ -371,7 +413,7 @@ export default function TutorPage() {
               <div className="input-group input-group-sm">
                 <span className="input-group-text bg-forest text-gold border-gold fw-bold">
                   <GraduationCap className="w-4 h-4 me-1.5" />
-                  Escolher Certame:
+                  Concurso:
                 </span>
                 <select
                   value={selectedExamId}
@@ -400,7 +442,7 @@ export default function TutorPage() {
                   onChange={(e) => setSelectedDisciplineId(e.target.value)}
                   className="form-select bg-white text-charcoal border-gold"
                 >
-                  <option value="">Todas as disciplinas do certame</option>
+                  <option value="">Todas as disciplinas do concurso</option>
                   {currentExam?.disciplines?.map((d) => (
                     <option key={d.id} value={d.id}>
                       {d.name} (Peso {d.weight})
@@ -608,6 +650,8 @@ export default function TutorPage() {
             <CheckCircle2 className="w-4 h-4 text-emerald" />
             Fonte verificada no seu acervo
           </div>
+        </div>
+      )}
         </div>
       )}
     </div>

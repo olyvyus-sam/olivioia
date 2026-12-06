@@ -12,10 +12,11 @@ interface TechnicalSupportTriggerProps {
 }
 
 const DEFAULT_CONFIG: SupportIntegrationConfig = {
-  mode: "coming_soon",
+  mode: "chat",
   label: "Suporte Técnico",
-  badgeText: "Em breve",
-  ariaDescription: "Suporte técnico dedicado disponível em breve",
+  badgeText: "WhatsApp",
+  href: "https://wa.me/541168888202?text=Ol%C3%A1!%20Preciso%20de%20suporte%20t%C3%A9cnico%20no%20Ol%C3%ADvio%20AI.",
+  ariaDescription: "Atendimento de suporte técnico via WhatsApp (+54 11 6888-8202)",
 };
 
 export function TechnicalSupportTrigger({
@@ -24,14 +25,16 @@ export function TechnicalSupportTrigger({
   const label = config.label ?? DEFAULT_CONFIG.label;
   const badgeText = config.badgeText ?? DEFAULT_CONFIG.badgeText;
 
-  // Modo futuro: link externo (Central de Ajuda / Portal de Chamados)
+  // Link externo ativo (WhatsApp / Central de Ajuda)
   if (config.mode !== "coming_soon" && config.href) {
     return (
       <a
         href={config.href}
         target="_blank"
         rel="noopener noreferrer"
-        className="d-inline-flex align-items-center gap-2 text-cream opacity-75 text-decoration-none font-sans"
+        title={config.ariaDescription ?? DEFAULT_CONFIG.ariaDescription}
+        aria-label={config.ariaDescription ?? label}
+        className="landing-footer-link d-inline-flex align-items-center flex-wrap gap-2 text-decoration-none font-sans"
       >
         <Headset
           size={16}
@@ -40,6 +43,21 @@ export function TechnicalSupportTrigger({
           aria-hidden="true"
         />
         <span>{label}</span>
+        {badgeText && (
+          <span
+            className="rounded-pill px-2 py-0.5 fw-semibold"
+            style={{
+              fontSize: "0.68rem",
+              lineHeight: 1.3,
+              letterSpacing: "0.02em",
+              color: "#D6B46A",
+              backgroundColor: "rgba(214, 180, 106, 0.14)",
+              border: "1px solid rgba(214, 180, 106, 0.38)",
+            }}
+          >
+            {badgeText}
+          </span>
+        )}
       </a>
     );
   }

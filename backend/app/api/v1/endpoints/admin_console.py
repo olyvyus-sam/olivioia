@@ -241,7 +241,7 @@ async def list_admin_payments(
     db: Annotated[AsyncSession, Depends(get_db)],
     limit: int = Query(50, ge=1, le=200),
 ):
-    """Lista assinaturas e registros de cobrança PIX Asaas."""
+    """Lista assinaturas e registros de cobrança PIX (AbacatePay)."""
     sub_stmt = (
         select(Subscription, User.full_name, User.email, SubscriptionPlan.name, SubscriptionPlan.code)
         .join(User, Subscription.user_id == User.id)
@@ -257,7 +257,7 @@ async def list_admin_payments(
             await db.execute(
                 text(
                     "SELECT p.id, p.plan_code, p.discount_percentage, p.original_price_cents, "
-                    "p.discounted_price_cents, p.asaas_payment_id, p.status, p.created_at, u.email, u.full_name "
+                    "p.discounted_price_cents, p.provider_payment_id, p.status, p.created_at, u.email, u.full_name "
                     "FROM pix_discount_usages p LEFT JOIN users u ON u.id = p.user_id "
                     "ORDER BY p.created_at DESC LIMIT :lim"
                 ),
@@ -271,7 +271,7 @@ async def list_admin_payments(
                 "discount_percentage": r[2],
                 "original_brl": round((r[3] or 0) / 100.0, 2),
                 "discounted_brl": round((r[4] or 0) / 100.0, 2),
-                "asaas_payment_id": r[5],
+                "provider_payment_id": r[5],
                 "status": r[6],
                 "created_at": r[7].isoformat() if r[7] else None,
                 "user_email": r[8],

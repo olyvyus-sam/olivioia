@@ -30,7 +30,7 @@ export async function fetchApi<T>(
   });
 
   if (!response.ok) {
-    let errorMessage = `Erro na requisição à API (${response.status})`;
+    let errorMessage = "Não foi possível concluir esta ação. Tente novamente.";
     let errorCode: string | null = null;
     let errorDetailObj: Record<string, any> | null = null;
 

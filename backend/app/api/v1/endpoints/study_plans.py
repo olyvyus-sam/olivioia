@@ -100,6 +100,9 @@ async def generate_study_plan(
             target_date=item["target_date"],
             allocated_minutes=item["allocated_minutes"],
             is_completed=False,
+            status="pending",
+            discipline_name=item.get("discipline_name"),
+            topic_title=item.get("topic_name"),
         )
         db.add(plan_item)
 
@@ -157,6 +160,7 @@ async def toggle_plan_item_status(
 
     item.is_completed = not item.is_completed
     item.completed_at = datetime.now(timezone.utc) if item.is_completed else None
+    item.status = "completed" if item.is_completed else "pending"
 
     await db.commit()
     await db.refresh(item)

@@ -25,7 +25,7 @@ from app.models.user import User, UserRoleEnum
 
 
 class PaymentProvider(ABC):
-    """Interface abstrata preparada para integração futura (Asaas, Mercado Pago, Stripe)."""
+    """Interface abstrata para gateway de pagamentos (AbacatePay)."""
 
     @abstractmethod
     async def create_checkout_session(self, user_id: uuid.UUID, plan_code: str) -> Dict[str, Any]:
@@ -58,10 +58,8 @@ class StandbyPaymentProvider(PaymentProvider):
         return False
 
 
-
-
-class AsaasPaymentProvider(PaymentProvider):
-    """Gateway Asaas com suporte a PIX com desconto progressivo único por CPF."""
+class AbacatePayPaymentProvider(PaymentProvider):
+    """Gateway AbacatePay (API v2) com suporte a Checkout Hospedado e PIX Transparente."""
 
     PIX_DISCOUNTS = {
         "TRIMESTRAL": 0.05,   # 5%
@@ -75,17 +73,108 @@ class AsaasPaymentProvider(PaymentProvider):
         "ANUAL":      39990,  # R$ 399,90
     }
 
-    ASAAS_LINKS = {
-        "TRIMESTRAL": "https://www.asaas.com/000/c/9plk4ubkohliud2k",
-        "SEMESTRAL":  "https://www.asaas.com/000/c/q5asmyncu00vluro",
-        "ANUAL":      "https://www.asaas.com/000/c/ntek1e38z4g03ykw",
-    }
+    def _get_headers(self) -> Dict[str, str]:
+        api_key = (settings.ABACATEPAY_API_KEY or "").strip()
+        if not api_key:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Gateway AbacatePay em configuração: adicione ABACATEPAY_API_KEY no servidor.",
+            )
+        return {
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+        }
+
+    def _get_product_id(self, plan_code: str) -> str:
+        mapping = {
+            "TRIMESTRAL": (settings.ABACATEPAY_PRODUCT_TRIMESTRAL or "").strip(),
+            "SEMESTRAL": (settings.ABACATEPAY_PRODUCT_SEMESTRAL or "").strip(),
+            "ANUAL": (settings.ABACATEPAY_PRODUCT_ANUAL or "").strip(),
+        }
+        return mapping.get(plan_code.upper(), "")
 
     async def create_checkout_session(self, user_id: uuid.UUID, plan_code: str) -> Dict[str, Any]:
-        return {
-            "url": self.ASAAS_LINKS.get(plan_code, ""),
-            "provider": "asaas",
-        }
+        """Cria sessão de checkout hospedado AbacatePay v2 (POST /checkouts/create) ou PIX transparente."""
+        import httpx
+
+        code = plan_code.upper()
+        if code not in self.PLAN_PRICES:
+            raise HTTPException(status_code=400, detail="Plano inválido.")
+
+        headers = self._get_headers()
+        product_id = self._get_product_id(code)
+        base_url = settings.ABACATEPAY_API_URL.rstrip("/")
+        external_id = f"olivio-{code.lower()}-{user_id}-{int(datetime.now(timezone.utc).timestamp())}"
+
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            if product_id:
+                resp = await client.post(
+                    f"{base_url}/checkouts/create",
+                    headers=headers,
+                    json={
+                        "items": [{"id": product_id, "quantity": 1}],
+                        "methods": ["PIX", "CARD"],
+                        "returnUrl": f"{settings.FRONTEND_BASE_URL}/assinatura",
+                        "completionUrl": f"{settings.FRONTEND_BASE_URL}/assinatura?pagamento=sucesso&plano={code.lower()}",
+                        "externalId": external_id,
+                        "metadata": {
+                            "user_id": str(user_id),
+                            "plan_code": code,
+                        },
+                    },
+                )
+                body = resp.json()
+                if resp.status_code >= 400 or body.get("error"):
+                    raise HTTPException(
+                        status_code=502,
+                        detail=f"Erro ao criar checkout na AbacatePay: {body.get('error') or resp.text}",
+                    )
+                data = body.get("data") or {}
+                return {
+                    "url": data.get("url", ""),
+                    "payment_id": data.get("id", ""),
+                    "provider": "abacatepay",
+                    "mode": "hosted_checkout",
+                }
+
+            # Fallback imediato: Checkout Transparente PIX v2 (não exige cadastro prévio de produto)
+            disc_pct = self.PIX_DISCOUNTS.get(code, 0.0)
+            value_cents = round(self.PLAN_PRICES[code] * (1 - disc_pct))
+            resp = await client.post(
+                f"{base_url}/transparents/create",
+                headers=headers,
+                json={
+                    "method": "PIX",
+                    "data": {
+                        "amount": value_cents,
+                        "expiresIn": 3600,
+                        "description": f"Olivio AI — Plano {code.title()} (PIX)",
+                        "externalId": external_id,
+                        "metadata": {
+                            "user_id": str(user_id),
+                            "plan_code": code,
+                        },
+                    },
+                },
+            )
+            body = resp.json()
+            if resp.status_code >= 400 or body.get("error"):
+                raise HTTPException(
+                    status_code=502,
+                    detail=f"Erro ao criar cobrança PIX na AbacatePay: {body.get('error') or resp.text}",
+                )
+            data = body.get("data") or {}
+            return {
+                "url": data.get("url", ""),
+                "payment_id": data.get("id", ""),
+                "pix_copy_paste": data.get("brCode"),
+                "pix_qr_code_url": data.get("brCodeBase64"),
+                "expires_at": data.get("expiresAt"),
+                "value": round(value_cents / 100.0, 2),
+                "status": data.get("status", "PENDING"),
+                "provider": "abacatepay",
+                "mode": "transparent_pix",
+            }
 
     async def cancel_subscription(self, external_id: str) -> bool:
         return True
@@ -117,97 +206,111 @@ class AsaasPaymentProvider(PaymentProvider):
     async def create_pix_payment(
         self, db: AsyncSession, user_id: Optional[uuid.UUID], cpf: str, plan_code: str
     ) -> Dict[str, Any]:
-        """Cria cobrança PIX no Asaas para o plano com desconto (se elegível)."""
+        """Cria cobrança PIX transparente na AbacatePay (POST /v2/transparents/create)."""
         import httpx
-        from datetime import datetime, timezone, timedelta
         from sqlalchemy import text as sql_text
 
         clean_cpf = cpf.replace(".", "").replace("-", "").strip()
         eligibility = await self.check_pix_discount_eligibility(db, user_id, clean_cpf, plan_code)
         value_cents = eligibility["discounted_price_cents"]
         value_brl = round(value_cents / 100.0, 2)
-        due_date = (datetime.now(timezone.utc) + timedelta(hours=24)).strftime("%Y-%m-%d")
+        headers = self._get_headers()
+        base_url = settings.ABACATEPAY_API_URL.rstrip("/")
+        external_id = f"pix-{plan_code.lower()}-{clean_cpf[-4:]}-{int(datetime.now(timezone.utc).timestamp())}"
 
         async with httpx.AsyncClient(timeout=20.0) as client:
-            headers = {
-                "access_token": settings.ASAAS_API_KEY,
-                "Content-Type": "application/json",
-            }
-
-            # Buscar ou criar cliente no Asaas pelo CPF
-            resp_cust = await client.get(
-                f"{settings.ASAAS_API_URL}/customers",
-                params={"cpfCnpj": clean_cpf},
-                headers=headers,
-            )
-            customers = resp_cust.json().get("data", [])
-
-            if customers:
-                customer_id = customers[0]["id"]
-            else:
-                r_new = await client.post(
-                    f"{settings.ASAAS_API_URL}/customers",
-                    json={"name": "Aluno Olivio AI", "cpfCnpj": clean_cpf},
-                    headers=headers,
-                )
-                customer_id = r_new.json()["id"]
-
-            # Criar cobrança PIX
             r_pay = await client.post(
-                f"{settings.ASAAS_API_URL}/payments",
-                json={
-                    "customer": customer_id,
-                    "billingType": "PIX",
-                    "value": value_brl,
-                    "dueDate": due_date,
-                    "description": (
-                        f"Olivio AI — {plan_code} "
-                        f"(PIX com {eligibility['discount_percentage']}% OFF)"
-                        if eligibility["eligible"]
-                        else f"Olivio AI — {plan_code}"
-                    ),
-                    "externalReference": f"{user_id}:{plan_code}:{clean_cpf}",
-                },
+                f"{base_url}/transparents/create",
                 headers=headers,
+                json={
+                    "method": "PIX",
+                    "data": {
+                        "amount": value_cents,
+                        "expiresIn": 3600,
+                        "description": (
+                            f"Olivio AI — {plan_code} "
+                            f"(PIX com {eligibility['discount_percentage']}% OFF)"
+                            if eligibility["eligible"]
+                            else f"Olivio AI — {plan_code}"
+                        ),
+                        "externalId": external_id,
+                        "metadata": {
+                            "user_id": str(user_id) if user_id else "",
+                            "plan_code": plan_code,
+                            "cpf": clean_cpf,
+                        },
+                    },
+                },
             )
-            payment = r_pay.json()
+            body = r_pay.json()
+            if r_pay.status_code >= 400 or body.get("error"):
+                raise HTTPException(
+                    status_code=502,
+                    detail=f"Erro ao gerar PIX na AbacatePay: {body.get('error') or r_pay.text}",
+                )
+            payment = body.get("data") or {}
 
-        # Registrar uso do desconto se elegível
-        if eligibility["eligible"] and payment.get("id"):
+        payment_id = payment.get("id")
+        if payment_id:
             await db.execute(
                 sql_text("""
                     INSERT INTO pix_discount_usages
                         (cpf, user_id, plan_code, discount_percentage,
-                         original_price_cents, discounted_price_cents, asaas_payment_id, status)
+                         original_price_cents, discounted_price_cents, provider_payment_id, status)
                     VALUES
                         (:cpf, :user_id, :plan_code, :discount_pct,
                          :orig, :disc, :payment_id, 'PENDING')
-                    ON CONFLICT (cpf) DO NOTHING
+                    ON CONFLICT (cpf) DO UPDATE SET
+                        provider_payment_id = EXCLUDED.provider_payment_id,
+                        plan_code = EXCLUDED.plan_code,
+                        status = 'PENDING'
                 """),
                 {
                     "cpf": clean_cpf,
                     "user_id": str(user_id) if user_id else None,
                     "plan_code": plan_code,
-                    "discount_pct": eligibility["discount_percentage"],
+                    "discount_pct": eligibility["discount_percentage"] if eligibility["eligible"] else 0,
                     "orig": eligibility["original_price_cents"],
                     "disc": value_cents,
-                    "payment_id": payment.get("id"),
+                    "payment_id": payment_id,
                 },
             )
             await db.commit()
 
-        pix_info = payment.get("pixQrCode") or {}
         return {
-            "payment_id": payment.get("id"),
-            "pix_copy_paste": pix_info.get("payload"),
-            "pix_qr_code_url": pix_info.get("encodedImage"),
+            "payment_id": payment_id,
+            "pix_copy_paste": payment.get("brCode"),
+            "pix_qr_code_url": payment.get("brCodeBase64"),
+            "expires_at": payment.get("expiresAt"),
             "value": value_brl,
             "discount_applied": eligibility["eligible"],
             "discount_percentage": eligibility["discount_percentage"],
-            "status": payment.get("status"),
+            "status": payment.get("status", "PENDING"),
+            "provider": "abacatepay",
         }
 
-payment_provider = AsaasPaymentProvider()
+    async def check_transparent_status(self, payment_id: str) -> Dict[str, Any]:
+        """Consulta status de cobrança PIX na AbacatePay (GET /v2/transparents/check)."""
+        import httpx
+
+        headers = self._get_headers()
+        base_url = settings.ABACATEPAY_API_URL.rstrip("/")
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            resp = await client.get(
+                f"{base_url}/transparents/check",
+                params={"id": payment_id},
+                headers=headers,
+            )
+            body = resp.json()
+            if resp.status_code >= 400 or body.get("error"):
+                raise HTTPException(
+                    status_code=502,
+                    detail=f"Erro ao consultar status na AbacatePay: {body.get('error') or resp.text}",
+                )
+            return body.get("data") or {}
+
+
+payment_provider = AbacatePayPaymentProvider()
 
 
 class AccessControlService:

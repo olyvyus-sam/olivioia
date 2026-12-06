@@ -462,6 +462,8 @@ class AgentOrchestratorService:
                         for c_item in json.loads(m_fc.group(0)).get("flashcards", []):
                             ft = str(c_item.get("front", "")).strip()
                             bt = str(c_item.get("back", "")).strip()
+                            ft = re.sub(r"^\s*\[[^\]]+\]\s*", "", ft).strip()
+                            bt = re.sub(r"^\s*\[[^\]]+\]\s*", "", bt).strip()
                             sr = str(c_item.get("source_reference", "")).strip() or f"{effective_disc_name} — {effective_topic_title[:60]}"
                             if len(ft) >= 10 and len(bt) >= 12:
                                 ai_cards_list.append({"front": ft, "back": bt, "source_reference": sr[:180]})
@@ -478,9 +480,9 @@ class AgentOrchestratorService:
                             if len(block) > 40:
                                 short_t = re.sub(r"^[a-z]\.\s*", "", effective_topic_title).split(":")[0][:60]
                                 ai_cards_list.append({
-                                    "front": f"[{ch['title']} - Pág. {ch['page']}] Em relação a \"{short_t}\", qual a diretriz conceitual correta?",
+                                    "front": f"Em relação a \"{short_t}\", qual a diretriz conceitual correta?",
                                     "back": block,
-                                    "source_reference": f"{ch['title']} (Pág. {ch['page']})",
+                                    "source_reference": f"{ch['title']}",
                                 })
 
                 for item in ai_cards_list[:10]:

@@ -47,6 +47,8 @@ export function PublicFooter() {
                 <li><Link href="/plano-de-estudos" className="landing-footer-link">Plano de Estudos</Link></li>
                 <li><Link href="/flashcards-para-concursos" className="landing-footer-link">Flashcards</Link></li>
                 <li><Link href="/redacao-para-concursos" className="landing-footer-link">Redação</Link></li>
+                <li><Link href="/analise-de-edital" className="landing-footer-link">Análise de Edital</Link></li>
+                <li><Link href="/guias" className="landing-footer-link">Guias de Estudo</Link></li>
               </ul>
             </div>
 
@@ -78,6 +80,7 @@ export function PublicFooter() {
                 Bancas
               </h3>
               <ul className="list-unstyled d-flex flex-column gap-2 small mb-0">
+                <li><Link href="/bancas" className="landing-footer-link fw-semibold">Todas as Bancas</Link></li>
                 <li><Link href="/bancas/cebraspe" className="landing-footer-link">Cebraspe</Link></li>
                 <li><Link href="/bancas/fgv" className="landing-footer-link">FGV</Link></li>
                 <li><Link href="/bancas/fcc" className="landing-footer-link">FCC</Link></li>
@@ -97,6 +100,8 @@ export function PublicFooter() {
                 Legal e Privacidade
               </h3>
               <ul className="list-unstyled d-flex flex-column gap-2 small mb-0">
+                <li><Link href="/sobre" className="landing-footer-link">Sobre o Olivio AI</Link></li>
+                <li><Link href="/contato" className="landing-footer-link">Central de Contato</Link></li>
                 <li><Link href="/termos-de-uso" className="landing-footer-link">Termos de Uso</Link></li>
                 <li><Link href="/politica-de-privacidade" className="landing-footer-link">Política de Privacidade</Link></li>
                 <li><Link href="/preferencias-de-cookies" className="landing-footer-link">Preferências de Cookies</Link></li>

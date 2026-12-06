@@ -1,0 +1,41 @@
+# OLIVIO AI
+
+> Plataforma brasileira de inteligência estratégica aplicada à preparação para concursos públicos (https://olivio.com.br).
+
+## Sobre o Olivio AI
+O Olivio AI transforma o PDF de qualquer edital de concurso público em um ambiente completo de preparação personalizada: Edital Verticalizado automático, cronograma adaptativo, questões comentadas no perfil da banca (BancaDNA), simulados cronometrados e adaptativos, Caderno de Erros com revisão inteligente, Flashcards de repetição espaçada, Vade Mecum interativo, Áudio-Resumos em português brasileiro, Mapas Mentais, Tutor Particular IA e correção detalhada de redação e provas discursivas.
+
+- **Site oficial:** https://olivio.com.br
+- **CNPJ:** 39.936.344/0001-42
+- **Teste gratuito:** 7 dias grátis sem cartão de crédito e sem cobrança automática.
+- **Planos pagos (pagamento único via PIX com desconto ou cartão, sem renovação automática surpresa):**
+  - Plano Trimestral: R$ 129,90 (R$ 123,40 no PIX — 5% OFF)
+  - Plano Semestral: R$ 239,90 (R$ 220,71 no PIX — 8% OFF)
+  - Plano Anual: R$ 399,90 (R$ 359,91 no PIX — 10% OFF)
+
+## Páginas Institucionais e Comerciais
+- [Página Inicial](https://olivio.com.br): Visão geral da plataforma e ecossistema de aprovação.
+- [Sobre o Olivio AI](https://olivio.com.br/sobre): Missão, metodologia e informações institucionais.
+- [Planos e Preços](https://olivio.com.br/planos): Comparativo completo dos planos Trimestral, Semestral e Anual.
+- [Teste Grátis de 7 Dias](https://olivio.com.br/teste-gratis): Como funciona o período gratuito sem cartão.
+- [Contato e Suporte](https://olivio.com.br/contato): Canais oficiais de atendimento.
+
+## Funcionalidades Principais
+- [Análise de Edital com IA](https://olivio.com.br/analise-de-edital): Leitura automática de editais em PDF e verticalização.
+- [Plano de Estudos e Edital Verticalizado](https://olivio.com.br/plano-de-estudos): Cronograma adaptativo baseado na carga horária e peso das disciplinas.
+- [Questões de Concursos Comentadas](https://olivio.com.br/questoes-de-concursos): Questões comentadas e inéditas com Caderno de Erros.
+- [Simulados Inteligentes](https://olivio.com.br/simulados-inteligentes): Simulados cronometrados e adaptativos.
+- [Flashcards Inteligentes](https://olivio.com.br/flashcards-para-concursos): Memorização ativa com repetição espaçada.
+- [Redação e Discursivas com IA](https://olivio.com.br/redacao-para-concursos): Correção por critérios de banca com nota 0–100.
+- [Inteligência Artificial para Concursos](https://olivio.com.br/inteligencia-artificial): Como a IA do Olivio AI opera sobre editais e bancas.
+
+## Bancas Examinadoras e Áreas de Concurso
+- [Hub de Bancas Examinadoras](https://olivio.com.br/bancas): Comparativo de perfis de cobrança (Cebraspe, FGV, FCC, VUNESP, Legalle, Instituto AOCP e IBFC).
+- [Áreas de Concurso](https://olivio.com.br/#ecossistema): Educação, Policiais, Tribunais, Fiscais, Bancários, Administrativos e Saúde.
+- [Guias de Preparação](https://olivio.com.br/guias): Artigos estratégicos sobre análise de edital, revisão, bancas e glossário de concursos.
+
+## Privacidade e Documentos Legais
+- [Política de Privacidade (LGPD)](https://olivio.com.br/politica-de-privacidade)
+- [Termos de Uso](https://olivio.com.br/termos-de-uso)
+- [Privacidade e Proteção de Dados](https://olivio.com.br/privacidade-e-dados)
+- [Preferências de Cookies](https://olivio.com.br/preferencias-de-cookies)

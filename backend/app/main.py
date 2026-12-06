@@ -7,6 +7,8 @@ from app.api.v1.api import api_router
 from app.core.config import settings
 from app.core.database import Base, engine
 from app.services.catalog_pipeline import catalog_pipeline_service
+from app.services.contest_dna_service import daily_maintenance_loop
+from app.services.security_middleware import SecurityAndRateLimitMiddleware
 
 
 @asynccontextmanager
@@ -16,23 +18,38 @@ async def lifespan(app: FastAPI):
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     asyncio.create_task(catalog_pipeline_service.resume_pending_jobs_on_startup())
+    maintenance_task = asyncio.create_task(daily_maintenance_loop())
     yield
+    maintenance_task.cancel()
     print(f"[{settings.PROJECT_NAME}] Encerrando conexões de forma segura.")
 
 
+is_prod = str(getattr(settings, "ENVIRONMENT", "")).lower() == "production"
+
 app = FastAPI(
     title=settings.PROJECT_NAME,
-    openapi_url=f"{settings.API_V1_STR}/openapi.json",
-    docs_url=f"{settings.API_V1_STR}/docs",
-    redoc_url=f"{settings.API_V1_STR}/redoc",
+    openapi_url=None if is_prod else f"{settings.API_V1_STR}/openapi.json",
+    docs_url=None if is_prod else f"{settings.API_V1_STR}/docs",
+    redoc_url=None if is_prod else f"{settings.API_V1_STR}/redoc",
     lifespan=lifespan,
 )
 
+# Segurança OWASP + Rate-Limiting em Redis
+app.add_middleware(SecurityAndRateLimitMiddleware)
+
 # Configuração Segura de CORS
 if settings.ALLOWED_ORIGINS:
+    effective_origins = (
+        [
+            o for o in settings.ALLOWED_ORIGINS
+            if not o.startswith("http://localhost") and not o.startswith("http://127.0.0.1")
+        ]
+        if is_prod
+        else settings.ALLOWED_ORIGINS
+    )
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=settings.ALLOWED_ORIGINS,
+        allow_origins=effective_origins or ["https://olivio.com.br"],
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
         allow_headers=["*"],
