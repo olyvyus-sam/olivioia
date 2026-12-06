@@ -8,6 +8,7 @@ from app.core.database import get_db
 from app.core.security import get_password_hash, verify_password
 from app.models.user import User, UserPreference, UserRoleEnum
 from app.schemas.user import UserRead
+from app.services.cpf_security import mask_cpf
 
 router = APIRouter()
 
@@ -60,7 +61,8 @@ async def get_my_preferences(
         "user_id": str(current_user.id),
         "email": current_user.email,
         "full_name": current_user.full_name,
-        "cpf": current_user.cpf,
+        "cpf": mask_cpf(current_user.cpf) if current_user.cpf else None,
+        "is_verified": bool(current_user.is_verified),
         "role": current_user.role.value if hasattr(current_user.role, "value") else str(current_user.role),
         "theme": pref.theme,
         "hours_per_day": float(pref.hours_per_day),

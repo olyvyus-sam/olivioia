@@ -37,19 +37,18 @@ def _get_redis_client():
 
 
 def _extract_client_ip(request: Request) -> str:
-    cf_ip = request.headers.get("CF-Connecting-IP")
-    if cf_ip:
-        return cf_ip.strip()
-    xff = request.headers.get("X-Forwarded-For")
-    if xff:
-        return xff.split(",")[0].strip()
-    return request.client.host if request.client else "unknown"
+    from app.services.fraud_risk_engine import extract_trusted_client_ip
+    return extract_trusted_client_ip(request)
 
 
 def _rate_limit_rule_for_path(path: str, method: str) -> Tuple[str, int, int]:
     """Retorna (bucket, max_requests, window_seconds) ou ('', 0, 0) se sem limite estrito."""
     if method in ("GET", "HEAD", "OPTIONS"):
         return "", 0, 0
+    if path.startswith("/api/v1/auth/resend-verification"):
+        return "email_verify_resend", 3, 600
+    if path.startswith("/api/v1/auth/verify-email"):
+        return "email_verify_confirm", 10, 60
     if path.startswith("/api/v1/auth/forgot-password") or path.startswith("/api/v1/auth/reset-password"):
         return "auth_reset", 5, 60
     if path.startswith("/api/v1/auth/login") or path.startswith("/api/v1/auth/register"):

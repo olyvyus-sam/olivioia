@@ -8,7 +8,8 @@ import re
 from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
-from sqlalchemy import select, or_
+from sqlalchemy import func, select, or_
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import get_current_user
 from app.core.config import settings
@@ -21,7 +22,24 @@ from app.core.security import (
 )
 from app.models.user import User, UserRoleEnum, UserPreference
 from app.services.access_control import access_control_service
-from app.services.email_service import send_password_reset_email
+from app.services.email_service import send_email_verification_email, send_password_reset_email
+from app.services.cpf_security import (
+    compute_cpf_hmac,
+    format_cpf,
+    is_disposable_email,
+    is_valid_cpf,
+    normalize_email,
+    strip_cpf,
+)
+from app.services.fraud_risk_engine import (
+    evaluate_registration_risk,
+    extract_trusted_client_ip,
+    get_security_rules,
+    hash_device_id,
+    record_security_event,
+    register_trial_in_ledger,
+    verify_turnstile_if_enabled,
+)
 from app.schemas.user import (
     ForgotPasswordCpfRequest,
     ForgotPasswordCpfResponse,
@@ -53,6 +71,41 @@ def mask_email_address(email: str) -> str:
     return f"{masked_local}@{domain}"
 
 
+class VerifyEmailRequest(BaseModel):
+    token: str
+
+
+async def _store_email_verify_token(token: str, user_id: str, ttl_seconds: int = 86400) -> bool:
+    redis_url = os.getenv("REDIS_URL") or getattr(settings, "REDIS_URL", "")
+    if not redis_url:
+        return False
+    try:
+        import redis.asyncio as aioredis
+        client = aioredis.from_url(redis_url, decode_responses=True, socket_connect_timeout=2.0, socket_timeout=2.0)
+        await client.setex(f"olivio:emailverify:{token}", ttl_seconds, user_id)
+        await client.aclose()
+        return True
+    except Exception:
+        return False
+
+
+async def _consume_email_verify_token(token: str):
+    redis_url = os.getenv("REDIS_URL") or getattr(settings, "REDIS_URL", "")
+    if not redis_url:
+        return None
+    try:
+        import redis.asyncio as aioredis
+        client = aioredis.from_url(redis_url, decode_responses=True, socket_connect_timeout=2.0, socket_timeout=2.0)
+        key = f"olivio:emailverify:{token}"
+        uid = await client.get(key)
+        if uid:
+            await client.delete(key)
+        await client.aclose()
+        return uid
+    except Exception:
+        return None
+
+
 @router.post("/register", response_model=UserRead, status_code=status.HTTP_201_CREATED)
 async def register(
     user_in: UserCreate,
@@ -61,48 +114,163 @@ async def register(
 ):
     from app.services.privacy_service import record_consent_event, record_user_acceptance
 
+    client_ip = extract_trusted_client_ip(request)
+    device_hash = hash_device_id(request.headers.get("X-Device-Id"))
+    rules = await get_security_rules(db)
+
     if not user_in.accepted_terms:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="É obrigatório ler e aceitar os Termos de Uso para concluir o cadastro.",
         )
 
-    result = await db.execute(select(User).where(User.email == user_in.email))
-    existing_user = result.scalar_one_or_none()
-    if existing_user:
+    # 1. Proteção opcional Cloudflare Turnstile (se ativada nas regras)
+    ts_ok, ts_reason = await verify_turnstile_if_enabled(user_in.turnstile_token, client_ip, rules)
+    if not ts_ok:
+        await record_security_event(
+            db,
+            event_type="register_turnstile_failed",
+            risk_level="high",
+            risk_score=75,
+            ip_address=client_ip,
+            device_hash=device_hash,
+            raw_email=user_in.email,
+            status="blocked",
+            details={"reason": ts_reason},
+        )
+        await db.commit()
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Já existe um usuário cadastrado com este e-mail.",
+            detail="Verificação de segurança não concluída. Atualize a página e tente novamente.",
         )
 
-    formatted_cpf = None
-    if user_in.cpf:
-        digits = re.sub(r"\D", "", user_in.cpf)
-        if len(digits) != 11:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="CPF inválido. Informe os 11 dígitos.",
-            )
-        formatted_cpf = normalize_cpf(digits)
-        cpf_check = await db.execute(
-            select(User).where(or_(User.cpf == formatted_cpf, User.cpf == digits))
+    # 2. Validação matemática obrigatória e independente do CPF no backend
+    digits = strip_cpf(user_in.cpf)
+    if not is_valid_cpf(digits):
+        await record_security_event(
+            db,
+            event_type="register_invalid_cpf",
+            risk_level="low",
+            risk_score=20,
+            ip_address=client_ip,
+            device_hash=device_hash,
+            raw_email=user_in.email,
+            status="blocked",
+            details={"reason": "invalid_cpf_digits"},
         )
-        if cpf_check.scalar_one_or_none():
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Já existe um usuário cadastrado com este CPF.",
-            )
+        await db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Confira o CPF informado e tente novamente.",
+        )
 
+    formatted_cpf = format_cpf(digits)
+    cpf_hmac = compute_cpf_hmac(digits)
+    norm_email = normalize_email(user_in.email)
+    disposable = is_disposable_email(norm_email)
+    honeypot_hit = bool((user_in.website or "").strip())
+
+    # 3. Bloqueio de e-mails descartáveis conhecidos (se habilitado nas regras)
+    if disposable and rules.block_disposable_emails:
+        await record_security_event(
+            db,
+            event_type="register_disposable_email",
+            risk_level="medium",
+            risk_score=45,
+            ip_address=client_ip,
+            device_hash=device_hash,
+            cpf_hmac=cpf_hmac,
+            raw_cpf=digits,
+            raw_email=norm_email,
+            status="blocked",
+            details={"reason": "disposable_email_domain"},
+        )
+        await db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Utilize um endereço de e-mail permanente para concluir seu cadastro.",
+        )
+
+    # 4. Classificação determinística de risco cadastral
+    risk = await evaluate_registration_risk(
+        db,
+        client_ip=client_ip,
+        device_hash=device_hash,
+        cpf_hmac=cpf_hmac,
+        disposable_email=disposable,
+        honeypot_triggered=honeypot_hit,
+        rules=rules,
+    )
+    if risk.should_block:
+        await record_security_event(
+            db,
+            event_type="register_honeypot" if honeypot_hit else "register_risk_high",
+            risk_level="high",
+            risk_score=risk.score,
+            ip_address=client_ip,
+            device_hash=device_hash,
+            cpf_hmac=cpf_hmac,
+            raw_cpf=digits,
+            raw_email=norm_email,
+            status="pending_review",
+            details={"reasons": risk.reasons},
+        )
+        await db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Identificamos uma atividade incomum. Aguarde alguns minutos e tente novamente.",
+        )
+
+    # 5. Prevenção de duplicidade (e-mail normalizado, CPF ou HMAC) sem enumeração
+    generic_dup_msg = "Não foi possível concluir seu cadastro. Verifique os dados ou utilize a recuperação de conta."
+    existing_email = (
+        await db.execute(select(User).where(func.lower(func.trim(User.email)) == norm_email))
+    ).scalar_one_or_none()
+    existing_cpf = (
+        await db.execute(
+            select(User).where(or_(User.cpf == formatted_cpf, User.cpf == digits, User.cpf_hmac == cpf_hmac))
+        )
+    ).scalar_one_or_none()
+    if existing_email or existing_cpf:
+        await record_security_event(
+            db,
+            event_type="register_duplicate",
+            risk_level="medium",
+            risk_score=40,
+            ip_address=client_ip,
+            device_hash=device_hash,
+            cpf_hmac=cpf_hmac,
+            raw_cpf=digits,
+            raw_email=norm_email,
+            status="blocked",
+            details={
+                "duplicate_email": bool(existing_email),
+                "duplicate_cpf": bool(existing_cpf),
+            },
+        )
+        await db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=generic_dup_msg,
+        )
+
+    # 6. Criação segura do usuário — SEMPRE role=STUDENT (previne escalonamento de privilégio!)
     user = User(
-        email=user_in.email,
+        email=norm_email,
         cpf=formatted_cpf,
+        cpf_hmac=cpf_hmac,
         hashed_password=get_password_hash(user_in.password),
-        full_name=user_in.full_name,
-        role=user_in.role,
+        full_name=user_in.full_name.strip(),
+        role=UserRoleEnum.STUDENT,
         is_active=True,
+        is_verified=not bool(rules.require_email_verification),
     )
     db.add(user)
-    await db.flush()
+    try:
+        await db.flush()
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=generic_dup_msg)
 
     preferences = UserPreference(
         user_id=user.id,
@@ -112,11 +280,27 @@ async def register(
     )
     db.add(preferences)
 
-    # Concede o período gratuito único de exatamente 168 horas (7 dias em UTC)
-    await access_control_service.create_single_trial_for_user(db, user.id)
+    # 7. Proteção do período gratuito único por CPF (sobrevive à exclusão de conta via trial_cpf_ledger)
+    trial_eligible = await register_trial_in_ledger(db, cpf_hmac=cpf_hmac, user_id=user.id)
+    if trial_eligible:
+        await access_control_service.create_single_trial_for_user(db, user.id)
+    else:
+        await record_security_event(
+            db,
+            event_type="register_trial_reuse_blocked",
+            risk_level="medium",
+            risk_score=max(risk.score, 50),
+            ip_address=client_ip,
+            device_hash=device_hash,
+            cpf_hmac=cpf_hmac,
+            raw_cpf=digits,
+            raw_email=norm_email,
+            user_id=user.id,
+            status="logged",
+            details={"reason": "cpf_already_consumed_free_trial"},
+        )
 
-    # Registra aceite contratual dos Termos, ciência da Política e escolha opcional de marketing
-    client_ip = request.headers.get("cf-connecting-ip") or (request.client.host if request.client else None)
+    # 8. Aceite contratual LGPD
     await record_user_acceptance(
         db,
         user.id,
@@ -133,9 +317,101 @@ async def register(
         purpose="Novidades, informações sobre concursos, conteúdos educacionais e ofertas do Olívio AI",
     )
 
+    await record_security_event(
+        db,
+        event_type="register_risk_medium" if risk.level == "medium" else "register_success",
+        risk_level=risk.level,
+        risk_score=risk.score,
+        ip_address=client_ip,
+        device_hash=device_hash,
+        cpf_hmac=cpf_hmac,
+        raw_cpf=digits,
+        raw_email=norm_email,
+        user_id=user.id,
+        status="pending_review" if risk.level == "medium" else "logged",
+        details={"reasons": risk.reasons, "trial_granted": trial_eligible},
+    )
+
     await db.commit()
     await db.refresh(user)
+
+    # 9. Envio de e-mail de confirmação (token 1-uso 24h no Redis)
+    if rules.require_email_verification:
+        v_token = secrets.token_urlsafe(32)
+        stored = await _store_email_verify_token(v_token, str(user.id), ttl_seconds=86400)
+        if stored:
+            verify_url = f"https://olivio.com.br/verificar-email?token={v_token}"
+            await asyncio.to_thread(
+                send_email_verification_email,
+                user.email,
+                user.full_name or "Aluno",
+                verify_url,
+            )
+
     return user
+
+
+@router.post("/verify-email")
+async def verify_email_confirm(
+    payload: VerifyEmailRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+):
+    token = (payload.token or "").strip()
+    if len(token) < 16:
+        raise HTTPException(status_code=400, detail="Link de confirmação inválido ou expirado.")
+
+    uid_str = await _consume_email_verify_token(token)
+    if not uid_str:
+        raise HTTPException(
+            status_code=400,
+            detail="Este link de confirmação expirou ou já foi utilizado. Solicite um novo na plataforma.",
+        )
+
+    try:
+        user_uuid = uuid.UUID(uid_str)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Token de confirmação inválido.")
+
+    user = (await db.execute(select(User).where(User.id == user_uuid))).scalar_one_or_none()
+    if not user:
+        raise HTTPException(status_code=404, detail="Conta não encontrada.")
+
+    user.is_verified = True
+    await record_security_event(
+        db,
+        event_type="email_verified",
+        risk_level="low",
+        risk_score=0,
+        ip_address=extract_trusted_client_ip(request),
+        cpf_hmac=user.cpf_hmac,
+        raw_cpf=user.cpf,
+        raw_email=user.email,
+        user_id=user.id,
+        status="logged",
+    )
+    await db.commit()
+    return {"message": "E-mail confirmado com sucesso! Todas as ferramentas de estudo estão liberadas."}
+
+
+@router.post("/resend-verification")
+async def resend_email_verification(
+    request: Request,
+    current_user: User = Depends(get_current_user),
+):
+    if current_user.is_verified:
+        return {"message": "Seu e-mail já está confirmado."}
+    v_token = secrets.token_urlsafe(32)
+    stored = await _store_email_verify_token(v_token, str(current_user.id), ttl_seconds=86400)
+    if stored:
+        verify_url = f"https://olivio.com.br/verificar-email?token={v_token}"
+        await asyncio.to_thread(
+            send_email_verification_email,
+            current_user.email,
+            current_user.full_name or "Aluno",
+            verify_url,
+        )
+    return {"message": "Enviamos um novo link de confirmação para o seu e-mail. Verifique também a caixa de spam."}
 
 
 class ResetPasswordConfirmRequest(BaseModel):

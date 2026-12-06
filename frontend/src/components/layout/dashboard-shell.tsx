@@ -43,6 +43,9 @@ export function DashboardShell({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const [emailUnverified, setEmailUnverified] = useState(false);
+  const [resendMsg, setResendMsg] = useState<string | null>(null);
+  const [resendingEmail, setResendingEmail] = useState(false);
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -138,7 +141,33 @@ export function DashboardShell({
             )}
 
           <main className="flex-grow-1 container-fluid olivio-main-container py-3 py-md-4 px-2 px-sm-3 px-md-4">
-            <LegalUpdateBanner />
+                      {emailUnverified && (
+            <div className="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 py-2 px-3 small rounded-3">
+              <span>
+                <strong>Confirme seu e-mail para começar a estudar com acesso completo.</strong>{" "}
+                {resendMsg || "Enviamos um link de confirmação para sua caixa de entrada."}
+              </span>
+              <button
+                type="button"
+                disabled={resendingEmail}
+                onClick={async () => {
+                  setResendingEmail(true);
+                  try {
+                    const r = await fetchApi<{ message: string }>("/auth/resend-verification", { method: "POST" });
+                    setResendMsg(r.message);
+                  } catch (e: any) {
+                    setResendMsg(e?.message || "Aguarde alguns minutos para reenviar.");
+                  } finally {
+                    setResendingEmail(false);
+                  }
+                }}
+                className="btn btn-sm btn-navy fw-semibold"
+              >
+                {resendingEmail ? "Enviando..." : "Reenviar confirmação"}
+              </button>
+            </div>
+          )}
+          <LegalUpdateBanner />
             {isExpiredOrBlocked && isTryingPremiumRoute ? (
               <div className="py-5 my-4">
                 <div

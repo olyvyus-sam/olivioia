@@ -122,3 +122,5 @@ from app.models.lei_seca import LegalNorm, LegalArticle, UserArticleProgress, Us
 from app.models.admin_audit import AdminAuditLog  # noqa: F401
 
 from app.models.question import UserQuestionExposure  # noqa: F401
+
+from app.models.security import TrialCpfLedger, SecurityEvent, SecurityRuleConfig  # noqa: F401

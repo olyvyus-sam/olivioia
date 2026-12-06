@@ -97,3 +97,22 @@ def send_password_reset_email(
         f"contato@olivio.com.br"
     )
     return _send_smtp_sync(to_email, subject, body)
+
+
+def send_email_verification_email(
+    to_email: str,
+    user_name: str,
+    verify_url: str,
+) -> bool:
+    subject = "Olívio AI — Confirme seu e-mail para começar a estudar"
+    body = (
+        f"Olá, {user_name}!\n\n"
+        f"Seja bem-vindo(a) ao Olívio AI! Para ativar completamente sua conta e liberar "
+        f"suas ferramentas de estudo, confirme seu endereço de e-mail no link abaixo "
+        f"(válido por 24 horas):\n"
+        f"{verify_url}\n\n"
+        f"Se você não criou esta conta, pode ignorar este e-mail com segurança.\n\n"
+        f"Equipe Olívio AI\n"
+        f"contato@olivio.com.br"
+    )
+    return _send_smtp_sync(to_email, subject, body)

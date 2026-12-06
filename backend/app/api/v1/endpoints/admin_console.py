@@ -450,3 +450,154 @@ async def toggle_admin_exam(
     await db.commit()
     return {"id": str(ex.id), "is_active": ex.is_active}
 
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# SEGURANÇA CADASTRAL E PREVENÇÃO DE FRAUDES (ADMIN RBAC)
+# ═══════════════════════════════════════════════════════════════════════════
+from app.models.security import SecurityEvent, SecurityRuleConfig, TrialCpfLedger
+from app.services.fraud_risk_engine import get_security_rules
+
+
+class SecurityRuleUpdatePayload(BaseModel):
+    max_registrations_per_ip_24h: int = Field(default=5, ge=1, le=100)
+    max_accounts_per_device_30d: int = Field(default=3, ge=1, le=50)
+    medium_risk_threshold: int = Field(default=35, ge=10, le=90)
+    high_risk_threshold: int = Field(default=70, ge=20, le=100)
+    block_disposable_emails: bool = True
+    require_email_verification: bool = True
+    turnstile_enabled: bool = False
+
+
+class SecurityEventReviewPayload(BaseModel):
+    decision: str = Field(..., pattern="^(approved|blocked)$")
+    notes: Optional[str] = Field(default=None, max_length=300)
+
+
+@router.get("/security/overview")
+async def admin_security_overview(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_role(UserRoleEnum.ADMIN)),
+):
+    total_users = (await db.execute(select(func.count(User.id)))).scalar() or 0
+    verified_users = (await db.execute(select(func.count(User.id)).where(User.is_verified.is_(True)))).scalar() or 0
+    pending_users = total_users - verified_users
+    trial_ledger_count = (await db.execute(select(func.count(TrialCpfLedger.id)))).scalar() or 0
+
+    event_counts_rows = (
+        await db.execute(
+            select(SecurityEvent.event_type, func.count(SecurityEvent.id)).group_by(SecurityEvent.event_type)
+        )
+    ).all()
+    counts = {row[0]: int(row[1]) for row in event_counts_rows}
+
+    pending_reviews = (
+        await db.execute(
+            select(func.count(SecurityEvent.id)).where(SecurityEvent.status == "pending_review")
+        )
+    ).scalar() or 0
+
+    return {
+        "total_users": int(total_users),
+        "verified_users": int(verified_users),
+        "pending_verification_users": int(pending_users),
+        "trial_ledger_entries": int(trial_ledger_count),
+        "pending_reviews": int(pending_reviews),
+        "invalid_cpf_attempts": counts.get("register_invalid_cpf", 0),
+        "duplicate_attempts": counts.get("register_duplicate", 0),
+        "disposable_email_attempts": counts.get("register_disposable_email", 0),
+        "trial_reuse_blocked": counts.get("register_trial_reuse_blocked", 0),
+        "honeypot_blocked": counts.get("register_honeypot", 0),
+        "medium_risk_events": counts.get("register_risk_medium", 0),
+        "high_risk_events": counts.get("register_risk_high", 0),
+        "emails_verified_events": counts.get("email_verified", 0),
+    }
+
+
+@router.get("/security/events")
+async def admin_security_events(
+    limit: int = 50,
+    status_filter: Optional[str] = None,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_role(UserRoleEnum.ADMIN)),
+):
+    stmt = select(SecurityEvent).order_by(SecurityEvent.created_at.desc()).limit(min(max(limit, 1), 200))
+    if status_filter:
+        stmt = stmt.where(SecurityEvent.status == status_filter)
+    rows = (await db.execute(stmt)).scalars().all()
+    return [
+        {
+            "id": str(ev.id),
+            "event_type": ev.event_type,
+            "risk_level": ev.risk_level,
+            "risk_score": ev.risk_score,
+            "ip_address": ev.ip_address,
+            "masked_cpf": ev.masked_cpf,
+            "email_masked": ev.email_masked,
+            "user_id": str(ev.user_id) if ev.user_id else None,
+            "status": ev.status,
+            "details": ev.details or {},
+            "created_at": ev.created_at.isoformat() if ev.created_at else None,
+        }
+        for ev in rows
+    ]
+
+
+@router.post("/security/events/{event_id}/review")
+async def admin_review_security_event(
+    event_id: uuid.UUID,
+    payload: SecurityEventReviewPayload,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_role(UserRoleEnum.ADMIN)),
+):
+    ev = (await db.execute(select(SecurityEvent).where(SecurityEvent.id == event_id))).scalar_one_or_none()
+    if not ev:
+        raise HTTPException(status_code=404, detail="Evento de segurança não encontrado.")
+    ev.status = payload.decision
+    details = dict(ev.details or {})
+    details["reviewed_by"] = current_user.email
+    if payload.notes:
+        details["review_notes"] = payload.notes
+    ev.details = details
+    if payload.decision == "approved" and ev.user_id:
+        u = (await db.execute(select(User).where(User.id == ev.user_id))).scalar_one_or_none()
+        if u:
+            u.is_active = True
+    await db.commit()
+    return {"id": str(ev.id), "status": ev.status}
+
+
+@router.get("/security/rules")
+async def admin_get_security_rules(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_role(UserRoleEnum.ADMIN)),
+):
+    cfg = await get_security_rules(db)
+    await db.commit()
+    return {
+        "max_registrations_per_ip_24h": cfg.max_registrations_per_ip_24h,
+        "max_accounts_per_device_30d": cfg.max_accounts_per_device_30d,
+        "medium_risk_threshold": cfg.medium_risk_threshold,
+        "high_risk_threshold": cfg.high_risk_threshold,
+        "block_disposable_emails": cfg.block_disposable_emails,
+        "require_email_verification": cfg.require_email_verification,
+        "turnstile_enabled": cfg.turnstile_enabled,
+    }
+
+
+@router.put("/security/rules")
+async def admin_update_security_rules(
+    payload: SecurityRuleUpdatePayload,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_role(UserRoleEnum.ADMIN)),
+):
+    cfg = await get_security_rules(db)
+    cfg.max_registrations_per_ip_24h = payload.max_registrations_per_ip_24h
+    cfg.max_accounts_per_device_30d = payload.max_accounts_per_device_30d
+    cfg.medium_risk_threshold = payload.medium_risk_threshold
+    cfg.high_risk_threshold = payload.high_risk_threshold
+    cfg.block_disposable_emails = payload.block_disposable_emails
+    cfg.require_email_verification = payload.require_email_verification
+    cfg.turnstile_enabled = payload.turnstile_enabled
+    await db.commit()
+    return {"message": "Regras de segurança atualizadas com sucesso."}

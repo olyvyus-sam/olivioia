@@ -12,10 +12,15 @@ class UserBase(BaseModel):
     role: UserRoleEnum = UserRoleEnum.STUDENT
 
 
-class UserCreate(UserBase):
+class UserCreate(BaseModel):
+    email: EmailStr
+    full_name: str = Field(..., min_length=2, max_length=255)
+    cpf: str = Field(..., min_length=11, max_length=14)
     password: str = Field(..., min_length=8, max_length=128)
     accepted_terms: bool = False
     marketing_opt_in: bool = False
+    website: Optional[str] = Field(default=None, max_length=200)  # Honeypot anti-bot
+    turnstile_token: Optional[str] = Field(default=None, max_length=2048)
 
 
 class UserUpdate(BaseModel):

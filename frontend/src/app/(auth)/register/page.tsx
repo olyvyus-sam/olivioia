@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { CreditCard, Lock, Mail, User } from "lucide-react";
 import { BrandLogo } from "@/components/ui/brand-logo";
 import { fetchApi } from "@/lib/api";
+import { getOrCreateDeviceId, isValidCpf } from "@/lib/cpf";
 
 function formatCpfMask(value: string): string {
   const digits = value.replace(/\D/g, "").slice(0, 11);
@@ -23,6 +24,9 @@ export default function RegisterPage() {
   const router = useRouter();
   const [fullName, setFullName] = useState("");
   const [cpf, setCpf] = useState("");
+  const [website, setWebsite] = useState(""); // honeypot anti-bot
+  const cpfDigits = cpf.replace(/\D/g, "");
+  const cpfInvalidLive = cpfDigits.length === 11 && !isValidCpf(cpfDigits);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [acceptedTerms, setAcceptedTerms] = useState(false);
@@ -194,6 +198,12 @@ export default function RegisterPage() {
                   className="form-control bg-white text-charcoal"
                 />
               </div>
+            </div>
+
+            {/* Campo invisível honeypot anti-robô */}
+            <div style={{ position: "absolute", left: "-9999px", opacity: 0, pointerEvents: "none" }} aria-hidden="true">
+              <label htmlFor="register-website">Website</label>
+              <input id="register-website" type="text" tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} />
             </div>
 
             {/* Aceite obrigatório dos Termos de Uso */}
