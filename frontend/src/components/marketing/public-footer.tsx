@@ -13,7 +13,7 @@ export function PublicFooter() {
   return (
     <>
       <footer
-        className="bg-navy text-cream py-5 font-sans"
+        className="bg-navy text-cream pt-5 pb-28 md:pb-12 font-sans"
         style={{ borderTop: "1px solid rgba(214, 180, 106, 0.24)" }}
       >
         <div className="container">
