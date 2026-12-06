@@ -2,24 +2,30 @@ from fastapi import APIRouter
 from app.api.v1.endpoints import (
     admin_console,
     agents,
+    ai_ops,
     analytics,
+    audio_summary,
     auth,
     banca_dna,
     board_intelligence,
     catalog,
     context,
+    contracts,
     documents,
     error_notebook,
     essays,
     exams,
     flashcards,
     health,
+    journey,
     lei_seca,
     my_usage,
+    privacy,
     questions,
     rag,
     simulated_exams,
     study_plans,
+    study_sessions,
     subscriptions,
     summaries,
     users,
@@ -42,6 +48,7 @@ api_router.include_router(simulated_exams.router, prefix="/simulated-exams", tag
 api_router.include_router(flashcards.router, prefix="/flashcards", tags=["Flashcards & FSRS"])
 api_router.include_router(lei_seca.router, prefix="/lei-seca", tags=["Vade Mecum Interativo"])
 api_router.include_router(study_plans.router, prefix="/study-plans", tags=["Cronograma & Aprendizagem Adaptativa"])
+api_router.include_router(study_sessions.router, prefix="/study-sessions", tags=["Sessões de Estudo & Revisões Espaçadas"])
 api_router.include_router(analytics.router, prefix="/analytics", tags=["Desempenho, Ranking & Feedback"])
 api_router.include_router(agents.router, prefix="/agents", tags=["Agentes Especializados & MCP"])
 api_router.include_router(subscriptions.router, prefix="/subscriptions", tags=["Assinaturas, Trial & Controle de Acesso"])
@@ -54,4 +61,10 @@ api_router.include_router(essays.router, prefix="/essays", tags=["Redação & Pr
 api_router.include_router(verticalized_edital.router, prefix="/study-plans", tags=["Edital Verticalizado Vivo"])
 
 api_router.include_router(lei_seca.router, prefix="/vade-mecum", tags=["Vade Mecum Interativo"])
+api_router.include_router(privacy.router, prefix="/privacy", tags=["Privacidade, LGPD & Conformidade"])
+api_router.include_router(contracts.router, prefix="/contracts", tags=["Contratação Eletrônica & Contratos"])
+api_router.include_router(journey.router, prefix="/journey", tags=["Jornada Inteligente & DNA do Concurso"])
+api_router.include_router(ai_ops.router, prefix="/ai-ops", tags=["Central de IA & Roteamento"])
 api_router.include_router(admin_console.router, prefix="/admin", tags=["Console Gerencial Administrativo"])
+
+api_router.include_router(audio_summary.router, prefix="/audio", tags=["Áudio-Resumo Neural PT-BR"])
