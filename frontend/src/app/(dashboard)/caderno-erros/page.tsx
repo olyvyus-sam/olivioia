@@ -4,8 +4,10 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
+  ArrowRight,
   CheckCircle2,
   Layers,
+  Play,
   RefreshCw,
   RotateCcw,
   Sparkles,
@@ -44,14 +46,8 @@ export default function CadernoErrosPage() {
   const [includeMastered, setIncludeMastered] = useState(false);
   const [loading, setLoading] = useState(true);
   const [creatingCards, setCreatingCards] = useState(false);
-  const { openQuestionModal } = useQuestionModal();
   const [bannerMsg, setBannerMsg] = useState<string | null>(null);
-
-  // Modo treino interativo
-  const [selectedAnswers, setSelectedAnswers] = useState<Record<string, string>>({});
-  const [attemptResults, setAttemptResults] = useState<
-    Record<string, { is_correct: boolean; correct_option: string; justification: string }>
-  >({});
+  const { openQuestionModal } = useQuestionModal();
 
   const loadNotebook = async (showMastered = includeMastered) => {
     setLoading(true);
@@ -72,6 +68,18 @@ export default function CadernoErrosPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [includeMastered]);
 
+  const handleOpenErrorsModal = (startIndex = 0) => {
+    if (!data || data.items.length === 0) return;
+    openQuestionModal({
+      title: "Caderno de Erros — Treino Focado",
+      subtitle: `${data.items.length} questão(ões) na fila de revisão`,
+      mode: "practice",
+      questions: data.items.map((it) => normalizeQuestion(it)),
+      initialIndex: startIndex,
+      onClose: () => loadNotebook(includeMastered),
+    });
+  };
+
   const handleCreateFlashcards = async () => {
     setCreatingCards(true);
     try {
@@ -90,56 +98,6 @@ export default function CadernoErrosPage() {
     }
   };
 
-  const handleRetryAnswer = async (item: ErrorItem) => {
-    const selected = selectedAnswers[item.question_id];
-    if (!selected) return;
-    try {
-      const res = await fetchApi<{ is_correct: boolean; correct_option: string; justification: string }>(
-        `/questions/${item.question_id}/attempt`,
-        {
-          method: "POST",
-          body: JSON.stringify({ selected_option: selected, time_spent_seconds: 30 }),
-        }
-      );
-      setAttemptResults((prev) => ({
-        ...prev,
-        [item.question_id]: {
-          is_correct: res.is_correct,
-          correct_option: res.correct_option || item.correct_option,
-          justification: res.justification || item.justification,
-        },
-      }));
-      if (res.is_correct) {
-        setTimeout(() => loadNotebook(includeMastered), 1200);
-      }
-    } catch {
-      // fallback local evaluation
-      const ok = selected.toUpperCase() === item.correct_option.toUpperCase();
-      setAttemptResults((prev) => ({
-        ...prev,
-        [item.question_id]: {
-          is_correct: ok,
-          correct_option: item.correct_option,
-          justification: item.justification,
-        },
-      }));
-    }
-  };
-
-  const normalizeOption = (
-    opt: { letter?: string; key?: string; text?: string; label?: string } | string,
-    idx: number
-  ) => {
-    const fallbackLetter = String.fromCharCode(65 + idx);
-    if (typeof opt === "string") {
-      return { letter: fallbackLetter, text: opt };
-    }
-    return {
-      letter: opt.letter || opt.key || fallbackLetter,
-      text: opt.text || opt.label || JSON.stringify(opt),
-    };
-  };
-
   return (
     <div className="d-flex flex-column gap-4">
       {/* Header */}
@@ -154,7 +112,7 @@ export default function CadernoErrosPage() {
               Transforme cada erro em <span className="text-gold">ponto garantido na prova</span>
             </h1>
             <p className="small text-cream opacity-75 mb-0">
-              Toda questão que você erra entra automaticamente aqui. Refaça até dominar ou converta todas em Flashcards com 1 clique.
+              Clique em iniciar ou selecione qualquer item abaixo para resolver as questões em tela focada no modal flutuante.
             </p>
           </div>
 
@@ -162,21 +120,11 @@ export default function CadernoErrosPage() {
             <button
               type="button"
               disabled={!data || data.items.length === 0}
-              onClick={() => {
-                if (!data || data.items.length === 0) return;
-                openQuestionModal({
-                  title: "Caderno de Erros — Treino Focado",
-                  subtitle: `${data.items.length} questão(ões) para dominar`,
-                  mode: "practice",
-                  questions: data.items.map((it) => normalizeQuestion(it)),
-                  initialIndex: 0,
-                  onClose: () => loadNotebook(includeMastered),
-                });
-              }}
+              onClick={() => handleOpenErrorsModal(0)}
               className="btn btn-emerald fw-extrabold d-inline-flex align-items-center gap-2 shadow-sm"
             >
-              <Sparkles className="w-4 h-4" />
-              <span>Refazer no Modal ({data?.items.length ?? 0})</span>
+              <Play className="w-4 h-4" />
+              <span>Iniciar Revisão ({data?.items.length ?? 0})</span>
             </button>
             <button
               type="button"
@@ -185,7 +133,7 @@ export default function CadernoErrosPage() {
               className="btn btn-gold text-navy fw-extrabold d-inline-flex align-items-center gap-2 shadow-sm"
             >
               <Layers className="w-4 h-4" />
-              <span>{creatingCards ? "Criando..." : "Criar Flashcards dos Erros"}</span>
+              <span>{creatingCards ? "Gerando..." : "Criar Flashcards FSRS"}</span>
             </button>
             <button
               type="button"
@@ -270,7 +218,7 @@ export default function CadernoErrosPage() {
         </div>
       </div>
 
-      {/* Lista interativa */}
+      {/* Lista Compacta (sem enunciado completo nem alternativas na página — tudo abre no Modal Flutuante) */}
       {loading ? (
         <div className="card bg-white border border-gold rounded-4 p-5 text-center text-secondary">
           Carregando seu Caderno de Erros...
@@ -289,13 +237,17 @@ export default function CadernoErrosPage() {
           </div>
         </div>
       ) : (
-        <div className="d-flex flex-column gap-3">
-          {data.items.map((item, qIdx) => {
-            const result = attemptResults[item.question_id];
-            return (
-              <div key={item.question_id} className="card bg-white border border-gold rounded-4 p-4 shadow-sm">
-                <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
-                  <div className="d-flex align-items-center gap-2">
+        <div className="card bg-white border border-gold rounded-4 overflow-hidden shadow-sm">
+          <div className="list-group list-group-flush">
+            {data.items.map((item, qIdx) => (
+              <button
+                key={item.question_id}
+                type="button"
+                onClick={() => handleOpenErrorsModal(qIdx)}
+                className="list-group-item list-group-item-action px-4 py-3 d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-2 text-start"
+              >
+                <div className="min-w-0 flex-grow-1">
+                  <div className="d-flex flex-wrap align-items-center gap-2 mb-1">
                     <span className="badge bg-navy text-gold">#{qIdx + 1}</span>
                     <span className="badge bg-cream text-navy border border-gold">
                       {item.discipline_name}
@@ -307,92 +259,24 @@ export default function CadernoErrosPage() {
                         Errou {item.wrong_count}x
                       </span>
                     )}
+                    {item.source_reference && (
+                      <small className="text-secondary text-truncate" style={{ maxWidth: "280px" }}>
+                        • {item.source_reference}
+                      </small>
+                    )}
                   </div>
-                  <small className="text-secondary">{item.source_reference}</small>
-                </div>
-
-                <p className="fw-semibold text-charcoal mb-3" style={{ lineHeight: 1.6 }}>
-                  {item.statement}
-                </p>
-
-                <div className="d-flex flex-column gap-2 mb-3">
-                  {item.options_json.map((rawOpt, optIdx) => {
-                    const opt = normalizeOption(rawOpt, optIdx);
-                    const isSelected = selectedAnswers[item.question_id] === opt.letter;
-                    const isCorrectOpt = result && opt.letter.toUpperCase() === result.correct_option.toUpperCase();
-                    return (
-                      <button
-                        key={opt.letter}
-                        type="button"
-                        onClick={() =>
-                          setSelectedAnswers((prev) => ({
-                            ...prev,
-                            [item.question_id]: opt.letter,
-                          }))
-                        }
-                        className={`text-start p-2.5 px-3 rounded-3 border small d-flex align-items-start gap-2 ${
-                          isCorrectOpt
-                            ? "bg-success bg-opacity-10 border-success fw-bold text-navy"
-                            : isSelected
-                            ? "bg-navy text-cream border-gold fw-semibold"
-                            : "bg-cream text-charcoal border-light"
-                        }`}
-                      >
-                        <span className="fw-extrabold">{opt.letter})</span>
-                        <span>{opt.text}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="d-flex align-items-center justify-content-between">
-                  <div className="d-flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      disabled={!selectedAnswers[item.question_id]}
-                      onClick={() => handleRetryAnswer(item)}
-                      className="btn btn-sm btn-navy text-gold fw-bold px-3"
-                    >
-                      Confirmar Nova Tentativa
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        openQuestionModal({
-                          title: "Caderno de Erros — Revisão Focada",
-                          subtitle: item.discipline_name,
-                          mode: "practice",
-                          questions: (data?.items || [item]).map((it) => normalizeQuestion(it)),
-                          initialIndex: qIdx,
-                          onClose: () => loadNotebook(includeMastered),
-                        })
-                      }
-                      className="btn btn-sm btn-outline-secondary border-gold text-navy fw-bold"
-                    >
-                      Abrir no Modal
-                    </button>
+                  <div className="small fw-semibold text-charcoal text-truncate">
+                    {item.statement}
                   </div>
                 </div>
 
-                {result && (
-                  <div
-                    className={`mt-3 p-3 rounded-3 border small ${
-                      result.is_correct
-                        ? "bg-success bg-opacity-10 border-success text-navy"
-                        : "bg-danger bg-opacity-10 border-danger text-navy"
-                    }`}
-                  >
-                    <div className="fw-extrabold mb-1">
-                      {result.is_correct
-                        ? "✅ Excelente! Você dominou esta questão!"
-                        : `❌ Ainda não — Gabarito correto: ${result.correct_option}`}
-                    </div>
-                    <p className="mb-0">{result.justification}</p>
-                  </div>
-                )}
-              </div>
-            );
-          })}
+                <span className="btn btn-sm btn-gold text-navy fw-bold d-inline-flex align-items-center gap-1 flex-shrink-0">
+                  <span>Resolver</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </span>
+              </button>
+            ))}
+          </div>
         </div>
       )}
     </div>
