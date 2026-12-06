@@ -28,6 +28,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { fetchApi } from "@/lib/api";
+import { useQuestionModal } from "@/contexts/question-modal-context";
+import { normalizeQuestion } from "@/types/question-modal";
 import { QuestionBankExplorer } from "@/components/questoes/question-bank-explorer";
 
 interface DisciplineSummary {
@@ -122,6 +124,7 @@ export default function QuestoesPage() {
   const [difficultyLevel, setDifficultyLevel] = useState<number>(3);
   const [boardName, setBoardName] = useState<string>("LEGALLE");
   const [isGeneratingBatch, setIsGeneratingBatch] = useState(false);
+  const { openQuestionModal } = useQuestionModal();
 
   // Estado do Simulado Ativo
   const [batchInfo, setBatchInfo] = useState<{
@@ -275,7 +278,7 @@ export default function QuestoesPage() {
       });
 
       if (!res.questions || res.questions.length === 0) {
-        throw new Error("Nenhuma questão retornada para os parâmetros selecionados.");
+        throw new Error("Não encontramos questões com essa combinação. Tente outro filtro.");
       }
 
       setQuestions(res.questions);
@@ -290,6 +293,19 @@ export default function QuestoesPage() {
       setTotalTimerSeconds(0);
       setIsTimerPaused(false);
       setShowCompletionModal(false);
+      openQuestionModal({
+        title: res.exam_title || "Questões Geradas por IA",
+        subtitle: `${res.discipline_name || "Todos os Conteúdos"} • Banca ${res.board_name || boardName}`,
+        mode: "practice",
+        questions: res.questions.map((item: any) =>
+          normalizeQuestion({
+            ...item,
+            discipline_name: res.discipline_name || item.discipline_name,
+            board_name: res.board_name || boardName,
+          })
+        ),
+        initialIndex: 0,
+      });
     } catch (err: any) {
       alert(err.message || "Falha ao iniciar simulado.");
     } finally {
@@ -431,10 +447,10 @@ export default function QuestoesPage() {
             </div>
             <div>
               <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-navy">
-                Simulados & Caderno de Questões Comentadas
+                Questões Comentadas
               </h1>
               <p className="text-sm text-secondary">
-                Abastecimento automático de novas questões inéditas todos os dias, com Play/Pause e retomada diária.
+                Pratique todos os dias com questões comentadas no estilo da banca, correção imediata e retomada de onde parou.
               </p>
             </div>
           </div>
@@ -447,7 +463,7 @@ export default function QuestoesPage() {
               activeTabMode === "generator" ? "btn-navy text-gold border border-gold" : "btn-outline-secondary"
             }`}
           >
-            Gerador & Sessão Diária
+            Praticar Agora
           </button>
           <button
             type="button"
@@ -456,7 +472,7 @@ export default function QuestoesPage() {
               activeTabMode === "explorer" ? "btn-navy text-gold border border-gold" : "btn-outline-secondary"
             }`}
           >
-            Explorar Banco (Multi-Filtro)
+            Explorar Banco de Questões
           </button>
         </div>
 
@@ -468,23 +484,23 @@ export default function QuestoesPage() {
             </Button>
             <Button variant="outline" size="sm" onClick={handleResetAndClearSession} className="gap-1.5">
               <RotateCcw className="w-4 h-4" />
-              Novo Simulado
+              Nova Bateria
             </Button>
           </div>
         )}
       </div>
 
-      {/* TELA 1: CONFIGURAÇÃO OU RETOMADA DO SIMULADO DO DIA */}
+      {/* TELA 1: CONFIGURAÇÃO OU RETOMADA DA SESSÃO DO DIA */}
       {questions.length === 0 ? (
         <div className="space-y-6">
-          {/* BANNER DE RETOMADA DO SIMULADO DO DIA ("Continuar de onde parou hoje") */}
+          {/* BANNER DE RETOMADA DA SESSÃO DO DIA */}
           {savedDailySession && (
             <div className="card bg-navy text-cream border-2 border-gold rounded-4 p-4 shadow-lg">
               <div className="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
                 <div className="space-y-1">
                   <div className="d-flex align-items-center gap-2">
                     <span className="badge rounded-pill bg-gold text-navy fw-extrabold">
-                      ⚡ SIMULADO DO DIA EM ANDAMENTO
+                      ⚡ SESSÃO DE QUESTÕES EM ANDAMENTO
                     </span>
                     <span className="small text-gold-light">
                       Salvo hoje às {savedDailySession.savedAt}
@@ -610,14 +626,14 @@ export default function QuestoesPage() {
                       <div className="flex items-center justify-between">
                         <CardTitle className="text-base font-semibold flex items-center gap-2">
                           <Layers className="w-5 h-5 text-forest" />
-                          2. Conteúdo do Simulado
+                          2. Conteúdo para Praticar
                         </CardTitle>
                         <Badge variant="secondary" className="text-xs">
                           {currentExam.disciplines.length} disciplinas mapeadas
                         </Badge>
                       </div>
                       <CardDescription>
-                        Escolha se deseja realizar um Simulado Geral ou focar em uma disciplina específica.
+                        Escolha se deseja praticar todas as matérias ou focar em uma disciplina específica.
                       </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-3">
@@ -635,7 +651,7 @@ export default function QuestoesPage() {
                           </div>
                           <div className="flex-1">
                             <p className={`text-sm font-bold ${selectedDisciplineId === null ? "text-cream" : "text-navy"}`}>
-                              Todos os Conteúdos (Simulado Geral)
+                              Todas as Matérias (Prática Geral)
                             </p>
                             <p className={`text-xs mt-0.5 ${selectedDisciplineId === null ? "text-cream opacity-75" : "text-secondary"}`}>
                               Intercala questões de todas as disciplinas do edital
@@ -681,7 +697,7 @@ export default function QuestoesPage() {
                   <CardHeader className="pb-3">
                     <CardTitle className="text-base font-semibold flex items-center gap-2">
                       <Sparkles className="w-5 h-5 text-gold-deep" />
-                      3. Parâmetros do Simulado
+                      3. Personalizar estudo
                     </CardTitle>
                     <CardDescription>
                       Personalize a quantidade de questões e o rigor da banca.
@@ -761,12 +777,12 @@ export default function QuestoesPage() {
                         {isGeneratingBatch ? (
                           <>
                             <RefreshCw className="w-5 h-5 animate-spin" />
-                            Preparando Simulado ({quantity} Questões)...
+                            Preparando {quantity} Questões...
                           </>
                         ) : (
                           <>
                             <Zap className="w-5 h-5" />
-                            Iniciar Simulado
+                            Iniciar Bateria de Questões
                           </>
                         )}
                       </Button>
@@ -1078,7 +1094,7 @@ export default function QuestoesPage() {
                             className="gap-2 px-6"
                           >
                             <Award className="w-4 h-4" />
-                            Ver Resultado do Simulado
+                            Ver Resultado da Bateria
                           </Button>
                         )}
                       </>
@@ -1168,7 +1184,7 @@ export default function QuestoesPage() {
                   <CardTitle className="text-xl font-bold">
                     {answeredCount < questions.length
                       ? "Resumo Parcial / Teste do Dia Finalizado"
-                      : "Desempenho Completo do Simulado"}
+                      : "Desempenho da Bateria de Questões"}
                   </CardTitle>
                   <CardDescription>
                     {batchInfo?.examTitle} • {batchInfo?.disciplineTitle}

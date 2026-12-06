@@ -12,6 +12,8 @@ import {
   Trophy,
 } from "lucide-react";
 import { fetchApi } from "@/lib/api";
+import { useQuestionModal } from "@/contexts/question-modal-context";
+import { normalizeQuestion } from "@/types/question-modal";
 
 interface ErrorItem {
   question_id: string;
@@ -42,6 +44,7 @@ export default function CadernoErrosPage() {
   const [includeMastered, setIncludeMastered] = useState(false);
   const [loading, setLoading] = useState(true);
   const [creatingCards, setCreatingCards] = useState(false);
+  const { openQuestionModal } = useQuestionModal();
   const [bannerMsg, setBannerMsg] = useState<string | null>(null);
 
   // Modo treino interativo
@@ -151,11 +154,30 @@ export default function CadernoErrosPage() {
               Transforme cada erro em <span className="text-gold">ponto garantido na prova</span>
             </h1>
             <p className="small text-cream opacity-75 mb-0">
-              Toda questão que você erra entra automaticamente aqui. Refaça até dominar ou converta todas em Flashcards FSRS com 1 clique.
+              Toda questão que você erra entra automaticamente aqui. Refaça até dominar ou converta todas em Flashcards com 1 clique.
             </p>
           </div>
 
           <div className="d-flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={!data || data.items.length === 0}
+              onClick={() => {
+                if (!data || data.items.length === 0) return;
+                openQuestionModal({
+                  title: "Caderno de Erros — Treino Focado",
+                  subtitle: `${data.items.length} questão(ões) para dominar`,
+                  mode: "practice",
+                  questions: data.items.map((it) => normalizeQuestion(it)),
+                  initialIndex: 0,
+                  onClose: () => loadNotebook(includeMastered),
+                });
+              }}
+              className="btn btn-emerald fw-extrabold d-inline-flex align-items-center gap-2 shadow-sm"
+            >
+              <Sparkles className="w-4 h-4" />
+              <span>Refazer no Modal ({data?.items.length ?? 0})</span>
+            </button>
             <button
               type="button"
               disabled={creatingCards || !data || data.active_errors_count === 0}
@@ -163,7 +185,7 @@ export default function CadernoErrosPage() {
               className="btn btn-gold text-navy fw-extrabold d-inline-flex align-items-center gap-2 shadow-sm"
             >
               <Layers className="w-4 h-4" />
-              <span>{creatingCards ? "Gerando..." : "Criar Flashcards FSRS dos Erros"}</span>
+              <span>{creatingCards ? "Criando..." : "Criar Flashcards dos Erros"}</span>
             </button>
             <button
               type="button"
@@ -324,14 +346,32 @@ export default function CadernoErrosPage() {
                 </div>
 
                 <div className="d-flex align-items-center justify-content-between">
-                  <button
-                    type="button"
-                    disabled={!selectedAnswers[item.question_id]}
-                    onClick={() => handleRetryAnswer(item)}
-                    className="btn btn-sm btn-navy text-gold fw-bold px-3"
-                  >
-                    Confirmar Nova Tentativa
-                  </button>
+                  <div className="d-flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={!selectedAnswers[item.question_id]}
+                      onClick={() => handleRetryAnswer(item)}
+                      className="btn btn-sm btn-navy text-gold fw-bold px-3"
+                    >
+                      Confirmar Nova Tentativa
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openQuestionModal({
+                          title: "Caderno de Erros — Revisão Focada",
+                          subtitle: item.discipline_name,
+                          mode: "practice",
+                          questions: (data?.items || [item]).map((it) => normalizeQuestion(it)),
+                          initialIndex: qIdx,
+                          onClose: () => loadNotebook(includeMastered),
+                        })
+                      }
+                      className="btn btn-sm btn-outline-secondary border-gold text-navy fw-bold"
+                    >
+                      Abrir no Modal
+                    </button>
+                  </div>
                 </div>
 
                 {result && (

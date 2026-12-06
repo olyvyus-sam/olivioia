@@ -99,13 +99,14 @@ async def _generate_batch_cards_from_chunks(
             "Você é o especialista em repetição espaçada (FSRS) do olivio.com.br. "
             "Gere flashcards inéditos, objetivos e de alto valor para concursos públicos. "
             "Cada flashcard deve ter uma pergunta direta na frente ('front') e uma resposta clara, técnica e memorizável no verso ('back'). "
+            "NUNCA inclua prefixos entre colchetes como '[Nome da Apostila - Pág. X]' na frente ou no verso do flashcard. "
             "PROIBIDO repetir perguntas já existentes. Responda EXCLUSIVAMENTE com JSON válido."
         )
         fc_user = (
             f"Gere EXATAMENTE {count} flashcards INÉDITOS sobre: {theme_label}.\n\n"
             f"BASE DOCUMENTAL:\n{context_block}\n\n"
             f"PERGUNTAS JÁ EXISTENTES (NÃO REPITA):\n{existing_sample}\n\n"
-            f'Retorne APENAS JSON no formato: {{"flashcards": [{{"front": "Pergunta objetiva...", "back": "Resposta técnica e direta...", "source_reference": "Fonte / Pág. ou Edital"}}]}}'
+            f'Retorne APENAS JSON no formato: {{"flashcards": [{{"front": "Pergunta objetiva...", "back": "Resposta técnica e direta...", "source_reference": "Fonte / Edital"}}]}}'
         )
         raw_fc = await ollama_service.generate_chat_response(
             user_prompt=fc_user,
@@ -123,10 +124,10 @@ async def _generate_batch_cards_from_chunks(
                 ai_cards = parsed_fc.get("flashcards", [])
                 default_exam_id = exam_id or (ref_meta[0][2] if ref_meta else None)
                 default_disc_id = ref_meta[0][3] if ref_meta else None
-                default_ref = f"{ref_meta[0][0]} (Pág. {ref_meta[0][1]})" if ref_meta else f"Edital — {theme_label}"
+                default_ref = f"{ref_meta[0][0]}" if ref_meta else f"Edital — {theme_label}"
                 for item in ai_cards:
-                    f_txt = str(item.get("front", "")).strip()
-                    b_txt = str(item.get("back", "")).strip()
+                    f_txt = re.sub(r"^\s*\[[^\]]+\]\s*", "", str(item.get("front", "")).strip()).strip()
+                    b_txt = re.sub(r"^\s*\[[^\]]+\]\s*", "", str(item.get("back", "")).strip()).strip()
                     s_ref = str(item.get("source_reference", "")).strip() or default_ref
                     if len(f_txt) >= 12 and len(b_txt) >= 15 and f_txt not in existing_fronts:
                         existing_fronts.add(f_txt)
@@ -170,9 +171,9 @@ async def _generate_batch_cards_from_chunks(
             m = re.match(r"^([A-ZÀ-Ú][^.:]{2,45})[.:]\s+(.*)$", answer_snippet)
             if m:
                 concept_name = m.group(1).strip()
-                front_text = f"[{doc_title} • Pág. {chunk_obj.page_number}] Como se define e caracteriza \"{concept_name}\"?"
+                front_text = f"Como se define e caracteriza \"{concept_name}\"?"
             else:
-                front_text = f"[{doc_title} • Pág. {chunk_obj.page_number}] Em relação a \"{topic_hint}\", qual o entendimento técnico correto?"
+                front_text = f"Em relação a \"{topic_hint}\", qual o entendimento técnico correto?"
 
             if front_text not in existing_fronts:
                 existing_fronts.add(front_text)
@@ -180,7 +181,7 @@ async def _generate_batch_cards_from_chunks(
                     {
                         "front": front_text,
                         "back": answer_snippet,
-                        "source_reference": f"{doc_title} (Pág. {chunk_obj.page_number})",
+                        "source_reference": f"{doc_title}",
                         "exam_id": exam_id or doc_exam_id,
                         "discipline_id": doc_disc_id,
                     }
@@ -399,3 +400,104 @@ async def generate_flashcards_from_rag(
         exam_id=payload.exam_id,
     )
     return cards
+
+
+@router.post("/{card_id}/to-question", status_code=status.HTTP_201_CREATED)
+async def convert_flashcard_to_question(
+    card_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Any:
+    """Gera 1 questão de múltipla escolha a partir de um Flashcard FSRS para validação prática imediata."""
+    import json
+    import re
+    from app.models.question import Question, QuestionTypeEnum
+    from app.services.ollama_client import ollama_client
+
+    res = await db.execute(
+        select(Flashcard).where(Flashcard.id == card_id, Flashcard.user_id == current_user.id)
+    )
+    card = res.scalar_one_or_none()
+    if not card:
+        raise HTTPException(status_code=404, detail="Flashcard não encontrado.")
+
+    system_prompt = (
+        "Você é um elaborador sênior de questões de concursos públicos brasileiros. "
+        "A partir do flashcard fornecido (frente e verso), crie 1 questão objetiva de múltipla escolha (A, B, C, D, E) "
+        "que teste o domínio real do candidato com distratores plausíveis. "
+        "Responda APENAS JSON válido: "
+        '{"statement": "...", "options": [{"letter":"A","text":"..."},{"letter":"B","text":"..."},{"letter":"C","text":"..."},{"letter":"D","text":"..."},{"letter":"E","text":"..."}], "correct_option": "A", "justification": "..."}'
+    )
+    user_prompt = (
+        f"Tema / Pergunta do Flashcard: {card.front}\n"
+        f"Resposta / Conteúdo de Referência: {card.back}\n"
+        f"Fonte: {card.source_reference}\n"
+    )
+
+    parsed = None
+    try:
+        raw = await ollama_client.generate_chat_response(
+            user_prompt=user_prompt,
+            system_prompt=system_prompt,
+            temperature=0.35,
+            format_json=True,
+            timeout=35.0,
+            task_type="question_generation",
+        )
+        m = re.search(r"\{[\s\S]*\}", raw or "")
+        if m:
+            cand = json.loads(m.group(0))
+            if cand.get("statement") and isinstance(cand.get("options"), list) and len(cand["options"]) >= 4:
+                parsed = cand
+    except Exception:
+        parsed = None
+
+    if not parsed:
+        answer_text = card.back[:380] + ("..." if len(card.back) > 380 else "")
+        parsed = {
+            "statement": f"Sobre o tema estudado ({card.front[:240]}), assinale a alternativa CORRETA:",
+            "options": [
+                {"letter": "A", "text": answer_text},
+                {"letter": "B", "text": "O entendimento majoritário afasta integralmente a aplicação deste conceito em provas objetivas."},
+                {"letter": "C", "text": "Trata-se de regra revogada sem aplicabilidade no ordenamento jurídico vigente."},
+                {"letter": "D", "text": "A aplicação do instituto depende exclusivamente de autorização judicial prévia em todos os casos."},
+                {"letter": "E", "text": "Nenhuma das disposições relacionadas ao tema possui efeito vinculante."},
+            ],
+            "correct_option": "A",
+            "justification": card.back,
+        }
+
+    correct_opt = str(parsed.get("correct_option", "A")).strip().upper()[:1]
+    if correct_opt not in {"A", "B", "C", "D", "E"}:
+        correct_opt = "A"
+
+    q = Question(
+        exam_id=card.exam_id,
+        discipline_id=card.discipline_id,
+        topic_id=card.topic_id,
+        question_type=QuestionTypeEnum.MULTIPLA_ESCOLHA_5,
+        difficulty_level=3,
+        statement=str(parsed["statement"]).strip(),
+        options_json=parsed["options"],
+        correct_option=correct_opt,
+        justification=str(parsed.get("justification") or card.back).strip(),
+        distractor_explanations={},
+        source_reference=(card.source_reference or "Flashcard FSRS")[:255],
+        cognitive_skill="Consolidação FSRS",
+        is_ai_generated=True,
+        review_status="approved",
+    )
+    db.add(q)
+    await db.commit()
+    await db.refresh(q)
+
+    return {
+        "id": str(q.id),
+        "statement": q.statement,
+        "options_json": q.options_json,
+        "correct_option": q.correct_option,
+        "justification": q.justification,
+        "source_reference": q.source_reference,
+        "difficulty_level": q.difficulty_level,
+        "is_ai_generated": True,
+    }

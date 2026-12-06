@@ -16,6 +16,8 @@ import {
   X,
 } from "lucide-react";
 import { fetchApi } from "@/lib/api";
+import { useQuestionModal } from "@/contexts/question-modal-context";
+import { normalizeQuestion } from "@/types/question-modal";
 import { PlanLockBadge, useEntitlements } from "@/contexts/entitlements-context";
 
 interface LegalNormSummary {
@@ -61,6 +63,34 @@ export default function LeiSecaPage() {
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [showImportModal, setShowImportModal] = useState(false);
   const [importing, setImporting] = useState(false);
+  const { openQuestionModal, updateQuestionModal } = useQuestionModal();
+
+  const handleArticleToQuestion = async (art: LegalArticleItem) => {
+    const normShort = selectedNorm?.short_name || "Vade Mecum";
+    const generateOne = async () => {
+      const q = await fetchApi<any>(`/vade-mecum/articles/${art.id}/to-question`, { method: "POST" });
+      return normalizeQuestion({
+        ...q,
+        discipline_name: selectedNorm?.category || q.discipline_name,
+      });
+    };
+    openQuestionModal({
+      title: `Questão do Vade Mecum • ${normShort} (${art.article_number})`,
+      subtitle: art.chapter_title || selectedNorm?.category || "Vade Mecum Interativo",
+      mode: "practice",
+      questions: [],
+      isLoading: true,
+      loadingMessage: `Elaborando questão calibrada sobre o ${art.article_number} da ${normShort}...`,
+      onGenerateAnother: generateOne,
+    });
+    try {
+      const nq = await generateOne();
+      updateQuestionModal({ questions: [nq], initialIndex: 0, isLoading: false });
+    } catch {
+      updateQuestionModal({ isLoading: false });
+      showToast("Não foi possível gerar questão deste artigo agora.");
+    }
+  };
   const [importForm, setImportForm] = useState({
     title: "",
     short_name: "",
@@ -238,10 +268,10 @@ export default function LeiSecaPage() {
               <span>VADE MECUM INTERATIVO • LEGISLAÇÃO</span>
             </div>
             <h1 className="h4 fw-extrabold text-cream mb-1">
-              Legislação Interativa integrada aos seus <span className="text-gold">Flashcards FSRS</span>
+              Legislação Interativa integrada aos seus <span className="text-gold">Flashcards</span>
             </h1>
             <p className="small text-cream opacity-75 mb-0">
-              Leia os artigos mais cobrados em concursos, marque seu progresso, faça anotações e transforme qualquer artigo em cartão de revisão espaçada com 1 clique.
+              Leia os artigos mais cobrados em concursos, marque seu progresso, faça anotações e transforme qualquer artigo em flashcard com 1 clique.
             </p>
           </div>
           <form
@@ -464,12 +494,21 @@ export default function LeiSecaPage() {
                         </button>
                         <button
                           type="button"
+                          onClick={() => handleArticleToQuestion(art)}
+                          className="btn btn-sm btn-emerald fw-bold d-inline-flex align-items-center gap-1"
+                          style={{ fontSize: "11px" }}
+                        >
+                          <Sparkles className="w-3.5 h-3.5" />
+                          <span>Gerar Questão</span>
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => handleToFlashcard(art.id)}
                           className="btn btn-sm btn-gold text-navy fw-bold d-inline-flex align-items-center gap-1"
                           style={{ fontSize: "11px" }}
                         >
                           <Layers className="w-3.5 h-3.5" />
-                          <span>Virar Flashcard FSRS</span>
+                          <span>Criar Flashcard</span>
                           {!canToFlashcard && <PlanLockBadge plan="SEMESTRAL" />}
                         </button>
                         <Link

@@ -9,6 +9,8 @@ import React, {
 } from "react";
 import Link from "next/link";
 import { fetchApi } from "@/lib/api";
+import { useQuestionModal } from "@/contexts/question-modal-context";
+import { normalizeQuestion as normalizeModalQuestion } from "@/types/question-modal";
 import { PlanLockBadge, useEntitlements } from "@/contexts/entitlements-context";
 import {
   AlertTriangle,
@@ -265,6 +267,7 @@ export default function SimuladosPage() {
   const [loadingExamId, setLoadingExamId] = useState<string | null>(null);
   const [deletingExamId, setDeletingExamId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState<boolean>(false);
+  const { openQuestionModal } = useQuestionModal();
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   // Resultado & Gabarito Comentado
@@ -397,7 +400,49 @@ export default function SimuladosPage() {
       setRemainingSeconds(durMins * 60);
       setElapsedSeconds(0);
       setSubmitResult(null);
-      setViewMode("running");
+      setViewMode("hub");
+      openQuestionModal({
+        title: String(detail.title ?? "Simulado Personalizado"),
+        subtitle: `${normalizedQuestions.length} questões • Tempo estimado: ${durMins} min`,
+        mode: "exam",
+        questions: normalizedQuestions.map((item: any) => normalizeModalQuestion(item)),
+        initialIndex: 0,
+        onSubmitExam: async (modalAnswers, modalElapsed) => {
+          const payloadAnswers: Record<string, string> = {};
+          Object.entries(modalAnswers).forEach(([k, v]) => {
+            if (v) payloadAnswers[k] = v;
+          });
+          const res = await fetchApi<any>(`/simulated-exams/${String(detail.id ?? simuladoId)}/submit`, {
+            method: "POST",
+            body: JSON.stringify({
+              answers: payloadAnswers,
+              time_spent_seconds: modalElapsed,
+            }),
+          });
+          const reviewed = Array.isArray(res?.questions_review || res?.details || res?.results)
+            ? (res.questions_review || res.details || res.results).map((r: any) => normalizeModalQuestion(r))
+            : normalizedQuestions.map((nq: any) =>
+                normalizeModalQuestion({
+                  ...nq,
+                  selected_option: payloadAnswers[nq.id],
+                })
+              );
+          return {
+            score_percentage: Number(res?.score_percentage ?? res?.score ?? 0),
+            correct_count: Number(res?.correct_answers ?? res?.correct_count ?? 0),
+            total_questions: Number(res?.total_questions ?? normalizedQuestions.length),
+            time_spent_seconds: modalElapsed,
+            reviewed_questions: reviewed,
+          };
+        },
+        onClose: () => {
+          fetchApi<any>("/simulated-exams/attempts/history")
+            .then((h) => {
+              if (Array.isArray(h)) setAttemptsHistory(h);
+            })
+            .catch(() => {});
+        },
+      });
     } catch (err: unknown) {
       setCreateError(
         err instanceof Error
@@ -508,7 +553,7 @@ export default function SimuladosPage() {
       setSubmitError(
         err instanceof Error
           ? err.message
-          : "Falha ao submeter respostas do simulado. Tente novamente."
+          : "Não foi possível enviar suas respostas. Tente novamente."
       );
     } finally {
       setSubmitting(false);
@@ -955,10 +1000,10 @@ export default function SimuladosPage() {
               <p className="text-sm text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line">
                 {submitResult.pedagogical_feedback ||
                   (scorePct >= 75
-                    ? "Excelente desempenho competitivo! Mantenha revisões periódicas FSRS nos detalhes em que houve dúvida."
+                    ? "Excelente desempenho competitivo! Mantenha revisões periódicas com flashcards nos detalhes em que houve dúvida."
                     : scorePct >= 55
                     ? "Desempenho intermediário sólido. Priorize a revisão comentada dos itens incorretos no Caderno de Erros e consulte os dispositivos correlatos no Vade Mecum."
-                    : "Atenção redobrada aos fundamentos das disciplinas abaixo. Recomendamos revisar cada justificativa do gabarito e converter seus erros em flashcards FSRS.")}
+                    : "Atenção redobrada aos fundamentos das disciplinas abaixo. Recomendamos revisar cada justificativa do gabarito e converter seus erros em flashcards.")}
               </p>
             </div>
 

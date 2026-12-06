@@ -90,10 +90,14 @@
   /* ── Semantic Surface & Color Tokens (Light) ── */
   --bg-canvas: #F4F1E8;
   --surface: #FFFFFF;
+  --surface-white: #FFFFFF;
+  --surface-sage: #EAEDE5;
   --surface-elevated: #FFFDF9;
   --surface-subtle: #FAF8F3;
+  --neutral-gray-light: #E5E7EB;
+  --neutral-text-muted: #6B7280;
   --border-default: rgba(20, 43, 69, 0.12);
-  --border-subtle: rgba(20, 43, 69, 0.1);
+  --border-subtle: #E5E7EB;
   --border-strong: rgba(20, 43, 69, 0.24);
 
   --text-primary: #142B45;
@@ -504,6 +508,7 @@ pre, code {
 .bg-gold { background-color: var(--gold) !important; }
 .bg-surface { background-color: var(--surface) !important; }
 .bg-surface-subtle { background-color: var(--surface-subtle) !important; }
+.bg-sage { background-color: var(--surface-sage) !important; }
 
 .text-navy { color: #142B45 !important; }
 .text-forest { color: #174D3A !important; }
@@ -513,10 +518,12 @@ pre, code {
 .text-gold { color: var(--gold) !important; }
 .text-gold-light { color: var(--gold-light) !important; }
 .text-gold-deep { color: var(--gold-deep) !important; }
+.text-neutral-muted { color: var(--neutral-text-muted) !important; }
 
 .border-gold { border-color: rgba(214, 180, 106, 0.32) !important; }
 .border-forest { border-color: rgba(23, 77, 58, 0.55) !important; }
 .border-navy { border-color: var(--border-default) !important; }
+.border-neutral-light { border-color: var(--neutral-gray-light) !important; }
 
 /* ═══ BOTÕES PADRONIZADOS OLIVIO DESIGN SYSTEM ═══ */
 .btn {
@@ -552,6 +559,30 @@ pre, code {
   box-shadow: 0 6px 18px rgba(20, 43, 69, 0.22);
 }
 
+.btn-outline-navy {
+  background-color: transparent;
+  border: 1px solid rgba(20, 43, 69, 0.28);
+  color: #142B45;
+  font-weight: 600;
+}
+.btn-outline-navy:hover, .btn-outline-navy:focus-visible {
+  background-color: #142B45;
+  border-color: #142B45;
+  color: #F4F1E8;
+}
+
+.btn-outline-cream {
+  background-color: transparent;
+  border: 1px solid rgba(244, 241, 232, 0.3);
+  color: #F4F1E8;
+  font-weight: 600;
+}
+.btn-outline-cream:hover, .btn-outline-cream:focus-visible {
+  background-color: rgba(244, 241, 232, 0.1);
+  border-color: rgba(244, 241, 232, 0.55);
+  color: #F4F1E8;
+}
+
 .btn-forest {
   background-color: #174D3A;
   border-color: #174D3A;
@@ -568,14 +599,14 @@ pre, code {
 .btn-gold {
   background-color: #D6B46A;
   border-color: #D6B46A;
-  color: #0F2136 !important;
+  color: #142B45 !important;
   font-weight: 600;
 }
 .btn-gold:hover, .btn-gold:focus-visible {
   background-color: #E8D5A5;
   border-color: #E8D5A5;
-  color: #0F2136 !important;
-  box-shadow: 0 8px 22px rgba(214, 180, 106, 0.34);
+  color: #142B45 !important;
+  box-shadow: 0 6px 18px rgba(214, 180, 106, 0.28);
 }
 
 .btn-emerald {
@@ -590,15 +621,32 @@ pre, code {
   color: #FFFFFF;
 }
 
+/* ═══ NAVEGAÇÃO & LINKS LANDING ═══ */
+.landing-nav-link {
+  color: rgba(244, 241, 232, 0.88) !important;
+  transition: color 0.18s ease;
+}
+.landing-nav-link:hover, .landing-nav-link:focus-visible {
+  color: #D6B46A !important;
+}
+
+.landing-footer-link {
+  color: rgba(244, 241, 232, 0.78);
+  transition: color 0.18s ease;
+}
+.landing-footer-link:hover, .landing-footer-link:focus-visible {
+  color: #E8D5A5;
+}
+
 /* ═══ CARDS & SUPERFÍCIES ═══ */
 .card-premium {
   border-radius: var(--radius-card);
-  border: 1px solid var(--border-default);
+  border: 1px solid var(--neutral-gray-light);
   box-shadow: var(--shadow-sm);
   transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
 .card-premium:hover {
-  border-color: rgba(214, 180, 106, 0.65);
+  border-color: rgba(20, 43, 69, 0.22);
   box-shadow: var(--shadow-md);
 }
 
@@ -636,3 +684,90 @@ pre, code {
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: rgba(23, 77, 58, 0.6); border-radius: 9999px; }
 ::-webkit-scrollbar-thumb:hover { background: #D6B46A; }
+
+/* ═══ MODAL FLUTUANTE UNIFICADO DE QUESTÕES (100% RESPONSIVO) ═══ */
+@keyframes olivioQModalIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.olivio-qmodal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2050;
+  background-color: rgba(8, 19, 32, 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.olivio-qmodal-shell {
+  width: min(920px, 94vw);
+  max-height: 90dvh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 1.25rem;
+  overflow: hidden;
+  border: 2px solid rgba(214, 180, 106, 0.55);
+  box-shadow: 0 24px 64px rgba(8, 19, 32, 0.45);
+  background-color: var(--cream);
+  animation: olivioQModalIn 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: width 0.2s ease, max-height 0.2s ease;
+}
+
+.olivio-qmodal-shell.is-expanded {
+  width: 96vw;
+  max-height: 94dvh;
+}
+
+.olivio-qmodal-header,
+.olivio-qmodal-footer {
+  flex-shrink: 0;
+}
+
+.olivio-qmodal-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.olivio-qmodal-option {
+  min-height: 48px;
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.1s ease;
+}
+
+.olivio-qmodal-option:hover {
+  border-color: var(--gold) !important;
+}
+
+@media (max-width: 767.98px) {
+  .olivio-qmodal-backdrop {
+    padding: 0;
+  }
+  .olivio-qmodal-shell,
+  .olivio-qmodal-shell.is-expanded {
+    width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+    border-width: 0;
+  }
+  .olivio-qmodal-header {
+    padding-top: calc(0.65rem + env(safe-area-inset-top, 0px)) !important;
+  }
+  .olivio-qmodal-footer {
+    padding-bottom: calc(0.65rem + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  .olivio-qmodal-option {
+    min-height: 52px;
+  }
+}

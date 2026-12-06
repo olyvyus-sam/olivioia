@@ -4,8 +4,10 @@ import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Clock, ShieldCheck } from "lucide-react";
 import { StudyProvider } from "@/contexts/study-context";
+import { QuestionModalProvider } from "@/contexts/question-modal-context";
 import { EntitlementsProvider } from "@/contexts/entitlements-context";
 import { ActiveStudyContextBar } from "@/components/layout/active-study-context-bar";
+import { LegalUpdateBanner } from "@/components/legal/legal-update-banner";
 import { SelectPositionModal } from "@/components/modals/select-position-modal";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Navbar } from "@/components/layout/navbar";
@@ -99,6 +101,7 @@ export default function DashboardLayout({
   return (
     <EntitlementsProvider>
     <StudyProvider>
+      <QuestionModalProvider>
       <div className="min-vh-100 d-flex flex-column bg-cream text-charcoal">
         <Sidebar
           isOpen={mobileMenuOpen}
@@ -135,6 +138,7 @@ export default function DashboardLayout({
             )}
 
           <main className="flex-grow-1 container-fluid olivio-main-container py-3 py-md-4 px-2 px-sm-3 px-md-4">
+            <LegalUpdateBanner />
             {isExpiredOrBlocked && isTryingPremiumRoute ? (
               <div className="py-5 my-4">
                 <div
@@ -179,16 +183,16 @@ export default function DashboardLayout({
                                 </span>
                               )}
                             </div>
-                            {plan.asaas_link && (
-                              <a
-                                href={plan.asaas_link}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="btn btn-sm btn-navy w-100 fw-bold mt-2"
-                              >
-                                Assinar Agora
-                              </a>
-                            )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setForceExpiredNotice(false);
+                                router.push(`/assinatura?plano=${plan.code.toLowerCase()}`);
+                              }}
+                              className="btn btn-sm btn-navy w-100 fw-bold mt-2"
+                            >
+                              Assinar com AbacatePay
+                            </button>
                           </div>
                         </div>
                       ))}
@@ -218,6 +222,7 @@ export default function DashboardLayout({
         <MobileBottomNav />
         <SelectPositionModal />
       </div>
+          </QuestionModalProvider>
     </StudyProvider>
     </EntitlementsProvider>
   );

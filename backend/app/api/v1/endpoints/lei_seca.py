@@ -498,3 +498,109 @@ async def import_legal_norm(
         "articles_created": created_articles,
         "message": f"Norma '{norm.short_name}' importada com {created_articles} artigo(s) estruturado(s)!",
     }
+
+
+@router.post("/articles/{article_id}/to-question", status_code=status.HTTP_201_CREATED)
+async def convert_article_to_question(
+    article_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Any:
+    """Gera uma questão inédita de concurso ancorada no texto literal de um artigo do Vade Mecum."""
+    import json
+    import re
+    from app.models.question import Question, QuestionTypeEnum
+    from app.services.ollama_client import ollama_client
+
+    art_res = await db.execute(
+        select(LegalArticle, LegalNorm)
+        .join(LegalNorm, LegalArticle.norm_id == LegalNorm.id)
+        .where(LegalArticle.id == article_id)
+    )
+    row = art_res.first()
+    if not row:
+        raise HTTPException(status_code=404, detail="Artigo não encontrado.")
+    article, norm = row
+
+    source_ref = f"Vade Mecum • {norm.short_name} — {article.article_number}"
+    system_prompt = (
+        "Você é um elaborador sênior de questões de concursos públicos brasileiros (FGV/CEBRASPE/FCC). "
+        "Crie 1 questão de múltipla escolha (A, B, C, D, E) baseada EXCLUSIVAMENTE no artigo legal fornecido. "
+        "Responda APENAS JSON válido com as chaves: "
+        '{"statement": "...", "options": [{"letter":"A","text":"..."},{"letter":"B","text":"..."},{"letter":"C","text":"..."},{"letter":"D","text":"..."},{"letter":"E","text":"..."}], "correct_option": "A", "justification": "..."}'
+    )
+    user_prompt = (
+        f"Norma: {norm.title} ({norm.short_name})\n"
+        f"Dispositivo: {article.article_number} ({article.chapter_title or norm.category})\n"
+        f"Texto literal: {article.text}\n\n"
+        "Elabore uma questão objetiva de alto nível cobrando a literalidade e pegadinhas clássicas deste dispositivo."
+    )
+
+    parsed = None
+    try:
+        raw = await ollama_client.generate_chat_response(
+            user_prompt=user_prompt,
+            system_prompt=system_prompt,
+            temperature=0.35,
+            format_json=True,
+            timeout=35.0,
+            task_type="question_generation",
+        )
+        m = re.search(r"\{[\s\S]*\}", raw or "")
+        if m:
+            cand = json.loads(m.group(0))
+            if cand.get("statement") and isinstance(cand.get("options"), list) and len(cand["options"]) >= 4:
+                parsed = cand
+    except Exception:
+        parsed = None
+
+    if not parsed:
+        excerpt = article.text[:380] + ("..." if len(article.text) > 380 else "")
+        parsed = {
+            "statement": (
+                f"De acordo com a literalidade do {article.article_number} da {norm.short_name} "
+                f"({article.chapter_title or norm.category}), assinale a alternativa CORRETA:"
+            ),
+            "options": [
+                {"letter": "A", "text": excerpt},
+                {"letter": "B", "text": f"O disposto no {article.article_number} da {norm.short_name} possui caráter meramente facultativo e depende sempre de decreto municipal prévio."},
+                {"letter": "C", "text": f"A aplicação do {article.article_number} da {norm.short_name} é vedada à Administração Pública direta."},
+                {"letter": "D", "text": f"O {article.article_number} da {norm.short_name} afasta expressamente a observância aos princípios constitucionais."},
+                {"letter": "E", "text": f"As regras previstas no {article.article_number} da {norm.short_name} não produzem efeitos jurídicos imediatos."},
+            ],
+            "correct_option": "A",
+            "justification": f"A alternativa A reproduz fielmente a disposição literal prevista no {article.article_number} da {norm.short_name}.",
+        }
+
+    correct_opt = str(parsed.get("correct_option", "A")).strip().upper()[:1]
+    if correct_opt not in {"A", "B", "C", "D", "E"}:
+        correct_opt = "A"
+
+    q = Question(
+        question_type=QuestionTypeEnum.MULTIPLA_ESCOLHA_5,
+        difficulty_level=3,
+        statement=str(parsed["statement"]).strip(),
+        options_json=parsed["options"],
+        correct_option=correct_opt,
+        justification=str(parsed.get("justification") or f"Fundamento literal: {source_ref}").strip(),
+        distractor_explanations={},
+        source_reference=source_ref[:255],
+        cognitive_skill="Aplicação da Lei Seca",
+        is_ai_generated=True,
+        review_status="approved",
+    )
+    db.add(q)
+    await db.commit()
+    await db.refresh(q)
+
+    return {
+        "id": str(q.id),
+        "statement": q.statement,
+        "options_json": q.options_json,
+        "correct_option": q.correct_option,
+        "justification": q.justification,
+        "source_reference": q.source_reference,
+        "discipline_name": norm.category,
+        "difficulty_level": q.difficulty_level,
+        "is_ai_generated": True,
+    }
