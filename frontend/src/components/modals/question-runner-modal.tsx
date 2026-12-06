@@ -35,13 +35,35 @@ interface QuestionRunnerModalProps {
   onAppendQuestion: (q: NormalizedQuestion, jumpToNew?: boolean) => void;
 }
 
+function dedupeModalQuestions(list: NormalizedQuestion[]): NormalizedQuestion[] {
+  const seenIds = new Set<string>();
+  const seenStmts = new Set<string>();
+  const out: NormalizedQuestion[] = [];
+  for (const q of list) {
+    if (!q || !q.statement) continue;
+    const norm = q.statement
+      .replace(/^\s*\[T[óo]pico:[^\]]*\]\s*/i, "")
+      .normalize("NFKD")
+      .replace(/[̀-ͯ]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim()
+      .slice(0, 220);
+    if (seenIds.has(q.id) || (norm && seenStmts.has(norm))) continue;
+    seenIds.add(q.id);
+    if (norm) seenStmts.add(norm);
+    out.push(q);
+  }
+  return out;
+}
+
 export function QuestionRunnerModal({
   config,
   onClose,
   onAppendQuestion,
 }: QuestionRunnerModalProps) {
   const [mode, setMode] = useState<QuestionModalMode>(config.mode);
-  const [questions, setQuestions] = useState<NormalizedQuestion[]>(config.questions);
+  const [questions, setQuestions] = useState<NormalizedQuestion[]>(() => dedupeModalQuestions(config.questions));
   const [currentIndex, setCurrentIndex] = useState<number>(config.initialIndex ?? 0);
   const [selectedMap, setSelectedMap] = useState<Record<string, string>>({});
   const [feedbackMap, setFeedbackMap] = useState<Record<string, QuestionAttemptFeedback>>({});
@@ -61,7 +83,7 @@ export function QuestionRunnerModal({
   // Sincroniza quando config muda (ex.: loading -> questões prontas ou +1 questão adicionada)
   useEffect(() => {
     setMode(config.mode);
-    setQuestions(config.questions);
+    setQuestions(dedupeModalQuestions(config.questions));
     if (typeof config.initialIndex === "number" && config.initialIndex < config.questions.length) {
       setCurrentIndex(config.initialIndex);
     }

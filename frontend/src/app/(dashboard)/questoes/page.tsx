@@ -103,7 +103,7 @@ interface SavedDailySession {
   savedAt: string;
 }
 
-const DAILY_SESSION_STORAGE_KEY = "olivio_daily_simulado_session_v1";
+const DAILY_SESSION_STORAGE_KEY = "olivio_daily_simulado_session_v2";
 
 function getTodayKey(): string {
   const now = new Date();
@@ -169,6 +169,7 @@ export default function QuestoesPage() {
   const checkSavedSessionToday = () => {
     if (typeof window === "undefined") return;
     try {
+      localStorage.removeItem("olivio_daily_simulado_session_v1");
       const raw = localStorage.getItem(DAILY_SESSION_STORAGE_KEY);
       if (!raw) {
         setSavedDailySession(null);
