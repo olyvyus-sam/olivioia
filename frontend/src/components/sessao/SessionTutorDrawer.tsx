@@ -103,7 +103,7 @@ export function SessionTutorDrawer({
         {
           id: `e-${Date.now()}`,
           role: "assistant",
-          content: `Não foi possível consultar o Tutor IA no momento (${err?.message || "erro de conexão"}).`,
+          content: `Não foi possível consultar o Tutor Virtual no momento (${err?.message || "erro de conexão"}).`,
         },
       ]);
     } finally {
@@ -119,7 +119,7 @@ export function SessionTutorDrawer({
     >
       <div
         role="dialog"
-        aria-label="Tutor IA"
+        aria-label="Tutor Virtual"
         className="w-full max-w-md bg-white h-full shadow-2xl flex flex-col border-l border-[#E5E7EB]"
         onClick={(e) => e.stopPropagation()}
       >
@@ -130,7 +130,7 @@ export function SessionTutorDrawer({
               <Sparkles className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-base font-bold leading-tight text-[#F4F1E8] m-0">Tutor IA</h2>
+              <h2 className="text-base font-bold leading-tight text-[#F4F1E8] m-0">Tutor Virtual</h2>
               <p className="text-xs text-[#E8D5A5] m-0">
                 Tire dúvidas sem sair da sessão de estudo.
               </p>
@@ -139,7 +139,7 @@ export function SessionTutorDrawer({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fechar Tutor IA"
+            aria-label="Fechar Tutor Virtual"
             className="p-1.5 rounded-lg text-[#F4F1E8]/80 hover:text-white hover:bg-white/10 transition"
           >
             <X className="w-5 h-5" />

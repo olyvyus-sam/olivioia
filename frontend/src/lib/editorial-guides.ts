@@ -101,7 +101,7 @@ export const EDITORIAL_GUIDES: EditorialGuide[] = [
       {
         heading: "2. Mapeie o formato da cobrança e a gestão de chute",
         paragraphs: [
-          "Em provas de múltipla escolha (A–E ou A–D), a eliminação técnica de distratores aumenta o índice de acerto. Em provas Certo/Errado com anulação de ponto, deixar em branco uma afirmação incerta é parte estratégica da nota final.",
+          "Em provas de múltipla escolha (A–E ou A–D), a eliminação criteriosa das alternativas incorretas aumenta o índice de acerto. Em provas Certo/Errado com anulação de ponto, deixar em branco uma afirmação incerta é parte estratégica da nota final.",
         ],
         bullets: [
           "Analise enunciados antigos da mesma banca e área",
@@ -110,7 +110,7 @@ export const EDITORIAL_GUIDES: EditorialGuide[] = [
         ],
       },
       {
-        heading: "3. Use o BancaDNA e baterias filtradas sem repetição",
+        heading: "3. Use o Raio-X da Banca e baterias filtradas sem repetição",
         paragraphs: [
           "Resolver questões aleatórias dilui o ganho de padrão. Treinar de forma orientada ao perfil da banca e registrar cada deslize no Caderno de Erros acelera o reconhecimento imediato das armadilhas no dia da prova.",
         ],

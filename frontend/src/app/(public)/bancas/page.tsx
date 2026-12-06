@@ -6,7 +6,7 @@ import { PublicFooter } from "@/components/marketing/public-footer";
 import { BOARD_LANDING_PAGES, VALIDATED_BOARD_SLUGS } from "@/lib/landing-boards";
 
 export const metadata: Metadata = {
-  title: "Bancas Examinadoras — Estratégia e BancaDNA para Concursos",
+  title: "Bancas Examinadoras — Raio-X da Banca para Concursos",
   description:
     "Explore a preparação orientada por banca examinadora no Olivio AI: Cebraspe, FGV, FCC, VUNESP, Legalle, Instituto AOCP e IBFC.",
   alternates: { canonical: "https://olivio.com.br/bancas" },
@@ -56,7 +56,7 @@ export default function BancasHubPage() {
                 <li className="breadcrumb-item active text-cream" aria-current="page">Bancas Examinadoras</li>
               </ol>
             </nav>
-            <div className="olivio-kicker text-gold mb-2">Inteligência de Banca • BancaDNA</div>
+            <div className="olivio-kicker text-gold mb-2">Raio-X da Banca • Estratégia por Organizadora</div>
             <h1 className="olivio-hero-title text-cream mb-3">
               Domine o padrão exato da sua <span className="text-gold">banca examinadora.</span>
             </h1>

@@ -795,7 +795,7 @@ export function QuestionBankExplorer({
                     {distractorEntries.length > 0 && (
                       <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800">
                         <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-2">
-                          Análise das Alternativas &amp; Distratores
+                          Análise das Alternativas
                         </h4>
                         <ul className="space-y-1.5 text-xs text-slate-600 dark:text-slate-300">
                           {distractorEntries.map(([letter, explanation]) => (

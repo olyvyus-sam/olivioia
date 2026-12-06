@@ -9,7 +9,7 @@ import { ArrowRight, ChevronDown, LogIn, Menu, X } from "lucide-react";
 const TOOLS_LINKS = [
   { label: "Questões de Concursos", href: "/questoes-de-concursos", desc: "Comentários e Caderno de Erros" },
   { label: "Simulados Inteligentes", href: "/simulados-inteligentes", desc: "Provas cronometradas por edital" },
-  { label: "Inteligência Artificial", href: "/inteligencia-artificial", desc: "Tutor IA e análise de editais" },
+  { label: "Inteligência Artificial", href: "/inteligencia-artificial", desc: "Tutor Virtual e análise de editais" },
   { label: "Plano de Estudos", href: "/plano-de-estudos", desc: "Edital Verticalizado e cronograma" },
   { label: "Flashcards Inteligentes", href: "/flashcards-para-concursos", desc: "Repetição espaçada automática" },
   { label: "Redação para Concursos", href: "/redacao-para-concursos", desc: "Correção detalhada de 0 a 100" },

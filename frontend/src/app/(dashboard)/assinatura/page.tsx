@@ -303,8 +303,8 @@ export default function AssinaturaPage() {
                       : entitlements.is_paused
                       ? "Retomar Assinatura Agora"
                       : entitlements.pause_used_count >= 1 && hasFeature("subscription_pause_30d")
-                      ? "Pausa de 30d já utilizada"
-                      : "Pausar Assinatura (até 30 dias)"}
+                      ? "Pausa de até 30 dias já utilizada"
+                      : "Pausa na Assinatura (até 30 dias)"}
                   </span>
                   {!hasFeature("subscription_pause_30d") && <PlanLockBadge plan="ANUAL" />}
                 </button>
@@ -340,7 +340,7 @@ export default function AssinaturaPage() {
                   },
                   {
                     key: "bancadna",
-                    label: "Questões Inéditas BancaDNA (no ciclo)",
+                    label: "Raio-X da Banca e Questões Inéditas (no ciclo)",
                     used: entitlements.usage.banca_dna_generations_per_month,
                     limit: entitlements.quotas.banca_dna_generations_per_month,
                   },

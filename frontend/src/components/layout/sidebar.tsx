@@ -51,7 +51,7 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    label: "Estudo & Prática",
+    label: "Estudo e Prática",
     items: [
       { name: "Questões", href: "/questoes", icon: CheckCircle2 },
       { name: "Simulados", href: "/simulados", icon: Award },
@@ -59,17 +59,17 @@ const NAV_GROUPS: NavGroup[] = [
       { name: "Flashcards", href: "/flashcards", icon: Layers },
       { name: "Vade Mecum", href: "/vade-mecum", icon: Scale },
       { name: "Resumos Práticos", href: "/resumos", icon: FileText },
-      { name: "Redação & Discursivas", href: "/redacao", icon: PenTool },
-      { name: "Professor Particular", href: "/tutor", icon: Sparkles },
-      { name: "Inteligência da Banca", href: "/inteligencia-banca", icon: Compass },
+      { name: "Redação e Discursivas", href: "/redacao", icon: PenTool },
+      { name: "Tutor Virtual", href: "/tutor", icon: Sparkles },
+      { name: "Raio-X da Banca", href: "/inteligencia-banca", icon: Compass },
     ],
   },
   {
     label: "Conta",
     items: [
       { name: "Meu Desempenho", href: "/desempenho", icon: TrendingUp },
-      { name: "Perfil & Metas", href: "/perfil", icon: UserCog },
-      { name: "Assinatura & Cotas", href: "/assinatura", icon: CreditCard },
+      { name: "Perfil e Metas", href: "/perfil", icon: UserCog },
+      { name: "Assinatura e Planos", href: "/assinatura", icon: CreditCard },
       { name: "Tutoriais", href: "/tutoriais", icon: PlayCircle },
     ],
   },

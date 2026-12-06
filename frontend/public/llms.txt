@@ -3,7 +3,7 @@
 > Plataforma brasileira de inteligência estratégica aplicada à preparação para concursos públicos (https://olivio.com.br).
 
 ## Sobre o Olivio AI
-O Olivio AI transforma o PDF de qualquer edital de concurso público em um ambiente completo de preparação personalizada: Edital Verticalizado automático, cronograma adaptativo, questões comentadas no perfil da banca (BancaDNA), simulados cronometrados e adaptativos, Caderno de Erros com revisão inteligente, Flashcards de repetição espaçada, Vade Mecum interativo, Áudio-Resumos em português brasileiro, Mapas Mentais, Tutor Particular IA e correção detalhada de redação e provas discursivas.
+O Olivio AI transforma o PDF de qualquer edital de concurso público em um ambiente completo de preparação personalizada: Edital Verticalizado automático, cronograma adaptativo, Raio-X da Banca e Questões Inéditas, Simulados Inteligentes, Caderno de Erros com revisão inteligente, Flashcards de repetição espaçada, Vade Mecum interativo, Resumos em Áudio e Mapas Mentais, Tutor Virtual e Correção de Redação e Discursivas.
 
 - **Site oficial:** https://olivio.com.br
 - **CNPJ:** 39.936.344/0001-42

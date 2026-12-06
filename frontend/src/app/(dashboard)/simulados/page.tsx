@@ -477,7 +477,7 @@ export default function SimuladosPage() {
 
       const defaultTitle =
         mode === "adaptive"
-          ? `Simulado Adaptativo IA${examLabel ? ` • ${examLabel}` : ""} (${clampedQuestions}q)`
+          ? `Simulado Inteligente${examLabel ? ` • ${examLabel}` : ""} (${clampedQuestions}q)`
           : `Simulado Padrão${examLabel ? ` • ${examLabel}` : ""} (${clampedQuestions}q)`;
 
       const payload = {
@@ -627,7 +627,7 @@ export default function SimuladosPage() {
               <div className="flex items-center gap-2">
                 <span className="px-2.5 py-0.5 rounded-full bg-white/15 text-gold text-[11px] font-bold uppercase tracking-wider">
                   {activeExam.mode === "adaptive"
-                    ? "Modo Adaptativo IA"
+                    ? "Modo Inteligente"
                     : "Execução Oficial"}
                 </span>
                 <span className="text-xs text-slate-300">
@@ -1212,10 +1212,10 @@ export default function SimuladosPage() {
               Treinamento Cronometrado Real • Olivio AI
             </div>
             <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-white">
-              Simulados Personalizados &amp; Adaptativos
+              Simulados Inteligentes
             </h1>
             <p className="text-sm md:text-base text-slate-200 mt-1.5 max-w-2xl">
-              Monte provas reais sob medida ou ative o Modo Adaptativo IA para
+              Monte provas sob medida ou ative o Modo Inteligente para
               atacar prioritariamente suas lacunas e questões inéditas.
             </p>
           </div>
@@ -1308,7 +1308,7 @@ export default function SimuladosPage() {
                   1. Escolha a Inteligência de Seleção
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Selecione entre calibragem adaptativa personalizada ou
+                  Escolha entre ajuste automático ao seu desempenho ou
                   distribuição clássica de prova.
                 </p>
 
@@ -1336,7 +1336,7 @@ export default function SimuladosPage() {
                       {!canAdaptive && <PlanLockBadge plan="SEMESTRAL" />}
                     </div>
                     <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-100">
-                      Modo Adaptativo IA (Foco em Lacunas)
+                      Simulado Inteligente (Foco nos seus pontos fracos)
                     </h3>
                     <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
                       Prioriza automaticamente as disciplinas em que sua taxa de
@@ -1357,7 +1357,7 @@ export default function SimuladosPage() {
                     <div className="flex items-center justify-between mb-2">
                       <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-bold uppercase">
                         <Layers className="w-3.5 h-3.5" />
-                        Amostragem Clássica
+                        Simulado Personalizado
                       </span>
                     </div>
                     <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-100">
@@ -1633,7 +1633,7 @@ export default function SimuladosPage() {
                         <div className="flex items-center justify-between gap-2 mb-2">
                           <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase bg-cream dark:bg-slate-800 text-navy dark:text-gold">
                             {sim.mode === "adaptive"
-                              ? "Adaptativo IA"
+                              ? "Inteligente"
                               : "Modo Padrão"}
                           </span>
                           <span className="text-xs text-slate-400">
@@ -1687,7 +1687,7 @@ export default function SimuladosPage() {
                     Você ainda não possui simulados salvos
                   </p>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-md mx-auto">
-                    Monte seu primeiro caderno personalizado ou adaptativo IA
+                    Monte seu primeiro simulado personalizado ou inteligente
                     para treinar gestão de tempo real de prova.
                   </p>
                   <button

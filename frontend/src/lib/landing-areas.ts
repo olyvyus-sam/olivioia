@@ -501,7 +501,7 @@ export const AREA_LANDING_PAGES: Record<string, LandingPageConfig> = {
       },
       {
         problema: "Legislação tributária específica de cada estado (ICMS) ou município (ISS) no pós-edital.",
-        solucao: "Importe o PDF da legislação local para o Tutor IA e crie flashcards dos artigos mais cobrados.",
+        solucao: "Importe o PDF da legislação local para o Tutor Virtual e crie flashcards dos artigos mais cobrados.",
       },
       {
         problema: "Não saber se vale mais investir horas em TI, Auditoria ou Contabilidade na reta final.",
@@ -560,7 +560,7 @@ export const AREA_LANDING_PAGES: Record<string, LandingPageConfig> = {
       },
       {
         pergunta: "O plano Anual permite pausar a assinatura após a prova?",
-        resposta: "Sim. O Plano Anual inclui direito a 1 pausa de 30 dias pós-prova.",
+        resposta: "Sim. O Plano Anual inclui Pausa na Assinatura por até 30 Dias.",
       },
     ],
     finalCta: {
@@ -670,11 +670,11 @@ export const AREA_LANDING_PAGES: Record<string, LandingPageConfig> = {
         descricao: "Ganhe velocidade para resolver questões de cálculo e interpretação dentro do tempo.",
       },
       {
-        titulo: "Correção de redação com feedback claro",
+        titulo: "Correção de Redação e Discursivas com orientações claras",
         descricao: "Garanta tranquilidade na etapa eliminatória de escrita.",
       },
       {
-        titulo: "Tutor Particular IA para dúvidas",
+        titulo: "Tutor Virtual para tirar dúvidas",
         descricao: "Peça explicações didáticas sobre juros compostos, amortização ou termos bancários.",
       },
     ],
@@ -699,7 +699,7 @@ export const AREA_LANDING_PAGES: Record<string, LandingPageConfig> = {
     faqs: [
       {
         pergunta: "Serve para quem está começando do zero para concurso bancário?",
-        resposta: "Sim. A plataforma organiza o edital do básico ao avançado e o Professor Particular IA explica qualquer conceito que você não dominar.",
+        resposta: "Sim. A plataforma organiza o edital do básico ao avançado e o Tutor Virtual explica qualquer conceito que você não dominar.",
       },
       {
         pergunta: "Posso usar para cargos de Agente de Tecnologia (TI) em bancos?",
@@ -817,7 +817,7 @@ export const AREA_LANDING_PAGES: Record<string, LandingPageConfig> = {
         descricao: "Preste vários certames da sua região sem perder o controle do que já estudou.",
       },
       {
-        titulo: "Tutor IA baseado nas suas leis locais",
+        titulo: "Tutor Virtual baseado nas suas leis locais",
         descricao: "Envie a Lei Orgânica ou Estatuto dos Servidores do seu município para tirar dúvidas.",
       },
     ],
@@ -934,7 +934,7 @@ export const AREA_LANDING_PAGES: Record<string, LandingPageConfig> = {
       },
       {
         problema: "Dificuldade para revisar protocolos extensos do Ministério da Saúde e manuais técnicos.",
-        solucao: "Envie seus PDFs para o Olivio AI gerar resumos objetivos e tirar dúvidas com o Tutor IA.",
+        solucao: "Envie seus PDFs para o Olivio AI gerar resumos objetivos e tirar dúvidas com o Tutor Virtual.",
       },
     ],
     benefitsTitle: "Como o Olivio AI apoia sua aprovação na Saúde",

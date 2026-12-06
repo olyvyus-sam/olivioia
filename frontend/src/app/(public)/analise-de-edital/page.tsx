@@ -35,13 +35,13 @@ const ANALISE_EDITAL_CONFIG: LandingPageConfig = {
   ],
   moduleIcon: "cronograma",
   preview: {
-    eyebrow: "Pipeline de Análise de Edital",
+    eyebrow: "Como funciona a Análise de Edital",
     title: "Do PDF bruto ao mapa completo da prova",
     subtitle: "Organização automática pronta para execução diária.",
     items: [
       { title: "1. Leitura Estruturada do PDF", detail: "Extrai disciplinas, conteúdo programático e informações do cargo.", tag: "Automático" },
       { title: "2. Edital Verticalizado Interativo", detail: "Cada tópico vira um item rastreável de teoria, revisão e questões.", tag: "Verticalizado" },
-      { title: "3. Cronograma e BancaDNA", detail: "Distribui metas semanais conforme seu tempo disponível e banca.", tag: "Adaptativo" },
+      { title: "3. Cronograma e Raio-X da Banca", detail: "Distribui metas semanais conforme seu tempo disponível e banca.", tag: "Adaptativo" },
     ],
     metrics: [
       { label: "Entrada", value: "PDF oficial", highlight: true },

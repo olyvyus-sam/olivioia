@@ -90,7 +90,7 @@ export default function SobrePage() {
                   <Sparkles size={22} className="text-forest mb-2" aria-hidden="true" />
                   <h2 className="h5 fw-bold text-navy font-display">IA Aplicada ao Método</h2>
                   <p className="small text-secondary mb-0" style={{ lineHeight: 1.65 }}>
-                    Questões comentadas sem repetição, BancaDNA, simulados adaptativos, Vade Mecum interativo, Áudio-Resumos em PT-BR e correção discursiva.
+                    Questões comentadas sem repetição, Raio-X da Banca, Simulados Inteligentes, Vade Mecum interativo, Resumos em Áudio e Correção de Redação e Discursivas.
                   </p>
                 </div>
               </div>
@@ -111,12 +111,12 @@ export default function SobrePage() {
                 {[
                   "Análise de Edital em PDF e Edital Verticalizado automático",
                   "Cronograma adaptativo ajustado à sua disponibilidade semanal",
-                  "Banco de questões comentadas com controle anti-repetição e BancaDNA",
+                  "Raio-X da Banca e Questões Inéditas com controle anti-repetição",
                   "Simulados cronometrados e adaptativos por lacunas de desempenho",
                   "Caderno de Erros e Flashcards com revisão espaçada",
-                  "Vade Mecum interativo, Mapas Mentais e Áudio-Resumos em PT-BR",
+                  "Vade Mecum interativo, Resumos em Áudio e Mapas Mentais",
                   "Correção detalhada de Redação e Provas Discursivas com nota 0–100",
-                  "Tutor Particular IA para tirar dúvidas diretamente sobre seus materiais",
+                  "Tutor Virtual para tirar dúvidas diretamente sobre seus materiais",
                 ].map((item) => (
                   <div className="col-12 col-md-6 d-flex align-items-start gap-2" key={item}>
                     <CheckCircle2 size={16} className="text-forest flex-shrink-0 mt-1" aria-hidden="true" />

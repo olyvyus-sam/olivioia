@@ -596,17 +596,17 @@ export default function DesempenhoPage() {
           </div>
         </div>
 
-        {/* Previsão Estatística de Desempenho */}
+        {/* Previsão de Desempenho */}
         <div className="lg:col-span-7 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-sm">
           <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
             <div>
               <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                 <TrendingUp className="w-5 h-5 text-navy dark:text-gold" />
-                Previsão Estatística de Desempenho
+                Previsão de Desempenho
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Projeção probabilística auditável com intervalo de confiança e
-                transparência metodológica.
+                Estimativa baseada no seu histórico de acertos, com faixa estimada de
+                desempenho e critérios transparentes.
               </p>
             </div>
             {prediction?.confidence_level && (
@@ -622,10 +622,10 @@ export default function DesempenhoPage() {
                 <PlanLockBadge plan="ANUAL" />
               </div>
               <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                Previsão Estatística de Nota (IC 95%) + Relatório PDF
+                Previsão de Desempenho e Relatório em PDF
               </h3>
               <p className="text-xs text-slate-600 dark:text-slate-300 max-w-md mx-auto">
-                Descubra sua nota projetada na prova com intervalo de confiança de 95% e exporte relatórios de evolução completos em PDF no Plano Anual.
+                Acompanhe sua faixa estimada de desempenho para a prova e baixe relatórios completos de evolução em PDF no Plano Anual.
               </p>
               <button
                 type="button"
@@ -650,7 +650,7 @@ export default function DesempenhoPage() {
                 </div>
                 <div className="sm:col-span-2">
                   <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">
-                    Intervalo Estimado [Mín — Máx]
+                    Faixa Estimada de Desempenho (Mín. — Máx.)
                   </span>
                   <p className="text-xl font-bold text-slate-800 dark:text-slate-100 mt-1">
                     [
@@ -695,7 +695,7 @@ export default function DesempenhoPage() {
                   <div className="rounded-xl border border-amber-200/80 dark:border-amber-900/50 bg-amber-50/60 dark:bg-amber-950/20 p-3.5">
                     <p className="text-xs font-bold text-amber-900 dark:text-amber-300 flex items-center gap-1.5 mb-2">
                       <Info className="w-4 h-4 shrink-0" />
-                      Limitações do Modelo Estatístico
+                      Como interpretar esta estimativa
                     </p>
                     <ul className="space-y-1 text-xs text-amber-900/90 dark:text-amber-200/90 list-disc pl-5">
                       {prediction.model_limitations.map((lim, idx) => (

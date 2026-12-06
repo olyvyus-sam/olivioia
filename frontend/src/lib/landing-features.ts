@@ -8,7 +8,7 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
     seo: {
       title: "Experimente Grátis por 7 Dias — Sem Cartão de Crédito",
       description:
-        "Teste o Olivio AI gratuitamente por 7 dias sem cartão de crédito. Envie o PDF do seu edital e gere cronograma, questões comentadas, simulados, flashcards e tutor IA.",
+        "Teste o Olivio AI gratuitamente por 7 dias sem cartão de crédito. Envie o PDF do seu edital e gere cronograma, questões comentadas, Simulados Inteligentes, Flashcards e Tutor Virtual.",
       keywords: [
         "teste gratis concurso ia",
         "experimentar plataforma concurso",
@@ -47,7 +47,7 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
           tag: "Incluído no teste",
         },
         {
-          title: "Flashcards + Vade Mecum + Tutor IA",
+          title: "Flashcards, Vade Mecum e Tutor Virtual",
           detail: "Revise no momento certo, grife artigos de lei e tire dúvidas baseadas no seu material.",
           tag: "Incluído no teste",
         },
@@ -97,7 +97,7 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
         descricao: "Leia artigos de Vade Mecum, faça marcações e transforme dispositivos em cartões de revisão.",
       },
       {
-        titulo: "Professor Particular IA",
+        titulo: "Tutor Virtual",
         descricao: "Tire dúvidas com respostas fundamentadas no seu próprio edital e materiais enviados.",
       },
     ],
@@ -218,7 +218,7 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
       },
       {
         problema: "Ficar em dúvida no gabarito e perder 20 minutos procurando explicação em fóruns.",
-        solucao: "Cada questão traz comentário estruturado e apoio do Professor Particular IA.",
+        solucao: "Cada questão traz comentário estruturado e apoio do Tutor Virtual.",
       },
       {
         problema: "Não saber quais disciplinas realmente estão puxando sua nota para baixo.",
@@ -384,7 +384,7 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
       },
       {
         titulo: "Foco automático nas matérias frágeis",
-        descricao: "Os simulados adaptativos reforçam disciplinas onde seu aproveitamento está mais baixo.",
+        descricao: "Os Simulados Inteligentes reforçam disciplinas onde seu aproveitamento está mais baixo.",
       },
       {
         titulo: "Leitura do padrão da banca",
@@ -420,7 +420,7 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
     faqs: [
       {
         pergunta: "Qual a diferença entre Questões e Simulados no Olivio AI?",
-        resposta: "Em Questões você estuda item a item com feedback imediato. Em Simulados você resolve uma bateria cronometrada e recebe o diagnóstico completo ao finalizar.",
+        resposta: "Em Questões você estuda item a item com comentários imediatos. Em Simulados você resolve uma bateria cronometrada e recebe o diagnóstico completo ao finalizar.",
       },
       {
         pergunta: "Os erros do simulado vão para o Caderno de Erros?",
@@ -441,7 +441,7 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
     relatedLinks: [
       { label: "Questões de Concursos", href: "/questoes-de-concursos", description: "Treine item a item com comentários detalhados." },
       { label: "Plano de Estudos", href: "/plano-de-estudos", description: "Reajuste sua rotina com base no resultado dos simulados." },
-      { label: "Planos e Preços", href: "/planos", description: "Veja quais planos incluem Simulados Adaptativos ilimitados." },
+      { label: "Planos e Preços", href: "/planos", description: "Veja quais planos incluem Simulados Inteligentes ilimitados." },
     ],
   },
 
@@ -487,12 +487,12 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
           tag: "Organização",
         },
         {
-          title: "Professor Particular IA com citações",
+          title: "Tutor Virtual com citações",
           detail: "Explica conteúdos difíceis com base nos PDFs, leis e editais da sua biblioteca.",
           tag: "Sem invenções",
         },
         {
-          title: "BancaDNA, Resumos, Flashcards e Redação",
+          title: "Raio-X da Banca, Resumos em Áudio, Flashcards e Redação",
           detail: "Gera materiais de revisão, analisa padrões de bancas com base em provas e corrige discursivas.",
           tag: "Ecossistema completo",
         },
@@ -508,7 +508,7 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
     problemsSolutions: [
       {
         problema: "Chats genéricos que inventam artigos de lei ou fogem do conteúdo cobrado na prova.",
-        solucao: "O Tutor IA do Olivio AI consulta diretamente seus PDFs, editais e legislação estruturada.",
+        solucao: "O Tutor Virtual do Olivio AI consulta diretamente seus PDFs, editais e legislação estruturada.",
       },
       {
         problema: "Falta de continuidade: o chat não sabe o que você já estudou nem o que está errando.",
@@ -535,10 +535,10 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
       },
       {
         titulo: "Geração de materiais sob medida",
-        descricao: "Crie resumos pedagógicos, mapas mentais, flashcards e áudio-resumos alinhados ao seu concurso.",
+        descricao: "Crie resumos pedagógicos, Mapas Mentais, Flashcards e Resumos em Áudio alinhados ao seu concurso.",
       },
       {
-        titulo: "Identificação de padrões de banca (BancaDNA)",
+        titulo: "Raio-X da Banca e identificação de padrões",
         descricao: "Quando há base de provas analisadas, visualize estilos de cobrança e armadilhas recorrentes.",
       },
       {
@@ -575,7 +575,7 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
       },
       {
         pergunta: "A IA inventa leis ou informações fora do meu material?",
-        resposta: "Nosso Professor Particular IA prioriza os documentos, leis e editais vinculados ao seu estudo, indicando a base utilizada nas respostas.",
+        resposta: "Nosso Tutor Virtual prioriza os documentos, leis e editais vinculados ao seu estudo, indicando a base utilizada nas respostas.",
       },
     ],
     finalCta: {
@@ -935,7 +935,7 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
         {
           title: "3. Coesão, Coerência e Norma Culta",
           detail: "Identifica problemas gramaticais, conectivos, clareza e entrega sugestão de trecho reescrito.",
-          tag: "Feedback acionável",
+          tag: "Orientações práticas",
         },
       ],
       metrics: [

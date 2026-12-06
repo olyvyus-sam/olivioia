@@ -14,7 +14,7 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
     seo: {
       title: "Banca Legalle Concursos — Padrão de Provas e Preparação com IA",
       description:
-        "Prepare-se para provas da banca Legalle Concursos com o BancaDNA do Olivio AI: foco em literalidade, múltipla escolha (5 alternativas), questões comentadas e flashcards.",
+        "Prepare-se para provas da banca Legalle Concursos com o Raio-X da Banca do Olivio AI: foco em literalidade, múltipla escolha (5 alternativas), questões comentadas e flashcards.",
       keywords: [
         "banca legalle concursos",
         "como estudar para banca legalle",
@@ -22,7 +22,7 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
         "edital legalle concursos",
       ],
     },
-    kicker: "Inteligência de Banca • Perfil validado no BancaDNA",
+    kicker: "Raio-X da Banca • Perfil validado",
     h1: "Como se preparar para a",
     h1Accent: "banca Legalle Concursos.",
     subtitle:
@@ -32,7 +32,7 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
     secondaryCtaLabel: "Experimentar 7 dias grátis",
     secondaryCtaHref: "/teste-gratis",
     trustBadges: [
-      "Perfil de alta robustez no BancaDNA",
+      "Perfil completo no Raio-X da Banca",
       "Múltipla escolha (5 alternativas)",
       "Forte foco em literalidade e legislação",
     ],
@@ -59,7 +59,7 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
         },
       ],
       metrics: [
-        { label: "Robustez no BancaDNA", value: "Alta", highlight: true },
+        { label: "Raio-X da Banca", value: "Alta", highlight: true },
         { label: "Formato", value: "5 alternativas" },
         { label: "Ênfase", value: "Literalidade / Lei" },
       ],
@@ -73,7 +73,7 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
       },
       {
         problema: "Falta de material organizado para legislações locais e regimentos de fundações e municípios.",
-        solucao: "Importe os PDFs das leis locais para o Olivio AI e estude com o Professor Particular IA.",
+        solucao: "Importe os PDFs das leis locais para o Olivio AI e estude com o Tutor Virtual.",
       },
       {
         problema: "Questões de análise de assertivas (I, II e III) que exigem certeza em cada item.",
@@ -83,7 +83,7 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
     benefitsTitle: "Como o Olivio AI prepara você para a Legalle",
     benefits: [
       {
-        titulo: "Perfil calibrado no BancaDNA",
+        titulo: "Perfil calibrado no Raio-X da Banca",
         descricao: "Consulte o estilo da banca e gere treinos alinhados ao seu edital dentro da plataforma.",
       },
       {
@@ -121,7 +121,7 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
       },
       {
         numero: "03",
-        titulo: "Combine BancaDNA, Vade Mecum e Flashcards",
+        titulo: "Combine Raio-X da Banca, Vade Mecum e Flashcards",
         descricao: "Mantenha alta precisão nos detalhes literais até o dia da prova.",
       },
     ],
@@ -220,7 +220,7 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
       },
       {
         problema: "Dificuldade em interpretar enunciados que misturam teoria, Vade Mecum e casos práticos.",
-        solucao: "Questões comentadas e Professor Particular IA ajudam a destrinchar o raciocínio da cobrança.",
+        solucao: "Questões comentadas e o Tutor Virtual ajudam a destrinchar o raciocínio da cobrança.",
       },
       {
         problema: "Deixar aspectos obrigatórios sem resposta na prova discursiva do Cebraspe.",
@@ -273,7 +273,7 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
       },
     ],
     evidenceNote: {
-      title: "Transparência sobre dados do BancaDNA",
+      title: "Transparência sobre os dados do Raio-X da Banca",
       body: "A banca Cebraspe está cadastrada no Olivio AI com perfil inicial em expansão contínua. Não exibimos percentuais estatísticos artificiais: sua estratégia é construída com base no seu edital real, no seu desempenho em questões e nas provas adicionadas à plataforma.",
     },
     faqs: [
@@ -385,7 +385,7 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
         descricao: "Entenda o raciocínio por trás de cada alternativa e evite repetir erros.",
       },
       {
-        titulo: "Professor Particular IA para dúvidas conceituais",
+        titulo: "Tutor Virtual para dúvidas conceituais",
         descricao: "Peça exemplos práticos e explicações aprofundadas baseadas no seu material.",
       },
       {
@@ -420,7 +420,7 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
       },
     ],
     evidenceNote: {
-      title: "Transparência sobre dados do BancaDNA",
+      title: "Transparência sobre os dados do Raio-X da Banca",
       body: "A FGV está cadastrada no Olivio AI com perfil institucional em expansão contínua. Não fabricamos estatísticas: combinamos as características reconhecidas da banca com o seu edital e seu histórico real de desempenho.",
     },
     faqs: [
@@ -567,7 +567,7 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
       },
     ],
     evidenceNote: {
-      title: "Transparência sobre dados do BancaDNA",
+      title: "Transparência sobre os dados do Raio-X da Banca",
       body: "A FCC está cadastrada no Olivio AI com perfil institucional em evolução contínua. Não apresentamos números inventados: sua estratégia é guiada pelo seu edital real e pelo seu desempenho na plataforma.",
     },
     faqs: [
@@ -687,7 +687,7 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
         descricao: "Selecione VUNESP no Laboratório de Redação para treinar discursivas com nota 0–100.",
       },
       {
-        titulo: "Professor Particular IA 24h",
+        titulo: "Tutor Virtual 24h",
         descricao: "Tire dúvidas sobre seus PDFs, normas da corregedoria e legislação estadual.",
       },
     ],
@@ -710,7 +710,7 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
       },
     ],
     evidenceNote: {
-      title: "Transparência sobre dados do BancaDNA",
+      title: "Transparência sobre os dados do Raio-X da Banca",
       body: "A VUNESP está cadastrada no Olivio AI com perfil inicial validado (múltipla escolha, 5 alternativas) em expansão contínua. Sua preparação combina esse perfil com o edital real e suas métricas pessoais.",
     },
     faqs: [
@@ -830,7 +830,7 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
         descricao: "Pratique temas aderentes e receba nota de 0 a 100 pontos.",
       },
       {
-        titulo: "Professor Particular IA",
+        titulo: "Tutor Virtual",
         descricao: "Tire dúvidas com base nos seus próprios PDFs e leis do concurso.",
       },
     ],
@@ -853,7 +853,7 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
       },
     ],
     evidenceNote: {
-      title: "Transparência sobre dados do BancaDNA",
+      title: "Transparência sobre os dados do Raio-X da Banca",
       body: "O Instituto AOCP está cadastrado no Olivio AI com perfil institucional em expansão. Não inventamos estatísticas: seu direcionamento é construído a partir do seu edital real e do seu histórico de prática.",
     },
     faqs: [
@@ -973,7 +973,7 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
         descricao: "Receba avaliação de 0 a 100 com pontos fortes, melhorias e sugestão de reescrita.",
       },
       {
-        titulo: "Professor Particular IA",
+        titulo: "Tutor Virtual",
         descricao: "Tire dúvidas diretamente com base nos seus PDFs e leis do edital.",
       },
     ],
@@ -996,7 +996,7 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
       },
     ],
     evidenceNote: {
-      title: "Transparência sobre dados do BancaDNA",
+      title: "Transparência sobre os dados do Raio-X da Banca",
       body: "A IBFC está cadastrada no Olivio AI com perfil institucional em evolução contínua. Não exibimos estatísticas fabricadas: toda orientação parte do seu edital real e da sua evolução na plataforma.",
     },
     faqs: [

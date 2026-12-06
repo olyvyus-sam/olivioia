@@ -46,12 +46,12 @@ const PLANOS_CONFIG: LandingPageConfig = {
       },
       {
         title: "Plano Semestral — R$ 239,90 (R$ 220,71 no PIX)",
-        detail: "Tudo do plano trimestral + até 3 editais, Simulados Adaptativos, BancaDNA completo e 8 Redações IA/mês.",
+        detail: "Tudo do plano trimestral + até 3 editais, Simulados Inteligentes, Raio-X da Banca completo e 8 correções de redação/mês.",
         tag: "Mais escolhido",
       },
       {
         title: "Plano Anual — R$ 399,90 (R$ 359,91 no PIX)",
-        detail: "Tudo do plano semestral + editais ilimitados, Redações IA ilimitadas, Áudio-Resumos e pausa de 30 dias.",
+        detail: "Tudo do plano semestral + editais ilimitados, Correção de Redação e Discursivas ilimitada, Resumos em Áudio e Pausa na Assinatura por até 30 Dias.",
         tag: "Melhor custo-benefício",
       },
     ],
@@ -92,8 +92,8 @@ const PLANOS_CONFIG: LandingPageConfig = {
       descricao: "Os recursos do plano escolhido são liberados automaticamente na sua conta.",
     },
     {
-      titulo: "Pausa de 30 dias no Plano Anual",
-      descricao: "Fez sua prova e precisa descansar? O Plano Anual inclui 1 pausa de 30 dias pós-prova.",
+      titulo: "Pausa na Assinatura por até 30 Dias",
+      descricao: "Fez sua prova e precisa descansar? O Plano Anual inclui 1 pausa na assinatura por até 30 dias.",
     },
     {
       titulo: "Sem letras miúdas no teste grátis",
@@ -129,7 +129,7 @@ const PLANOS_CONFIG: LandingPageConfig = {
     },
     {
       pergunta: "Qual plano tem o melhor custo-benefício?",
-      resposta: "O Plano Anual sai por R$ 359,91 no PIX (menos de R$ 1,00 por dia), liberando editais ilimitados, correções ilimitadas de redação IA, áudio-resumos e pausa de 30 dias pós-prova.",
+      resposta: "O Plano Anual sai por R$ 359,91 no PIX (menos de R$ 1,00 por dia), liberando editais ilimitados, Correção de Redação e Discursivas ilimitada, Resumos em Áudio e Pausa na Assinatura por até 30 Dias.",
     },
     {
       pergunta: "Posso começar pelos 7 dias grátis antes de escolher um plano?",

@@ -9,7 +9,7 @@ const MOBILE_TABS = [
   { name: "Questões", href: "/questoes", icon: CheckCircle2 },
   { name: "Vade Mecum", href: "/vade-mecum", icon: Scale },
   { name: "Erros", href: "/caderno-erros", icon: RotateCcw },
-  { name: "Tutor IA", href: "/tutor", icon: Sparkles },
+  { name: "Tutor", href: "/tutor", icon: Sparkles },
 ];
 
 export function MobileBottomNav() {

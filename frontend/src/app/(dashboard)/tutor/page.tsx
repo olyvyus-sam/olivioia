@@ -229,7 +229,7 @@ export default function TutorPage() {
         {
           id: "initial",
           sender: "tutor",
-          text: `Olá! Sou seu **Tutor Inteligente** calibrado para o certame **${currentExam.title}** (**Banca ${currentBoard}**).\n\nTodas as minhas explicações são fundamentadas nas apostilas, leis e edital cadastrados no seu acervo, com citação de páginas e foco no perfil de cobrança da **${currentBoard}**. Qual tema vamos estudar agora?`,
+          text: `Olá! Sou seu **Tutor Virtual** calibrado para o certame **${currentExam.title}** (**Banca ${currentBoard}**).\n\nTodas as minhas explicações são fundamentadas nas apostilas, leis e edital cadastrados no seu acervo, com citação de páginas e foco no perfil de cobrança da **${currentBoard}**. Qual tema vamos estudar agora?`,
         },
       ];
     });
@@ -366,7 +366,7 @@ export default function TutorPage() {
               <div>
                 <div className="d-flex flex-wrap align-items-center gap-2">
                   <h1 className="h5 fw-extrabold text-cream mb-0">
-                    Professor Particular & Tira-Dúvidas
+                    Tutor Virtual e Tira-Dúvidas
                   </h1>
                   <span className="badge rounded-pill bg-gold text-navy fw-extrabold">
                     Banca {currentBoard}

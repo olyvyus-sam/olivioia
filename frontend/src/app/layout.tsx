@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     template: "%s | OLIVIO AI",
   },
   description:
-    "Plataforma de IA para concursos públicos: transforme editais em plano adaptativo, questões comentadas, simulados, BancaDNA, Vade Mecum e Flashcards.",
+    "Plataforma de IA para concursos públicos: transforme editais em plano de estudos, questões comentadas, simulados, Raio-X da Banca, Vade Mecum e Flashcards.",
   keywords: [
     "OLIVIO AI",
     "IA para concursos",
@@ -44,7 +44,7 @@ export const metadata: Metadata = {
     siteName: "OLIVIO AI",
     title: "OLIVIO AI — Inteligência para conquistar.",
     description:
-      "Plataforma de inteligência estratégica para concursos públicos: plano adaptativo, BancaDNA, questões comentadas, simulados, Vade Mecum e Flashcards com revisão inteligente.",
+      "Plataforma de inteligência estratégica para concursos públicos: plano de estudos, Raio-X da Banca, questões comentadas, simulados, Vade Mecum e Flashcards.",
     images: [
       {
         url: "/og-image.png",

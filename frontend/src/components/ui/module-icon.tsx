@@ -72,7 +72,7 @@ export const MODULE_ICON_REGISTRY: Record<OlivioModuleKey, ModuleIconSpec> = {
   },
   bancadna: {
     icon: Compass,
-    label: "BancaDNA",
+    label: "Raio-X da Banca",
     color: "#A9853F",
     bg: "rgba(214, 180, 106, 0.16)",
     border: "rgba(214, 180, 106, 0.42)",
@@ -86,7 +86,7 @@ export const MODULE_ICON_REGISTRY: Record<OlivioModuleKey, ModuleIconSpec> = {
   },
   tutor: {
     icon: Sparkles,
-    label: "Tutor IA",
+    label: "Tutor Virtual",
     color: "#A9853F",
     bg: "rgba(214, 180, 106, 0.18)",
     border: "rgba(214, 180, 106, 0.45)",

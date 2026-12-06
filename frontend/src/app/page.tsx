@@ -72,13 +72,13 @@ const ECOSYSTEM_TABS: Array<{
   },
   {
     id: "pratica",
-    label: "Questões & BancaDNA",
+    label: "Questões e Raio-X da Banca",
     headline: "Treine exatamente como a sua banca cobra, com diagnóstico de pegadinhas.",
     modules: [
       {
         module: "bancadna",
-        title: "BancaDNA & Inteligência de Bancas",
-        summary: "Perfil empírico de bancas (Cebraspe, FGV, FCC, Legalle e mais) com taxonomia de distratores e estratégia dirigida.",
+        title: "Raio-X da Banca e Questões Inéditas",
+        summary: "Perfil empírico de bancas (Cebraspe, FGV, FCC, Legalle e mais) com análise das alternativas incorretas e estratégia dirigida.",
         metric: "Padrão real da banca examinadora",
         href: "/inteligencia-artificial",
       },
@@ -91,7 +91,7 @@ const ECOSYSTEM_TABS: Array<{
       },
       {
         module: "simulados",
-        title: "Simulados Adaptativos",
+        title: "Simulados Inteligentes",
         summary: "Simulados cronometrados que priorizam questões inéditas e disciplinas abaixo de 70% de aproveitamento.",
         metric: "Integração direta com Caderno de Erros",
         href: "/simulados-inteligentes",
@@ -100,7 +100,7 @@ const ECOSYSTEM_TABS: Array<{
   },
   {
     id: "memoria",
-    label: "Memória & Tutor IA",
+    label: "Memória e Tutor Virtual",
     headline: "Revisão inteligente para memorizar por mais tempo e orientação baseada no seu material.",
     modules: [
       {
@@ -119,7 +119,7 @@ const ECOSYSTEM_TABS: Array<{
       },
       {
         module: "tutor",
-        title: "Professor Particular IA",
+        title: "Tutor Virtual",
         summary: "Tire dúvidas com respostas baseadas nos seus PDFs, leis e editais — sempre indicando a fonte.",
         metric: "Sem invenções fora do seu material",
         href: "/inteligencia-artificial",
@@ -142,13 +142,13 @@ const ECOSYSTEM_TABS: Array<{
         module: "redacoes",
         title: "Laboratório de Redação IA",
         summary: "Temas aderentes ao concurso, folha estruturada e avaliação detalhada de 0 a 100 pontos por critérios oficiais.",
-        metric: "Feedback técnico critério a critério",
+        metric: "Avaliação detalhada critério a critério",
         href: "/redacao-para-concursos",
       },
       {
         module: "mapas-mentais",
         title: "Estúdio de Resumos, Mapas & Áudio",
-        summary: "Resumos pedagógicos exportáveis em PDF institucional, mapas mentais interativos e áudio-resumos em português.",
+        summary: "Resumos pedagógicos exportáveis em PDF institucional, Mapas Mentais interativos e Resumos em Áudio em português.",
         metric: "Estude lendo, visualizando ou ouvindo",
         href: "/inteligencia-artificial",
       },
@@ -176,7 +176,7 @@ const COMO_FUNCIONA = [
     module: "conquistas" as OlivioModuleKey,
     titulo: "Execute, revise e acompanhe sua evolução",
     descricao:
-      "Pratique simulados adaptativos, corrija pontos fracos no Caderno de Erros e acompanhe seu avanço real disciplina por disciplina até o dia da prova.",
+      "Pratique Simulados Inteligentes, corrija pontos fracos no Caderno de Erros e acompanhe seu avanço real disciplina por disciplina até o dia da prova.",
   },
 ];
 
@@ -184,12 +184,12 @@ const FAQ_ITEMS = [
   {
     pergunta: "O que é o Olivio AI?",
     resposta:
-      "O Olivio AI é uma plataforma brasileira de inteligência estratégica para preparação em concursos públicos. A partir do PDF do seu edital, organiza Edital Verticalizado, cronograma adaptativo, questões comentadas no perfil da banca (BancaDNA), simulados, Caderno de Erros, Flashcards, Vade Mecum interativo, Áudio-Resumos e correção de redação.",
+      "O Olivio AI é uma plataforma brasileira de inteligência estratégica para preparação em concursos públicos. A partir do PDF do seu edital, organiza Edital Verticalizado, cronograma adaptativo, Raio-X da Banca e Questões Inéditas, Simulados Inteligentes, Caderno de Erros, Flashcards, Vade Mecum interativo, Resumos em Áudio e Correção de Redação e Discursivas.",
   },
   {
     pergunta: "Quais são os diferenciais do Olivio AI?",
     resposta:
-      "Em vez de oferecer apenas um banco genérico de questões ou aulas gravadas, o Olivio AI unifica todo o ciclo de estudo orientado pelo seu edital e pela sua banca: análise de edital, questões sem repetição com comentário fundamentado, revisão inteligente, Vade Mecum interativo, Áudio-Resumos em PT-BR e correção discursiva por critérios da banca.",
+      "Em vez de oferecer apenas um banco genérico de questões ou aulas gravadas, o Olivio AI unifica todo o ciclo de estudo orientado pelo seu edital e pela sua banca: análise de edital, questões sem repetição com comentário fundamentado, revisão inteligente, Vade Mecum interativo, Resumos em Áudio e Correção de Redação e Discursivas por critérios da banca.",
   },
   {
     pergunta: "Preciso cadastrar cartão de crédito para o teste gratuito de 7 dias?",
@@ -207,9 +207,9 @@ const FAQ_ITEMS = [
       "Para qualquer concurso público que possua edital em PDF. Basta enviar o edital na plataforma para que a OLIVIO AI estruture disciplinas, tópicos, cronograma e questões automaticamente.",
   },
   {
-    pergunta: "O Tutor IA inventa respostas fora do conteúdo?",
+    pergunta: "O Tutor Virtual inventa respostas fora do conteúdo?",
     resposta:
-      "Não. O Professor Particular IA opera ancorado nos materiais enviados, no conteúdo programático do edital e na legislação aplicável, sinalizando claramente quando algo não consta na fonte.",
+      "Não. O Tutor Virtual responde com base nos materiais enviados, no conteúdo programático do edital e na legislação aplicável, sinalizando claramente quando algo não consta na fonte.",
   },
   {
     pergunta: "Como funcionam os descontos no PIX e as formas de pagamento?",
@@ -382,7 +382,7 @@ export default function HomePage() {
                   style={{ color: "rgba(244, 241, 232, 0.86)", fontSize: "1.125rem", lineHeight: 1.65 }}
                 >
                   Transforme qualquer edital em um ecossistema completo de preparação: cronograma adaptativo,
-                  BancaDNA, questões comentadas, simulados, Vade Mecum interativo e Flashcards com revisão inteligente —
+                  Raio-X da Banca, questões comentadas, Simulados Inteligentes, Vade Mecum interativo e Flashcards —
                   tudo integrado em uma plataforma de precisão.
                 </p>
 
@@ -452,7 +452,7 @@ export default function HomePage() {
                       },
                       {
                         module: "bancadna" as OlivioModuleKey,
-                        title: "2. Calibragem BancaDNA",
+                        title: "2. Raio-X da Banca",
                         desc: "Questões e simulados moldados ao perfil da banca examinadora.",
                       },
                       {

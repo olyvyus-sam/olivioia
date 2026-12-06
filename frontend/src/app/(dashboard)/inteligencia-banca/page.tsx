@@ -546,7 +546,7 @@ export default function InteligenciaBancaPage() {
         setShowGeneratePanel(false);
         setActiveTab("treinar");
       } else {
-        setGenerateErrorMsg("Nenhuma questão foi retornada pelo motor BancaDNA.");
+        setGenerateErrorMsg("Não foi possível gerar questões inéditas no momento. Tente novamente em instantes.");
       }
     } catch (err: any) {
       setGenerateErrorMsg(err.message || "Falha ao gerar questões calibradas. Tente novamente em instantes.");
@@ -633,7 +633,7 @@ export default function InteligenciaBancaPage() {
                 style={{ backgroundColor: "rgba(23, 77, 58, 0.9)", color: "#DFC079", fontSize: "0.78rem" }}
               >
                 <Cpu className="w-3.5 h-3.5" />
-                Inteligência Empírica • BancaDNA
+                Raio-X da Banca • Padrão de Cobrança
               </span>
               {activeContext?.exam?.title && (
                 <span
@@ -1702,7 +1702,7 @@ export default function InteligenciaBancaPage() {
                       onClick={() => openGeneratorForTopic(selectedDiscipline, activeTopicFilter)}
                       className="btn btn-gold px-4 py-2 fw-bold"
                     >
-                      Gerar Questões com BancaDNA
+                      Gerar Questões Inéditas da Banca
                     </button>
                   </div>
                 </div>
@@ -1718,7 +1718,7 @@ export default function InteligenciaBancaPage() {
                         type="button"
                         onClick={() =>
                           openQuestionModal({
-                            title: `Treino no Padrão da Banca • ${"BancaDNA"}`,
+                            title: "Treino no Padrão da Banca • Raio-X da Banca",
                             subtitle: `${questions.length} questão(ões) carregadas`,
                             mode: "practice",
                             questions: questions.map((item) =>
@@ -1748,7 +1748,7 @@ export default function InteligenciaBancaPage() {
                                   : { backgroundColor: "rgba(28, 164, 93, 0.14)", color: "var(--emerald)", border: "1px solid rgba(28,164,93,0.3)", fontSize: "0.75rem" }
                               }
                             >
-                              {q.is_ai_generated ? "Inédita • BancaDNA" : "Oficial da Banca"}
+                              {q.is_ai_generated ? "Inédita • Estilo da Banca" : "Oficial da Banca"}
                             </span>
                             {q.discipline_name && (
                               <span
@@ -1827,7 +1827,7 @@ export default function InteligenciaBancaPage() {
 
                   <div className="d-flex flex-wrap gap-2 pt-3" style={{ borderTop: "1px solid var(--border-subtle)" }}>
                     <Link href="/simulados" className="btn btn-navy px-3 py-2 fw-bold" style={{ color: "#DFC079" }}>
-                      Simulado Adaptativo
+                      Simulado Inteligente
                     </Link>
                     <Link href="/caderno-erros" className="btn btn-outline-danger px-3 py-2 fw-semibold">
                       Caderno de Erros

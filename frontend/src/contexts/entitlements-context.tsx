@@ -61,13 +61,13 @@ interface EntitlementsContextValue {
 
 const FEATURE_META: Record<string, { title: string; required_plan: string; message: string }> = {
   adaptive_simulated_exams: {
-    title: "Simulados Adaptativos IA",
+    title: "Simulados Inteligentes",
     required_plan: "SEMESTRAL",
     message:
-      "Os Simulados Adaptativos IA focados automaticamente nas suas lacunas e questões inéditas estão disponíveis a partir do Plano Semestral.",
+      "Os Simulados Inteligentes ajustados automaticamente aos seus pontos fracos estão disponíveis a partir do Plano Semestral.",
   },
   banca_dna_full: {
-    title: "Gerador de Inéditas BancaDNA",
+    title: "Raio-X da Banca e Questões Inéditas",
     required_plan: "SEMESTRAL",
     message:
       "A geração de questões inéditas calibradas no DNA da sua banca examinadora está disponível a partir do Plano Semestral.",
@@ -85,28 +85,28 @@ const FEATURE_META: Record<string, { title: string; required_plan: string; messa
       "Os Mapas Mentais Interativos do Estúdio de Resumos estão disponíveis a partir do Plano Semestral.",
   },
   tutor_voice: {
-    title: "Tutor Particular IA por Voz",
+    title: "Tutor Virtual por Voz",
     required_plan: "SEMESTRAL",
     message:
-      "A entrada e leitura por Voz em Português no Tutor Particular IA estão disponíveis a partir do Plano Semestral.",
+      "A entrada e leitura por voz em português no Tutor Virtual estão disponíveis a partir do Plano Semestral.",
   },
   audio_summaries: {
-    title: "Áudio-Resumos PT-BR",
+    title: "Resumos em Áudio",
     required_plan: "ANUAL",
     message:
-      "O Estúdio de Áudio-Resumos em Português (PT-BR) para revisar no trânsito ou na academia é exclusivo do Plano Anual (Aprovação Total).",
+      "Os Resumos em Áudio em português para revisar no trânsito ou na academia são exclusivos do Plano Anual (Aprovação Total).",
   },
   score_prediction_pdf: {
-    title: "Previsão Estatística de Nota (IC 95%) e Relatório PDF",
+    title: "Previsão de Desempenho",
     required_plan: "ANUAL",
     message:
-      "A Previsão Estatística de Nota com intervalo de confiança (IC 95%) e exportação de relatório PDF são exclusivos do Plano Anual.",
+      "A Previsão de Desempenho (com faixa estimada de desempenho) e o download do relatório de evolução em PDF são exclusivos do Plano Anual.",
   },
   subscription_pause_30d: {
-    title: "Pausa de 30 Dias Pós-Prova",
+    title: "Pausa na Assinatura por até 30 Dias",
     required_plan: "ANUAL",
     message:
-      "O direito a 1 pausa de até 30 dias pós-prova para congelar seus dias restantes é exclusivo do Plano Anual.",
+      "A Pausa na Assinatura por até 30 Dias para congelar seus dias restantes após a prova é exclusiva do Plano Anual.",
   },
 };
 

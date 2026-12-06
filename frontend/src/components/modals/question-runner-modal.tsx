@@ -786,7 +786,7 @@ export function QuestionRunnerModal({
                         style={{ fontSize: "11px" }}
                       >
                         <Bot className="w-3.5 h-3.5" />
-                        <span>Tutor IA</span>
+                        <span>Tutor Virtual</span>
                       </Link>
                     </div>
                   </div>

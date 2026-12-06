@@ -273,7 +273,7 @@ export function AudioSummaryPlayer({
           <div className="min-w-0">
             <div className="small fw-extrabold text-gold d-flex align-items-center gap-1.5">
               <Volume2 className="w-3.5 h-3.5 flex-shrink-0" />
-              <span>Áudio-Resumo Inteligente</span>
+              <span>Resumo em Áudio</span>
             </div>
             <div className="text-cream opacity-75 text-truncate" style={{ fontSize: "11px" }}>
               {loadingAudio

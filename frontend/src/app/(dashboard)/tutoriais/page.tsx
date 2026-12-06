@@ -43,7 +43,7 @@ const LESSONS: TutorialLesson[] = [
     title: "Domine o Edital Verticalizado Vivo",
     duration: "2 min",
     description:
-      "Acompanhe tópico por tópico o que já está no cronograma, quais assuntos estão abaixo de 60% de acerto e dispare o Tutor IA em 1 clique.",
+      "Acompanhe tópico por tópico o que já está no cronograma, quais assuntos estão abaixo de 60% de acerto e acione o Tutor Virtual em 1 clique.",
     href: "/edital-verticalizado",
     actionLabel: "Abrir Edital Verticalizado",
     icon: CheckCircle2,
@@ -84,10 +84,10 @@ const LESSONS: TutorialLesson[] = [
   {
     id: "m4-audio",
     module: "Módulo 4 • Estudo em Áudio e Voz",
-    title: "Resumos em áudio, Mapas Mentais e Tutor IA por Voz",
+    title: "Resumos em Áudio, Mapas Mentais e Tutor Virtual por Voz",
     duration: "3 min",
     description:
-      "Ouça seus resumos em até 2.0x no trânsito, visualize-os como Mapa Mental Interativo e tire dúvidas falando no microfone com o Professor Particular IA.",
+      "Ouça seus resumos em até 2.0x no trânsito, visualize-os como Mapa Mental Interativo e tire dúvidas falando no microfone com o Tutor Virtual.",
     href: "/resumos",
     actionLabel: "Explorar Resumos",
     icon: Headphones,
@@ -208,12 +208,12 @@ export default function TutoriaisPage() {
           <div>
             <div className="fw-extrabold">Dica Pro: use Ctrl+K em qualquer tela</div>
             <div className="small text-cream opacity-80">
-              Abra a busca rápida global para saltar instantaneamente entre Vade Mecum, Caderno de Erros, Tutor IA e Simulados.
+              Abra a busca rápida global para saltar instantaneamente entre Vade Mecum, Caderno de Erros, Tutor Virtual e Simulados Inteligentes.
             </div>
           </div>
         </div>
         <Link href="/tutor" className="btn btn-gold text-navy fw-extrabold flex-shrink-0">
-          Falar com o Tutor IA →
+          Falar com o Tutor Virtual →
         </Link>
       </div>
     </div>

@@ -232,7 +232,7 @@ export default function ResumosPage() {
                         target="_blank"
                         rel="noreferrer"
                       >
-                        <Button variant="ghost" size="icon" aria-label="Exportar PDF">
+                        <Button variant="ghost" size="icon" aria-label="Baixar resumo em PDF">
                           <Printer className="w-4 h-4 text-slate-500" />
                         </Button>
                       </a>
@@ -288,7 +288,7 @@ export default function ResumosPage() {
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
                     <option value="topicos">Resumo em Tópicos (Bullet Points com Palavras-Chave)</option>
-                    <option value="quadro_comparativo">Quadro Comparativo (Tabela Markdown Lado a Lado)</option>
+                    <option value="quadro_comparativo">Quadro Comparativo (Tabela lado a lado)</option>
                     <option value="objetivo">Resumo Objetivo (Regra Geral e Aplicação)</option>
                     <option value="completo">Resumo Completo e Aprofundado (Doutrina + Vade Mecum)</option>
                     <option value="mapa_conceitual">Mapa Conceitual Estruturado</option>

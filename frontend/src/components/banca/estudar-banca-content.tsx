@@ -401,7 +401,7 @@ export default function EstudarBancaPage() {
             <div className="flex items-center justify-between text-xs font-bold text-[#D6B46A]">
               <span className="flex items-center gap-2">
                 <RefreshCw className="w-4 h-4 animate-spin text-[#D6B46A]" />
-                Etapa {generationStep} de 6: Pipeline de Elaboração com IA
+                Etapa {generationStep} de 6: Preparando questões no estilo da banca
               </span>
               <span>{Math.round((generationStep / 6) * 100)}%</span>
             </div>
@@ -421,7 +421,7 @@ export default function EstudarBancaPage() {
               {generationStep === 3 && `3. Analisando perfil e DNA psicométrico da banca ${selectedBoardName}...`}
               {generationStep === 4 && "4. Selecionando conteúdo pela matriz de cobertura rotativa (sem repetição)..."}
               {generationStep === 5 && `5. Elaborando questão inédita com ${"5 alternativas (A-E)"}...`}
-              {generationStep === 6 && "6. Validando unicidade do gabarito, distratores e fundamentação sociológica/técnica..."}
+              {generationStep === 6 && "6. Conferindo o gabarito, as alternativas incorretas e a fundamentação da resposta..."}
             </div>
           </div>
         )}
