@@ -8,6 +8,7 @@ from app.core.config import settings
 from app.core.database import Base, engine
 from app.services.catalog_pipeline import catalog_pipeline_service
 from app.services.contest_dna_service import daily_maintenance_loop
+from app.services.document_research_agent import continuous_ssot_monitoring_loop
 from app.services.security_middleware import SecurityAndRateLimitMiddleware
 
 
@@ -19,8 +20,10 @@ async def lifespan(app: FastAPI):
         await conn.run_sync(Base.metadata.create_all)
     asyncio.create_task(catalog_pipeline_service.resume_pending_jobs_on_startup())
     maintenance_task = asyncio.create_task(daily_maintenance_loop())
+    ssot_monitor_task = asyncio.create_task(continuous_ssot_monitoring_loop())
     yield
     maintenance_task.cancel()
+    ssot_monitor_task.cancel()
     print(f"[{settings.PROJECT_NAME}] Encerrando conexões de forma segura.")
 
 

@@ -1,4 +1,5 @@
 "use client";
+import { AdminSsotPanel } from "@/components/admin/admin-ssot-panel";
 
 import { useCallback, useEffect, useState } from "react";
 import { Cpu, HardDrive, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
@@ -121,6 +122,7 @@ export default function AdminInteligenciaPage() {
 
   return (
     <div className="d-flex flex-column gap-4">
+      <AdminSsotPanel />
       <div className="card bg-navy text-cream border border-gold rounded-4 p-4 shadow-sm">
         <div className="d-flex flex-wrap align-items-center justify-content-between gap-3">
           <div>

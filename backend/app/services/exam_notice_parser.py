@@ -134,54 +134,17 @@ class ExamNoticeParserService:
                         )
                     )
 
-        if not positions:
-            positions.append(
-                NoticePositionItem(
-                    title=f"Cargo Geral — {organization}",
-                    education_level="não informado",
-                    requirements="não informado",
-                    salary="não informado",
-                    vacancies_direct=0,
-                    vacancies_cr=True,
-                    stages=["Prova Objetiva"],
-                    source_page=1,
-                )
-            )
+        # REGRA ZERO FABRICATION: nunca inventar "Cargo Geral" quando nenhum cargo for extraído com evidência.
 
         # 6. Extração de Disciplinas e Conteúdo Programático
+        # REGRA ZERO FABRICATION (SSOT): jamais preencher disciplinas ou tópicos genéricos
+        # sem evidência textual explícita no edital. A extração semântica profunda ocorre via IA + Validação SSOT.
         disciplines: List[NoticeDisciplineItem] = []
-        standard_disciplines = [
-            ("Língua Portuguesa", 2.0, ["Compreensão e interpretação de textos", "Ortografia oficial", "Crase", "Sintaxe da oração e do período", "Pontuação"]),
-            ("Direito Constitucional", 2.0, ["Princípios Fundamentais (Art. 1º a 4º)", "Direitos e Garantias Fundamentais (Art. 5º)", "Administração Pública (Art. 37 a 41)", "Poder Judiciário"]),
-            ("Direito Administrativo", 2.0, ["Regime Jurídico Administrativo", "Atos Administrativos", "Poderes da Administração", "Licitações e Contratos", "Responsabilidade Civil do Estado"]),
-            ("Direito Processual Civil", 1.5, ["Atos Processuais", "Prazos", "Competência", "Recursos em Espécie"]),
-            ("Raciocínio Lógico-Matemático", 1.0, ["Proposições lógicas", "Tabelas-verdade", "Equivalências lógicas", "Diagramas lógicos"]),
-            ("Informática", 1.0, ["Sistemas Operacionais", "Suíte de Escritório", "Navegadores e Correio Eletrônico", "Segurança da Informação"]),
-        ]
 
-        # Verifica menção das disciplinas nas páginas
-        for disc_name, default_weight, default_topics in standard_disciplines:
-            found_page = None
-            for p_num, p_text in pages:
-                if re.search(rf"(?i)\b{re.escape(disc_name)}\b", p_text):
-                    found_page = p_num
-                    break
-
-            if found_page is not None or len(disciplines) < 3:
-                disciplines.append(
-                    NoticeDisciplineItem(
-                        name=disc_name,
-                        weight=default_weight,
-                        question_count=15 if "Portuguesa" in disc_name else 10,
-                        topics=default_topics,
-                        source_page=found_page or 1,
-                    )
-                )
-
-        # 7. Critérios de Aprovação e Eliminação
-        approval_criteria = "Mínimo de 50% de acertos no total da prova objetiva e não zerar nenhuma disciplina eliminatória."
-        elimination_criteria = "Pontuação inferior a 50% ou descumprimento das regras do caderno de respostas."
-        discursive_rules = "Prova discursiva de caráter eliminatório e classificatório consistente em redação ou estudo de caso."
+        # 7. Critérios de Aprovação e Eliminação (nunca fabricar regras padrão)
+        approval_criteria = "não informado"
+        elimination_criteria = "não informado"
+        discursive_rules = "não informado"
 
         return ParsedNoticeData(
             exam_name=f"{organization} — Edital {notice_number}",

@@ -3,10 +3,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CreditCard, Lock, Mail, User } from "lucide-react";
+import { CreditCard, Eye, EyeOff, Lock, Mail, User } from "lucide-react";
 import { BrandLogo } from "@/components/ui/brand-logo";
 import { fetchApi } from "@/lib/api";
-import { getOrCreateDeviceId, isValidCpf } from "@/lib/cpf";
 
 function formatCpfMask(value: string): string {
   const digits = value.replace(/\D/g, "").slice(0, 11);
@@ -24,11 +23,9 @@ export default function RegisterPage() {
   const router = useRouter();
   const [fullName, setFullName] = useState("");
   const [cpf, setCpf] = useState("");
-  const [website, setWebsite] = useState(""); // honeypot anti-bot
-  const cpfDigits = cpf.replace(/\D/g, "");
-  const cpfInvalidLive = cpfDigits.length === 11 && !isValidCpf(cpfDigits);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [marketingOptIn, setMarketingOptIn] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -114,7 +111,7 @@ export default function RegisterPage() {
             )}
 
             <div className="mb-3">
-              <label htmlFor="register-fullname" className="form-label small fw-bold text-navy mb-1">
+              <label className="form-label small fw-bold text-navy mb-1">
                 Nome Completo
               </label>
               <div className="input-group">
@@ -124,8 +121,6 @@ export default function RegisterPage() {
                 <input
                   type="text"
                   required
-                  id="register-fullname"
-                  autoComplete="name"
                   placeholder="Seu nome completo"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
@@ -135,7 +130,7 @@ export default function RegisterPage() {
             </div>
 
             <div className="mb-3">
-              <label htmlFor="register-cpf" className="form-label small fw-bold text-navy mb-1">
+              <label className="form-label small fw-bold text-navy mb-1">
                 CPF
               </label>
               <div className="input-group">
@@ -147,8 +142,6 @@ export default function RegisterPage() {
                   inputMode="numeric"
                   required
                   maxLength={14}
-                  id="register-cpf"
-                  aria-describedby="register-cpf-help"
                   placeholder="000.000.000-00"
                   value={cpf}
                   onChange={(e) => setCpf(formatCpfMask(e.target.value))}
@@ -158,7 +151,7 @@ export default function RegisterPage() {
             </div>
 
             <div className="mb-3">
-              <label htmlFor="register-email" className="form-label small fw-bold text-navy mb-1">
+              <label className="form-label small fw-bold text-navy mb-1">
                 E-mail
               </label>
               <div className="input-group">
@@ -168,8 +161,6 @@ export default function RegisterPage() {
                 <input
                   type="email"
                   required
-                  id="register-email"
-                  autoComplete="email"
                   placeholder="seu.email@exemplo.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -179,7 +170,7 @@ export default function RegisterPage() {
             </div>
 
             <div className="mb-3">
-              <label htmlFor="register-password" className="form-label small fw-bold text-navy mb-1">
+              <label className="form-label small fw-bold text-navy mb-1">
                 Senha (mínimo 8 caracteres)
               </label>
               <div className="input-group">
@@ -187,60 +178,92 @@ export default function RegisterPage() {
                   <Lock className="w-4 h-4" />
                 </span>
                 <input
-                  type="password"
+                  type={showPassword ? "text" : "password"}
                   required
                   minLength={8}
-                  id="register-password"
-                  autoComplete="new-password"
                   placeholder="••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="form-control bg-white text-charcoal"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="btn btn-outline-secondary bg-white text-navy d-inline-flex align-items-center justify-content-center"
+                  style={{ borderColor: "#ced4da" }}
+                  aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                  title={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
               </div>
             </div>
 
-            {/* Campo invisível honeypot anti-robô */}
-            <div style={{ position: "absolute", left: "-9999px", opacity: 0, pointerEvents: "none" }} aria-hidden="true">
-              <label htmlFor="register-website">Website</label>
-              <input id="register-website" type="text" tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} />
-            </div>
-
             {/* Aceite obrigatório dos Termos de Uso */}
-            <div className="form-check mb-2">
-              <input
-                id="accept-terms-checkbox"
-                type="checkbox"
-                required
-                checked={acceptedTerms}
-                onChange={(e) => setAcceptedTerms(e.target.checked)}
-                className="form-check-input"
-              />
-              <label htmlFor="accept-terms-checkbox" className="form-check-label small text-charcoal" style={{ lineHeight: 1.45 }}>
-                Li e aceito os{" "}
-                <Link href="/termos-de-uso" target="_blank" className="text-forest fw-bold text-decoration-underline">
-                  Termos de Uso
-                </Link>{" "}
-                e declaro estar ciente da{" "}
-                <Link href="/politica-de-privacidade" target="_blank" className="text-forest fw-bold text-decoration-underline">
-                  Política de Privacidade
-                </Link>{" "}
-                do Olívio AI.
-              </label>
+            <div
+              className="rounded-3 bg-white p-2.5 px-3 mb-2"
+              style={{ border: "1.5px solid rgba(11, 27, 43, 0.28)" }}
+            >
+              <div className="form-check d-flex align-items-start gap-2 mb-0">
+                <input
+                  id="accept-terms-checkbox"
+                  type="checkbox"
+                  required
+                  checked={acceptedTerms}
+                  onChange={(e) => setAcceptedTerms(e.target.checked)}
+                  className="form-check-input flex-shrink-0 mt-1"
+                  style={{
+                    width: "1.15rem",
+                    height: "1.15rem",
+                    border: "2px solid #0B1B2B",
+                    cursor: "pointer",
+                  }}
+                />
+                <label
+                  htmlFor="accept-terms-checkbox"
+                  className="form-check-label small text-charcoal"
+                  style={{ lineHeight: 1.45, cursor: "pointer" }}
+                >
+                  Li e aceito os{" "}
+                  <Link href="/termos-de-uso" target="_blank" className="text-forest fw-bold text-decoration-underline">
+                    Termos de Uso
+                  </Link>{" "}
+                  e declaro estar ciente da{" "}
+                  <Link href="/politica-de-privacidade" target="_blank" className="text-forest fw-bold text-decoration-underline">
+                    Política de Privacidade
+                  </Link>{" "}
+                  do Olívio AI.
+                </label>
+              </div>
             </div>
 
             {/* Consentimento opcional e independente para comunicações promocionais */}
-            <div className="form-check mb-4">
-              <input
-                id="marketing-optin-checkbox"
-                type="checkbox"
-                checked={marketingOptIn}
-                onChange={(e) => setMarketingOptIn(e.target.checked)}
-                className="form-check-input"
-              />
-              <label htmlFor="marketing-optin-checkbox" className="form-check-label small text-secondary" style={{ lineHeight: 1.45 }}>
-                Desejo receber novidades, informações sobre concursos, conteúdos educacionais e ofertas do Olívio AI. <span className="text-muted">(opcional)</span>
-              </label>
+            <div
+              className="rounded-3 bg-white p-2.5 px-3 mb-4"
+              style={{ border: "1.5px solid rgba(11, 27, 43, 0.22)" }}
+            >
+              <div className="form-check d-flex align-items-start gap-2 mb-0">
+                <input
+                  id="marketing-optin-checkbox"
+                  type="checkbox"
+                  checked={marketingOptIn}
+                  onChange={(e) => setMarketingOptIn(e.target.checked)}
+                  className="form-check-input flex-shrink-0 mt-1"
+                  style={{
+                    width: "1.15rem",
+                    height: "1.15rem",
+                    border: "2px solid #0B1B2B",
+                    cursor: "pointer",
+                  }}
+                />
+                <label
+                  htmlFor="marketing-optin-checkbox"
+                  className="form-check-label small text-secondary"
+                  style={{ lineHeight: 1.45, cursor: "pointer" }}
+                >
+                  Desejo receber novidades, informações sobre concursos, conteúdos educacionais e ofertas do Olívio AI. <span className="text-muted">(opcional)</span>
+                </label>
+              </div>
             </div>
 
             <button

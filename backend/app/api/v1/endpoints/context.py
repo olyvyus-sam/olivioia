@@ -150,9 +150,39 @@ async def get_current_study_context(
     if not active_pos_dict and all_positions:
         active_pos_dict = all_positions[0]
 
-    # Disciplinas e tópicos estruturados
+    # Disciplinas e tópicos estruturados — PRIORIZA o DNA individualizado do cargo escolhido (exam_id + position_id)
     disciplines_out: List[Dict[str, Any]] = []
-    if latest_notice:
+    if active_pos_dict and active_pos_dict.get("id"):
+        try:
+            from sqlalchemy import text as sa_text
+            dna_tree = (
+                await db.execute(
+                    sa_text("""
+                        SELECT syllabus_tree_json
+                        FROM contest_dna
+                        WHERE exam_id = :eid AND position_id = :pid
+                        LIMIT 1
+                    """),
+                    {"eid": str(ex.id), "pid": str(active_pos_dict["id"])},
+                )
+            ).scalar_one_or_none()
+            if isinstance(dna_tree, list) and len(dna_tree) > 0:
+                for idx_d, item in enumerate(dna_tree, start=1):
+                    t_list = [
+                        (t.get("topic") if isinstance(t, dict) else str(t))
+                        for t in (item.get("topics") or [])
+                    ]
+                    disciplines_out.append({
+                        "id": f"dna-{idx_d}",
+                        "name": str(item.get("discipline") or "Disciplina"),
+                        "weight": float(item.get("weight") or 1.0),
+                        "topics_count": len(t_list),
+                        "topics": t_list,
+                    })
+        except Exception:
+            pass
+
+    if not disciplines_out and latest_notice:
         for d in sorted(latest_notice.disciplines, key=lambda x: x.order_index):
             topics_list = [t.title for t in sorted(d.topics, key=lambda x: x.order_index)]
             disciplines_out.append({

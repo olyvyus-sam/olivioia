@@ -794,28 +794,54 @@ class CatalogPipelineService:
                     await db.commit()
                     return job
 
-            # ETAPA 2 & 3: Identificação do Concurso, Banca, Cargos e Disciplinas
+            # ETAPA 2 & 3: Leitura Profunda por IA (Cabeçalho + Todos os Cargos + Conteúdo Programático)
             await cls._record_stage(
                 db, job, ProcessingJobStatusEnum.IDENTIFYING, 3,
-                "Identificando disciplinas e conteúdos."
+                "Lendo profundamente o edital com IA (órgão, banca, cargos e disciplinas)."
             )
-            parsed = ExamNoticeParserService.parse_notice_text(pages)
+            from app.services.contest_dna_service import (
+                _extract_header_metadata_with_gemini,
+                _extract_positions_and_syllabus_with_gemini,
+            )
 
-            org_name = parsed.organization if parsed.organization != "não informado" else "Órgão Público Oficial"
-            board_str = parsed.exam_board if parsed.exam_board != "não informado" else "LEGALLE"
-            notice_num = parsed.notice_number if parsed.notice_number != "não informado" else "001/2026"
-            exam_year = parsed.year or 2026
+            parsed = ExamNoticeParserService.parse_notice_text(pages)
+            ai_header: Dict[str, Any] = {}
+            ai_positions: List[Dict[str, Any]] = []
+            ai_disciplines: List[Dict[str, Any]] = []
+            try:
+                ai_header, _ = await _extract_header_metadata_with_gemini(pages)
+                ai_positions, ai_disciplines, _ = await _extract_positions_and_syllabus_with_gemini(pages, ai_header or {})
+            except Exception as ai_exc:
+                logger.warning(f"[CatalogPipelineService] Extração profunda por IA falhou, usando fallback estruturado: {ai_exc}")
+
+            def _valid_val(val: Any) -> Optional[str]:
+                if not val:
+                    return None
+                s = str(val).strip()
+                if not s or s.lower() in ("não informado", "nao informado", "n/a", "none", "null", "desconhecido"):
+                    return None
+                return s
+
+            org_name = _valid_val(ai_header.get("organization")) or _valid_val(parsed.organization) or "Órgão Público Oficial"
+            board_str = _valid_val(ai_header.get("exam_board")) or _valid_val(parsed.exam_board) or "Banca Própria"
+            notice_num = _valid_val(ai_header.get("notice_number")) or _valid_val(parsed.notice_number) or "001/2026"
+            try:
+                exam_year = int(ai_header.get("year") or parsed.year or 2026)
+            except Exception:
+                exam_year = 2026
+            exam_state = (_valid_val(ai_header.get("state")) or "BR")[:2].upper()
+            test_date_str = _valid_val(ai_header.get("test_date")) or parsed.test_date
 
             # Localiza ou cria a Banca
             board_obj = (
-                await db.execute(select(ExamBoard).where(ExamBoard.name == board_str.upper()))
+                await db.execute(select(ExamBoard).where(ExamBoard.name == board_str.upper()[:95]))
             ).scalar_one_or_none()
             if not board_obj:
-                board_obj = ExamBoard(name=board_str.upper(), description=f"Banca {board_str.upper()}")
+                board_obj = ExamBoard(name=board_str.upper()[:95], description=f"Banca {board_str}")
                 db.add(board_obj)
                 await db.flush()
 
-            # Verifica se o Concurso já existe no Catálogo (mesmo Órgão + Ano + Banca ou target_exam_id)
+            # Verifica se o Concurso já existe no Catálogo (mesmo Órgão + Ano ou target_exam_id)
             exam_obj: Optional[Exam] = None
             if job.exam_id:
                 exam_obj = (await db.execute(select(Exam).where(Exam.id == job.exam_id))).scalar_one_or_none()
@@ -835,9 +861,9 @@ class CatalogPipelineService:
 
             if not exam_obj:
                 exam_title = (
-                    parsed.exam_name
-                    if parsed.exam_name and parsed.exam_name != "não informado"
-                    else f"{org_name} — Edital {notice_num}"
+                    _valid_val(ai_header.get("exam_title"))
+                    or _valid_val(parsed.exam_name)
+                    or f"{org_name} — Edital {notice_num}"
                 )
                 if pos_override:
                     exam_title = f"{org_name} — {pos_override}"
@@ -845,7 +871,7 @@ class CatalogPipelineService:
                     title=exam_title[:250],
                     organization=org_name[:195],
                     year=exam_year,
-                    state="BR",
+                    state=exam_state,
                     is_active=True,
                     board_id=board_obj.id,
                 )
@@ -879,14 +905,15 @@ class CatalogPipelineService:
                     "content_fingerprint": content_fp,
                     "organization": org_name,
                     "exam_board": board_str,
-                    "test_date": parsed.test_date,
+                    "test_date": test_date_str,
+                    "ai_extracted": bool(ai_positions or ai_disciplines),
                 },
             )
             db.add(notice_obj)
             await db.flush()
 
-            # Registra Cargo(s) vinculado(s) ao concurso
-            positions_to_create = parsed.positions or []
+            # Registra TODOS os cargos reais extraídos (deduplicados, sem inventar Cargo Geral quando houver cargos reais)
+            created_positions: List[ExamPosition] = []
             created_position: Optional[ExamPosition] = None
             if pos_override:
                 created_position = ExamPosition(
@@ -900,8 +927,41 @@ class CatalogPipelineService:
                 )
                 db.add(created_position)
                 await db.flush()
-            elif positions_to_create:
-                for p_item in positions_to_create:
+                created_positions.append(created_position)
+            elif ai_positions:
+                seen_pos_keys = set()
+                for p_raw in ai_positions:
+                    base_title = str(p_raw.get("title") or "").strip()
+                    specialty = str(p_raw.get("specialty") or "").strip()
+                    if not base_title:
+                        continue
+                    full_title = base_title
+                    if specialty and cls.normalize_text(specialty) not in cls.normalize_text(base_title):
+                        full_title = f"{base_title} — {specialty}"
+                    norm_key = cls.normalize_text(full_title)
+                    if not norm_key or norm_key in seen_pos_keys:
+                        continue
+                    seen_pos_keys.add(norm_key)
+                    try:
+                        v_dir = int(p_raw.get("vacancies_direct") or 0)
+                    except Exception:
+                        v_dir = 0
+                    pos_ent = ExamPosition(
+                        notice_id=notice_obj.id,
+                        title=full_title[:250],
+                        education_level=str(p_raw.get("education_level") or "Conforme edital")[:95],
+                        requirements=specialty or "Conforme edital",
+                        salary_raw=str(p_raw.get("salary") or "Conforme edital")[:95],
+                        vacancies_direct=max(0, v_dir),
+                        vacancies_cr=bool(p_raw.get("vacancies_cr", v_dir == 0)),
+                    )
+                    db.add(pos_ent)
+                    await db.flush()
+                    created_positions.append(pos_ent)
+                    if not created_position:
+                        created_position = pos_ent
+            elif parsed.positions:
+                for p_item in parsed.positions:
                     pos_ent = ExamPosition(
                         notice_id=notice_obj.id,
                         title=p_item.title[:250],
@@ -913,20 +973,12 @@ class CatalogPipelineService:
                     )
                     db.add(pos_ent)
                     await db.flush()
+                    created_positions.append(pos_ent)
                     if not created_position:
                         created_position = pos_ent
             else:
-                created_position = ExamPosition(
-                    notice_id=notice_obj.id,
-                    title="Cargo Geral do Edital",
-                    education_level="Superior / Médio",
-                    requirements="Conforme edital",
-                    salary_raw="Conforme edital",
-                    vacancies_direct=1,
-                    vacancies_cr=True,
-                )
-                db.add(created_position)
-                await db.flush()
+                # ZERO FABRICATION: nenhum cargo oficial encontrado com evidência -> permanece pendente na SSOT
+                created_position = None
 
             # ETAPA 4: Pesquisa e Comparação com a Base Existente
             await cls._record_stage(
@@ -936,27 +988,63 @@ class CatalogPipelineService:
 
             created_disciplines: List[Discipline] = []
             total_topics_created = 0
-            parsed_disciplines = parsed.disciplines or []
-            for d_idx, d_item in enumerate(parsed_disciplines):
-                db_disc = Discipline(
-                    notice_id=notice_obj.id,
-                    name=d_item.name[:145],
-                    weight=float(d_item.weight or 1.0),
-                    order_index=d_idx,
-                )
-                db.add(db_disc)
-                await db.flush()
-                created_disciplines.append(db_disc)
-
-                topics_list = d_item.topics or [f"Fundamentos de {d_item.name}"]
-                for t_idx, t_title in enumerate(topics_list):
-                    db_topic = Topic(
-                        discipline_id=db_disc.id,
-                        title=t_title,
-                        order_index=t_idx,
+            if ai_disciplines:
+                seen_disc = set()
+                for d_idx, d_raw in enumerate(ai_disciplines):
+                    d_name = str(d_raw.get("name") or "").strip()
+                    if not d_name:
+                        continue
+                    d_key = cls.normalize_text(d_name)
+                    if d_key in seen_disc:
+                        continue
+                    seen_disc.add(d_key)
+                    try:
+                        d_weight = float(d_raw.get("weight") or 1.0)
+                    except Exception:
+                        d_weight = 1.0
+                    db_disc = Discipline(
+                        notice_id=notice_obj.id,
+                        name=d_name[:145],
+                        weight=d_weight,
+                        order_index=d_idx,
                     )
-                    db.add(db_topic)
-                    total_topics_created += 1
+                    db.add(db_disc)
+                    await db.flush()
+                    created_disciplines.append(db_disc)
+
+                    topics_list = [str(t).strip() for t in (d_raw.get("topics") or []) if str(t).strip()]
+                    if not topics_list:
+                        topics_list = []
+                    for t_idx, t_title in enumerate(topics_list):
+                        db_topic = Topic(
+                            discipline_id=db_disc.id,
+                            title=t_title[:450],
+                            order_index=t_idx,
+                        )
+                        db.add(db_topic)
+                        total_topics_created += 1
+            else:
+                parsed_disciplines = parsed.disciplines or []
+                for d_idx, d_item in enumerate(parsed_disciplines):
+                    db_disc = Discipline(
+                        notice_id=notice_obj.id,
+                        name=d_item.name[:145],
+                        weight=float(d_item.weight or 1.0),
+                        order_index=d_idx,
+                    )
+                    db.add(db_disc)
+                    await db.flush()
+                    created_disciplines.append(db_disc)
+
+                    topics_list = d_item.topics or []
+                    for t_idx, t_title in enumerate(topics_list):
+                        db_topic = Topic(
+                            discipline_id=db_disc.id,
+                            title=t_title,
+                            order_index=t_idx,
+                        )
+                        db.add(db_topic)
+                        total_topics_created += 1
 
             await db.flush()
 
@@ -1029,21 +1117,35 @@ class CatalogPipelineService:
             db.add(template)
             await db.flush()
 
+            auto_pos_id = (
+                created_position.id
+                if (created_position and (pos_override or len(created_positions) == 1))
+                else None
+            )
             await cls.link_exam_to_user(
                 db,
                 job.user_id,
                 exam_obj.id,
-                position_id=created_position.id if created_position else None,
+                position_id=auto_pos_id,
             )
             user_plan = await cls._ensure_user_study_plan_from_exam(db, job.user_id, exam_obj.id)
 
-            # ETAPA 7: Validação Final da Estrutura Gerada
+            # ETAPA 7: Investigação Documental Autônoma + Validação 8 Camadas (SSOT)
             await cls._record_stage(
                 db, job, ProcessingJobStatusEnum.VALIDATING_OUTPUT, 7,
-                "Validando as informações."
+                "Validando evidências oficiais e investigando documentos complementares."
             )
-            if len(created_disciplines) == 0:
-                raise ValueError("Validação falhou: nenhuma disciplina pôde ser estruturada a partir do documento.")
+            try:
+                from app.services.document_research_agent import investigate_exam_official_sources
+                await investigate_exam_official_sources(
+                    db,
+                    exam_obj.id,
+                    user_id=job.user_id,
+                    position_id=auto_pos_id,
+                    trigger="auto_upload",
+                )
+            except Exception as res_exc:
+                logger.warning(f"[CatalogPipelineService] Investigação autônoma/SSOT falhou sem bloquear upload: {res_exc}")
 
             # ETAPA 8: Publicação e Notificação Persistente
             elapsed_ms = int((time.time() - t_start) * 1000)
@@ -1199,6 +1301,471 @@ class CatalogPipelineService:
 
         await db.flush()
         return plan
+
+    @classmethod
+    async def reanalyze_exam_notice_with_ai(
+        cls,
+        db: AsyncSession,
+        exam_id: uuid.UUID,
+    ) -> Dict[str, Any]:
+        """
+        Reexecuta a leitura profunda por IA no PDF oficial já armazenado de um edital
+        do catálogo, substituindo cargos genéricos ('Cargo Geral') por todos os cargos
+        e disciplinas reais sem remover o concurso nem as questões já vinculadas.
+        """
+        from pathlib import Path as _Path
+        from sqlalchemy import delete as _sa_delete, update as _sa_update
+        from app.services.contest_dna_service import (
+            _extract_header_metadata_with_gemini,
+            _extract_positions_and_syllabus_with_gemini,
+        )
+
+        exam_obj = (
+            await db.execute(
+                select(Exam)
+                .where(Exam.id == exam_id)
+                .options(
+                    selectinload(Exam.notices).selectinload(ExamNotice.positions),
+                    selectinload(Exam.notices).selectinload(ExamNotice.disciplines).selectinload(Discipline.topics),
+                    selectinload(Exam.board),
+                )
+            )
+        ).scalar_one_or_none()
+        if not exam_obj:
+            raise ValueError("Concurso não encontrado no catálogo.")
+
+        latest_notice = (
+            sorted(exam_obj.notices, key=lambda n: n.version_sequence, reverse=True)[0]
+            if exam_obj.notices
+            else None
+        )
+        if not latest_notice or not latest_notice.original_file_path:
+            raise ValueError("Arquivo PDF original do edital não localizado para reanálise.")
+
+        pdf_path = _Path(latest_notice.original_file_path)
+        if not pdf_path.exists():
+            raise ValueError(f"Arquivo do edital não encontrado em disco: {pdf_path.name}")
+
+        mime = "text/plain" if pdf_path.suffix.lower() in (".txt", ".md") else "application/pdf"
+        pages = DocumentParserService.extract_text_from_file(pdf_path, mime)
+        if not pages:
+            raise ValueError("Não foi possível extrair texto do arquivo do edital.")
+
+        ai_header, _ = await _extract_header_metadata_with_gemini(pages)
+        ai_positions, ai_disciplines, _ = await _extract_positions_and_syllabus_with_gemini(pages, ai_header or {})
+
+        def _valid_val(val: Any) -> Optional[str]:
+            if not val:
+                return None
+            s = str(val).strip()
+            if not s or s.lower() in ("não informado", "nao informado", "n/a", "none", "null", "desconhecido"):
+                return None
+            return s
+
+        # Corrige UF e banca se estavam genéricos/incorretos
+        new_state = _valid_val(ai_header.get("state"))
+        if new_state and len(new_state) == 2:
+            exam_obj.state = new_state.upper()
+
+        ai_board = _valid_val(ai_header.get("exam_board"))
+        if not ai_board and exam_obj.board and exam_obj.board.name.upper() == "LEGALLE":
+            # Verifica se "legalle" realmente aparece no texto
+            full_low = " ".join(t.lower() for _, t in pages[:6])
+            if "legalle" not in full_low:
+                ai_board = "Banca Própria"
+        if ai_board:
+            b_obj = (
+                await db.execute(select(ExamBoard).where(ExamBoard.name == ai_board.upper()[:95]))
+            ).scalar_one_or_none()
+            if not b_obj:
+                b_obj = ExamBoard(name=ai_board.upper()[:95], description=f"Banca {ai_board}")
+                db.add(b_obj)
+                await db.flush()
+            exam_obj.board_id = b_obj.id
+
+        # Remove apenas cargos placeholder ("Cargo Geral...") se houver cargos reais extraídos
+        existing_pos = list(latest_notice.positions or [])
+        existing_norm = {cls.normalize_text(p.title): p for p in existing_pos}
+        added_positions = 0
+
+        if ai_positions:
+            placeholder_ids = [
+                p.id for p in existing_pos
+                if "cargo geral" in cls.normalize_text(p.title)
+            ]
+            if placeholder_ids:
+                await db.execute(
+                    _sa_update(UserExam)
+                    .where(UserExam.position_id.in_(placeholder_ids))
+                    .values(position_id=None)
+                )
+                await db.execute(
+                    _sa_update(StudyPlanTemplate)
+                    .where(StudyPlanTemplate.position_id.in_(placeholder_ids))
+                    .values(position_id=None)
+                )
+                await db.execute(
+                    _sa_delete(ExamPosition).where(ExamPosition.id.in_(placeholder_ids))
+                )
+                for pid in placeholder_ids:
+                    existing_pos = [p for p in existing_pos if p.id != pid]
+                existing_norm = {cls.normalize_text(p.title): p for p in existing_pos}
+
+            for p_raw in ai_positions:
+                base_title = str(p_raw.get("title") or "").strip()
+                specialty = str(p_raw.get("specialty") or "").strip()
+                if not base_title:
+                    continue
+                full_title = base_title
+                if specialty and cls.normalize_text(specialty) not in cls.normalize_text(base_title):
+                    full_title = f"{base_title} — {specialty}"
+                norm_key = cls.normalize_text(full_title)
+                if not norm_key or norm_key in existing_norm:
+                    continue
+                try:
+                    v_dir = int(p_raw.get("vacancies_direct") or 0)
+                except Exception:
+                    v_dir = 0
+                pos_ent = ExamPosition(
+                    notice_id=latest_notice.id,
+                    title=full_title[:250],
+                    education_level=str(p_raw.get("education_level") or "Conforme edital")[:95],
+                    requirements=specialty or "Conforme edital",
+                    salary_raw=str(p_raw.get("salary") or "Conforme edital")[:95],
+                    vacancies_direct=max(0, v_dir),
+                    vacancies_cr=bool(p_raw.get("vacancies_cr", v_dir == 0)),
+                )
+                db.add(pos_ent)
+                await db.flush()
+                existing_norm[norm_key] = pos_ent
+                added_positions += 1
+
+        # Enriquece disciplinas ausentes sem apagar as já existentes
+        existing_disc_norm = {cls.normalize_text(d.name) for d in (latest_notice.disciplines or [])}
+        added_disciplines = 0
+        base_idx = len(latest_notice.disciplines or [])
+        for d_idx, d_raw in enumerate(ai_disciplines or []):
+            d_name = str(d_raw.get("name") or "").strip()
+            if not d_name:
+                continue
+            d_key = cls.normalize_text(d_name)
+            if d_key in existing_disc_norm:
+                continue
+            existing_disc_norm.add(d_key)
+            try:
+                d_weight = float(d_raw.get("weight") or 1.0)
+            except Exception:
+                d_weight = 1.0
+            db_disc = Discipline(
+                notice_id=latest_notice.id,
+                name=d_name[:145],
+                weight=d_weight,
+                order_index=base_idx + d_idx,
+            )
+            db.add(db_disc)
+            await db.flush()
+            added_disciplines += 1
+            topics_list = [str(t).strip() for t in (d_raw.get("topics") or []) if str(t).strip()]
+            if not topics_list:
+                topics_list = []
+            for t_idx, t_title in enumerate(topics_list):
+                db.add(Topic(discipline_id=db_disc.id, title=t_title[:450], order_index=t_idx))
+
+        latest_notice.parsed_metadata = {
+            **(latest_notice.parsed_metadata or {}),
+            "ai_reanalyzed": True,
+            "ai_positions_count": len(existing_norm),
+        }
+        await db.commit()
+        return {
+            "exam_id": str(exam_obj.id),
+            "positions_total": len(existing_norm),
+            "positions_added": added_positions,
+            "disciplines_added": added_disciplines,
+            "state": exam_obj.state,
+        }
+
+    @classmethod
+    async def ingest_exam_document(
+        cls,
+        db: AsyncSession,
+        *,
+        user_id: uuid.UUID,
+        exam_id: uuid.UUID,
+        filename: str,
+        file_bytes: bytes,
+        content_type: str = "application/pdf",
+        doc_category: str = "EDITAL_COMPLEMENTAR",
+        doc_subtype: str = "PROGRAMA_PROVA",
+        title: Optional[str] = None,
+        position_id: Optional[uuid.UUID] = None,
+        extract_syllabus: bool = True,
+        is_shared_catalog: bool = True,
+    ) -> Dict[str, Any]:
+        """
+        Ingere um novo documento vinculado a um concurso do catálogo:
+        - EDITAL_COMPLEMENTAR: programa de prova, retificação, anexo, bibliografia oficial.
+          Indexa na base RAG e (se extract_syllabus=True) extrai disciplinas e tópicos reais via IA.
+        - MATERIAL_ESTUDO: livros em PDF, apostilas, resumos, legislação comentada.
+          Indexa profundamente na base RAG (até 500 trechos) sem alterar o edital oficial.
+        """
+        import hashlib
+        import re
+        from pathlib import Path as _Path
+
+        category = (doc_category or "EDITAL_COMPLEMENTAR").strip().upper()
+        if category not in ("EDITAL_COMPLEMENTAR", "MATERIAL_ESTUDO"):
+            raise ValueError("Categoria inválida. Use EDITAL_COMPLEMENTAR ou MATERIAL_ESTUDO.")
+
+        if not file_bytes:
+            raise ValueError("O arquivo enviado está vazio.")
+        if len(file_bytes) > 45 * 1024 * 1024:
+            raise ValueError("O arquivo excede o limite de 45 MB.")
+
+        ext = _Path(filename or "documento.pdf").suffix.lower()
+        if ext not in (".pdf", ".txt", ".md", ".docx", ".png", ".jpg", ".jpeg", ".webp"):
+            raise ValueError("Formato não suportado. Envie arquivos PDF, DOCX, TXT, MD ou imagens (PNG/JPG).")
+        if ext == ".pdf" and not file_bytes[:8].startswith(b"%PDF"):
+            raise ValueError("Arquivo PDF inválido ou corrompido (assinatura %PDF ausente).")
+
+        exam_obj = (
+            await db.execute(
+                select(Exam)
+                .where(Exam.id == exam_id)
+                .options(
+                    selectinload(Exam.notices).selectinload(ExamNotice.disciplines).selectinload(Discipline.topics),
+                    selectinload(Exam.notices).selectinload(ExamNotice.positions),
+                )
+            )
+        ).scalar_one_or_none()
+        if not exam_obj:
+            raise ValueError("Concurso não encontrado no catálogo.")
+
+        sha256_hex = hashlib.sha256(file_bytes).hexdigest()
+        existing_doc = (
+            await db.execute(
+                select(Document).where(
+                    Document.exam_id == exam_id,
+                    Document.sha256_hash == sha256_hex,
+                )
+            )
+        ).scalars().first()
+        if existing_doc:
+            return {
+                "status": "duplicate_reused",
+                "document_id": str(existing_doc.id),
+                "title": existing_doc.title,
+                "doc_category": (existing_doc.metadata_payload or {}).get("doc_category", category),
+                "total_pages": existing_doc.total_pages or 0,
+                "total_chunks": existing_doc.total_chunks or 0,
+                "disciplines_added": 0,
+                "topics_added": 0,
+                "message": f"Este documento ('{existing_doc.title}') já estava ingerido neste concurso e foi reutilizado.",
+            }
+
+        pos_title: Optional[str] = None
+        if position_id:
+            p_row = (await db.execute(select(ExamPosition).where(ExamPosition.id == position_id))).scalar_one_or_none()
+            if p_row:
+                pos_title = p_row.title
+
+        storage_dir = _Path("/app/storage/exam_documents") / str(exam_id)
+        storage_dir.mkdir(parents=True, exist_ok=True)
+        safe_name = re.sub(r"[^a-zA-Z0-9._-]+", "_", _Path(filename or "documento.pdf").name)[:120]
+        dest_path = storage_dir / f"{sha256_hex[:16]}_{safe_name}"
+        dest_path.write_bytes(file_bytes)
+
+        mime = "text/plain" if ext in (".txt", ".md") else "application/pdf"
+        pages = DocumentParserService.extract_text_from_file(dest_path, mime)
+        if not pages or sum(len(t.strip()) for _, t in pages) < 30:
+            try:
+                dest_path.unlink(missing_ok=True)
+            except Exception:
+                pass
+            raise ValueError("Não foi possível extrair texto legível do arquivo (PDF pode ser apenas imagem/escaneado).")
+
+        doc_title = (title or "").strip() or _Path(filename or "Documento").stem.replace("_", " ").strip()[:220]
+        extracted_chunks = DocumentParserService.semantic_chunking(pages)
+        max_chunks = 500 if category == "MATERIAL_ESTUDO" else 200
+        chunks_to_save = extracted_chunks[:max_chunks]
+
+        doc_meta = {
+            "doc_category": category,
+            "doc_subtype": (doc_subtype or ("LIVRO_PDF" if category == "MATERIAL_ESTUDO" else "PROGRAMA_PROVA")).strip().upper(),
+            "position_id": str(position_id) if position_id else None,
+            "position_title": pos_title,
+            "is_shared_catalog": bool(is_shared_catalog),
+            "uploaded_by_user_id": str(user_id),
+        }
+
+        doc = Document(
+            user_id=user_id,
+            exam_id=exam_id,
+            title=doc_title,
+            original_filename=safe_name,
+            storage_path=str(dest_path),
+            file_type=mime,
+            file_size_bytes=len(file_bytes),
+            sha256_hash=sha256_hex,
+            status=DocumentStatusEnum.COMPLETED,
+            total_pages=len(pages),
+            total_chunks=len(chunks_to_save),
+            metadata_payload=doc_meta,
+        )
+        db.add(doc)
+        await db.flush()
+
+        for ch in chunks_to_save:
+            point_id = str(uuid.uuid4())
+            chunk_meta = {
+                "document_id": str(doc.id),
+                "document_title": doc.title,
+                "doc_category": category,
+                "doc_subtype": doc_meta["doc_subtype"],
+                "exam_id": str(exam_id),
+                "position_id": str(position_id) if position_id else None,
+                "page_number": ch.page_number,
+                "is_shared_catalog": bool(is_shared_catalog),
+                "user_id": str(user_id),
+            }
+            db.add(
+                DocumentChunk(
+                    document_id=doc.id,
+                    qdrant_point_id=point_id,
+                    chunk_index=ch.chunk_index,
+                    page_number=ch.page_number,
+                    chapter_or_section=ch.chapter_or_section,
+                    text_content=ch.text,
+                    token_count_estimate=ch.token_count_estimate,
+                    metadata_payload=chunk_meta,
+                )
+            )
+
+        disciplines_added = 0
+        topics_added = 0
+
+        # Para documentos complementares do edital, extrai automaticamente disciplinas e tópicos reais via IA
+        if category == "EDITAL_COMPLEMENTAR" and extract_syllabus:
+            try:
+                from app.services.contest_dna_service import _extract_positions_and_syllabus_with_gemini
+
+                latest_notice = (
+                    sorted(exam_obj.notices, key=lambda n: n.version_sequence, reverse=True)[0]
+                    if exam_obj.notices
+                    else None
+                )
+                if not latest_notice:
+                    latest_notice = ExamNotice(
+                        exam_id=exam_obj.id,
+                        notice_number="001/2026",
+                        version_sequence=1,
+                        original_file_path=str(dest_path),
+                        parsed_metadata={"source": "supplementary_document"},
+                    )
+                    db.add(latest_notice)
+                    await db.flush()
+
+                header_hint = {
+                    "exam_title": exam_obj.title,
+                    "organization": exam_obj.organization,
+                }
+                _, ai_disciplines, _ = await _extract_positions_and_syllabus_with_gemini(pages, header_hint)
+
+                existing_disc_map = {
+                    cls.normalize_text(d.name): d for d in (latest_notice.disciplines or [])
+                }
+                base_idx = len(latest_notice.disciplines or [])
+
+                for d_idx, d_raw in enumerate(ai_disciplines or []):
+                    d_name = str(d_raw.get("name") or "").strip()
+                    if not d_name:
+                        continue
+                    d_key = cls.normalize_text(d_name)
+                    db_disc = existing_disc_map.get(d_key)
+                    if not db_disc:
+                        try:
+                            d_weight = float(d_raw.get("weight") or 1.0)
+                        except Exception:
+                            d_weight = 1.0
+                        db_disc = Discipline(
+                            notice_id=latest_notice.id,
+                            name=d_name[:145],
+                            weight=d_weight,
+                            order_index=base_idx + d_idx,
+                        )
+                        db.add(db_disc)
+                        await db.flush()
+                        existing_disc_map[d_key] = db_disc
+                        disciplines_added += 1
+
+                    existing_topics = {
+                        cls.normalize_text(t.title) for t in (getattr(db_disc, "topics", None) or [])
+                    }
+                    t_base = len(existing_topics)
+                    raw_topics = [str(t).strip() for t in (d_raw.get("topics") or []) if str(t).strip()]
+                    if not raw_topics and t_base == 0:
+                        raw_topics = []
+                    for t_idx, t_title in enumerate(raw_topics):
+                        t_key = cls.normalize_text(t_title)
+                        if not t_key or t_key in existing_topics:
+                            continue
+                        existing_topics.add(t_key)
+                        db.add(
+                            Topic(
+                                discipline_id=db_disc.id,
+                                title=t_title[:450],
+                                order_index=t_base + t_idx,
+                            )
+                        )
+                        topics_added += 1
+            except Exception as syl_exc:
+                logger.warning(f"[CatalogPipelineService] Extração de disciplinas do doc complementar falhou: {syl_exc}")
+
+        doc.metadata_payload = {
+            **doc_meta,
+            "extracted_disciplines_count": disciplines_added,
+            "extracted_topics_count": topics_added,
+        }
+        await db.commit()
+
+        # Atualiza SSOT e marca pendências documentais resolvidas quando usuário envia documento complementar
+        if category == "EDITAL_COMPLEMENTAR":
+            try:
+                from sqlalchemy import text as _sa_text
+                from app.services.ssot_engine import validate_and_consolidate_ssot
+                if disciplines_added > 0:
+                    await db.execute(
+                        _sa_text(
+                            "UPDATE exam_document_dependencies "
+                            "SET resolution_status = 'RESOLVED_USER', "
+                            "reason_detail = 'Resolvido por documento complementar enviado pelo usuário.', "
+                            "updated_at = NOW() "
+                            "WHERE exam_id = :eid AND resolution_status NOT IN ('RESOLVED_AUTO', 'RESOLVED_USER')"
+                        ),
+                        {"eid": exam_id},
+                    )
+                    await cls._ensure_user_study_plan_from_exam(db, user_id, exam_id)
+                await validate_and_consolidate_ssot(db, exam_id, position_id=position_id, trigger="user_document_upload")
+            except Exception as ssot_exc:
+                logger.warning(f"[CatalogPipelineService] Falha ao revalidar SSOT após doc complementar: {ssot_exc}")
+
+        return {
+            "status": "ingested",
+            "document_id": str(doc.id),
+            "title": doc.title,
+            "doc_category": category,
+            "doc_subtype": doc_meta["doc_subtype"],
+            "position_title": pos_title,
+            "total_pages": len(pages),
+            "total_chunks": len(chunks_to_save),
+            "disciplines_added": disciplines_added,
+            "topics_added": topics_added,
+            "message": (
+                f"Documento '{doc.title}' ingerido ({len(pages)} pág., {len(chunks_to_save)} trechos indexados"
+                + (f", +{disciplines_added} disciplina(s) e +{topics_added} tópico(s)" if disciplines_added or topics_added else "")
+                + ")."
+            ),
+        }
 
     @classmethod
     async def resume_pending_jobs_on_startup(cls) -> int:

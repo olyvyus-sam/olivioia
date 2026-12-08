@@ -38,6 +38,10 @@ async def generate_study_plan(
     if not exam:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Concurso não encontrado.")
 
+    # CAMADA CENTRAL DE AUTORIZAÇÃO FUNCIONAL (SSOT FAIL-CLOSED)
+    from app.services.ssot_engine import enforce_module_readiness
+    await enforce_module_readiness(db, payload.exam_id, "cronograma")
+
     # Busca disciplinas e tópicos do concurso via ExamNotice
     query_disc = (
         select(Discipline)

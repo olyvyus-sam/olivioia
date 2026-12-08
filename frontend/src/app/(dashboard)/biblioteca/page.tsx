@@ -1,4 +1,5 @@
 "use client";
+import { AlignmentBadge } from "@/components/ui/alignment-badge";
 
 import { useStudyContext } from "@/contexts/study-context";
 
@@ -178,8 +179,9 @@ export default function BibliotecaPage() {
             <BookOpen className="w-8 h-8 text-[#142B45] dark:text-[#D6B46A]" />
             Meus Materiais
           </h1>
+            <div className="mt-1"><AlignmentBadge variant="complementary" /></div>
           <p className="text-slate-600 dark:text-slate-400 mt-1">
-            Envie apostilas, PDFs de estudo e legislações de apoio para usar com o Professor Particular e os resumos.
+            Envie apostilas, PDFs de estudo e legislações de apoio para usar com o Tutor Virtual e os resumos.
           </p>
         </div>
 

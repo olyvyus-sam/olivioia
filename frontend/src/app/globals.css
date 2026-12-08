@@ -967,3 +967,86 @@ article p:not(.text-center):not(.text-end):not(.olivio-no-justify),
 .text-gold-dark {
   color: var(--brand-gold-dark, #8A6A22) !important;
 }
+
+/* ============================================================================
+ * Alto contraste global para checkboxes e switches em toda a plataforma
+ * Resolve baixa visibilidade do branco padrao sobre fundo creme
+ * ============================================================================ */
+input[type="checkbox"].form-check-input {
+  border: 2px solid #0B1B2B !important;
+  background-color: #FFFFFF;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+input[type="checkbox"].form-check-input:hover:not(:disabled) {
+  border-color: #142B45 !important;
+  box-shadow: 0 0 0 0.2rem rgba(11, 27, 43, 0.15);
+}
+
+input[type="checkbox"].form-check-input:focus {
+  border-color: #0B1B2B !important;
+  box-shadow: 0 0 0 0.22rem rgba(11, 27, 43, 0.25) !important;
+}
+
+input[type="checkbox"].form-check-input:checked {
+  background-color: #0B1B2B !important;
+  border-color: #0B1B2B !important;
+}
+
+.bg-navy input[type="checkbox"].form-check-input:checked {
+  border-color: #C9A24B !important;
+}
+
+input[type="checkbox"].form-check-input:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.form-switch .form-check-input:not(:checked) {
+  --bs-form-switch-bg: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%230B1B2B'/%3e%3c/svg%3e");
+}
+
+/* Fallback para checkboxes nativos sem .form-check-input */
+input[type="checkbox"]:not(.form-check-input):not(.d-none):not(.visually-hidden) {
+  accent-color: #0B1B2B;
+  outline: 1.5px solid #0B1B2B;
+  outline-offset: -1px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+/* Alto contraste global para radios em toda a plataforma */
+input[type="radio"].form-check-input {
+  border: 2px solid #0B1B2B !important;
+  background-color: #FFFFFF;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+input[type="radio"].form-check-input:hover:not(:disabled) {
+  border-color: #142B45 !important;
+  box-shadow: 0 0 0 0.2rem rgba(11, 27, 43, 0.15);
+}
+
+input[type="radio"].form-check-input:focus {
+  border-color: #0B1B2B !important;
+  box-shadow: 0 0 0 0.22rem rgba(11, 27, 43, 0.25) !important;
+}
+
+input[type="radio"].form-check-input:checked {
+  background-color: #0B1B2B !important;
+  border-color: #0B1B2B !important;
+}
+
+.bg-navy input[type="radio"].form-check-input:checked {
+  border-color: #C9A24B !important;
+}
+
+input[type="radio"]:not(.form-check-input):not(.d-none):not(.visually-hidden) {
+  accent-color: #0B1B2B;
+  outline: 1.5px solid #0B1B2B;
+  outline-offset: -1px;
+  border-radius: 50%;
+  cursor: pointer;
+}

@@ -183,7 +183,7 @@ export function OnboardingJourneyModal({
       setSelectedExam(data.exam);
       setPositions(data.positions || []);
       setWarnings(data.warnings || []);
-      setSelectedPositionId(data.positions?.[0]?.id || "");
+      setSelectedPositionId("");
       setStep("select_position");
     } catch (err: any) {
       setError(err?.message || "Erro ao enviar o edital em PDF.");
@@ -206,7 +206,7 @@ export function OnboardingJourneyModal({
       setSelectedExam(data.exam);
       setPositions(data.positions || []);
       setWarnings(data.warnings || []);
-      setSelectedPositionId(data.positions?.[0]?.id || "");
+      setSelectedPositionId("");
       setStep("select_position");
     } catch (err: any) {
       setError(err?.message || "Não foi possível importar o edital a partir deste link.");
@@ -225,7 +225,7 @@ export function OnboardingJourneyModal({
       state: ex.state,
     });
     setPositions(ex.positions || []);
-    setSelectedPositionId(ex.positions?.[0]?.id || "");
+    setSelectedPositionId("");
     setWarnings([]);
     setError(null);
     setStep("select_position");

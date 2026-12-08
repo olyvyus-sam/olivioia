@@ -141,11 +141,46 @@ async def execute_agent_task(
     db: AsyncSession = Depends(get_db),
 ) -> Any:
     await access_control_service.enforce_active_access(db, current_user)
+    enriched_context = dict(payload.context or {})
+    try:
+        from sqlalchemy import text as _sa_text
+        from app.services.ssot_engine import get_latest_ssot_snapshot
+        ctx_eid = enriched_context.get("exam_id")
+        if not ctx_eid:
+            row_ue = (
+                await db.execute(
+                    _sa_text("SELECT exam_id, position_id FROM user_exams WHERE user_id = :uid ORDER BY is_primary DESC, created_at DESC LIMIT 1"),
+                    {"uid": current_user.id},
+                )
+            ).mappings().first()
+            if row_ue:
+                ctx_eid = row_ue["exam_id"]
+        if ctx_eid:
+            import uuid as _u
+            _eid_uuid = ctx_eid if isinstance(ctx_eid, _u.UUID) else _u.UUID(str(ctx_eid))
+            _ssot = await get_latest_ssot_snapshot(db, _eid_uuid, auto_compute=True)
+            enriched_context["ssot_official_facts"] = _ssot.get("official_facts", {})
+            enriched_context["ssot_state"] = _ssot.get("state")
+            enriched_context["ssot_has_validated_syllabus"] = _ssot.get("has_validated_syllabus", False)
+            enriched_context["ssot_guardrail"] = (
+                "REGRA SSOT: Responda sobre este concurso usando APENAS os fatos oficiais validados em ssot_official_facts. "
+                "Nunca mencione banca ou disciplina de outro concurso. Se ssot_has_validated_syllabus for False, "
+                "informe claramente que o conteúdo programático oficial ainda aguarda complementação em Concursos Disponíveis -> Documentos do Meu Concurso."
+            )
+        enriched_context["ajuda_olivio_routes"] = (
+            "Se o aluno perguntar como usar a plataforma (Ajuda Olivio): "
+            "Trocar concurso/cargo ou enviar retificação/livro PDF -> Concursos Disponíveis (/concursos/disponiveis); "
+            "Ver plano de estudos -> Plano de Estudos (/cronograma); "
+            "Revisar erros -> Caderno de Erros (/caderno-erros); "
+            "Flashcards -> Flashcards (/flashcards); Evolução -> Meu Desempenho (/desempenho)."
+        )
+    except Exception:
+        pass
     try:
         result = await agent_orchestrator.execute_task(
             query=payload.query,
             preferred_agent=payload.preferred_agent,
-            context=payload.context,
+            context=enriched_context,
             user_id=str(current_user.id),
             db=db,
             discipline_id=payload.discipline_id,

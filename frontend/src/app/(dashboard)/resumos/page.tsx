@@ -1,4 +1,5 @@
 "use client";
+import { AlignmentBadge } from "@/components/ui/alignment-badge";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -140,6 +141,7 @@ export default function ResumosPage() {
             <FileText className="w-8 h-8 text-blue-600" />
             Resumos Pedagógicos & Quadros Comparativos
           </h1>
+            <div className="mt-1"><AlignmentBadge variant="official" /></div>
           <p className="text-slate-600 dark:text-slate-400 mt-1">
             Gere resumos em tópicos, tabelas comparativas e mapas conceituais baseados no seu acervo de estudos.
           </p>

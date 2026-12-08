@@ -31,12 +31,14 @@ import {
   Upload,
 } from "lucide-react";
 import { fetchApi } from "@/lib/api";
+import { AlignmentBadge } from "@/components/ui/alignment-badge";
 
 interface PositionItem {
   id: string | null;
   title: string;
   education_level: string;
   vacancies_direct: number;
+  vacancies_cr?: boolean;
   salary_raw: string;
 }
 
@@ -46,6 +48,25 @@ interface DisciplineItem {
   weight: number;
   topics_count: number;
   topics: string[];
+}
+
+interface ExamDocumentItem {
+  id: string;
+  title: string;
+  original_filename: string;
+  doc_category: "EDITAL_PRINCIPAL" | "EDITAL_COMPLEMENTAR" | "MATERIAL_ESTUDO";
+  doc_subtype: string;
+  position_id?: string | null;
+  position_title?: string | null;
+  total_pages: number;
+  total_chunks: number;
+  file_size_bytes: number;
+  status: string;
+  is_shared_catalog: boolean;
+  can_delete: boolean;
+  extracted_disciplines_count: number;
+  extracted_topics_count: number;
+  created_at?: string | null;
 }
 
 interface CatalogExam {
@@ -65,8 +86,12 @@ interface CatalogExam {
   disciplines_count: number;
   topics_count: number;
   has_study_plan: boolean;
+  has_validated_syllabus?: boolean;
+  ssot_state?: string;
   updated_at: string;
   is_in_user_exams: boolean;
+  user_position_id?: string | null;
+  user_position_title?: string | null;
   disciplines: DisciplineItem[];
 }
 
@@ -147,6 +172,26 @@ export default function ConcursosCatalogPage() {
   // Expansão de Conteúdo Programático por concurso
   const [expandedExamId, setExpandedExamId] = useState<string | null>(null);
   const [joiningId, setJoiningId] = useState<string | null>(null);
+  const [positionModalExam, setPositionModalExam] = useState<CatalogExam | null>(null);
+  const [positionSearch, setPositionSearch] = useState("");
+  const [selectedPositionId, setSelectedPositionId] = useState<string>("");
+  const [reanalyzingId, setReanalyzingId] = useState<string | null>(null);
+  const [confirmRemoveExam, setConfirmRemoveExam] = useState<CatalogExam | null>(null);
+  const [removingId, setRemovingId] = useState<string | null>(null);
+  const [docsModalExam, setDocsModalExam] = useState<CatalogExam | null>(null);
+  const [docsModalTab, setDocsModalTab] = useState<"EDITAL_COMPLEMENTAR" | "MATERIAL_ESTUDO">("EDITAL_COMPLEMENTAR");
+  const [examDocs, setExamDocs] = useState<ExamDocumentItem[]>([]);
+  const [loadingExamDocs, setLoadingExamDocs] = useState(false);
+  const [docUploadFile, setDocUploadFile] = useState<File | null>(null);
+  const [docUploadTitle, setDocUploadTitle] = useState("");
+  const [docUploadSubtype, setDocUploadSubtype] = useState("PROGRAMA_PROVA");
+  const [docUploadPosId, setDocUploadPosId] = useState("");
+  const [docExtractSyllabus, setDocExtractSyllabus] = useState(true);
+  const [docShareCatalog, setDocShareCatalog] = useState(true);
+  const [uploadingExamDoc, setUploadingExamDoc] = useState(false);
+  const [officialResearchUrl, setOfficialResearchUrl] = useState("");
+  const [investigatingOfficial, setInvestigatingOfficial] = useState(false);
+  const [docModalFeedback, setDocModalFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   // Upload de Novo Edital + Card Não-Intrusivo de Processamento Assíncrono
   const [showUploadForm, setShowUploadForm] = useState(false);
@@ -217,7 +262,11 @@ export default function ConcursosCatalogPage() {
     return () => clearInterval(interval);
   }, [jobs]);
 
-  const handleJoinExam = async (examId: string, alreadyJoined: boolean = false) => {
+  const handleJoinExam = async (
+    examId: string,
+    alreadyJoined: boolean = false,
+    positionId?: string | null
+  ) => {
     if (!alreadyJoined && hasReachedPlanLimit) {
       const nextPlan = planCode === "TRIMESTRAL" ? "SEMESTRAL" : "ANUAL";
       const nextLimitText = nextPlan === "SEMESTRAL" ? "até 3 concursos simultâneos" : "concursos ilimitados";
@@ -234,24 +283,194 @@ export default function ConcursosCatalogPage() {
     setErrorMsg(null);
     setSuccessBanner(null);
     try {
-      const res = await fetchApi<{ message: string; exam_title: string }>(
+      const res = await fetchApi<{ message: string; exam_title: string; position_title?: string | null }>(
         `/catalog/exams/${examId}/join`,
         {
           method: "POST",
-          body: JSON.stringify({}),
+          body: JSON.stringify(positionId ? { position_id: positionId } : {}),
         }
       );
+      setPositionModalExam(null);
       setSuccessBanner(
         res.message ||
-          "Concurso adicionado aos seus estudos pessoais! Seu plano de estudos já está disponível."
+          "Concurso atualizado nos seus estudos pessoais! Seu plano de estudos já está disponível."
       );
       await Promise.all([loadAllData(), refreshEntitlements()]);
     } catch (err: unknown) {
       setErrorMsg(
-        err instanceof Error ? err.message : "Não foi possível adicionar o concurso."
+        err instanceof Error ? err.message : "Não foi possível atualizar o concurso."
       );
     } finally {
       setJoiningId(null);
+    }
+  };
+
+  const openPositionModal = (exam: CatalogExam) => {
+    if (!exam.is_in_user_exams && hasReachedPlanLimit) {
+      handleJoinExam(exam.id, false);
+      return;
+    }
+    setPositionSearch("");
+    setSelectedPositionId(exam.user_position_id || "");
+    setPositionModalExam(exam);
+  };
+
+  const handleReanalyzeExam = async (examId: string) => {
+    setReanalyzingId(examId);
+    setErrorMsg(null);
+    try {
+      const res = await fetchApi<{ message: string; positions_total: number }>(
+        `/catalog/exams/${examId}/reanalyze`,
+        { method: "POST" }
+      );
+      setSuccessBanner(res.message || "Edital reanalisado com IA com sucesso!");
+      const refreshed = await fetchApi<CatalogExam[]>("/catalog/exams");
+      await loadAllData();
+      const updatedExam = refreshed.find((item) => item.id === examId) || null;
+      if (updatedExam && positionModalExam?.id === examId) {
+        setPositionModalExam(updatedExam);
+        setSelectedPositionId(updatedExam.user_position_id || "");
+      }
+    } catch (err: unknown) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Não foi possível reanalisar o edital com IA."
+      );
+    } finally {
+      setReanalyzingId(null);
+    }
+  };
+
+  const handleConfirmRemoveExam = async () => {
+    if (!confirmRemoveExam) return;
+    setRemovingId(confirmRemoveExam.id);
+    setErrorMsg(null);
+    try {
+      await handleRemoveMyExam(confirmRemoveExam.id);
+      setConfirmRemoveExam(null);
+    } finally {
+      setRemovingId(null);
+    }
+  };
+
+  const loadExamDocuments = async (examId: string) => {
+    setLoadingExamDocs(true);
+    try {
+      const list = await fetchApi<ExamDocumentItem[]>(`/catalog/exams/${examId}/documents`);
+      setExamDocs(list);
+    } catch {
+      setExamDocs([]);
+    } finally {
+      setLoadingExamDocs(false);
+    }
+  };
+
+  const openDocsModal = (exam: CatalogExam, initialTab: "EDITAL_COMPLEMENTAR" | "MATERIAL_ESTUDO" = "EDITAL_COMPLEMENTAR") => {
+    setDocsModalExam(exam);
+    setDocsModalTab(initialTab);
+    setDocUploadFile(null);
+    setDocUploadTitle("");
+    setDocUploadSubtype(initialTab === "MATERIAL_ESTUDO" ? "LIVRO_PDF" : "PROGRAMA_PROVA");
+    setDocUploadPosId(exam.user_position_id || "");
+    setDocExtractSyllabus(initialTab === "EDITAL_COMPLEMENTAR");
+    setDocShareCatalog(true);
+    setDocModalFeedback(null);
+    loadExamDocuments(exam.id);
+  };
+
+  const handleUploadExamDocument = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!docsModalExam || !docUploadFile) {
+      setDocModalFeedback({ type: "error", text: "Selecione um arquivo PDF, DOCX, TXT ou MD antes de enviar." });
+      return;
+    }
+    setUploadingExamDoc(true);
+    setDocModalFeedback(null);
+    try {
+      const token = typeof window !== "undefined" ? (localStorage.getItem("concurso_token") || localStorage.getItem("olivio_token")) : null;
+      const formData = new FormData();
+      formData.append("file", docUploadFile);
+      formData.append("doc_category", docsModalTab);
+      formData.append("doc_subtype", docUploadSubtype);
+      if (docUploadTitle.trim()) formData.append("title", docUploadTitle.trim());
+      if (docUploadPosId) formData.append("position_id", docUploadPosId);
+      formData.append("extract_syllabus", String(docsModalTab === "EDITAL_COMPLEMENTAR" && docExtractSyllabus));
+      formData.append("is_shared_catalog", String(docShareCatalog));
+
+      const resp = await fetch(`/api/v1/catalog/exams/${docsModalExam.id}/documents`, {
+        method: "POST",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: formData,
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        throw new Error(data.detail || "Não foi possível processar o documento.");
+      }
+      setDocModalFeedback({
+        type: "success",
+        text: data.message || "Documento ingerido com sucesso!",
+      });
+      setDocUploadFile(null);
+      setDocUploadTitle("");
+      await Promise.all([loadExamDocuments(docsModalExam.id), loadAllData()]);
+    } catch (err: unknown) {
+      setDocModalFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Erro ao enviar o documento.",
+      });
+    } finally {
+      setUploadingExamDoc(false);
+    }
+  };
+
+
+  const handleInvestigateOfficialSources = async () => {
+    if (!docsModalExam) return;
+    setInvestigatingOfficial(true);
+    setDocModalFeedback(null);
+    try {
+      const res = await fetchApi<{
+        dependencies_resolved: number;
+        urls_inspected: Array<{ url: string; status: string }>;
+        ssot?: { friendly_title?: string; friendly_message?: string };
+      }>(`/ssot/exams/${docsModalExam.id}/investigate`, {
+        method: "POST",
+        body: JSON.stringify({
+          position_id: docUploadPosId || null,
+          official_url: officialResearchUrl.trim() || null,
+        }),
+      });
+      const resolved = res.dependencies_resolved || 0;
+      setDocModalFeedback({
+        type: resolved > 0 ? "success" : "error",
+        text:
+          resolved > 0
+            ? `Encontramos e incorporamos automaticamente ${resolved} documento(s) oficial(is)! Seu plano foi atualizado.`
+            : res.ssot?.friendly_message ||
+              `Consultamos ${res.urls_inspected?.length || 0} endereço(s) oficial(is), mas o programa da prova ainda não foi localizado automaticamente. Você pode enviar o PDF abaixo.`,
+      });
+      setOfficialResearchUrl("");
+      await Promise.all([loadExamDocuments(docsModalExam.id), loadAllData()]);
+    } catch (err: unknown) {
+      setDocModalFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Não foi possível investigar as fontes oficiais agora.",
+      });
+    } finally {
+      setInvestigatingOfficial(false);
+    }
+  };
+
+  const handleDeleteExamDocument = async (docId: string) => {
+    if (!docsModalExam) return;
+    try {
+      await fetchApi(`/catalog/exams/${docsModalExam.id}/documents/${docId}`, { method: "DELETE" });
+      setDocModalFeedback({ type: "success", text: "Documento removido com sucesso." });
+      await loadExamDocuments(docsModalExam.id);
+    } catch (err: unknown) {
+      setDocModalFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Não foi possível remover o documento.",
+      });
     }
   };
 
@@ -695,7 +914,7 @@ export default function ConcursosCatalogPage() {
                 : "bg-white text-navy border"
             }`}
           >
-            Fila de Processamento IA ({jobs.length})
+            Documentos em análise ({jobs.length})
           </button>
         </li>
       </ul>
@@ -835,7 +1054,12 @@ export default function ConcursosCatalogPage() {
                               <div className="col-12 col-sm-6 col-md-4 d-flex align-items-center gap-1.5">
                                 <GraduationCap className="w-4 h-4 text-gold flex-shrink-0" />
                                 <span>
-                                  <strong>Cargo / Escolaridade:</strong> {ex.primary_position} ({ex.education_level})
+                                  <strong>{ex.is_in_user_exams ? "Seu Cargo:" : "Cargos:"}</strong>{" "}
+                                  {ex.is_in_user_exams
+                                    ? ex.user_position_title || `Selecione entre ${ex.positions.length} cargo(s)`
+                                    : ex.positions.length > 1
+                                      ? `${ex.positions.length} cargos (${ex.education_level})`
+                                      : `${ex.primary_position} (${ex.education_level})`}
                                 </span>
                               </div>
                               <div className="col-12 col-sm-6 col-md-4 d-flex align-items-center gap-1.5">
@@ -859,16 +1083,20 @@ export default function ConcursosCatalogPage() {
                               </span>
                               <span className="badge bg-light text-navy border px-3 py-2 rounded-3">
                                 <FileText className="w-3.5 h-3.5 me-1 text-emerald d-inline" />
-                                Plano de Estudos:{" "}
-                                <strong>{ex.has_study_plan ? "Disponível" : "Em estruturação"}</strong>
+                                Situação Documental:{" "}
+                                <strong>
+                                  {ex.has_validated_syllabus === false || !ex.has_study_plan
+                                    ? "Aguardando Programa da Prova"
+                                    : "Edital Validado"}
+                                </strong>
                               </span>
                             </div>
                           </div>
 
                           {/* Botões de Ação do Concurso */}
-                          <div className="d-flex flex-column gap-2" style={{ minWidth: "240px" }}>
+                          <div className="d-flex flex-column gap-2" style={{ minWidth: "250px" }}>
                             {ex.is_in_user_exams ? (
-                              <div className="d-flex flex-column gap-1.5 w-100">
+                              <div className="d-flex flex-column gap-2 w-100">
                                 <button
                                   type="button"
                                   onClick={() => router.push("/cronograma")}
@@ -879,10 +1107,20 @@ export default function ConcursosCatalogPage() {
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => handleJoinExam(ex.id, true)}
-                                  className="btn btn-outline-light border-gold text-gold hover:bg-gold hover:text-navy fw-semibold small py-1 px-2 rounded-3"
+                                  onClick={() => openPositionModal(ex)}
+                                  className="btn btn-outline-warning border-gold text-navy fw-bold small py-2 px-3 rounded-3 d-flex align-items-center justify-content-center gap-1"
+                                  style={{ backgroundColor: "#FBF6E9" }}
                                 >
-                                  Alterar Cargo Deste Edital
+                                  <GraduationCap className="w-4 h-4 text-gold" />
+                                  {ex.user_position_title ? "Alterar Cargo Deste Edital" : "Escolher Cargo Deste Edital"}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmRemoveExam(ex)}
+                                  className="btn btn-outline-danger btn-sm fw-semibold py-1.5 px-2 rounded-3 d-flex align-items-center justify-content-center gap-1"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  Remover dos Meus Estudos
                                 </button>
                               </div>
                             ) : hasReachedPlanLimit ? (
@@ -898,7 +1136,13 @@ export default function ConcursosCatalogPage() {
                               <button
                                 type="button"
                                 disabled={joiningId === ex.id || ex.processing_status !== "COMPLETED"}
-                                onClick={() => handleJoinExam(ex.id, false)}
+                                onClick={() => {
+                                  if (ex.positions && ex.positions.some((p) => Boolean(p.id))) {
+                                    openPositionModal(ex);
+                                  } else {
+                                    handleJoinExam(ex.id, false);
+                                  }
+                                }}
                                 className="btn btn-navy text-gold fw-bold d-flex align-items-center justify-content-center gap-2 py-2 px-3 rounded-3"
                               >
                                 {joiningId === ex.id ? (
@@ -914,6 +1158,15 @@ export default function ConcursosCatalogPage() {
                                 )}
                               </button>
                             )}
+
+                            <button
+                              type="button"
+                              onClick={() => openDocsModal(ex, "EDITAL_COMPLEMENTAR")}
+                              className="btn btn-outline-primary btn-sm d-flex align-items-center justify-content-center gap-1 py-2 rounded-3 fw-semibold"
+                            >
+                              <Upload className="w-4 h-4" />
+                              Documentos e Livros (PDF)
+                            </button>
 
                             <button
                               type="button"
@@ -945,7 +1198,7 @@ export default function ConcursosCatalogPage() {
                                 <h3 className="h6 fw-bold text-navy mb-2">
                                   Cargos Vinculados ao Concurso ({ex.positions.length})
                                 </h3>
-                                <div className="list-group list-group-flush border rounded-3">
+                                <div className="list-group list-group-flush border rounded-3" style={{ maxHeight: "340px", overflowY: "auto" }}>
                                   {ex.positions.map((p, idx) => (
                                     <div key={idx} className="list-group-item small">
                                       <div className="fw-bold text-navy">{p.title}</div>
@@ -1182,6 +1435,581 @@ export default function ConcursosCatalogPage() {
               </div>
             ))
           )}
+        </div>
+      )}
+
+      {/* Modal de Seleção / Alteração de Cargo */}
+      {positionModalExam && (
+        <div
+          className="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center p-3"
+          style={{ backgroundColor: "rgba(11, 27, 43, 0.72)", zIndex: 1060 }}
+          onClick={() => setPositionModalExam(null)}
+        >
+          <div
+            className="bg-white rounded-4 shadow-lg border w-100 overflow-hidden"
+            style={{ maxWidth: "700px", maxHeight: "90vh", display: "flex", flexDirection: "column" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-4 bg-navy text-white d-flex justify-content-between align-items-start gap-3">
+              <div>
+                <div className="small text-gold fw-bold text-uppercase mb-1">
+                  Seleção de Cargo do Edital
+                </div>
+                <h2 className="h5 fw-bold mb-1">{positionModalExam.title}</h2>
+                <div className="small opacity-75">
+                  {positionModalExam.organization} • Banca: {positionModalExam.board_name} • {positionModalExam.positions.length} cargo(s)
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPositionModalExam(null)}
+                className="btn btn-sm btn-outline-light rounded-circle"
+                aria-label="Fechar"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="p-4 overflow-y-auto" style={{ flex: 1 }}>
+              {positionModalExam.positions.length > 5 && (
+                <div className="mb-3 position-relative">
+                  <Search className="w-4 h-4 text-secondary position-absolute top-50 start-0 translate-middle-y ms-3" />
+                  <input
+                    type="text"
+                    className="form-control ps-5 rounded-3"
+                    placeholder="Filtrar cargo, área de conhecimento ou departamento..."
+                    value={positionSearch}
+                    onChange={(e) => setPositionSearch(e.target.value)}
+                  />
+                </div>
+              )}
+
+              {(() => {
+                const validPositions = (positionModalExam.positions || []).filter((p) => Boolean(p.id));
+                const isOnlyGeneric =
+                  validPositions.length <= 1 &&
+                  (validPositions.length === 0 ||
+                    validPositions[0].title.toLowerCase().includes("cargo geral"));
+                const filtered = validPositions.filter((p) =>
+                  !positionSearch.trim()
+                    ? true
+                    : p.title.toLowerCase().includes(positionSearch.trim().toLowerCase()) ||
+                      (p.education_level || "").toLowerCase().includes(positionSearch.trim().toLowerCase())
+                );
+
+                return (
+                  <>
+                    {isOnlyGeneric && (
+                      <div className="alert alert-warning d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2 mb-3">
+                        <div className="small">
+                          <strong>Edital sem cargos detalhados:</strong> clique para reexecutar a leitura profunda por IA e extrair todos os cargos oficiais do PDF.
+                        </div>
+                        <button
+                          type="button"
+                          disabled={reanalyzingId === positionModalExam.id}
+                          onClick={() => handleReanalyzeExam(positionModalExam.id)}
+                          className="btn btn-sm btn-navy text-gold fw-bold flex-shrink-0 d-inline-flex align-items-center gap-1"
+                        >
+                          {reanalyzingId === positionModalExam.id ? (
+                            <>
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              Reanalisando...
+                            </>
+                          ) : (
+                            <>
+                              <Sparkles className="w-3.5 h-3.5" />
+                              Reanalisar Edital com IA
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    )}
+
+                    {filtered.length === 0 ? (
+                      <div className="text-center text-secondary py-4 small">
+                        Nenhum cargo encontrado para &ldquo;{positionSearch}&rdquo;.
+                      </div>
+                    ) : (
+                      <div className="d-flex flex-column gap-2">
+                        {filtered.map((pos) => {
+                          const pid = pos.id as string;
+                          const isSelected = selectedPositionId === pid;
+                          return (
+                            <label
+                              key={pid}
+                              className="p-3 rounded-3 border d-flex align-items-start gap-3"
+                              style={{
+                                cursor: "pointer",
+                                borderColor: isSelected ? "#0B1B2B" : "#E5DEC9",
+                                borderWidth: isSelected ? "2px" : "1px",
+                                backgroundColor: isSelected ? "#FBF7EC" : "#FFFFFF",
+                              }}
+                            >
+                              <input
+                                type="radio"
+                                name="catalog-position-choice"
+                                className="form-check-input mt-1 flex-shrink-0"
+                                checked={isSelected}
+                                onChange={() => setSelectedPositionId(pid)}
+                              />
+                              <div className="flex-grow-1">
+                                <div className="fw-bold text-navy small">{pos.title}</div>
+                                <div className="text-secondary mt-1" style={{ fontSize: "12px" }}>
+                                  <span>Escolaridade: <strong>{pos.education_level || "Conforme edital"}</strong></span>
+                                  {" • "}
+                                  <span>
+                                    Vagas:{" "}
+                                    <strong>
+                                      {pos.vacancies_direct > 0
+                                        ? `${pos.vacancies_direct}${pos.vacancies_cr ? " + CR" : ""}`
+                                        : "CR"}
+                                    </strong>
+                                  </span>
+                                  {pos.salary_raw && pos.salary_raw.toLowerCase() !== "não informado" && (
+                                    <>
+                                      {" • "}
+                                      <span>Remuneração: <strong>{pos.salary_raw}</strong></span>
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
+            </div>
+
+            <div className="p-3 border-top bg-light d-flex justify-content-between align-items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                disabled={reanalyzingId === positionModalExam.id}
+                onClick={() => handleReanalyzeExam(positionModalExam.id)}
+                className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1"
+                title="Reexecutar leitura profunda por IA no PDF original"
+              >
+                {reanalyzingId === positionModalExam.id ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <RefreshCw className="w-3.5 h-3.5" />
+                )}
+                Reanalisar PDF com IA
+              </button>
+              <div className="d-flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPositionModalExam(null)}
+                  className="btn btn-outline-secondary btn-sm px-3"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  disabled={!selectedPositionId || joiningId === positionModalExam.id}
+                  onClick={() =>
+                    handleJoinExam(
+                      positionModalExam.id,
+                      positionModalExam.is_in_user_exams,
+                      selectedPositionId
+                    )
+                  }
+                  className="btn btn-navy text-gold fw-bold btn-sm px-4 d-inline-flex align-items-center gap-2"
+                >
+                  {joiningId === positionModalExam.id ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      Salvando...
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="w-4 h-4" />
+                      Confirmar Cargo
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal de Documentos Complementares do Edital e Livros/Materiais de Estudo (PDF) */}
+      {docsModalExam && (
+        <div
+          className="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center p-3"
+          style={{ backgroundColor: "rgba(11, 27, 43, 0.72)", zIndex: 1060 }}
+          onClick={() => setDocsModalExam(null)}
+        >
+          <div
+            className="bg-white rounded-4 shadow-lg border w-100 overflow-hidden"
+            style={{ maxWidth: "780px", maxHeight: "92vh", display: "flex", flexDirection: "column" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-4 bg-navy text-white d-flex justify-content-between align-items-start gap-3">
+              <div>
+                <div className="small text-gold fw-bold text-uppercase mb-1">
+                  Documentos do Meu Concurso
+                </div>
+                <h2 className="h5 fw-bold mb-1">{docsModalExam.title}</h2>
+                <div className="small opacity-75">
+                  Envie documentos complementares do edital (programas, retificações, anexos) ou livros/apostilas em PDF para ingestão RAG.
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDocsModalExam(null)}
+                className="btn btn-sm btn-outline-light rounded-circle"
+                aria-label="Fechar"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Abas: Documentos do Edital vs Livros / Materiais */}
+            <div className="px-4 pt-3 bg-light border-bottom d-flex gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={() => {
+                  setDocsModalTab("EDITAL_COMPLEMENTAR");
+                  setDocUploadSubtype("PROGRAMA_PROVA");
+                  setDocExtractSyllabus(true);
+                  setDocModalFeedback(null);
+                }}
+                className={`btn btn-sm fw-bold rounded-top-3 border-bottom-0 px-3 py-2 d-inline-flex align-items-center gap-2 ${
+                  docsModalTab === "EDITAL_COMPLEMENTAR"
+                    ? "btn-navy text-gold"
+                    : "btn-outline-secondary bg-white text-navy"
+                }`}
+              >
+                <FileText className="w-4 h-4" />
+                Documentos do Edital (Programa / Anexos)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDocsModalTab("MATERIAL_ESTUDO");
+                  setDocUploadSubtype("LIVRO_PDF");
+                  setDocExtractSyllabus(false);
+                  setDocModalFeedback(null);
+                }}
+                className={`btn btn-sm fw-bold rounded-top-3 border-bottom-0 px-3 py-2 d-inline-flex align-items-center gap-2 ${
+                  docsModalTab === "MATERIAL_ESTUDO"
+                    ? "btn-navy text-gold"
+                    : "btn-outline-secondary bg-white text-navy"
+                }`}
+              >
+                <BookOpen className="w-4 h-4" />
+                Livros em PDF e Materiais de Estudo
+              </button>
+            </div>
+
+            <div className="p-4 overflow-y-auto" style={{ flex: 1 }}>
+              {docModalFeedback && (
+                <div
+                  className={`alert ${
+                    docModalFeedback.type === "success" ? "alert-success" : "alert-danger"
+                  } py-2 small mb-3`}
+                >
+                  {docModalFeedback.text}
+                </div>
+              )}
+
+              {docsModalTab === "EDITAL_COMPLEMENTAR" && (
+                <div className="p-3 rounded-3 border mb-3" style={{ backgroundColor: "#F4F7FA", borderColor: "#D6E0EB" }}>
+                  <div className="small fw-bold text-navy mb-1 d-flex align-items-center gap-1.5">
+                    <Sparkles className="w-4 h-4 text-gold" />
+                    Buscar automaticamente nas fontes oficiais do concurso
+                  </div>
+                  <p className="text-secondary mb-2" style={{ fontSize: "12px" }}>
+                    Nossa inteligência verifica os links oficiais citados no edital (ou o endereço que você informar abaixo) para localizar programas de prova, anexos e retificações.
+                  </p>
+                  <div className="d-flex flex-column flex-sm-row gap-2">
+                    <input
+                      type="url"
+                      className="form-control form-control-sm"
+                      placeholder="Link oficial opcional (ex.: página do concurso ou PDF do programa)"
+                      value={officialResearchUrl}
+                      onChange={(e) => setOfficialResearchUrl(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      disabled={investigatingOfficial}
+                      onClick={handleInvestigateOfficialSources}
+                      className="btn btn-sm btn-navy text-gold fw-bold flex-shrink-0 d-inline-flex align-items-center justify-content-center gap-1.5 px-3"
+                    >
+                      {investigatingOfficial ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          Investigando...
+                        </>
+                      ) : (
+                        <>
+                          <Search className="w-3.5 h-3.5" />
+                          Investigar Fontes Oficiais
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <form onSubmit={handleUploadExamDocument} className="p-3 rounded-3 border bg-cream mb-4">
+                <div className="small fw-bold text-navy mb-2">
+                  {docsModalTab === "EDITAL_COMPLEMENTAR"
+                    ? "Subir novo documento relativo ao edital (Programa da Prova, Retificação, Anexo ou Bibliografia)"
+                    : "Subir livro em PDF, apostila, legislação ou material de estudo para ingestão IA"}
+                </div>
+                <p className="text-secondary mb-3" style={{ fontSize: "12.5px" }}>
+                  {docsModalTab === "EDITAL_COMPLEMENTAR"
+                    ? "Ideal quando o conteúdo programático ou os pontos da prova são publicados em documento separado do edital principal (como departamentos universitários, retificações ou anexos)."
+                    : "O livro ou material em PDF (até 45 MB) é fatiado e indexado na base de conhecimento deste concurso para enriquecer o Tutor IA, Resumos, Flashcards e Questões — sem alterar o edital oficial."}
+                </p>
+
+                <div className="row g-2 mb-2">
+                  <div className="col-12 col-md-6">
+                    <label className="form-label small fw-semibold text-navy mb-1">Arquivo (PDF, DOCX, TXT, MD ou Imagem/OCR)</label>
+                    <input
+                      type="file"
+                      accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.webp,application/pdf,text/plain,image/*"
+                      className="form-control form-control-sm"
+                      onChange={(e) => setDocUploadFile(e.target.files?.[0] || null)}
+                      required
+                    />
+                  </div>
+                  <div className="col-12 col-md-6">
+                    <label className="form-label small fw-semibold text-navy mb-1">Tipo de Documento</label>
+                    <select
+                      className="form-select form-select-sm"
+                      value={docUploadSubtype}
+                      onChange={(e) => setDocUploadSubtype(e.target.value)}
+                    >
+                      {docsModalTab === "EDITAL_COMPLEMENTAR" ? (
+                        <>
+                          <option value="PROGRAMA_PROVA">Programa da Prova / Conteúdo Programático</option>
+                          <option value="RETIFICACAO">Retificação do Edital</option>
+                          <option value="ANEXO">Anexo Complementar</option>
+                          <option value="BIBLIOGRAFIA">Bibliografia / Pontos da Prova</option>
+                        </>
+                      ) : (
+                        <>
+                          <option value="LIVRO_PDF">Livro em PDF</option>
+                          <option value="APOSTILA">Apostila / Caderno de Estudos</option>
+                          <option value="LEGISLACAO">Legislação / Normas Comentadas</option>
+                          <option value="RESUMO_SLIDES">Resumo / Artigo / Slides</option>
+                        </>
+                      )}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="row g-2 mb-3">
+                  <div className="col-12 col-md-6">
+                    <label className="form-label small fw-semibold text-navy mb-1">Título (opcional)</label>
+                    <input
+                      type="text"
+                      className="form-control form-control-sm"
+                      placeholder={
+                        docsModalTab === "EDITAL_COMPLEMENTAR"
+                          ? "Ex.: Programa da Prova — Departamento de Medicina"
+                          : "Ex.: Livro de Fisiologia Médica — Guyton"
+                      }
+                      value={docUploadTitle}
+                      onChange={(e) => setDocUploadTitle(e.target.value)}
+                    />
+                  </div>
+                  <div className="col-12 col-md-6">
+                    <label className="form-label small fw-semibold text-navy mb-1">Vincular a um Cargo Específico (opcional)</label>
+                    <select
+                      className="form-select form-select-sm"
+                      value={docUploadPosId}
+                      onChange={(e) => setDocUploadPosId(e.target.value)}
+                    >
+                      <option value="">Todo o edital (geral)</option>
+                      {(docsModalExam.positions || [])
+                        .filter((p) => Boolean(p.id))
+                        .map((p) => (
+                          <option key={p.id as string} value={p.id as string}>
+                            {p.title.slice(0, 95)}
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="d-flex flex-column gap-2 mb-3">
+                  {docsModalTab === "EDITAL_COMPLEMENTAR" && (
+                    <label className="form-check d-flex align-items-center gap-2 mb-0 small text-navy" style={{ cursor: "pointer" }}>
+                      <input
+                        type="checkbox"
+                        className="form-check-input mt-0"
+                        checked={docExtractSyllabus}
+                        onChange={(e) => setDocExtractSyllabus(e.target.checked)}
+                      />
+                      <span>Extrair automaticamente disciplinas e tópicos com IA para o plano de estudos</span>
+                    </label>
+                  )}
+                  <label className="form-check d-flex align-items-center gap-2 mb-0 small text-navy" style={{ cursor: "pointer" }}>
+                    <input
+                      type="checkbox"
+                      className="form-check-input mt-0"
+                      checked={docShareCatalog}
+                      onChange={(e) => setDocShareCatalog(e.target.checked)}
+                    />
+                    <span>Disponibilizar na base compartilhada deste concurso (ou desmarque para manter apenas nos seus estudos)</span>
+                  </label>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={uploadingExamDoc || !docUploadFile}
+                  className="btn btn-navy text-gold fw-bold btn-sm px-4 d-inline-flex align-items-center gap-2"
+                >
+                  {uploadingExamDoc ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      Ingerindo e indexando...
+                    </>
+                  ) : (
+                    <>
+                      <Upload className="w-4 h-4" />
+                      {docsModalTab === "EDITAL_COMPLEMENTAR"
+                        ? "Enviar Documento do Edital"
+                        : "Adicionar Livro / Material aos Meus Estudos"}
+                    </>
+                  )}
+                </button>
+              </form>
+
+              {/* Lista de Documentos já ingeridos nesta categoria */}
+              <div>
+                <h3 className="h6 fw-bold text-navy mb-2">
+                  {docsModalTab === "EDITAL_COMPLEMENTAR"
+                    ? "Documentos do Edital e Complementares Vinculados"
+                    : "Livros em PDF e Materiais de Estudo Ingeridos"}
+                </h3>
+                {loadingExamDocs ? (
+                  <div className="text-secondary small py-3 d-flex align-items-center gap-2">
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    Carregando documentos...
+                  </div>
+                ) : (() => {
+                  const list = examDocs.filter((d) =>
+                    docsModalTab === "EDITAL_COMPLEMENTAR"
+                      ? d.doc_category === "EDITAL_COMPLEMENTAR" || d.doc_category === "EDITAL_PRINCIPAL"
+                      : d.doc_category === "MATERIAL_ESTUDO"
+                  );
+                  if (list.length === 0) {
+                    return (
+                      <div className="p-3 rounded-3 border text-secondary small text-center">
+                        {docsModalTab === "EDITAL_COMPLEMENTAR"
+                          ? "Nenhum documento complementar enviado ainda."
+                          : "Nenhum livro ou material de estudo ingerido para este concurso ainda."}
+                      </div>
+                    );
+                  }
+                  return (
+                    <div className="d-flex flex-column gap-2">
+                      {list.map((doc) => (
+                        <div
+                          key={doc.id}
+                          className="p-3 rounded-3 border bg-white d-flex justify-content-between align-items-start gap-2"
+                        >
+                          <div>
+                            <div className="d-flex flex-wrap align-items-center gap-2 mb-1">
+                              <span className="fw-bold text-navy small">{doc.title}</span>
+                              <AlignmentBadge variant={doc.doc_category === "MATERIAL_ESTUDO" ? "complementary" : "official"} />
+                            </div>
+                            <div className="text-secondary" style={{ fontSize: "12px" }}>
+                              {doc.total_pages} pág. • {doc.total_chunks} trechos preparados para estudo
+                              {doc.position_title ? ` • Cargo: ${doc.position_title.slice(0, 65)}` : ""}
+                              {doc.extracted_disciplines_count > 0
+                                ? ` • +${doc.extracted_disciplines_count} disc. / +${doc.extracted_topics_count} tópicos`
+                                : ""}
+                            </div>
+                          </div>
+                          {doc.can_delete && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteExamDocument(doc.id)}
+                              className="btn btn-sm btn-outline-danger py-1 px-2"
+                              title="Remover documento"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal de Confirmação para Remover dos Meus Estudos (preservando catálogo) */}
+      {confirmRemoveExam && (
+        <div
+          className="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center p-3"
+          style={{ backgroundColor: "rgba(11, 27, 43, 0.72)", zIndex: 1060 }}
+          onClick={() => setConfirmRemoveExam(null)}
+        >
+          <div
+            className="bg-white rounded-4 shadow-lg border w-100 overflow-hidden"
+            style={{ maxWidth: "520px" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-4 bg-navy text-white d-flex justify-content-between align-items-center">
+              <h2 className="h6 fw-bold mb-0">Remover Certame dos Meus Estudos</h2>
+              <button
+                type="button"
+                onClick={() => setConfirmRemoveExam(null)}
+                className="btn btn-sm btn-outline-light rounded-circle"
+                aria-label="Fechar"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="p-4">
+              <p className="small text-navy mb-3">
+                Deseja remover <strong>{confirmRemoveExam.title}</strong> da sua lista pessoal de estudos?
+              </p>
+              <div className="p-3 rounded-3 small" style={{ backgroundColor: "#EAF4EF", border: "1px solid #B7DEC9", color: "#1E4D3B" }}>
+                <strong>Nada será perdido no catálogo:</strong> o edital ingerido, os cargos extraídos, as disciplinas e todas as questões criadas permanecem 100% preservados na plataforma para aproveitamento futuro (por você ou por outros assinantes).
+              </div>
+            </div>
+            <div className="p-3 border-top bg-light d-flex justify-content-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmRemoveExam(null)}
+                className="btn btn-outline-secondary btn-sm px-3"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={removingId === confirmRemoveExam.id}
+                onClick={handleConfirmRemoveExam}
+                className="btn btn-danger btn-sm fw-bold px-3 d-inline-flex align-items-center gap-1"
+              >
+                {removingId === confirmRemoveExam.id ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    Removendo...
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Confirmar Remoção Pessoal
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

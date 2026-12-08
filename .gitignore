@@ -14,3 +14,15 @@ venv/
 data/storage/
 backend/storage/
 .pytest_cache/
+
+# Segurança: backups, dados, storage e artefatos locais (jamais subir ao GitHub)
+.env.*
+!.env.example
+data/
+storage/
+backups/
+backup_*.tar.gz
+*.tar.gz
+*.sql
+*.dump
+frontend/tsconfig.tsbuildinfo

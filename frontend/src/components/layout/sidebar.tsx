@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+
 import Link from "next/link";
 import { BrandLogo } from "@/components/ui/brand-logo";
 import { usePathname } from "next/navigation";
@@ -9,6 +11,8 @@ import {
   Bot,
   Calendar,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   Compass,
   CreditCard,
   FileText,
@@ -41,35 +45,55 @@ interface NavGroup {
 
 const NAV_GROUPS: NavGroup[] = [
   {
-    label: "Planejamento",
+    label: "Início",
     items: [
       { name: "Painel Geral", href: "/dashboard", icon: Home },
-      { name: "Concursos Disponíveis", href: "/concursos/disponiveis", icon: GraduationCap },
-      { name: "Meu Cronograma", href: "/cronograma", icon: Calendar },
-      { name: "Edital Verticalizado", href: "/edital-verticalizado", icon: ListChecks },
-      { name: "Meus Materiais", href: "/biblioteca", icon: BookOpen },
     ],
   },
   {
-    label: "Estudo e Prática",
+    label: "Meu Concurso",
     items: [
-      { name: "Questões", href: "/questoes", icon: CheckCircle2 },
-      { name: "Simulados", href: "/simulados", icon: Award },
-      { name: "Caderno de Erros", href: "/caderno-erros", icon: RotateCcw },
-      { name: "Flashcards", href: "/flashcards", icon: Layers },
-      { name: "Vade Mecum", href: "/vade-mecum", icon: Scale },
-      { name: "Resumos Práticos", href: "/resumos", icon: FileText },
-      { name: "Redação e Discursivas", href: "/redacao", icon: PenTool },
-      { name: "Tutor Virtual", href: "/tutor", icon: Sparkles },
+      { name: "Concursos Disponíveis", href: "/concursos/disponiveis", icon: GraduationCap },
+      { name: "Edital Verticalizado", href: "/edital-verticalizado", icon: ListChecks },
       { name: "Raio-X da Banca", href: "/inteligencia-banca", icon: Compass },
     ],
   },
   {
-    label: "Conta",
+    label: "Estudar",
+    items: [
+      { name: "Plano de Estudos", href: "/cronograma", icon: Calendar },
+      { name: "Tutor Virtual", href: "/tutor", icon: Sparkles },
+      { name: "Resumos Práticos", href: "/resumos", icon: FileText },
+      { name: "Meus Materiais", href: "/biblioteca", icon: BookOpen },
+      { name: "Vade Mecum", href: "/vade-mecum", icon: Scale },
+    ],
+  },
+  {
+    label: "Praticar",
+    items: [
+      { name: "Questões", href: "/questoes", icon: CheckCircle2 },
+      { name: "Simulados", href: "/simulados", icon: Award },
+      { name: "Redação e Discursivas", href: "/redacao", icon: PenTool },
+    ],
+  },
+  {
+    label: "Revisar",
+    items: [
+      { name: "Flashcards", href: "/flashcards", icon: Layers },
+      { name: "Caderno de Erros", href: "/caderno-erros", icon: RotateCcw },
+    ],
+  },
+  {
+    label: "Minha Evolução",
     items: [
       { name: "Meu Desempenho", href: "/desempenho", icon: TrendingUp },
       { name: "Perfil e Metas", href: "/perfil", icon: UserCog },
-      { name: "Assinatura e Planos", href: "/assinatura", icon: CreditCard },
+    ],
+  },
+  {
+    label: "Conta e Ajuda",
+    items: [
+      { name: "Minha Assinatura", href: "/assinatura", icon: CreditCard },
       { name: "Tutoriais", href: "/tutoriais", icon: PlayCircle },
     ],
   },
@@ -90,6 +114,17 @@ export function Sidebar({
 }: SidebarProps) {
   const pathname = usePathname();
   const isCollapsedDesktop = collapsed && !isOpen;
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
+    "Início": true,
+    "Meu Concurso": true,
+    "Estudar": true,
+    "Praticar": true,
+    "Revisar": false,
+    "Minha Evolução": false,
+    "Conta e Ajuda": false,
+  });
+  const toggleGroup = (label: string) =>
+    setOpenGroups((prev) => ({ ...prev, [label]: !prev[label] }));
 
   return (
     <>
@@ -157,13 +192,21 @@ export function Sidebar({
             return (
               <div key={group.label}>
                 {!isCollapsedDesktop && (
-                  <div
-                    className="px-3 mb-1 text-uppercase fw-bold text-gold-light opacity-75"
+                  <button
+                    type="button"
+                    onClick={() => toggleGroup(group.label)}
+                    className="btn btn-link text-decoration-none w-100 d-flex align-items-center justify-content-between px-3 py-1 mb-1 text-uppercase fw-bold text-gold-light opacity-85"
                     style={{ fontSize: "10.5px", letterSpacing: "0.1em" }}
                   >
-                    {group.label}
-                  </div>
+                    <span>{group.label}</span>
+                    {(openGroups[group.label] || visibleItems.some((it) => pathname === it.href || pathname?.startsWith(`${it.href}/`))) ? (
+                      <ChevronDown size={13} />
+                    ) : (
+                      <ChevronRight size={13} />
+                    )}
+                  </button>
                 )}
+                {(isCollapsedDesktop || openGroups[group.label] || visibleItems.some((it) => pathname === it.href || pathname?.startsWith(`${it.href}/`))) && (
                 <ul className="nav nav-pills flex-column gap-1">
                   {visibleItems.map((item) => {
                     const isActive =
@@ -199,6 +242,7 @@ export function Sidebar({
                     );
                   })}
                 </ul>
+                )}
               </div>
             );
           })}

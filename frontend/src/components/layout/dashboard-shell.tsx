@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Clock, ShieldCheck } from "lucide-react";
+import { Clock, Maximize2, Minimize2, ShieldCheck } from "lucide-react";
 import { StudyProvider } from "@/contexts/study-context";
 import { QuestionModalProvider } from "@/contexts/question-modal-context";
 import { EntitlementsProvider } from "@/contexts/entitlements-context";
@@ -49,6 +49,7 @@ export function DashboardShell({
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
   const [accessStatus, setAccessStatus] = useState<AccessStatusResponse | null>(null);
   const [forceExpiredNotice, setForceExpiredNotice] = useState(false);
   const [publicPlans, setPublicPlans] = useState<any[]>([]);
@@ -106,12 +107,14 @@ export function DashboardShell({
     <StudyProvider>
       <QuestionModalProvider>
       <div className="min-vh-100 d-flex flex-column bg-cream text-charcoal">
-        <Sidebar
-          isOpen={mobileMenuOpen}
-          collapsed={sidebarCollapsed}
-          onClose={() => setMobileMenuOpen(false)}
-          userRole={accessStatus?.role}
-        />
+        {!focusMode && (
+          <Sidebar
+            isOpen={mobileMenuOpen}
+            collapsed={sidebarCollapsed}
+            onClose={() => setMobileMenuOpen(false)}
+            userRole={accessStatus?.role}
+          />
+        )}
 
         <div
           className={`flex-grow-1 d-flex flex-column olivio-shell-content ${
@@ -248,7 +251,26 @@ export function DashboardShell({
           </main>
         </div>
 
-        <MobileBottomNav />
+        {!focusMode && <MobileBottomNav />}
+        <button
+          type="button"
+          onClick={() => setFocusMode((v) => !v)}
+          className="btn btn-sm shadow-sm rounded-pill d-inline-flex align-items-center gap-1.5 fw-bold position-fixed"
+          style={{
+            bottom: "74px",
+            right: "16px",
+            zIndex: 1038,
+            backgroundColor: focusMode ? "#24674E" : "#132D43",
+            color: focusMode ? "#FFFFFF" : "#D4B46A",
+            border: "1px solid #D4B46A",
+            fontSize: "12px",
+            padding: "6px 12px",
+          }}
+          title={focusMode ? "Sair do Modo Foco" : "Ativar Modo Foco (ocultar menus)"}
+        >
+          {focusMode ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+          <span>{focusMode ? "Sair do Modo Foco" : "Modo Foco"}</span>
+        </button>
         <SelectPositionModal />
       </div>
           </QuestionModalProvider>

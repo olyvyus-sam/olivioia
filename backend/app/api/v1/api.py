@@ -24,6 +24,7 @@ from app.api.v1.endpoints import (
     questions,
     rag,
     simulated_exams,
+    ssot,
     study_plans,
     study_sessions,
     subscriptions,
@@ -68,3 +69,5 @@ api_router.include_router(ai_ops.router, prefix="/ai-ops", tags=["Central de IA 
 api_router.include_router(admin_console.router, prefix="/admin", tags=["Console Gerencial Administrativo"])
 
 api_router.include_router(audio_summary.router, prefix="/audio", tags=["Áudio-Resumo Neural PT-BR"])
+
+api_router.include_router(ssot.router, prefix="/ssot", tags=["SSOT, Investigação Autônoma & Copiloto"])

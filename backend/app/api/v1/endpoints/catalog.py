@@ -24,7 +24,7 @@ from app.models.catalog import (
     StudyPlanTemplate,
     UserExam,
 )
-from app.models.document import Document
+from app.models.document import Document, DocumentChunk
 from app.models.exam import Discipline, Exam, ExamBoard, ExamNotice, ExamPosition, Topic
 from app.models.question import Question, QuestionAttempt
 from app.models.user import User, UserRoleEnum
@@ -235,6 +235,7 @@ async def list_catalog_exams(
                         "title": p.title,
                         "education_level": p.education_level,
                         "vacancies_direct": p.vacancies_direct,
+                        "vacancies_cr": bool(p.vacancies_cr),
                         "salary_raw": p.salary_raw,
                     }
                 )
@@ -269,11 +270,7 @@ async def list_catalog_exams(
         job_info = latest_job_by_exam.get(ex.id)
         proc_status = job_info.status if job_info else ProcessingJobStatusEnum.COMPLETED.value
 
-        has_plan = (
-            tpl_counts.get(ex.id, 0) > 0
-            or sp_counts.get(ex.id, 0) > 0
-            or len(disciplines_list) > 0
-        )
+        has_plan = len(disciplines_list) > 0
 
         # Aplicação dos filtros de busca
         if search:
@@ -326,8 +323,27 @@ async def list_catalog_exams(
                 "disciplines_count": len(disciplines_list),
                 "topics_count": sum(d["topics_count"] for d in disciplines_list),
                 "has_study_plan": has_plan,
+                "has_validated_syllabus": len(disciplines_list) > 0,
+                "ssot_state": "VALIDATED" if len(disciplines_list) > 0 else "AWAITING_COMPLEMENTATION",
                 "updated_at": ex.updated_at.isoformat() if ex.updated_at else datetime.now(timezone.utc).isoformat(),
                 "is_in_user_exams": ex.id in user_exam_map,
+                "user_position_id": (
+                    str(user_exam_map[ex.id].position_id)
+                    if (ex.id in user_exam_map and user_exam_map[ex.id].position_id)
+                    else None
+                ),
+                "user_position_title": (
+                    next(
+                        (
+                            p["title"]
+                            for p in positions_list
+                            if p["id"] and user_exam_map.get(ex.id) and str(user_exam_map[ex.id].position_id) == p["id"]
+                        ),
+                        None,
+                    )
+                    if ex.id in user_exam_map
+                    else None
+                ),
                 "disciplines": disciplines_list,
             }
         )
@@ -459,9 +475,9 @@ async def list_my_exams(
                 "exam_id": str(ue.exam.id),
                 "title": ue.exam.title,
                 "organization": ue.exam.organization,
-                "board_name": ue.exam.board.name if ue.exam.board else "LEGALLE",
+                "board_name": ue.exam.board.name if ue.exam.board else "Banca Própria",
                 "year": ue.exam.year,
-                "position_title": ue.position.title if ue.position else "Cargo Geral",
+                "position_title": ue.position.title if ue.position else "Selecione seu cargo",
                 "study_plan_id": str(plan.id) if plan else None,
                 "questions_answered_by_user": len(ex_attempts),
                 "questions_correct_by_user": correct,
@@ -469,6 +485,142 @@ async def list_my_exams(
             }
         )
     return out
+
+
+
+
+
+
+@router.get("/exams/{exam_id}/documents")
+async def list_exam_documents(
+    exam_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+):
+    """Lista documentos do edital, complementares (programas/retificações) e livros/materiais de estudo ingeridos."""
+    await access_control_service.enforce_active_access(db, current_user)
+    docs = list(
+        (
+            await db.execute(
+                select(Document)
+                .where(Document.exam_id == exam_id)
+                .order_by(Document.created_at.desc())
+            )
+        ).scalars().all()
+    )
+    out = []
+    for d in docs:
+        meta = d.metadata_payload or {}
+        is_shared = bool(meta.get("is_shared_catalog", True))
+        if not is_shared and d.user_id != current_user.id and not _is_admin_user(current_user):
+            continue
+        category = meta.get("doc_category") or "EDITAL_PRINCIPAL"
+        out.append(
+            {
+                "id": str(d.id),
+                "title": d.title,
+                "original_filename": d.original_filename,
+                "doc_category": category,
+                "doc_subtype": meta.get("doc_subtype") or ("EDITAL" if category == "EDITAL_PRINCIPAL" else "ANEXO"),
+                "position_id": meta.get("position_id"),
+                "position_title": meta.get("position_title"),
+                "total_pages": d.total_pages or 0,
+                "total_chunks": d.total_chunks or 0,
+                "file_size_bytes": d.file_size_bytes or 0,
+                "status": d.status.value if hasattr(d.status, "value") else str(d.status),
+                "is_shared_catalog": is_shared,
+                "can_delete": (d.user_id == current_user.id or _is_admin_user(current_user)) and category != "EDITAL_PRINCIPAL",
+                "extracted_disciplines_count": meta.get("extracted_disciplines_count", 0),
+                "extracted_topics_count": meta.get("extracted_topics_count", 0),
+                "created_at": d.created_at.isoformat() if d.created_at else None,
+            }
+        )
+    return out
+
+
+@router.post("/exams/{exam_id}/documents", status_code=status.HTTP_201_CREATED)
+async def upload_exam_document(
+    exam_id: uuid.UUID,
+    file: Annotated[UploadFile, File(...)],
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+    doc_category: Annotated[str, Form()] = "EDITAL_COMPLEMENTAR",
+    doc_subtype: Annotated[str, Form()] = "PROGRAMA_PROVA",
+    title: Annotated[Optional[str], Form()] = None,
+    position_id: Annotated[Optional[uuid.UUID], Form()] = None,
+    extract_syllabus: Annotated[bool, Form()] = True,
+    is_shared_catalog: Annotated[bool, Form()] = True,
+):
+    """
+    Recebe um novo documento vinculado ao concurso:
+    - doc_category='EDITAL_COMPLEMENTAR': programa da prova, retificação, anexo, bibliografia.
+    - doc_category='MATERIAL_ESTUDO': livro em PDF, apostila, resumo, legislação para ingestão RAG.
+    """
+    await access_control_service.enforce_active_access(db, current_user)
+    file_bytes = await file.read()
+    try:
+        return await catalog_pipeline_service.ingest_exam_document(
+            db,
+            user_id=current_user.id,
+            exam_id=exam_id,
+            filename=file.filename or "documento.pdf",
+            file_bytes=file_bytes,
+            content_type=file.content_type or "application/pdf",
+            doc_category=doc_category,
+            doc_subtype=doc_subtype,
+            title=title,
+            position_id=position_id,
+            extract_syllabus=extract_syllabus,
+            is_shared_catalog=is_shared_catalog,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
+
+
+@router.delete("/exams/{exam_id}/documents/{document_id}")
+async def delete_exam_document(
+    exam_id: uuid.UUID,
+    document_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+):
+    """Remove um documento complementar ou material de estudo enviado pelo próprio usuário (ou admin)."""
+    await access_control_service.enforce_active_access(db, current_user)
+    doc = (
+        await db.execute(
+            select(Document).where(Document.id == document_id, Document.exam_id == exam_id)
+        )
+    ).scalar_one_or_none()
+    if not doc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Documento não encontrado.")
+    if doc.user_id != current_user.id and not _is_admin_user(current_user):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Sem permissão para remover este documento.")
+    await db.execute(delete(DocumentChunk).where(DocumentChunk.document_id == doc.id))
+    await db.execute(delete(Document).where(Document.id == doc.id))
+    await db.commit()
+    return {"status": "deleted", "document_id": str(document_id)}
+
+
+@router.post("/exams/{exam_id}/reanalyze")
+async def reanalyze_catalog_exam(
+    exam_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Reexecuta a leitura profunda por IA no PDF original do edital para extrair todos
+    os cargos e disciplinas reais sem apagar o concurso nem as questões já criadas.
+    """
+    await access_control_service.enforce_active_access(db, current_user)
+    try:
+        result = await catalog_pipeline_service.reanalyze_exam_notice_with_ai(db, exam_id)
+        return {
+            "status": "reanalyzed",
+            **result,
+            "message": f"Edital reanalisado com IA: {result['positions_total']} cargo(s) identificado(s).",
+        }
+    except ValueError as ve:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
 
 
 @router.delete("/my-exams/{exam_id}")
@@ -493,6 +645,14 @@ async def remove_exam_from_my_studies(
             StudyPlan.exam_id == exam_id,
         )
     )
+    try:
+        from sqlalchemy import text as _sa_text
+        await db.execute(
+            _sa_text("DELETE FROM user_onboarding_journeys WHERE user_id = :uid AND exam_id = :eid"),
+            {"uid": current_user.id, "eid": exam_id},
+        )
+    except Exception:
+        pass
     await db.commit()
 
     remaining_questions = (

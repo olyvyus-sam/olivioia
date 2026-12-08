@@ -54,6 +54,13 @@ export async function fetchApi<T>(
       }
     }
 
+    if (
+      response.status === 401 ||
+      (typeof errorMessage === "string" && errorMessage.trim().toLowerCase() === "not authenticated")
+    ) {
+      errorMessage = "Não foi possível confirmar seu acesso. Entre novamente ou tente outra vez.";
+    }
+
     if (response.status === 403 && errorCode === "ACCESS_EXPIRED") {
       if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("olivio:access-expired"));

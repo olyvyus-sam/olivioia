@@ -30,6 +30,40 @@ class DocumentParserService:
         """
         pages: List[tuple[int, str]] = []
 
+        if file_path.suffix.lower() in [".png", ".jpg", ".jpeg", ".webp"] or (file_type or "").lower().startswith("image/"):
+            try:
+                import pytesseract
+                from PIL import Image
+                img = Image.open(file_path)
+                txt = (pytesseract.image_to_string(img, lang="por") or "").strip()
+                return [(1, txt)] if txt else []
+            except Exception as ocr_exc:
+                logger.warning(f"[DocumentParser] Falha OCR em imagem {file_path.name}: {ocr_exc}")
+                return []
+
+        if file_path.suffix.lower() == ".docx" or "wordprocessingml" in (file_type or "").lower():
+            import zipfile
+            import xml.etree.ElementTree as ET
+            paragraphs: List[str] = []
+            with zipfile.ZipFile(file_path, "r") as zf:
+                if "word/document.xml" in zf.namelist():
+                    root = ET.fromstring(zf.read("word/document.xml"))
+                    for p_el in root.iter():
+                        if p_el.tag.endswith("}p"):
+                            texts = [t_el.text for t_el in p_el.iter() if t_el.tag.endswith("}t") and t_el.text]
+                            line = "".join(texts).strip()
+                            if line:
+                                paragraphs.append(line)
+            full_docx = "\n".join(paragraphs)
+            if not full_docx.strip():
+                return []
+            # Segmenta em páginas virtuais de ~3800 chars preservando ordem
+            chunk_size = 3800
+            return [
+                (idx + 1, full_docx[i : i + chunk_size])
+                for idx, i in enumerate(range(0, len(full_docx), chunk_size))
+            ]
+
         if file_type in ["text/plain", "text/markdown"] or file_path.suffix in [".txt", ".md"]:
             content = file_path.read_text(encoding="utf-8", errors="ignore")
             # Divide arquivos de texto com base em quebras de página explícitas ou tamanho padrão

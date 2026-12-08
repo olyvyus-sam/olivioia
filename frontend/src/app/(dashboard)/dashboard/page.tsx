@@ -30,6 +30,8 @@ import {
   X,
 } from "lucide-react";
 import { fetchApi } from "@/lib/api";
+import { StudyCopilotCard } from "@/components/dashboard/study-copilot-card";
+import { StudentPedagogicalHub } from "@/components/dashboard/student-pedagogical-hub";
 
 interface TopicItem {
   id: string;
@@ -504,6 +506,10 @@ export default function DashboardPage() {
         </div>
       </div>
 
+      {/* BLOCO PRINCIPAL: MEU ORIENTADOR DE ESTUDOS (COPILOTO + SSOT) */}
+      <StudyCopilotCard examId={selectedExam?.id || null} />
+      <StudentPedagogicalHub examId={selectedExam?.id || null} />
+
       {/* SEÇÃO 2: CONTEÚDO DETALHADO DO CONCURSO SELECIONADO */}
       {selectedExam && (
         <div className="space-y-4">
@@ -561,7 +567,7 @@ export default function DashboardPage() {
                     className="btn btn-forest d-inline-flex align-items-center justify-content-center gap-1.5 rounded-3 px-3 py-2 small"
                   >
                     <Sparkles className="w-4 h-4 text-gold" />
-                    <span>Professor Particular</span>
+                    <span>Tutor Virtual</span>
                   </Link>
                   <Link
                     href="/concursos/disponiveis"
@@ -1156,7 +1162,7 @@ export default function DashboardPage() {
                       </div>
                       <div>
                         <div className="fw-extrabold text-navy small">
-                          Professor Particular & Estudo Guiado
+                          Tutor Virtual e Estudo Guiado
                         </div>
                         <div
                           className="text-secondary"

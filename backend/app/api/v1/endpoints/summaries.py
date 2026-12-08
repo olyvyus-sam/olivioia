@@ -30,6 +30,10 @@ async def generate_and_save_summary(
     Gera um novo resumo pedagógico com IA (protegido pelo controle de acesso de 7 dias).
     """
     await access_control_service.enforce_active_access(db, current_user)
+    _sum_eid = getattr(payload, "exam_id", None) if "payload" in locals() else None
+    if _sum_eid:
+        from app.services.ssot_engine import enforce_module_readiness
+        await enforce_module_readiness(db, _sum_eid, "resumos_edital")
 
     res = await summary_generator.generate_summary(
         db=db,

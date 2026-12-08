@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
 import { fetchApi } from "@/lib/api";
 
 export interface PositionItem {
@@ -80,6 +80,7 @@ const StudyContext = createContext<StudyContextType | undefined>(undefined);
 
 export function StudyProvider({ children }: { children: React.ReactNode }) {
   const [activeContext, setActiveContext] = useState<ActiveContextData | null>(null);
+  const reqSeqRef = useRef<number>(0);
   const [loading, setLoading] = useState(true);
   const [confirmationBanner, setConfirmationBanner] = useState<ConfirmationBannerData | null>(null);
 
@@ -90,13 +91,18 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
   });
 
   const refreshContext = useCallback(async () => {
+    const seq = ++reqSeqRef.current;
     try {
       const data = await fetchApi<ActiveContextData>("/context/current");
-      setActiveContext(data);
+      if (seq === reqSeqRef.current) {
+        setActiveContext(data);
+      }
     } catch {
       // Silencioso se não autenticado
     } finally {
-      setLoading(false);
+      if (seq === reqSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, []);
 
@@ -105,13 +111,16 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
   }, [refreshContext]);
 
   const selectExamAndPosition = async (examId: string, positionId?: string): Promise<ActiveContextData> => {
+    const seq = ++reqSeqRef.current;
     setLoading(true);
     try {
       const result = await fetchApi<ActiveContextData>("/context/select", {
         method: "POST",
         body: JSON.stringify({ exam_id: examId, position_id: positionId || null }),
       });
-      setActiveContext(result);
+      if (seq === reqSeqRef.current) {
+        setActiveContext(result);
+      }
       if (result.confirmation_banner) {
         setConfirmationBanner(result.confirmation_banner);
       }

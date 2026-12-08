@@ -1,4 +1,5 @@
 "use client";
+import { AlignmentBadge } from "@/components/ui/alignment-badge";
 
 import { useEffect, useState } from "react";
 import {
@@ -149,6 +150,7 @@ export default function FlashcardsPage() {
             <h1 className="h4 fw-extrabold text-cream mb-1">
               Cartões de Memorização no <span className="text-gold">momento exato da retenção</span>
             </h1>
+            <div className="mt-1"><AlignmentBadge variant="official" /></div>
             <p className="small text-cream opacity-75 mb-0">
               Todas as revisões acontecem em modo focado no modal flutuante com atalhos de teclado (Espaço e 1–4).
             </p>

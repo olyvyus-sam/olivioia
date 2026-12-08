@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CheckCircle2, Home, RotateCcw, Scale, Sparkles } from "lucide-react";
+import { BookOpen, CheckCircle2, Home, Layers, LayoutGrid } from "lucide-react";
 
 const MOBILE_TABS = [
   { name: "Início", href: "/dashboard", icon: Home },
-  { name: "Questões", href: "/questoes", icon: CheckCircle2 },
-  { name: "Vade Mecum", href: "/vade-mecum", icon: Scale },
-  { name: "Erros", href: "/caderno-erros", icon: RotateCcw },
-  { name: "Tutor", href: "/tutor", icon: Sparkles },
+  { name: "Estudar", href: "/cronograma", icon: BookOpen },
+  { name: "Praticar", href: "/questoes", icon: CheckCircle2 },
+  { name: "Revisar", href: "/flashcards", icon: Layers },
+  { name: "Mais", href: "/concursos/disponiveis", icon: LayoutGrid },
 ];
 
 export function MobileBottomNav() {

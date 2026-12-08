@@ -104,6 +104,9 @@ async def generate_batch_questions(
     com verificação de redundância em 3 níveis e preservação permanente.
     """
     await access_control_service.enforce_active_access(db, current_user)
+    if getattr(request, "exam_id", None):
+        from app.services.ssot_engine import enforce_module_readiness
+        await enforce_module_readiness(db, request.exam_id, "questoes_contextuais")
     try:
         res = await catalog_pipeline_service.get_or_generate_permanent_questions(
             db=db,
@@ -136,6 +139,9 @@ async def generate_question(
     ancorada nas fontes do acervo do estudante, e a armazena permanentemente no banco de questões.
     """
     await access_control_service.enforce_active_access(db, current_user)
+    if getattr(request, "exam_id", None):
+        from app.services.ssot_engine import enforce_module_readiness
+        await enforce_module_readiness(db, request.exam_id, "questoes_contextuais")
     res = await question_generator.generate_calibrated_question(
         topic_title=request.topic_title,
         board_name=request.board_name,
