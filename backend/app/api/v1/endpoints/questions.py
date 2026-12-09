@@ -106,7 +106,13 @@ async def generate_batch_questions(
     await access_control_service.enforce_active_access(db, current_user)
     if getattr(request, "exam_id", None):
         from app.services.ssot_engine import enforce_module_readiness
-        await enforce_module_readiness(db, request.exam_id, "questoes_contextuais")
+        await enforce_module_readiness(
+            db,
+            request.exam_id,
+            "questoes_contextuais",
+            position_id=getattr(request, "position_id", None),
+            user_id=current_user.id,
+        )
     try:
         res = await catalog_pipeline_service.get_or_generate_permanent_questions(
             db=db,
@@ -141,7 +147,13 @@ async def generate_question(
     await access_control_service.enforce_active_access(db, current_user)
     if getattr(request, "exam_id", None):
         from app.services.ssot_engine import enforce_module_readiness
-        await enforce_module_readiness(db, request.exam_id, "questoes_contextuais")
+        await enforce_module_readiness(
+            db,
+            request.exam_id,
+            "questoes_contextuais",
+            position_id=getattr(request, "position_id", None),
+            user_id=current_user.id,
+        )
     res = await question_generator.generate_calibrated_question(
         topic_title=request.topic_title,
         board_name=request.board_name,

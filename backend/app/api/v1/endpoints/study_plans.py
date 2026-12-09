@@ -1,3 +1,4 @@
+import uuid
 from datetime import date, datetime, timezone
 import logging
 from typing import Any, List, Optional
@@ -38,19 +39,32 @@ async def generate_study_plan(
     if not exam:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Concurso não encontrado.")
 
-    # CAMADA CENTRAL DE AUTORIZAÇÃO FUNCIONAL (SSOT FAIL-CLOSED)
+    # CAMADA CENTRAL DE AUTORIZAÇÃO FUNCIONAL (SSOT FAIL-CLOSED POR CARGO E VERSÃO)
     from app.services.ssot_engine import enforce_module_readiness
-    await enforce_module_readiness(db, payload.exam_id, "cronograma")
-
-    # Busca disciplinas e tópicos do concurso via ExamNotice
-    query_disc = (
-        select(Discipline)
-        .join(ExamNotice, Discipline.notice_id == ExamNotice.id)
-        .where(ExamNotice.exam_id == payload.exam_id)
-        .options(selectinload(Discipline.topics))
+    ssot_snapshot = await enforce_module_readiness(
+        db,
+        payload.exam_id,
+        "cronograma",
+        position_id=getattr(payload, "position_id", None),
+        user_id=current_user.id,
     )
-    res_disc = await db.execute(query_disc)
-    disciplines = res_disc.scalars().all()
+
+    # Isolamento estrito por cargo validado na SSOT (NC-01)
+    validated_disc_ids = [
+        uuid.UUID(d["id"])
+        for d in (ssot_snapshot.get("official_facts", {}).get("validated_disciplines") or [])
+        if d.get("id")
+    ]
+    if validated_disc_ids:
+        query_disc = (
+            select(Discipline)
+            .where(Discipline.id.in_(validated_disc_ids))
+            .options(selectinload(Discipline.topics))
+        )
+        res_disc = await db.execute(query_disc)
+        disciplines = res_disc.scalars().all()
+    else:
+        disciplines = []
 
     disciplines_data = []
     for d in disciplines:

@@ -208,6 +208,30 @@ async def list_catalog_exams(
         if d.exam_id:
             docs_by_exam.setdefault(d.exam_id, []).append(d)
 
+    # Snapshots SSOT mais recentes por (exam_id, position_id) — NC-05: não usar len(disciplines) > 0
+    ssot_by_scope: Dict[tuple, Dict[str, Any]] = {}
+    try:
+        from sqlalchemy import text as _sa_text
+        _ssot_rows = (
+            await db.execute(
+                _sa_text(
+                    """
+                    SELECT DISTINCT ON (exam_id, position_id)
+                        exam_id, position_id, state, has_validated_syllabus
+                    FROM exam_ssot_snapshots
+                    ORDER BY exam_id, position_id, ssot_version DESC, created_at DESC
+                    """
+                )
+            )
+        ).mappings().all()
+        for _sr in _ssot_rows:
+            ssot_by_scope[(_sr["exam_id"], _sr["position_id"])] = {
+                "state": _sr["state"],
+                "has_validated_syllabus": bool(_sr["has_validated_syllabus"]),
+            }
+    except Exception:
+        ssot_by_scope = {}
+
     result: List[Dict[str, Any]] = []
     for ex in exams:
         ex_docs = docs_by_exam.get(ex.id, [])
@@ -270,7 +294,15 @@ async def list_catalog_exams(
         job_info = latest_job_by_exam.get(ex.id)
         proc_status = job_info.status if job_info else ProcessingJobStatusEnum.COMPLETED.value
 
-        has_plan = len(disciplines_list) > 0
+        _user_pos_id = user_exam_map[ex.id].position_id if ex.id in user_exam_map else None
+        _scoped_snap = ssot_by_scope.get((ex.id, _user_pos_id)) if _user_pos_id else None
+        _validated_syllabus = bool(_scoped_snap and _scoped_snap["has_validated_syllabus"])
+        _ssot_state = (
+            _scoped_snap["state"]
+            if _scoped_snap
+            else ("AWAITING_COMPLEMENTATION" if _user_pos_id else "PENDING_POSITION_SELECTION")
+        )
+        has_plan = _validated_syllabus
 
         # Aplicação dos filtros de busca
         if search:
@@ -323,8 +355,8 @@ async def list_catalog_exams(
                 "disciplines_count": len(disciplines_list),
                 "topics_count": sum(d["topics_count"] for d in disciplines_list),
                 "has_study_plan": has_plan,
-                "has_validated_syllabus": len(disciplines_list) > 0,
-                "ssot_state": "VALIDATED" if len(disciplines_list) > 0 else "AWAITING_COMPLEMENTATION",
+                "has_validated_syllabus": _validated_syllabus,
+                "ssot_state": _ssot_state,
                 "updated_at": ex.updated_at.isoformat() if ex.updated_at else datetime.now(timezone.utc).isoformat(),
                 "is_in_user_exams": ex.id in user_exam_map,
                 "user_position_id": (

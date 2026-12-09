@@ -41,13 +41,18 @@ async def get_exam_ssot(
     current_user: Annotated[User, Depends(get_current_user)],
     db: AsyncSession = Depends(get_db),
     position_id: Optional[uuid.UUID] = Query(None),
+    notice_id: Optional[uuid.UUID] = Query(None),
 ) -> Dict[str, Any]:
     """Retorna o estado oficial consolidado (SSOT), pendências documentais e prontidão por módulo."""
     await access_control_service.enforce_active_access(db, current_user)
     try:
-        ssot = await get_latest_ssot_snapshot(db, exam_id, position_id=position_id, auto_compute=True)
+        ssot = await get_latest_ssot_snapshot(
+            db, exam_id, position_id=position_id, notice_id=notice_id, auto_compute=True
+        )
     except ValueError as ve:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(ve))
+        msg = str(ve)
+        code = status.HTTP_422_UNPROCESSABLE_ENTITY if ("não pertence" in msg or "incompat" in msg.lower()) else status.HTTP_404_NOT_FOUND
+        raise HTTPException(status_code=code, detail=msg)
 
     runs = (
         await db.execute(
@@ -112,13 +117,18 @@ async def revalidate_exam_ssot(
     current_user: Annotated[User, Depends(get_current_user)],
     db: AsyncSession = Depends(get_db),
     position_id: Optional[uuid.UUID] = Query(None),
+    notice_id: Optional[uuid.UUID] = Query(None),
 ) -> Dict[str, Any]:
     """Reexecuta a validação em 8 camadas e publica uma nova versão controlada na SSOT."""
     await access_control_service.enforce_active_access(db, current_user)
     try:
-        return await validate_and_consolidate_ssot(db, exam_id, position_id=position_id, trigger="manual_revalidation")
+        return await validate_and_consolidate_ssot(
+            db, exam_id, position_id=position_id, notice_id=notice_id, trigger="manual_revalidation"
+        )
     except ValueError as ve:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(ve))
+        msg = str(ve)
+        code = status.HTTP_422_UNPROCESSABLE_ENTITY if ("não pertence" in msg or "incompat" in msg.lower()) else status.HTTP_404_NOT_FOUND
+        raise HTTPException(status_code=code, detail=msg)
 
 
 @router.get("/admin/overview")

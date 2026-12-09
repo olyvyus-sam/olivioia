@@ -146,7 +146,8 @@ async def execute_agent_task(
         from sqlalchemy import text as _sa_text
         from app.services.ssot_engine import get_latest_ssot_snapshot
         ctx_eid = enriched_context.get("exam_id")
-        if not ctx_eid:
+        ctx_pid = enriched_context.get("position_id")
+        if not ctx_eid or not ctx_pid:
             row_ue = (
                 await db.execute(
                     _sa_text("SELECT exam_id, position_id FROM user_exams WHERE user_id = :uid ORDER BY is_primary DESC, created_at DESC LIMIT 1"),
@@ -154,11 +155,24 @@ async def execute_agent_task(
                 )
             ).mappings().first()
             if row_ue:
-                ctx_eid = row_ue["exam_id"]
+                if not ctx_eid:
+                    ctx_eid = row_ue["exam_id"]
+                if not ctx_pid and str(row_ue["exam_id"]) == str(ctx_eid):
+                    ctx_pid = row_ue["position_id"]
         if ctx_eid:
             import uuid as _u
             _eid_uuid = ctx_eid if isinstance(ctx_eid, _u.UUID) else _u.UUID(str(ctx_eid))
-            _ssot = await get_latest_ssot_snapshot(db, _eid_uuid, auto_compute=True)
+            _pid_uuid = (
+                (ctx_pid if isinstance(ctx_pid, _u.UUID) else _u.UUID(str(ctx_pid)))
+                if ctx_pid
+                else None
+            )
+            _ssot = await get_latest_ssot_snapshot(
+                db,
+                _eid_uuid,
+                position_id=_pid_uuid,
+                auto_compute=True,
+            )
             enriched_context["ssot_official_facts"] = _ssot.get("official_facts", {})
             enriched_context["ssot_state"] = _ssot.get("state")
             enriched_context["ssot_has_validated_syllabus"] = _ssot.get("has_validated_syllabus", False)

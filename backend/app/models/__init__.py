@@ -21,7 +21,7 @@ from app.models.catalog import (
     UserExam,
 )
 from app.models.document import Document, DocumentChunk, DocumentStatusEnum, RAGQueryLog
-from app.models.exam import Discipline, Exam, ExamBoard, ExamNotice, ExamPosition, Topic
+from app.models.exam import Discipline, Exam, ExamBoard, ExamNotice, ExamPosition, PositionDiscipline, Topic
 from app.models.question import (
     Question,
     QuestionAttempt,
@@ -69,6 +69,7 @@ __all__ = [
     "ExamBoard",
     "ExamNotice",
     "ExamPosition",
+    "PositionDiscipline",
     "Discipline",
     "Topic",
     "Document",

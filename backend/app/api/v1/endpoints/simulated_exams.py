@@ -66,7 +66,13 @@ async def create_simulated_exam(
     """Cria simulado cronometrado (Padrão ou Adaptativo focado nas lacunas e questões inéditas)."""
     if getattr(exam_in, "exam_id", None):
         from app.services.ssot_engine import enforce_module_readiness
-        await enforce_module_readiness(db, exam_in.exam_id, "simulados_edital")
+        await enforce_module_readiness(
+            db,
+            exam_in.exam_id,
+            "simulados_edital",
+            position_id=getattr(exam_in, "position_id", None),
+            user_id=current_user.id,
+        )
     if (exam_in.mode or "standard").lower() == "adaptive":
         from app.services.entitlement_service import entitlement_service
         await entitlement_service.enforce_feature(db, current_user, "adaptive_simulated_exams")
