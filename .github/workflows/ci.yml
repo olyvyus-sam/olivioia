@@ -15,9 +15,9 @@ jobs:
       postgres:
         image: postgres:16-alpine
         env:
-          POSTGRES_USER: concurso_user
-          POSTGRES_PASSWORD: concurso_dev_password_secret
-          POSTGRES_DB: concurso_db
+          POSTGRES_USER: olivio_ci
+          POSTGRES_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}
+          POSTGRES_DB: olivio_ci
         ports:
           - 5432:5432
         options: >-
@@ -55,7 +55,7 @@ jobs:
 
       - name: Testes Unitários e de Integração
         env:
-          DATABASE_URL: "sqlite+aiosqlite:///:memory:"
+          DATABASE_URL: "postgresql+asyncpg://olivio_ci:ci-${{ github.run_id }}-${{ github.run_attempt }}@127.0.0.1:5432/olivio_ci"
           ENVIRONMENT: test
         run: |
           cd backend
