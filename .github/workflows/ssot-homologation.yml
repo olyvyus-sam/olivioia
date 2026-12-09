@@ -1,0 +1,58 @@
+name: Homologação SSOT
+
+on:
+  push:
+    branches: [fix/phase01a-ssot-hardening]
+  pull_request:
+    branches: [feat/branding-academic-tech-premium]
+
+permissions:
+  contents: read
+
+jobs:
+  ssot-homologation:
+    name: SSOT — Homologação e integração
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: olivio_ci
+          POSTGRES_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}
+          POSTGRES_DB: olivio_ci
+        ports:
+          - "127.0.0.1:5432:5432"
+        options: >-
+          --health-cmd "pg_isready -U olivio_ci -d olivio_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Instalar OCR em português e dependências
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-por
+          python -m pip install -r backend/requirements.txt aiosqlite pytesseract pdf2image Pillow
+
+      - name: Executar as suítes SSOT com PostgreSQL descartável
+        working-directory: backend
+        env:
+          ENVIRONMENT: test
+          STORAGE_DIR: ${{ runner.temp }}/olivio-ssot
+          DATABASE_URL: "postgresql+asyncpg://olivio_ci:ci-${{ github.run_id }}-${{ github.run_attempt }}@127.0.0.1:5432/olivio_ci"
+        run: |
+          export SSOT_TEST_DATABASE_URL="$DATABASE_URL"
+          python -m pytest tests/test_ssot_homologation.py tests/test_ssot_phase01_integration.py -q --tb=short

@@ -55,7 +55,7 @@ jobs:
 
       - name: Testes Unitários e de Integração
         env:
-          DATABASE_URL: sqlite+aiosqlite:///:memory:
+          DATABASE_URL: "sqlite+aiosqlite:///:memory:"
           ENVIRONMENT: test
         run: |
           cd backend
