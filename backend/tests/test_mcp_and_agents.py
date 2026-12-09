@@ -1,6 +1,9 @@
-import asyncio
 import sys
 from pathlib import Path
+from unittest.mock import AsyncMock
+
+import httpx
+import pytest
 
 # Add backend and root to sys.path
 root_dir = Path(__file__).resolve().parent.parent.parent
@@ -14,18 +17,29 @@ from mcp_server.tools.planner_tool import schedule_study_task
 from mcp_server.tools.flashcard_tool import generate_flashcards_tool
 from mcp_server.tools.audit_tool import audit_agent_action
 from app.services.agent_orchestrator import agent_orchestrator
+from app.services.mcp_client import mcp_client
 
 
-def test_mcp_tools():
+def test_mcp_tools(monkeypatch):
+    def catalog_response(url, *, timeout):
+        assert url.endswith("/catalog/public-exams")
+        return httpx.Response(
+            200,
+            json=[{"id": "ci-exam", "name": "Concurso sintético", "disciplines_count": 1}],
+        )
+
+    monkeypatch.setattr(httpx, "get", catalog_response)
     # 1. Syllabus tool
-    s_res = search_exam_syllabus(exam_title="TJ-SP Escrevente", query="Constitucional")
-    assert s_res["status"] == "success"
-    assert len(s_res["syllabus"]) >= 1
-    print("✓ MCP search_exam_syllabus OK:", s_res["syllabus"][0]["discipline"])
+    s_res = search_exam_syllabus(exam_title="Concurso sintético")
+    assert s_res["source"] == "olivio_catalog_live"
+    assert s_res["total_matches"] == 1
+    assert s_res["exams"][0]["exam_id"] == "ci-exam"
+    assert s_res["exams"][0]["disciplines_count"] == 1
 
     # 2. Law tool
     l_res = get_law_articles("cf88_art37")
-    assert l_res["status"] == "success"
+    assert l_res["total_matches"] == 1
+    assert l_res["articles"][0]["id"] == "cf88_art37"
     assert "Art. 37" in l_res["articles"][0]["text"]
     assert "LIMPE" in l_res["articles"][0]["title"]
     print("✓ MCP get_law_articles OK:", l_res["articles"][0]["title"])
@@ -61,27 +75,26 @@ def test_mcp_tools():
     print("✓ MCP audit_agent_action OK:", a_res["audit_id"])
 
 
-async def test_agent_orchestrator():
+@pytest.mark.asyncio
+async def test_agent_orchestrator(monkeypatch):
+    audit = AsyncMock(return_value={"status": "logged"})
+    monkeypatch.setattr(mcp_client, "call_tool", audit)
     # 1. Consulta com viés de planejamento (deve selecionar Coach)
     r1 = await agent_orchestrator.execute_task("Como devo organizar meu cronograma e rotina de estudos para o TJ-SP?")
     assert r1["agent_id"] == "coach"
     assert r1["tools_count"] >= 1
     print("✓ Orchestrator Coach Selection OK:", r1["agent_name"])
 
-    # 2. Consulta jurídica sobre artigos de lei (deve selecionar Scholar e acionar get_law_articles)
+    # 2. Consulta jurídica seleciona Scholar e audita o modo de explicação.
     r2 = await agent_orchestrator.execute_task("Quais são os requisitos do Artigo 37 da Constituição para posse em cargo público?")
     assert r2["agent_id"] == "scholar"
-    has_law_tool = any(t["tool"] == "get_law_articles" for t in r2["tool_calls"])
-    assert has_law_tool
-    print("✓ Orchestrator Scholar & Law Tool OK:", r2["agent_name"])
+    assert r2["tool_calls"][-1] == {
+        "tool": "audit_agent_action",
+        "result": {"status": "logged"},
+    }
+    assert audit.await_args.args[1]["tool_name"] == "explain_and_summarize"
 
     # 3. Consulta de bancas e pegadinhas (deve selecionar Examiner)
     r3 = await agent_orchestrator.execute_task("Quais as principais pegadinhas da banca Cebraspe em Direito Constitucional?")
     assert r3["agent_id"] == "examiner"
     print("✓ Orchestrator Examiner Selection OK:", r3["agent_name"])
-
-
-if __name__ == "__main__":
-    test_mcp_tools()
-    asyncio.run(test_agent_orchestrator())
-    print("\nTODOS OS TESTES DE MCP E ORQUESTRAÇÃO DE AGENTES PASSARAM COM SUCESSO! 🎯")

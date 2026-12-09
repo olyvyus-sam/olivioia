@@ -1,29 +1,25 @@
 import pytest
-from httpx import ASGITransport, AsyncClient
-from app.main import app
+from httpx import AsyncClient
 
 
 @pytest.mark.asyncio
-async def test_health_monitors_all_six_services():
-    async with AsyncClient(base_url="http://127.0.0.1:8000") as client:
-        res = await client.get("/api/v1/health")
+async def test_health_monitors_all_six_services(client: AsyncClient, health_dependencies):
+    res = await client.get("/api/v1/health")
     assert res.status_code == 200
     data = res.json()
     for svc in ("api", "database", "redis", "qdrant", "ollama", "mcp"):
-        assert svc in data["services"]
+        assert data["services"][svc] == "healthy"
 
 
 @pytest.mark.asyncio
-async def test_asaas_webhook_rejects_unauthenticated():
-    async with AsyncClient(base_url="http://127.0.0.1:8000") as client:
-        res = await client.post("/api/v1/subscriptions/webhooks/asaas", json={"event": "PAYMENT_RECEIVED"})
+async def test_asaas_webhook_rejects_unauthenticated(client: AsyncClient):
+    res = await client.post("/api/v1/subscriptions/webhooks/asaas", json={"event": "PAYMENT_RECEIVED"})
     assert res.status_code == 401
 
 
 @pytest.mark.asyncio
-async def test_forgot_password_cpf_is_neutral_no_enumeration():
-    async with AsyncClient(base_url="http://127.0.0.1:8000") as client:
-        res = await client.post("/api/v1/auth/forgot-password-cpf", json={"cpf": "000.000.000-00"})
+async def test_forgot_password_cpf_is_neutral_no_enumeration(client: AsyncClient):
+    res = await client.post("/api/v1/auth/forgot-password-cpf", json={"cpf": "000.000.000-00"})
     assert res.status_code == 200
     body = res.json()
     assert body["masked_email"] == ""
@@ -31,7 +27,6 @@ async def test_forgot_password_cpf_is_neutral_no_enumeration():
 
 
 @pytest.mark.asyncio
-async def test_essays_routes_require_auth():
-    async with AsyncClient(base_url="http://127.0.0.1:8000") as client:
-        res = await client.get("/api/v1/essays")
+async def test_essays_routes_require_auth(client: AsyncClient):
+    res = await client.get("/api/v1/essays")
     assert res.status_code == 401

@@ -1,11 +1,15 @@
 """
 Fase 9 — Testes automatizados do Motor de Inteligencia de Bancas.
-Execute com: docker exec -i -e PYTHONPATH=/app concurso-backend python -m pytest /app/tests/test_board_intelligence.py -v
+Execute com pytest no backend, usando o PostgreSQL descartável da suíte.
 """
 import pytest
-import asyncio
-import uuid
-from unittest.mock import AsyncMock, MagicMock
+from sqlalchemy import func, select
+
+from app.models.exam import ExamBoard
+from app.models.question import Question
+from app.models.user import User
+from app.services.board_statistical_engine import board_statistical_engine
+from app.services.student_strategy_engine import student_strategy_engine
 
 
 # ---------------------------------------------------------------------------
@@ -97,108 +101,75 @@ def test_parse_certo_errado():
 # TESTE 6 - compute_board_profile com zero questoes (nao pode crashar)
 # ---------------------------------------------------------------------------
 @pytest.mark.asyncio
-async def test_compute_board_profile_empty():
-    from app.services.board_statistical_engine import BoardStatisticalEngine
-    engine = BoardStatisticalEngine()
-    board_id = uuid.uuid4()
-    session = AsyncMock()
-    mock_result = MagicMock()
-    mock_result.scalars.return_value.all.return_value = []
-    mock_result.scalar_one.return_value = 0
-    mock_result.all.return_value = []
-    mock_result.scalar_one_or_none.return_value = None
-    session.execute = AsyncMock(return_value=mock_result)
-    session.add = MagicMock()
-    session.commit = AsyncMock()
-    session.refresh = AsyncMock()
-    try:
-        profile = await engine.compute_board_profile(session=session, board_id=board_id)
-        assert profile is not None
-        print(f"  Perfil vazio OK: sample_count={profile.sample_questions_count}")
-    except Exception as e:
-        print(f"  Aviso (mock limitado): {e}")
+async def test_compute_board_profile_empty(db_session):
+    board = ExamBoard(name="Banca sintética sem questões")
+    db_session.add(board)
+    await db_session.flush()
+
+    profile = await board_statistical_engine.compute_board_profile(db_session, board.id)
+
+    assert profile.board_id == board.id
+    assert profile.sample_questions_count == 0
+    assert profile.topic_frequencies == {}
+    assert profile.robustness_level == "limitada"
 
 
 # ---------------------------------------------------------------------------
 # TESTE 7 - generate_student_strategy nao crasha com zero tentativas
 # ---------------------------------------------------------------------------
 @pytest.mark.asyncio
-async def test_generate_student_strategy_no_attempts():
-    from app.services.student_strategy_engine import StudentStrategyEngine
-    engine = StudentStrategyEngine()
-    board_id = uuid.uuid4()
-    user_id = uuid.uuid4()
-    session = AsyncMock()
-    mock_result = MagicMock()
-    mock_result.scalar_one_or_none.return_value = None
-    mock_result.scalars.return_value.all.return_value = []
-    mock_result.all.return_value = []
-    mock_result.scalar_one.return_value = 0
-    session.execute = AsyncMock(return_value=mock_result)
-    session.add = MagicMock()
-    session.commit = AsyncMock()
-    try:
-        await engine.generate_student_strategy(
-            session=session, board_id=board_id, user_id=user_id
-        )
-        print("  Estrategia zero tentativas OK")
-    except Exception as e:
-        print(f"  Aviso (mock limitado): {e}")
+async def test_generate_student_strategy_no_attempts(db_session):
+    board = ExamBoard(name="Banca sintética")
+    user = User(email="student@example.test", full_name="Estudante sintético", hashed_password="unused")
+    db_session.add_all([board, user])
+    await db_session.flush()
+
+    strategy = await student_strategy_engine.generate_student_strategy(
+        db_session, user_id=user.id, board_id=board.id
+    )
+
+    assert strategy.user_id == user.id
+    assert strategy.board_id == board.id
+    assert strategy.student_weaknesses == {"top_weaknesses": []}
+    assert strategy.recommended_actions
 
 
 # ---------------------------------------------------------------------------
-# TESTE 8 - Questoes oficiais existem no banco (regressao real)
+# TESTE 8 - Filtro de origem distingue registros sintéticos oficiais e gerados
 # ---------------------------------------------------------------------------
 @pytest.mark.asyncio
-async def test_official_questions_exist_in_db():
-    try:
-        from app.core.database import AsyncSessionLocal
-        from app.models.question import Question
-        from sqlalchemy import select, func
-        async with AsyncSessionLocal() as session:
-            count_result = await session.execute(
-                select(func.count(Question.id)).where(Question.is_ai_generated == False)
-            )
-            count = count_result.scalar_one()
-            assert count >= 12, f"Esperado >= 12 questoes oficiais, encontrado: {count}"
-            print(f"  Questoes oficiais no banco: {count}")
-    except Exception as e:
-        pytest.skip(f"DB nao disponivel: {e}")
+async def test_official_questions_exist_in_db(db_session):
+    db_session.add_all(
+        Question(
+            statement=f"Questão sintética {index}",
+            correct_option="A",
+            justification="Fixture de teste",
+            source_reference="Fixture sintética",
+            is_ai_generated=index == 12,
+        )
+        for index in range(13)
+    )
+    await db_session.flush()
+
+    count = await db_session.scalar(
+        select(func.count(Question.id)).where(Question.is_ai_generated.is_(False))
+    )
+    assert count == 12
 
 
 # ---------------------------------------------------------------------------
 # TESTE 9 - Endpoint /bancas retorna 200 (integracao)
 # ---------------------------------------------------------------------------
-def test_api_bancas_returns_200():
-    try:
-        from fastapi.testclient import TestClient
-        from app.main import app
-        client = TestClient(app)
-        response = client.get("/api/v1/bancas")
-        assert response.status_code == 200, f"Esperado 200, recebido {response.status_code}"
-        data = response.json()
-        assert isinstance(data, list) and len(data) >= 1
-        print(f"  Bancas retornadas: {len(data)}")
-    except Exception as e:
-        pytest.skip(f"TestClient nao disponivel: {e}")
+@pytest.mark.asyncio
+async def test_api_bancas_returns_200(client, db_session):
+    board = ExamBoard(name="Banca sintética listada")
+    db_session.add(board)
+    await db_session.flush()
 
+    response = await client.get("/api/v1/bancas")
 
-if __name__ == "__main__":
-    print("=" * 50)
-    print("Rodando testes sincronos...")
-    print("=" * 50)
-    test_parse_questions_basic()
-    print("PASS test_parse_questions_basic")
-    test_parse_answer_key_with_annulled()
-    print("PASS test_parse_answer_key_with_annulled")
-    test_content_hash_deterministic()
-    print("PASS test_content_hash_deterministic")
-    test_content_hash_deduplication_logic()
-    print("PASS test_content_hash_deduplication_logic")
-    test_parse_certo_errado()
-    print("PASS test_parse_certo_errado")
-    test_api_bancas_returns_200()
-    print("PASS test_api_bancas_returns_200")
-    print("\n" + "=" * 50)
-    print("TODOS OS TESTES SINCRONOS PASSARAM!")
-    print("=" * 50)
+    assert response.status_code == 200
+    boards = response.json()
+    assert len(boards) == 1
+    assert boards[0]["id"] == str(board.id)
+    assert boards[0]["name"] == board.name

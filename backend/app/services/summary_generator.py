@@ -43,6 +43,7 @@ Apresente em árvore estruturada mostrando os ramos principais, conceitos deriva
 Foco exclusivo em:
 - Palavras-chave indispensáveis associadas a cada autor/conceito
 - Distinções rápidas (o que não confundir na hora da prova)
+- Prazos relevantes quando estiverem explícitos nas fontes consultadas
 - Pegadinhas clássicas de banca""",
         }
 
