@@ -1,8 +1,7 @@
 """
 OLIVIO AI — ETAPA 01/12 — SUÍTE DE TESTES DE INTEGRAÇÃO SSOT (T01 a T16)
 
-Executa contra o PostgreSQL real (com isolamento completo por UUIDs de teste e limpeza
-em blocos `finally`, preservando 100% dos dados reais de estudantes e concursos).
+Executa somente contra um PostgreSQL descartável local, com usuários e dados sintéticos.
 
 Cenários obrigatórios cobertos:
 - T01: Concurso com um único cargo
@@ -27,19 +26,51 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import os
+from pathlib import Path
+import subprocess
+import sys
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 import uuid
 from typing import Any, Dict, List, Optional
 
 import pytest
+import pytest_asyncio
+from alembic.config import Config
+from alembic.migration import MigrationContext
+from alembic.operations import Operations
+from alembic.script import ScriptDirectory
 from fastapi import HTTPException
 from sqlalchemy import select, text
+from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
-from app.core.config import settings
+from app.core.database import Base
 from app.models.document import Document, DocumentChunk, DocumentStatusEnum
+from app.models.user import User
+from app.services.catalog_pipeline import catalog_pipeline_service
+from app.services import document_research_agent
 
-_test_engine = create_async_engine(settings.DATABASE_URL, poolclass=NullPool, echo=False)
+test_url = os.environ.get("SSOT_TEST_DATABASE_URL")
+database = make_url(test_url) if test_url else None
+if (
+    os.environ.get("ENVIRONMENT") != "test"
+    or test_url != os.environ.get("DATABASE_URL")
+    or database is None
+    or database.drivername != "postgresql+asyncpg"
+    or database.host != "127.0.0.1"
+    or database.database != "olivio_ci"
+    or database.username != "olivio_ci"
+    or database.query
+):
+    raise pytest.UsageError(
+        "Configure DATABASE_URL and SSOT_TEST_DATABASE_URL with the same disposable "
+        "loopback PostgreSQL URL for olivio_ci and set ENVIRONMENT=test."
+    )
+
+_test_engine = create_async_engine(database, poolclass=NullPool, echo=False)
 AsyncSessionLocal = async_sessionmaker(
     bind=_test_engine, class_=AsyncSession, expire_on_commit=False, autoflush=False
 )
@@ -62,6 +93,43 @@ from app.services.ssot_engine import (
     validate_and_consolidate_ssot,
 )
 
+_test_owner_id = uuid.uuid4()
+
+
+def _prepare_orm_schema(connection):
+    Base.metadata.create_all(connection)
+    config = Config()
+    config.set_main_option("script_location", str(Path(__file__).resolve().parents[1] / "alembic"))
+    scripts = ScriptDirectory.from_config(config)
+    with Operations.context(MigrationContext.configure(connection)):
+        for revision in ("011", "012"):
+            scripts.get_revision(revision).module.upgrade()
+
+
+@pytest_asyncio.fixture(scope="module", autouse=True)
+async def synthetic_document_owner():
+    async with _test_engine.begin() as connection:
+        await connection.run_sync(_prepare_orm_schema)
+    async with AsyncSessionLocal() as db:
+        db.add(
+            User(
+                id=_test_owner_id,
+                email=f"ssot-{_test_owner_id.hex}@example.test",
+                full_name="Estudante sintético do SSOT",
+                hashed_password="unused",
+            )
+        )
+        await db.commit()
+    try:
+        yield
+    finally:
+        async with AsyncSessionLocal() as db:
+            owner = await db.get(User, _test_owner_id)
+            if owner is not None:
+                await db.delete(owner)
+                await db.commit()
+        await _test_engine.dispose()
+
 
 async def _create_official_doc(
     db,
@@ -69,11 +137,16 @@ async def _create_official_doc(
     title: str,
     corpus_text: str,
     doc_category: str = "EDITAL_PRINCIPAL",
+    *,
+    notice_id: Optional[uuid.UUID] = None,
 ) -> Document:
+    if notice_id is None:
+        notice_id = (
+            await db.execute(select(ExamNotice.id).where(ExamNotice.exam_id == exam_id))
+        ).scalar_one()
     uid_hex = uuid.uuid4().hex
-    owner_id = (await db.execute(text("SELECT id FROM users LIMIT 1"))).scalar_one()
     doc = Document(
-        user_id=owner_id,
+        user_id=_test_owner_id,
         exam_id=exam_id,
         title=title,
         original_filename=f"{uid_hex}.pdf",
@@ -84,7 +157,7 @@ async def _create_official_doc(
         status=DocumentStatusEnum.COMPLETED,
         total_pages=1,
         total_chunks=1,
-        metadata_payload={"doc_category": doc_category},
+        metadata_payload={"doc_category": doc_category, "notice_id": str(notice_id)},
     )
     db.add(doc)
     await db.flush()
@@ -700,24 +773,34 @@ async def test_t13_different_document_versions_isolated():
             db.add(notice_v2)
             await db.flush()
 
-            doc = await _create_official_doc(
-                db, exam.id, "Edital + Retificação",
-                "Versão 1: Direito Civil Antigo. Versão 2 Retificada: Direito Digital Atualizado.",
+            doc_v1 = await _create_official_doc(
+                db, exam.id, "Edital", "Versão 1: Direito Civil Antigo.", notice_id=notice_v1.id,
+            )
+            doc_v2 = await _create_official_doc(
+                db, exam.id, "Retificação", "Versão 2: Direito Digital Atualizado.", notice_id=notice_v2.id,
             )
             pos_v1 = ExamPosition(notice_id=notice_v1.id, title="Analista Jurídico", position_code="AJ-01", validation_status=InfoValidationStatusEnum.VALIDATED.value)
             pos_v2 = ExamPosition(notice_id=notice_v2.id, title="Analista Jurídico", position_code="AJ-01", validation_status=InfoValidationStatusEnum.VALIDATED.value)
-            d_v1 = Discipline(notice_id=notice_v1.id, name="Direito Civil Antigo", validation_status=InfoValidationStatusEnum.VALIDATED.value, evidence_document_id=doc.id)
-            d_v2 = Discipline(notice_id=notice_v2.id, name="Direito Digital Atualizado", validation_status=InfoValidationStatusEnum.VALIDATED.value, evidence_document_id=doc.id)
+            d_v1 = Discipline(notice_id=notice_v1.id, name="Direito Civil Antigo", validation_status=InfoValidationStatusEnum.VALIDATED.value, evidence_document_id=doc_v1.id)
+            d_v2 = Discipline(notice_id=notice_v2.id, name="Direito Digital Atualizado", validation_status=InfoValidationStatusEnum.VALIDATED.value, evidence_document_id=doc_v2.id)
             db.add_all([pos_v1, pos_v2, d_v1, d_v2])
             await db.flush()
 
+            with pytest.raises(ValueError, match="versão documental"):
+                await link_discipline_to_position(
+                    db, exam_id=exam.id, notice_id=notice_v2.id,
+                    position_id=pos_v2.id, discipline_id=d_v2.id,
+                    validation_status=InfoValidationStatusEnum.VALIDATED.value,
+                    evidence_document_id=doc_v1.id,
+                )
+
             await link_discipline_to_position(
                 db, exam_id=exam.id, notice_id=notice_v1.id, position_id=pos_v1.id, discipline_id=d_v1.id,
-                validation_status=InfoValidationStatusEnum.VALIDATED.value, evidence_document_id=doc.id,
+                validation_status=InfoValidationStatusEnum.VALIDATED.value, evidence_document_id=doc_v1.id,
             )
             await link_discipline_to_position(
                 db, exam_id=exam.id, notice_id=notice_v2.id, position_id=pos_v2.id, discipline_id=d_v2.id,
-                validation_status=InfoValidationStatusEnum.VALIDATED.value, evidence_document_id=doc.id,
+                validation_status=InfoValidationStatusEnum.VALIDATED.value, evidence_document_id=doc_v2.id,
             )
             await db.commit()
 
@@ -823,36 +906,158 @@ async def test_t15_concurrent_consolidation_serialized_cleanly():
 
 
 @pytest.mark.asyncio
+async def test_ingestion_links_only_topics_on_the_explicit_syllabus_page():
+    exam_id = board_id = None
+    try:
+        async with AsyncSessionLocal() as db:
+            bundle = await _create_exam_bundle(db, "ponte documental")
+            exam, notice, board = bundle["exam"], bundle["notice"], bundle["board"]
+            exam_id, board_id = exam.id, board.id
+            source = "Conteúdo programático. Prova objetiva. Analista Técnico: Estatística. Probabilidade."
+            document = await _create_official_doc(db, exam.id, "Edital sintético", source)
+            position = ExamPosition(notice_id=notice.id, title="Analista Técnico")
+            discipline = Discipline(notice_id=notice.id, name="Estatística")
+            db.add_all([position, discipline])
+            await db.flush()
+            accepted = Topic(discipline_id=discipline.id, title="Probabilidade")
+            unsupported = Topic(discipline_id=discipline.id, title="Amostragem")
+            db.add_all([accepted, unsupported])
+            await db.flush()
+            accepted_id = accepted.id
+            parsed = SimpleNamespace(
+                positions=[SimpleNamespace(title=position.title)],
+                disciplines=[SimpleNamespace(
+                    name=discipline.name, source_page=1, topics=["Probabilidade", "Amostragem"],
+                )],
+            )
+
+            count = await catalog_pipeline_service._link_explicit_single_position_syllabus(
+                db, notice, document, [position], [discipline], parsed, [(1, source)],
+            )
+            assert count == 1
+            snapshot = await validate_and_consolidate_ssot(db, exam.id, position_id=position.id)
+
+            evidence = snapshot["official_facts"]["validated_disciplines"][0]["topics"]
+            assert [topic["id"] for topic in evidence] == [str(accepted_id)]
+            assert evidence[0]["evidence_page"] == 1
+    finally:
+        if exam_id:
+            await _cleanup_exam(exam_id, board_id)
+
+
+@pytest.mark.asyncio
+async def test_research_records_and_updates_only_the_requested_notice(monkeypatch):
+    discover = AsyncMock(return_value=[])
+    monkeypatch.setattr(document_research_agent, "_discover_official_urls_via_public_search", discover)
+    monkeypatch.setattr(document_research_agent, "detect_document_dependencies", lambda *args, **kwargs: [{
+        "missing_info": "Programa sintético",
+        "expected_doc_type": "PROGRAMA_PROVA",
+    }])
+    exam_id = board_id = None
+    try:
+        async with AsyncSessionLocal() as db:
+            bundle = await _create_exam_bundle(db, "pesquisa", notice_number="fixture-v1")
+            exam, notice, board = bundle["exam"], bundle["notice"], bundle["board"]
+            exam_id, board_id = exam.id, board.id
+            other = ExamNotice(
+                exam_id=exam_id, notice_number="fixture-v2", version_sequence=2,
+                original_file_path="/nonexistent/ssot-fixture.pdf",
+            )
+            db.add(other)
+            await db.flush()
+            await db.execute(text("""
+                INSERT INTO exam_document_dependencies
+                    (id, exam_id, notice_id, missing_info, expected_doc_type)
+                VALUES (:id, :exam, :notice, 'Outra versão', 'PROGRAMA_PROVA')
+            """), {"id": uuid.uuid4(), "exam": exam_id, "notice": other.id})
+            await db.commit()
+
+            result = await document_research_agent.investigate_exam_official_sources(
+                db, exam_id, notice_id=notice.id,
+            )
+
+            assert result["ssot"]["notice_id"] == str(notice.id)
+            assert discover.await_args.args[2] == "fixture-v1"
+            rows = (await db.execute(text("""
+                SELECT notice_id, resolution_status FROM exam_document_dependencies WHERE exam_id = :exam
+            """), {"exam": exam_id})).all()
+            assert dict(rows) == {notice.id: "NOT_FOUND", other.id: "OPEN"}
+    finally:
+        if exam_id:
+            await _cleanup_exam(exam_id, board_id)
+
+
+@pytest.mark.asyncio
 async def test_t16_migration_preserves_existing_student_and_exam_data():
-    """T16 — Migração de dados legados: preserva usuários, matrículas, questões e mantém legados como LEGACY_UNVERIFIED."""
-    async with AsyncSessionLocal() as db:
-        await ensure_ssot_schema(db)
-        # Verify schema columns and tables from Alembic 011 exist
-        cols_pd = (
-            await db.execute(
-                text(
-                    "SELECT column_name FROM information_schema.columns "
-                    "WHERE table_name = 'position_disciplines'"
-                )
-            )
-        ).scalars().all()
-        assert {"exam_id", "notice_id", "position_id", "discipline_id", "scope_type", "validation_status", "evidence_document_id"}.issubset(set(cols_pd))
+    """T16 — A migração 010 → 011 preserva a amostra sintética de dados legados."""
+    name = f"olivio_ci_migration_{uuid.uuid4().hex}"
+    admin = create_async_engine(database, isolation_level="AUTOCOMMIT", poolclass=NullPool)
+    migration_url = database.set(database=name)
+    engine = create_async_engine(migration_url, poolclass=NullPool)
+    backend = Path(__file__).resolve().parents[1]
+    env = {**os.environ, "DATABASE_URL": migration_url.render_as_string(hide_password=False)}
+    database_created = False
 
-        # Verify existing production records were NOT wiped
-        users_count = (await db.execute(text("SELECT count(*) FROM users"))).scalar() or 0
-        exams_count = (await db.execute(text("SELECT count(*) FROM exams"))).scalar() or 0
-        questions_count = (await db.execute(text("SELECT count(*) FROM questions"))).scalar() or 0
-        assert users_count >= 1
-        assert exams_count >= 1
-        assert questions_count >= 1
+    async def upgrade(revision):
+        await asyncio.to_thread(
+            subprocess.run,
+            [sys.executable, "-m", "alembic", "upgrade", revision],
+            cwd=backend,
+            env=env,
+            check=True,
+        )
 
-        # Verify legacy disciplines without evidence are NOT falsely marked VALIDATED
-        bad_validated = (
-            await db.execute(
-                text(
-                    "SELECT count(*) FROM disciplines "
-                    "WHERE validation_status = 'VALIDATED' AND evidence_document_id IS NULL"
-                )
-            )
-        ).scalar() or 0
-        assert bad_validated == 0
+    try:
+        async with admin.connect() as connection:
+            await connection.execute(text(f"CREATE DATABASE {name}"))
+        database_created = True
+        await upgrade("010")
+        async with engine.begin() as connection:
+            for statement in (
+                "INSERT INTO users (id, email, hashed_password, full_name) VALUES "
+                "('00000000-0000-0000-0000-000000000001', 'migration@example.test', 'unused', 'Estudante sintético')",
+                "INSERT INTO exams (id, title, organization, year) VALUES "
+                "('00000000-0000-0000-0000-000000000002', 'Concurso sintético', 'Fixture', 2000)",
+                "INSERT INTO exam_notices (id, exam_id, notice_number, original_file_path) VALUES "
+                "('00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000002', 'fixture', 'fixture.pdf')",
+                "INSERT INTO disciplines (id, notice_id, name) VALUES "
+                "('00000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-000000000003', 'Disciplina sintética')",
+                "INSERT INTO questions (id, exam_id, discipline_id, statement, correct_option, justification, source_reference) VALUES "
+                "('00000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-000000000002', "
+                "'00000000-0000-0000-0000-000000000004', 'Questão sintética', 'A', 'Fixture', 'Fixture')",
+            ):
+                await connection.execute(text(statement))
+
+        sample_query = text("""
+            SELECT u.id, u.email, e.id, e.title, n.id, d.id, q.id, q.statement
+            FROM questions q JOIN exams e ON q.exam_id = e.id
+            JOIN disciplines d ON q.discipline_id = d.id
+            JOIN exam_notices n ON d.notice_id = n.id AND n.exam_id = e.id
+            CROSS JOIN users u
+        """)
+        async with engine.connect() as connection:
+            before = (await connection.execute(sample_query)).one()
+        await upgrade("011")
+        async with engine.connect() as connection:
+            assert (await connection.execute(sample_query)).one() == before
+            assert await connection.scalar(text("SELECT version_num FROM alembic_version")) == "011"
+            assert await connection.scalar(text("SELECT validation_status FROM disciplines")) == "LEGACY_UNVERIFIED"
+            assert await connection.scalar(text("SELECT to_regclass('position_disciplines') IS NOT NULL"))
+        async with async_sessionmaker(engine)() as session:
+            with pytest.raises(HTTPException) as exc:
+                await ensure_ssot_schema(session)
+            assert exc.value.status_code == 503
+        await upgrade("012")
+        async with async_sessionmaker(engine)() as session:
+            await ensure_ssot_schema(session)
+        async with engine.connect() as connection:
+            assert (await connection.execute(sample_query)).one() == before
+            assert await connection.scalar(text("SELECT version_num FROM alembic_version")) == "012"
+    finally:
+        await engine.dispose()
+        try:
+            if database_created:
+                async with admin.connect() as connection:
+                    await connection.execute(text(f"DROP DATABASE {name}"))
+        finally:
+            await admin.dispose()

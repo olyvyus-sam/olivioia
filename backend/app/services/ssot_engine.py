@@ -28,7 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.models.catalog import Notification, UserExam
-from app.models.document import Document, DocumentChunk
+from app.models.document import Document, DocumentChunk, DocumentStatusEnum
 from app.models.exam import (
     Discipline,
     Exam,
@@ -149,185 +149,35 @@ def _norm(s: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", clean.lower()).strip()
 
 
-_SCHEMA_VERIFIED = False
-
-
 async def ensure_ssot_schema(db: AsyncSession) -> None:
-    """Garante existência idempotente das tabelas e colunas SSOT sem lock DDL em runtime."""
-    global _SCHEMA_VERIFIED
-    if _SCHEMA_VERIFIED:
-        return
-    # Fast read-only check: if Alembic 011 schema is already present, avoid ACCESS EXCLUSIVE locks.
-    chk = (
-        await db.execute(
-            text(
-                """
-                SELECT
-                    to_regclass('public.position_disciplines') IS NOT NULL
-                    AND to_regclass('public.exam_ssot_snapshots') IS NOT NULL
-                    AND to_regclass('public.exam_document_dependencies') IS NOT NULL
-                    AND to_regclass('public.exam_provenance_records') IS NOT NULL
-                    AND to_regclass('public.exam_conflicts') IS NOT NULL
-                    AND to_regclass('public.exam_research_runs') IS NOT NULL
-                    AND EXISTS (
-                        SELECT 1 FROM information_schema.columns
-                        WHERE table_name = 'exam_positions' AND column_name = 'position_code'
-                    )
-                    AND EXISTS (
-                        SELECT 1 FROM information_schema.columns
-                        WHERE table_name = 'exam_ssot_snapshots' AND column_name = 'notice_id'
-                    )
-                """
-            )
+    """Check the provisioned schema without creating or changing it at runtime."""
+    schema_ready = await db.scalar(
+        text("""
+            SELECT
+                to_regclass('public.position_disciplines') IS NOT NULL
+                AND to_regclass('public.exam_ssot_snapshots') IS NOT NULL
+                AND to_regclass('public.exam_document_dependencies') IS NOT NULL
+                AND to_regclass('public.exam_provenance_records') IS NOT NULL
+                AND to_regclass('public.exam_conflicts') IS NOT NULL
+                AND to_regclass('public.exam_research_runs') IS NOT NULL
+                AND EXISTS (
+                    SELECT 1 FROM information_schema.columns
+                    WHERE table_schema = 'public' AND table_name = 'exam_ssot_snapshots'
+                        AND column_name = 'notice_id'
+                )
+                AND EXISTS (
+                    SELECT 1 FROM information_schema.columns
+                    WHERE table_schema = 'public' AND table_name = 'exam_document_dependencies'
+                        AND column_name = 'notice_id'
+                )
+        """)
+    )
+    if not schema_ready:
+        logger.error("SSOT schema is unavailable. Apply the required Alembic revisions.")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="A consulta ao edital está temporariamente indisponível.",
         )
-    ).scalar()
-    if chk:
-        _SCHEMA_VERIFIED = True
-        return
-    stmts = [
-        "ALTER TABLE exam_positions ADD COLUMN IF NOT EXISTS position_code VARCHAR(80)",
-        "ALTER TABLE exam_positions ADD COLUMN IF NOT EXISTS area VARCHAR(180)",
-        "ALTER TABLE exam_positions ADD COLUMN IF NOT EXISTS specialty VARCHAR(200)",
-        "ALTER TABLE exam_positions ADD COLUMN IF NOT EXISTS locality VARCHAR(180)",
-        "ALTER TABLE exam_positions ADD COLUMN IF NOT EXISTS validation_status VARCHAR(40) NOT NULL DEFAULT 'LEGACY_UNVERIFIED'",
-        "ALTER TABLE disciplines ADD COLUMN IF NOT EXISTS validation_status VARCHAR(40) NOT NULL DEFAULT 'LEGACY_UNVERIFIED'",
-        "ALTER TABLE disciplines ADD COLUMN IF NOT EXISTS evidence_document_id UUID REFERENCES documents(id) ON DELETE SET NULL",
-        "ALTER TABLE disciplines ADD COLUMN IF NOT EXISTS evidence_page INTEGER",
-        "ALTER TABLE disciplines ADD COLUMN IF NOT EXISTS evidence_excerpt TEXT",
-        "ALTER TABLE topics ADD COLUMN IF NOT EXISTS validation_status VARCHAR(40) NOT NULL DEFAULT 'LEGACY_UNVERIFIED'",
-        "ALTER TABLE topics ADD COLUMN IF NOT EXISTS evidence_document_id UUID REFERENCES documents(id) ON DELETE SET NULL",
-        "ALTER TABLE topics ADD COLUMN IF NOT EXISTS evidence_page INTEGER",
-        "ALTER TABLE topics ADD COLUMN IF NOT EXISTS evidence_excerpt TEXT",
-        "ALTER TABLE topics ADD COLUMN IF NOT EXISTS scope_position_id UUID REFERENCES exam_positions(id) ON DELETE CASCADE",
-        """
-        CREATE TABLE IF NOT EXISTS position_disciplines (
-            id UUID PRIMARY KEY,
-            exam_id UUID NOT NULL REFERENCES exams(id) ON DELETE CASCADE,
-            notice_id UUID NOT NULL REFERENCES exam_notices(id) ON DELETE CASCADE,
-            position_id UUID NOT NULL REFERENCES exam_positions(id) ON DELETE CASCADE,
-            discipline_id UUID NOT NULL REFERENCES disciplines(id) ON DELETE CASCADE,
-            scope_type VARCHAR(30) NOT NULL DEFAULT 'SPECIFIC',
-            weight_override DOUBLE PRECISION NULL,
-            question_count_override INTEGER NULL,
-            validation_status VARCHAR(40) NOT NULL DEFAULT 'PENDING',
-            evidence_document_id UUID NULL REFERENCES documents(id) ON DELETE SET NULL,
-            evidence_page INTEGER NULL,
-            evidence_excerpt TEXT NULL,
-            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-            CONSTRAINT uq_pos_disc_notice UNIQUE (notice_id, position_id, discipline_id)
-        )
-        """,
-        "CREATE INDEX IF NOT EXISTS ix_pos_disc_exam_pos ON position_disciplines(exam_id, position_id)",
-        """
-        CREATE TABLE IF NOT EXISTS exam_ssot_snapshots (
-            id UUID PRIMARY KEY,
-            exam_id UUID NOT NULL REFERENCES exams(id) ON DELETE CASCADE,
-            position_id UUID NULL REFERENCES exam_positions(id) ON DELETE SET NULL,
-            notice_id UUID NULL REFERENCES exam_notices(id) ON DELETE SET NULL,
-            document_version INTEGER NOT NULL DEFAULT 1,
-            ssot_version INTEGER NOT NULL DEFAULT 1,
-            state VARCHAR(60) NOT NULL DEFAULT 'RECEIVED',
-            has_validated_positions BOOLEAN NOT NULL DEFAULT FALSE,
-            has_validated_syllabus BOOLEAN NOT NULL DEFAULT FALSE,
-            has_validated_exam_rules BOOLEAN NOT NULL DEFAULT FALSE,
-            has_validated_test_date BOOLEAN NOT NULL DEFAULT FALSE,
-            is_non_objective_selection BOOLEAN NOT NULL DEFAULT FALSE,
-            evidence_coverage_score DOUBLE PRECISION NOT NULL DEFAULT 0.0,
-            readiness_matrix_json JSONB NOT NULL DEFAULT '{}'::jsonb,
-            official_facts_json JSONB NOT NULL DEFAULT '{}'::jsonb,
-            exam_rules_json JSONB NOT NULL DEFAULT '{}'::jsonb,
-            validation_report_json JSONB NOT NULL DEFAULT '{}'::jsonb,
-            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-        )
-        """,
-        "ALTER TABLE exam_ssot_snapshots ADD COLUMN IF NOT EXISTS notice_id UUID REFERENCES exam_notices(id) ON DELETE SET NULL",
-        "ALTER TABLE exam_ssot_snapshots ADD COLUMN IF NOT EXISTS document_version INTEGER NOT NULL DEFAULT 1",
-        """
-        CREATE UNIQUE INDEX IF NOT EXISTS uq_ssot_scope_version ON exam_ssot_snapshots (
-            exam_id,
-            COALESCE(position_id, '00000000-0000-0000-0000-000000000000'::uuid),
-            COALESCE(notice_id, '00000000-0000-0000-0000-000000000000'::uuid),
-            ssot_version
-        )
-        """,
-        """
-        CREATE TABLE IF NOT EXISTS exam_document_dependencies (
-            id UUID PRIMARY KEY,
-            exam_id UUID NOT NULL REFERENCES exams(id) ON DELETE CASCADE,
-            position_id UUID NULL REFERENCES exam_positions(id) ON DELETE SET NULL,
-            missing_info VARCHAR(160) NOT NULL,
-            expected_doc_type VARCHAR(80) NOT NULL,
-            source_document_id UUID NULL REFERENCES documents(id) ON DELETE SET NULL,
-            source_page INTEGER NULL,
-            source_item VARCHAR(120) NULL,
-            evidence_excerpt TEXT NULL,
-            referenced_urls_json JSONB NOT NULL DEFAULT '[]'::jsonb,
-            criticality VARCHAR(24) NOT NULL DEFAULT 'CRITICAL',
-            resolution_status VARCHAR(40) NOT NULL DEFAULT 'OPEN',
-            attempts_count INTEGER NOT NULL DEFAULT 0,
-            sources_consulted_json JSONB NOT NULL DEFAULT '[]'::jsonb,
-            reason_detail TEXT NULL,
-            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-        )
-        """,
-        """
-        CREATE TABLE IF NOT EXISTS exam_provenance_records (
-            id UUID PRIMARY KEY,
-            exam_id UUID NOT NULL REFERENCES exams(id) ON DELETE CASCADE,
-            position_id UUID NULL REFERENCES exam_positions(id) ON DELETE SET NULL,
-            entity_type VARCHAR(50) NOT NULL,
-            entity_id VARCHAR(80) NULL,
-            field_name VARCHAR(80) NOT NULL,
-            field_value TEXT NOT NULL,
-            document_id UUID NULL REFERENCES documents(id) ON DELETE SET NULL,
-            document_sha256 VARCHAR(128) NULL,
-            source_url TEXT NULL,
-            page_number INTEGER NULL,
-            excerpt TEXT NULL,
-            extraction_method VARCHAR(60) NOT NULL DEFAULT 'ssot_8layer_validation',
-            model_used VARCHAR(80) NULL,
-            validation_status VARCHAR(40) NOT NULL DEFAULT 'VALIDATED',
-            ssot_version INTEGER NOT NULL DEFAULT 1,
-            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-        )
-        """,
-        """
-        CREATE TABLE IF NOT EXISTS exam_research_runs (
-            id UUID PRIMARY KEY,
-            exam_id UUID NOT NULL REFERENCES exams(id) ON DELETE CASCADE,
-            position_id UUID NULL REFERENCES exam_positions(id) ON DELETE SET NULL,
-            trigger_source VARCHAR(50) NOT NULL DEFAULT 'auto_upload',
-            status VARCHAR(40) NOT NULL DEFAULT 'COMPLETED',
-            urls_inspected_json JSONB NOT NULL DEFAULT '[]'::jsonb,
-            documents_discovered_json JSONB NOT NULL DEFAULT '[]'::jsonb,
-            dependencies_resolved INTEGER NOT NULL DEFAULT 0,
-            duration_ms INTEGER NOT NULL DEFAULT 0,
-            error_message TEXT NULL,
-            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-        )
-        """,
-        """
-        CREATE TABLE IF NOT EXISTS exam_conflicts (
-            id UUID PRIMARY KEY,
-            exam_id UUID NOT NULL REFERENCES exams(id) ON DELETE CASCADE,
-            position_id UUID NULL REFERENCES exam_positions(id) ON DELETE SET NULL,
-            field_name VARCHAR(100) NOT NULL,
-            source_a_json JSONB NOT NULL DEFAULT '{}'::jsonb,
-            source_b_json JSONB NOT NULL DEFAULT '{}'::jsonb,
-            status VARCHAR(32) NOT NULL DEFAULT 'OPEN',
-            resolution_note TEXT NULL,
-            resolved_by UUID NULL,
-            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-        )
-        """,
-    ]
-    for stmt in stmts:
-        await db.execute(text(stmt))
-    await db.commit()
 
 
 async def link_discipline_to_position(
@@ -367,11 +217,13 @@ async def link_discipline_to_position(
         doc = (await db.execute(select(Document).where(Document.id == evidence_document_id))).scalar_one_or_none()
         if not doc or doc.exam_id != exam_id:
             raise ValueError("Documento de evidência não pertence a este concurso.")
-        doc_cat = (doc.metadata_payload or {}).get("doc_category", "EDITAL_PRINCIPAL")
+        doc_cat = (doc.metadata_payload or {}).get("doc_category")
         if doc_cat not in OFFICIAL_DOC_CATEGORIES:
             raise ValueError(
                 f"Material privado/não oficial ('{doc_cat}') não pode ser promovido como evidência oficial da SSOT."
             )
+        if not _official_document_matches_scope(doc, notice_id, position_id):
+            raise ValueError("Documento oficial não pertence à versão documental e ao cargo do vínculo.")
 
     if validation_status == InfoValidationStatusEnum.VALIDATED.value and evidence_document_id is None:
         raise ValueError("Vínculo não pode ser marcado como VALIDATED sem evidence_document_id oficial.")
@@ -505,36 +357,65 @@ def build_readiness_matrix(
     }
 
 
-async def _collect_official_corpus_text(db: AsyncSession, exam_id: uuid.UUID) -> Tuple[str, List[Document], Dict[uuid.UUID, Document]]:
-    """Coleta texto indexado APENAS de documentos oficiais (EDITAL_PRINCIPAL e EDITAL_COMPLEMENTAR), nunca materiais privados."""
-    docs = list(
-        (
-            await db.execute(
-                select(Document).where(Document.exam_id == exam_id).order_by(Document.created_at.asc())
-            )
-        ).scalars().all()
+def _official_document_matches_scope(
+    doc: Document, notice_id: uuid.UUID, position_id: Optional[uuid.UUID]
+) -> bool:
+    metadata = doc.metadata_payload or {}
+    category = metadata.get("doc_category")
+    document_position = metadata.get("position_id")
+    return (
+        doc.status == DocumentStatusEnum.COMPLETED
+        and category in OFFICIAL_DOC_CATEGORIES
+        and metadata.get("notice_id") == str(notice_id)
+        and (
+            category == "EDITAL_PRINCIPAL"
+            or document_position is None
+            or (position_id is not None and document_position == str(position_id))
+        )
     )
-    official_docs: List[Document] = []
-    for d in docs:
-        cat = (d.metadata_payload or {}).get("doc_category", "EDITAL_PRINCIPAL")
-        if cat in OFFICIAL_DOC_CATEGORIES:
-            official_docs.append(d)
 
+
+async def _collect_official_corpus_text(
+    db: AsyncSession,
+    exam_id: uuid.UUID,
+    notice_id: Optional[uuid.UUID],
+    position_id: Optional[uuid.UUID],
+) -> Tuple[str, List[Document], Dict[uuid.UUID, Dict[int, str]]]:
+    if notice_id is None:
+        return "", [], {}
+
+    docs = (
+        await db.execute(
+            select(Document)
+            .where(
+                Document.exam_id == exam_id,
+                Document.metadata_payload["notice_id"].astext == str(notice_id),
+            )
+            .order_by(Document.created_at, Document.id)
+        )
+    ).scalars().all()
+    official_docs = [doc for doc in docs if _official_document_matches_scope(doc, notice_id, position_id)]
     if not official_docs:
         return "", [], {}
 
-    doc_ids = [d.id for d in official_docs]
-    chunks = list(
-        (
-            await db.execute(
-                select(DocumentChunk.text_content)
-                .where(DocumentChunk.document_id.in_(doc_ids))
-                .order_by(DocumentChunk.page_number.asc(), DocumentChunk.chunk_index.asc())
-            )
-        ).scalars().all()
-    )
-    corpus = "\n".join(c for c in chunks if c)
-    return corpus, official_docs, {d.id: d for d in official_docs}
+    chunks = (
+        await db.execute(
+            select(DocumentChunk.document_id, DocumentChunk.page_number, DocumentChunk.text_content)
+            .where(DocumentChunk.document_id.in_([doc.id for doc in official_docs]))
+            .order_by(DocumentChunk.document_id, DocumentChunk.page_number, DocumentChunk.chunk_index)
+        )
+    ).all()
+    page_chunks: Dict[uuid.UUID, Dict[int, List[str]]] = {}
+    for document_id, page, chunk in chunks:
+        if chunk:
+            page_chunks.setdefault(document_id, {}).setdefault(page, []).append(chunk)
+
+    document_pages = {
+        document_id: {page: "\n".join(parts) for page, parts in pages.items()}
+        for document_id, pages in page_chunks.items()
+    }
+    corpus = "\n".join(page for pages in document_pages.values() for page in pages.values())
+    return corpus, official_docs, document_pages
 
 
 def _verify_discipline_has_evidence(disc_name: str, corpus_norm: str) -> Tuple[bool, str]:
@@ -628,8 +509,10 @@ async def validate_and_consolidate_ssot(
     lock_key = f"ssot:{exam_id}:{position_id or 'GENERAL'}:{resolved_notice_id or 'NONE'}"
     await db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:lk))"), {"lk": lock_key})
 
-    corpus_raw, official_docs, official_doc_map = await _collect_official_corpus_text(db, exam_id)
-    corpus_norm = _norm(corpus_raw)
+    corpus_raw, official_docs, document_pages = await _collect_official_corpus_text(
+        db, exam_id, resolved_notice_id, position_id
+    )
+    official_doc_map = {doc.id: doc for doc in official_docs}
 
     total_pages = sum(int(d.total_pages or 0) for d in official_docs)
     total_chunks = sum(int(d.total_chunks or 0) for d in official_docs)
@@ -663,27 +546,54 @@ async def validate_and_consolidate_ssot(
             if not d:
                 continue
             # Filtra tópicos preservando exclusividade de cargo/especialidade
-            scoped_topics = [
-                {
-                    "id": str(t.id),
-                    "title": t.title,
-                    "parent_topic_id": str(t.parent_topic_id) if t.parent_topic_id else None,
-                    "validation_status": t.validation_status,
-                }
-                for t in (d.topics or [])
-                if t.title
-                and not t.title.startswith("Fundamentos de ")
-                and (t.scope_position_id is None or t.scope_position_id == target_position.id)
-            ]
+            scoped_topics = []
+            for topic in d.topics or []:
+                if (
+                    not topic.title
+                    or topic.title.startswith("Fundamentos de ")
+                    or topic.scope_position_id not in (None, target_position.id)
+                    or topic.validation_status != InfoValidationStatusEnum.VALIDATED.value
+                ):
+                    continue
+                topic_document = topic.evidence_document_id or link.evidence_document_id
+                excerpt = topic.evidence_excerpt or topic.title
+                for page, page_text in document_pages.get(topic_document, {}).items():
+                    if topic.evidence_page is not None and page != topic.evidence_page:
+                        continue
+                    normalized_page = _norm(page_text)
+                    if _norm(topic.title) not in normalized_page or _norm(excerpt) not in normalized_page:
+                        continue
+                    scoped_topics.append({
+                        "id": str(topic.id),
+                        "title": topic.title,
+                        "parent_topic_id": str(topic.parent_topic_id) if topic.parent_topic_id else None,
+                        "validation_status": topic.validation_status,
+                        "evidence_document_id": str(topic_document),
+                        "evidence_document_title": official_doc_map[topic_document].title,
+                        "evidence_page": page,
+                        "evidence_excerpt": excerpt,
+                    })
+                    break
 
             # NC-04 & NC-05: Validação rigorosa — exige status VALIDATED no vínculo + documento oficial válido + evidência textual
             has_official_doc_ref = bool(
                 link.evidence_document_id and link.evidence_document_id in official_doc_map
             )
             link_marked_valid = link.validation_status == InfoValidationStatusEnum.VALIDATED.value
-            ev_text_ok, ev_note = _verify_discipline_has_evidence(d.name, corpus_norm)
+            evidence_page = None
+            ev_note = "Disciplina não localizada na página do documento oficial referenciado."
+            for page, page_text in document_pages.get(link.evidence_document_id, {}).items():
+                if link.evidence_page is not None and page != link.evidence_page:
+                    continue
+                page_normalized = _norm(page_text)
+                if link.evidence_excerpt and _norm(link.evidence_excerpt) not in page_normalized:
+                    continue
+                found, note = _verify_discipline_has_evidence(d.name, page_normalized)
+                if found:
+                    evidence_page, ev_note = page, note
+                    break
 
-            if link_marked_valid and has_official_doc_ref and ev_text_ok:
+            if link_marked_valid and has_official_doc_ref and evidence_page is not None:
                 ev_ok = True
                 final_status = InfoValidationStatusEnum.VALIDATED.value
             else:
@@ -706,7 +616,7 @@ async def validate_and_consolidate_ssot(
                 "topics": scoped_topics,
                 "validation_status": final_status,
                 "evidence_document_id": str(link.evidence_document_id) if link.evidence_document_id else None,
-                "evidence_page": link.evidence_page,
+                "evidence_page": evidence_page if ev_ok else link.evidence_page,
                 "evidence_verified": ev_ok,
                 "evidence_note": ev_note,
             }
@@ -752,7 +662,7 @@ async def validate_and_consolidate_ssot(
         "has_prova_didatica": has_prova_didatica,
         "has_prova_titulos": "prova de titulos" in title_and_corpus,
         "test_date": test_date_raw if has_validated_test_date else None,
-        "board_name": exam_obj.board.name if exam_obj.board else "Banca Própria",
+        "board_name": exam_obj.board.name if exam_obj.board else None,
     }
     has_validated_exam_rules = any(
         [
@@ -771,11 +681,12 @@ async def validate_and_consolidate_ssot(
                 SELECT id, missing_info, expected_doc_type, criticality, resolution_status,
                        source_page, evidence_excerpt, referenced_urls_json, reason_detail, position_id
                 FROM exam_document_dependencies
-                WHERE exam_id = :eid AND (position_id IS NULL OR position_id = :pid)
+                WHERE exam_id = :eid AND notice_id IS NOT DISTINCT FROM :nid
+                  AND (position_id IS NULL OR position_id = :pid)
                 ORDER BY created_at DESC
                 """
             ),
-            {"eid": exam_id, "pid": position_id},
+            {"eid": exam_id, "pid": position_id, "nid": resolved_notice_id},
         )
     ).mappings().all()
 
@@ -788,10 +699,12 @@ async def validate_and_consolidate_ssot(
             text(
                 """
                 SELECT id, field_name, status FROM exam_conflicts
-                WHERE exam_id = :eid AND status = 'OPEN' AND (position_id IS NULL OR position_id = :pid)
+                WHERE exam_id = :eid AND status = 'OPEN'
+                  AND notice_id IS NOT DISTINCT FROM :nid
+                  AND (position_id IS NULL OR position_id = :pid)
                 """
             ),
-            {"eid": exam_id, "pid": position_id},
+            {"eid": exam_id, "pid": position_id, "nid": resolved_notice_id},
         )
     ).mappings().all()
     has_open_conflicts = len(conflicts_rows) > 0
@@ -863,6 +776,7 @@ async def validate_and_consolidate_ssot(
 
     validation_report = {
         "trigger": trigger,
+        "evidence_scope_version": 1,
         "scope": "position" if position_scoped else "exam_general",
         "document_version": doc_version,
         "layer_1_extraction_ok": extraction_ok,
@@ -936,10 +850,10 @@ async def validate_and_consolidate_ssot(
             text(
                 """
                 INSERT INTO exam_provenance_records (
-                    id, exam_id, position_id, entity_type, entity_id, field_name, field_value,
+                    id, exam_id, notice_id, position_id, entity_type, entity_id, field_name, field_value,
                     document_id, document_sha256, page_number, excerpt, extraction_method, validation_status, ssot_version
                 ) VALUES (
-                    :id, :eid, :pid, 'discipline', :ent_id, 'name', :val,
+                    :id, :eid, :nid, :pid, 'discipline', :ent_id, 'name', :val,
                     :doc_id, :sha, :pg, :exc, 'ssot_8layer_validation', 'VALIDATED', :ver
                 )
                 """
@@ -947,6 +861,7 @@ async def validate_and_consolidate_ssot(
             {
                 "id": uuid.uuid4(),
                 "eid": exam_id,
+                "nid": resolved_notice_id,
                 "pid": position_id,
                 "ent_id": vd["id"],
                 "val": vd["name"],
@@ -1075,7 +990,7 @@ async def get_latest_ssot_snapshot(
                 )
             ).mappings().first()
 
-    if not row:
+    if not row or (row["validation_report_json"] or {}).get("evidence_scope_version") != 1:
         if auto_compute:
             return await validate_and_consolidate_ssot(
                 db, exam_id, position_id=position_id, notice_id=notice_id, trigger="on_demand"
@@ -1089,12 +1004,13 @@ async def get_latest_ssot_snapshot(
                 SELECT id, missing_info, expected_doc_type, criticality, resolution_status,
                        source_page, evidence_excerpt, referenced_urls_json, reason_detail
                 FROM exam_document_dependencies
-                WHERE exam_id = :eid AND (position_id IS NULL OR position_id = :pid)
+                WHERE exam_id = :eid AND notice_id IS NOT DISTINCT FROM :nid
+                  AND (position_id IS NULL OR position_id = :pid)
                   AND resolution_status NOT IN ('RESOLVED_AUTO', 'RESOLVED_USER')
                 ORDER BY created_at DESC
                 """
             ),
-            {"eid": exam_id, "pid": position_id},
+            {"eid": exam_id, "pid": position_id, "nid": row["notice_id"]},
         )
     ).mappings().all()
 
@@ -1205,9 +1121,10 @@ async def enforce_module_readiness(
             },
         )
 
-    matrix = ssot.get("readiness_matrix") or {}
-    mod_rule = matrix.get(module_key)
-    if mod_rule and not mod_rule.get("allowed", False):
+    matrix = ssot.get("readiness_matrix")
+    mod_rule = matrix.get(module_key) if isinstance(matrix, dict) else None
+    if not isinstance(mod_rule, dict) or mod_rule.get("allowed") is not True:
+        reason = mod_rule.get("reason") if isinstance(mod_rule, dict) else None
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail={
@@ -1218,13 +1135,34 @@ async def enforce_module_readiness(
                 "notice_id": ssot.get("notice_id"),
                 "state": ssot.get("state"),
                 "friendly_title": ssot.get("friendly_title", "Conteúdo programático pendente"),
-                "message": mod_rule.get("reason") or ssot.get("friendly_message"),
+                "message": reason or ssot.get("friendly_message") or "Conteúdo programático pendente de validação.",
                 "open_dependencies": ssot.get("open_dependencies", []),
                 "action_label": "Enviar Documento do Edital",
                 "action_url": "/concursos/disponiveis",
             },
         )
     return ssot
+
+
+def require_ssot_topic(
+    snapshot: Dict[str, Any], title: str, discipline_id: Optional[uuid.UUID]
+) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+    matches = [
+        (discipline, topic)
+        for discipline in snapshot["official_facts"]["validated_disciplines"]
+        if discipline_id is None or discipline["id"] == str(discipline_id)
+        for topic in discipline["topics"]
+        if topic.get("validation_status") == "VALIDATED" and _norm(topic["title"]) == _norm(title)
+    ]
+    if len(matches) != 1:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={
+                "code": "SYLLABUS_PENDING_VALIDATION",
+                "message": "Selecione um tópico validado para este cargo e edital.",
+            },
+        )
+    return matches[0]
 
 
 async def notify_exam_update(
@@ -1319,7 +1257,7 @@ async def resolve_exam_conflict(
     await ensure_ssot_schema(db)
     row = (
         await db.execute(
-            text("SELECT id, exam_id, position_id, field_name FROM exam_conflicts WHERE id = :cid"),
+            text("SELECT id, exam_id, notice_id, position_id, field_name FROM exam_conflicts WHERE id = :cid"),
             {"cid": conflict_id},
         )
     ).mappings().first()
@@ -1340,7 +1278,8 @@ async def resolve_exam_conflict(
     )
     await db.commit()
     ssot = await validate_and_consolidate_ssot(
-        db, row["exam_id"], position_id=row["position_id"], trigger="admin_conflict_resolution"
+        db, row["exam_id"], position_id=row["position_id"], notice_id=row["notice_id"],
+        trigger="admin_conflict_resolution",
     )
     return {
         "status": "resolved",

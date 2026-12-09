@@ -317,6 +317,7 @@ async def investigate_exam_official_sources(
     *,
     user_id: Optional[uuid.UUID] = None,
     position_id: Optional[uuid.UUID] = None,
+    notice_id: Optional[uuid.UUID] = None,
     trigger: str = "auto_upload",
     extra_urls: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
@@ -346,17 +347,21 @@ async def investigate_exam_official_sources(
     if not exam_obj:
         raise ValueError("Concurso não encontrado.")
 
-    latest_notice = (
-        sorted(exam_obj.notices, key=lambda n: n.version_sequence, reverse=True)[0]
-        if exam_obj.notices
-        else None
-    )
-    disc_count = sum(len(n.disciplines or []) for n in (exam_obj.notices or []))
-    notice_num = latest_notice.notice_number if latest_notice else ""
+    notices = [
+        notice for notice in exam_obj.notices
+        if (notice_id is None or notice.id == notice_id)
+        and (position_id is None or any(position.id == position_id for position in notice.positions))
+    ]
+    target_notice = max(notices, key=lambda notice: notice.version_sequence, default=None)
+    if target_notice is None:
+        raise ValueError("Não foi encontrada uma versão do edital para o concurso e cargo informados.")
+    notice_id = target_notice.id
+    disc_count = len(target_notice.disciplines or [])
+    notice_num = target_notice.notice_number
 
     pages: List[Tuple[int, str]] = []
-    if latest_notice and latest_notice.original_file_path:
-        fpath = Path(latest_notice.original_file_path)
+    if target_notice.original_file_path:
+        fpath = Path(target_notice.original_file_path)
         if fpath.exists():
             mime = "text/plain" if fpath.suffix.lower() in (".txt", ".md") else "application/pdf"
             pages = DocumentParserService.extract_text_from_file(fpath, mime)
@@ -371,8 +376,11 @@ async def investigate_exam_official_sources(
     # Persiste dependências novas sem duplicar
     existing_deps = (
         await db.execute(
-            text("SELECT id, expected_doc_type, resolution_status FROM exam_document_dependencies WHERE exam_id = :eid"),
-            {"eid": exam_id},
+            text("""
+                SELECT id, expected_doc_type, resolution_status FROM exam_document_dependencies
+                WHERE exam_id = :eid AND notice_id = :nid AND position_id IS NOT DISTINCT FROM :pid
+            """),
+            {"eid": exam_id, "nid": notice_id, "pid": position_id},
         )
     ).mappings().all()
     existing_types = {d["expected_doc_type"]: d for d in existing_deps}
@@ -391,11 +399,11 @@ async def investigate_exam_official_sources(
                 text(
                     """
                     INSERT INTO exam_document_dependencies (
-                        id, exam_id, position_id, missing_info, expected_doc_type,
+                        id, exam_id, notice_id, position_id, missing_info, expected_doc_type,
                         source_page, evidence_excerpt, referenced_urls_json,
                         criticality, resolution_status, attempts_count
                     ) VALUES (
-                        :id, :eid, :pid, :info, :dtype,
+                        :id, :eid, :nid, :pid, :info, :dtype,
                         :page, :exc, CAST(:urls AS jsonb),
                         :crit, :rstat, 0
                     )
@@ -404,6 +412,7 @@ async def investigate_exam_official_sources(
                 {
                     "id": uuid.uuid4(),
                     "eid": exam_id,
+                    "nid": notice_id,
                     "pid": position_id,
                     "info": dep["missing_info"][:155],
                     "dtype": dep["expected_doc_type"],
@@ -512,11 +521,13 @@ async def investigate_exam_official_sources(
                             doc_subtype="PROGRAMA_PROVA",
                             title=f"Documento Oficial ({fname})",
                             position_id=position_id,
+                            notice_id=notice_id,
                             extract_syllabus=True,
                             is_shared_catalog=True,
+                            official_source_verified=True,
                         )
                         docs_discovered.append({"url": url, **ing})
-                        if ing.get("disciplines_added", 0) > 0:
+                        if ing.get("validated_syllabus_from_document") is True:
                             dependencies_resolved += 1
 
                 # Caso 2: Página HTML oficial -> extrai links candidatos relevantes
@@ -555,10 +566,12 @@ async def investigate_exam_official_sources(
                     sources_consulted_json = CAST(:srcs AS jsonb),
                     reason_detail = 'Documento complementar oficial localizado, validado e incorporado automaticamente.',
                     updated_at = NOW()
-                WHERE exam_id = :eid AND resolution_status IN ('OPEN', 'NOT_FOUND', 'AWAITING_PUBLICATION')
+                WHERE exam_id = :eid AND notice_id = :nid AND position_id IS NOT DISTINCT FROM :pid
+                  AND expected_doc_type = 'PROGRAMA_PROVA'
+                  AND resolution_status IN ('OPEN', 'NOT_FOUND', 'AWAITING_PUBLICATION')
                 """
             ),
-            {"eid": exam_id, "srcs": json.dumps(urls_inspected, ensure_ascii=False)},
+            {"eid": exam_id, "nid": notice_id, "pid": position_id, "srcs": json.dumps(urls_inspected, ensure_ascii=False)},
         )
         await notify_exam_update(
             db,
@@ -566,7 +579,7 @@ async def investigate_exam_official_sources(
             title="Novo documento oficial encontrado!",
             message=(
                 f"Localizamos e incorporamos automaticamente documentação complementar oficial para '{exam_obj.title}'. "
-                "Seu plano de estudos foi atualizado."
+                "Confira a documentação no seu concurso."
             ),
         )
     else:
@@ -589,11 +602,14 @@ async def investigate_exam_official_sources(
                     END,
                     reason_detail = :reason,
                     updated_at = NOW()
-                WHERE exam_id = :eid AND resolution_status NOT IN ('RESOLVED_AUTO', 'RESOLVED_USER')
+                WHERE exam_id = :eid AND notice_id = :nid AND position_id IS NOT DISTINCT FROM :pid
+                  AND resolution_status NOT IN ('RESOLVED_AUTO', 'RESOLVED_USER')
                 """
             ),
             {
                 "eid": exam_id,
+                "nid": notice_id,
+                "pid": position_id,
                 "srcs": json.dumps(urls_inspected, ensure_ascii=False),
                 "blocked": any_blocked,
                 "reason": final_reason,
@@ -605,11 +621,11 @@ async def investigate_exam_official_sources(
         text(
             """
             INSERT INTO exam_research_runs (
-                id, exam_id, position_id, trigger_source, status,
+                id, exam_id, notice_id, position_id, trigger_source, status,
                 urls_inspected_json, documents_discovered_json,
                 dependencies_resolved, duration_ms
             ) VALUES (
-                :id, :eid, :pid, :trig, 'COMPLETED',
+                :id, :eid, :nid, :pid, :trig, 'COMPLETED',
                 CAST(:urls AS jsonb), CAST(:docs AS jsonb),
                 :res_cnt, :dur
             )
@@ -618,6 +634,7 @@ async def investigate_exam_official_sources(
         {
             "id": uuid.uuid4(),
             "eid": exam_id,
+            "nid": notice_id,
             "pid": position_id,
             "trig": trigger,
             "urls": json.dumps(urls_inspected, ensure_ascii=False),
@@ -628,7 +645,9 @@ async def investigate_exam_official_sources(
     )
     await db.commit()
 
-    ssot = await validate_and_consolidate_ssot(db, exam_id, position_id=position_id, trigger=f"research:{trigger}")
+    ssot = await validate_and_consolidate_ssot(
+        db, exam_id, position_id=position_id, notice_id=notice_id, trigger=f"research:{trigger}",
+    )
     return {
         "exam_id": str(exam_id),
         "trigger": trigger,
@@ -658,18 +677,21 @@ async def continuous_ssot_monitoring_loop() -> None:
                     await db.execute(
                         text(
                             """
-                            SELECT DISTINCT exam_id FROM exam_document_dependencies
-                            WHERE resolution_status IN ('OPEN', 'AWAITING_PUBLICATION', 'NOT_FOUND')
+                            SELECT DISTINCT exam_id, notice_id, position_id FROM exam_document_dependencies
+                            WHERE notice_id IS NOT NULL
+                              AND resolution_status IN ('OPEN', 'AWAITING_PUBLICATION', 'NOT_FOUND')
                             LIMIT 5
                             """
                         )
                     )
-                ).scalars().all()
-                for eid in pending_exams:
+                ).all()
+                for eid, notice_id, position_id in pending_exams:
                     try:
                         await investigate_exam_official_sources(
                             db,
                             eid,
+                            notice_id=notice_id,
+                            position_id=position_id,
                             trigger="scheduled_monitor",
                         )
                     except Exception as ex:

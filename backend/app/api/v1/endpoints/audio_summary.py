@@ -9,12 +9,12 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from app.api.v1.endpoints.auth import get_current_user
+from app.core.config import settings
 from app.models.user import User
 
 router = APIRouter()
 
-AUDIO_CACHE_DIR = Path("/app/storage/audio_cache")
-AUDIO_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+AUDIO_CACHE_DIR = Path(settings.STORAGE_DIR) / "audio_cache"
 
 VOICES = {
     "thalita": {
@@ -256,6 +256,7 @@ async def synthesize_audio_summary(
     if not mp3_path.exists() or mp3_path.stat().st_size < 500:
         tmp_path = AUDIO_CACHE_DIR / f"{cache_key}.tmp.mp3"
         try:
+            AUDIO_CACHE_DIR.mkdir(parents=True, exist_ok=True)
             chunks = _split_into_chunks(speech_text, max_chars=750)
             sem = asyncio.Semaphore(6)
             parts = await asyncio.wait_for(

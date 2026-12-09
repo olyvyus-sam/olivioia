@@ -104,15 +104,15 @@ async def generate_batch_questions(
     com verificação de redundância em 3 níveis e preservação permanente.
     """
     await access_control_service.enforce_active_access(db, current_user)
-    if getattr(request, "exam_id", None):
-        from app.services.ssot_engine import enforce_module_readiness
-        await enforce_module_readiness(
-            db,
-            request.exam_id,
-            "questoes_contextuais",
-            position_id=getattr(request, "position_id", None),
-            user_id=current_user.id,
-        )
+    from app.services.ssot_engine import enforce_module_readiness
+    snapshot = await enforce_module_readiness(
+        db,
+        request.exam_id,
+        "questoes_contextuais",
+        position_id=request.position_id,
+        notice_id=request.notice_id,
+        user_id=current_user.id,
+    )
     try:
         res = await catalog_pipeline_service.get_or_generate_permanent_questions(
             db=db,
@@ -123,8 +123,11 @@ async def generate_batch_questions(
             quantity=request.quantity,
             user_id=current_user.id,
             question_type=request.question_type,
+            ssot_snapshot=snapshot,
         )
         return QuestionBatchGenerateResponse(**res)
+    except HTTPException:
+        raise
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
     except Exception as e:
@@ -145,27 +148,37 @@ async def generate_question(
     ancorada nas fontes do acervo do estudante, e a armazena permanentemente no banco de questões.
     """
     await access_control_service.enforce_active_access(db, current_user)
-    if getattr(request, "exam_id", None):
-        from app.services.ssot_engine import enforce_module_readiness
-        await enforce_module_readiness(
+    discipline_id = request.discipline_id
+    topic_id = None
+    official_topic = None
+    board_name = request.board_name
+    if request.exam_id is not None:
+        from app.services.ssot_engine import enforce_module_readiness, require_ssot_topic
+        snapshot = await enforce_module_readiness(
             db,
             request.exam_id,
             "questoes_contextuais",
-            position_id=getattr(request, "position_id", None),
+            position_id=request.position_id,
+            notice_id=request.notice_id,
             user_id=current_user.id,
         )
+        discipline, official_topic = require_ssot_topic(snapshot, request.topic_title, discipline_id)
+        discipline_id = uuid.UUID(discipline["id"])
+        topic_id = uuid.UUID(official_topic["id"])
+        board_name = snapshot.get("exam_rules", {}).get("board_name") or "Não informada"
     res = await question_generator.generate_calibrated_question(
         topic_title=request.topic_title,
-        board_name=request.board_name,
+        board_name=board_name,
         difficulty_level=request.difficulty_level,
         question_type=request.question_type,
         user_id=current_user.id,
         exam_id=request.exam_id,
-        discipline_id=request.discipline_id,
+        discipline_id=discipline_id,
+        official_topic=official_topic,
     )
 
     board_id = None
-    board_clean = request.board_name.upper().strip()
+    board_clean = board_name.upper().strip()
     if board_clean:
         board_stmt = select(ExamBoard).where(
             ExamBoard.name.ilike(f"%{board_clean}%")
@@ -177,7 +190,8 @@ async def generate_question(
 
     question = Question(
         exam_id=request.exam_id,
-        discipline_id=request.discipline_id,
+        discipline_id=discipline_id,
+        topic_id=topic_id,
         board_id=board_id,
         question_type=request.question_type,
         difficulty_level=request.difficulty_level,

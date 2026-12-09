@@ -200,23 +200,28 @@ class QuestionGeneratorService:
         user_id: Optional[uuid.UUID] = None,
         exam_id: Optional[uuid.UUID] = None,
         discipline_id: Optional[uuid.UUID] = None,
+        official_topic: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """
         Gera uma questão inédita ancorada em fontes do acervo, calibrada por nível de dificuldade (1 a 5)
         e estilo de banca examinadora, com explicação detalhada de cada distrator.
         """
         # 1. Recupera material relevante no Qdrant
-        query_vector = await ollama_service.get_embedding(topic_title)
-        hits = await qdrant_service.search_similar_chunks(
-            query_vector=query_vector,
-            limit=4,
-            filter_user_id=str(user_id) if user_id else None,
-            filter_exam_id=str(exam_id) if exam_id else None,
-            filter_discipline_id=str(discipline_id) if discipline_id else None,
-        )
+        if official_topic is not None:
+            from app.services.document_security import wrap_untrusted_document_block
 
-        context_texts = [h.get("payload", {}).get("text_content", "") for h in hits]
-        joined_context = "\n---\n".join(context_texts) if context_texts else f"Material de apoio sobre {topic_title}."
+            joined_context = wrap_untrusted_document_block(official_topic["evidence_excerpt"])
+        else:
+            query_vector = await ollama_service.get_embedding(topic_title)
+            hits = await qdrant_service.search_similar_chunks(
+                query_vector=query_vector,
+                limit=4,
+                filter_user_id=str(user_id) if user_id else None,
+                filter_exam_id=str(exam_id) if exam_id else None,
+                filter_discipline_id=str(discipline_id) if discipline_id else None,
+            )
+            context_texts = [h.get("payload", {}).get("text_content", "") for h in hits]
+            joined_context = "\n---\n".join(context_texts) if context_texts else f"Material de apoio sobre {topic_title}."
 
         board_style = cls.get_banca_style_prompt(board_name)
 

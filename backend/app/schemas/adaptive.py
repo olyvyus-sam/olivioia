@@ -78,6 +78,8 @@ class StudyPlanItemResponse(StudyPlanItemBase):
 
 class StudyPlanCreate(BaseModel):
     exam_id: UUID
+    position_id: Optional[UUID] = None
+    notice_id: Optional[UUID] = None
     title: str
     hours_per_day: float = Field(default=3.0, ge=0.5, le=16.0)
     days_per_week: int = Field(default=6, ge=1, le=7)

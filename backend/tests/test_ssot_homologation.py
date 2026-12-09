@@ -6,14 +6,25 @@ Pertinência, Zero Fabrication, Evidence Blacklist, Fail-Closed e Conflitos.
 
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock
+from uuid import uuid4
 import zipfile
 
+from fastapi import HTTPException
+import httpx
+import pytest
+
+from app.api.deps import get_current_user
+from app.core.database import get_db
+from app.main import app
 from app.services.document_parser import DocumentParserService
 from app.services.document_research_agent import (
     detect_document_dependencies,
     is_safe_public_url,
     verify_document_pertinence,
 )
+from app.services import document_security
 from app.services.document_security import wrap_untrusted_document_block
 from app.services.exam_notice_parser import ExamNoticeParserService
 from app.services.ssot_engine import (
@@ -21,6 +32,7 @@ from app.services.ssot_engine import (
     _verify_discipline_has_evidence,
     build_readiness_matrix,
     compute_rectification_diff,
+    enforce_module_readiness,
 )
 
 
@@ -142,6 +154,163 @@ def test_10_rectification_diff_selective():
     assert diff["added"] == ["Direito Administrativo"]
     assert diff["removed"] == ["Informática"]
     assert len(diff["unchanged"]) == 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("readiness_matrix", [None, {}, {"cronograma": {}}, {"cronograma": {"allowed": 1}}])
+async def test_readiness_requires_explicit_module_permission(monkeypatch, readiness_matrix):
+    monkeypatch.setattr(
+        "app.services.ssot_engine.get_latest_ssot_snapshot",
+        AsyncMock(return_value={"readiness_matrix": readiness_matrix}),
+    )
+    with pytest.raises(HTTPException) as exc:
+        await enforce_module_readiness(object(), uuid4(), "cronograma", position_id=uuid4())
+    assert exc.value.status_code == 422
+    assert exc.value.detail["code"] == "SYLLABUS_PENDING_VALIDATION"
+
+
+@pytest.mark.asyncio
+async def test_readiness_preserves_explicit_module_permission(monkeypatch):
+    snapshot = {"readiness_matrix": {"cronograma": {"allowed": True}}}
+    monkeypatch.setattr(
+        "app.services.ssot_engine.get_latest_ssot_snapshot",
+        AsyncMock(return_value=snapshot),
+    )
+    assert await enforce_module_readiness(
+        object(), uuid4(), "cronograma", position_id=uuid4()
+    ) == snapshot
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("redirect_allowed", [True, False])
+async def test_pdf_redirect_is_validated_before_request(monkeypatch, redirect_allowed):
+    source = "https://official.example/edital.pdf"
+    destination = "https://files.example/edital.pdf"
+    requested = []
+
+    def validate_url(url):
+        if url == destination and not redirect_allowed:
+            raise ValueError("Destino fora da política")
+        return url
+
+    def respond(request):
+        requested.append(str(request.url))
+        if str(request.url) == source:
+            return httpx.Response(302, headers={"location": destination})
+        return httpx.Response(200, content=b"%PDF-synthetic")
+
+    client_class = httpx.AsyncClient
+    monkeypatch.setattr(document_security, "_assert_safe_public_url", validate_url)
+    monkeypatch.setattr(
+        document_security.httpx,
+        "AsyncClient",
+        lambda **kwargs: client_class(transport=httpx.MockTransport(respond), **kwargs),
+    )
+
+    if redirect_allowed:
+        assert await document_security.safe_fetch_pdf_from_url(source) == (
+            b"%PDF-synthetic", "edital.pdf"
+        )
+        assert requested == [source, destination]
+    else:
+        with pytest.raises(ValueError, match="Destino fora da política"):
+            await document_security.safe_fetch_pdf_from_url(source)
+        assert requested == [source]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("path", ["/api/v1/questions/generate", "/api/v1/summaries/generate"])
+async def test_contextual_generation_rejects_topic_outside_snapshot(monkeypatch, path):
+    exam_id, position_id, notice_id, discipline_id, other_discipline_id = (uuid4() for _ in range(5))
+    user = SimpleNamespace(id=uuid4())
+    db = object()
+    snapshot = {"official_facts": {"validated_disciplines": [{
+        "id": str(other_discipline_id),
+        "topics": [{"title": "Tópico válido", "validation_status": "VALIDATED"}],
+    }]}}
+    readiness = AsyncMock(return_value=snapshot)
+    monkeypatch.setattr("app.services.ssot_engine.enforce_module_readiness", readiness)
+    monkeypatch.setattr(
+        "app.services.access_control.access_control_service.enforce_active_access", AsyncMock()
+    )
+    monkeypatch.setitem(app.dependency_overrides, get_current_user, lambda: user)
+    monkeypatch.setitem(app.dependency_overrides, get_db, lambda: db)
+
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.post(path, json={
+            "exam_id": str(exam_id),
+            "position_id": str(position_id),
+            "notice_id": str(notice_id),
+            "discipline_id": str(discipline_id),
+            "topic_title": "Tópico válido",
+        })
+
+    assert response.status_code == 422
+    assert response.json()["detail"]["code"] == "SYLLABUS_PENDING_VALIDATION"
+    assert readiness.await_args.args[:2] == (db, exam_id)
+    assert readiness.await_args.kwargs == {
+        "position_id": position_id, "notice_id": notice_id, "user_id": user.id,
+    }
+
+
+@pytest.mark.asyncio
+async def test_contextual_simulated_exam_never_uses_the_general_pool(monkeypatch):
+    exam_id, position_id, notice_id, discipline_id, topic_id = (uuid4() for _ in range(5))
+    user = SimpleNamespace(id=uuid4())
+    db = SimpleNamespace(execute=AsyncMock(return_value=Mock(**{"all.return_value": []})))
+    snapshot = {"official_facts": {"validated_disciplines": [{
+        "id": str(discipline_id),
+        "topics": [{"id": str(topic_id), "validation_status": "VALIDATED"}],
+    }]}}
+    readiness = AsyncMock(return_value=snapshot)
+    monkeypatch.setattr("app.services.ssot_engine.enforce_module_readiness", readiness)
+    monkeypatch.setattr(
+        "app.services.question_dedup.get_user_excluded_ids_and_signatures",
+        AsyncMock(return_value=(set(), set())),
+    )
+    monkeypatch.setitem(app.dependency_overrides, get_current_user, lambda: user)
+    monkeypatch.setitem(app.dependency_overrides, get_db, lambda: db)
+
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.post("/api/v1/simulated-exams", json={
+            "exam_id": str(exam_id), "position_id": str(position_id), "notice_id": str(notice_id),
+            "title": "Simulado sintético", "mode": "standard",
+        })
+
+    assert response.status_code == 404
+    assert readiness.await_args.kwargs["notice_id"] == notice_id
+    db.execute.assert_awaited_once()
+    statement = db.execute.await_args.args[0]
+    assert [topic_id] in statement.compile().params.values()
+
+
+@pytest.mark.asyncio
+async def test_contextual_tutor_rejects_a_topic_from_another_scope(monkeypatch):
+    exam_id, position_id, notice_id, topic_id = (uuid4() for _ in range(4))
+    snapshot = {
+        "position_id": str(position_id),
+        "notice_id": str(notice_id),
+        "official_facts": {"validated_disciplines": []},
+    }
+    monkeypatch.setattr(
+        "app.services.ssot_engine.enforce_module_readiness", AsyncMock(return_value=snapshot)
+    )
+    monkeypatch.setattr(
+        "app.services.access_control.access_control_service.enforce_active_access", AsyncMock()
+    )
+    orchestrator = AsyncMock()
+    monkeypatch.setattr("app.services.agent_orchestrator.agent_orchestrator.execute_task", orchestrator)
+    monkeypatch.setitem(app.dependency_overrides, get_current_user, lambda: SimpleNamespace(id=uuid4()))
+    monkeypatch.setitem(app.dependency_overrides, get_db, lambda: object())
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.post("/api/v1/agents/execute", json={
+            "query": "Quero revisar este assunto",
+            "exam_id": str(exam_id), "position_id": str(position_id), "notice_id": str(notice_id),
+            "topic_id": str(topic_id),
+        })
+    assert response.status_code == 422
+    assert response.json()["detail"]["code"] == "SYLLABUS_PENDING_VALIDATION"
+    orchestrator.assert_not_awaited()
 
 
 def test_11_docx_native_extraction():

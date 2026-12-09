@@ -86,6 +86,12 @@ class StudyPlan(Base, UUIDMixin, TimestampMixin):
     exam_id: Mapped[UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("exams.id", ondelete="CASCADE"), nullable=False, index=True
     )
+    position_id: Mapped[Optional[UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("exam_positions.id", ondelete="SET NULL"), nullable=True
+    )
+    notice_id: Mapped[Optional[UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("exam_notices.id", ondelete="SET NULL"), nullable=True
+    )
 
     title: Mapped[str] = mapped_column(Text, nullable=False)
     hours_per_day: Mapped[float] = mapped_column(Float, default=3.0, nullable=False)

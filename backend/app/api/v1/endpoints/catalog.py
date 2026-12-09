@@ -580,6 +580,7 @@ async def upload_exam_document(
     doc_subtype: Annotated[str, Form()] = "PROGRAMA_PROVA",
     title: Annotated[Optional[str], Form()] = None,
     position_id: Annotated[Optional[uuid.UUID], Form()] = None,
+    notice_id: Annotated[Optional[uuid.UUID], Form()] = None,
     extract_syllabus: Annotated[bool, Form()] = True,
     is_shared_catalog: Annotated[bool, Form()] = True,
 ):
@@ -602,6 +603,7 @@ async def upload_exam_document(
             doc_subtype=doc_subtype,
             title=title,
             position_id=position_id,
+            notice_id=notice_id,
             extract_syllabus=extract_syllabus,
             is_shared_catalog=is_shared_catalog,
         )

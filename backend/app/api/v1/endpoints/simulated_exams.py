@@ -64,15 +64,24 @@ async def create_simulated_exam(
     db: AsyncSession = Depends(get_db),
 ):
     """Cria simulado cronometrado (Padrão ou Adaptativo focado nas lacunas e questões inéditas)."""
-    if getattr(exam_in, "exam_id", None):
+    scoped_topic_ids = None
+    if exam_in.exam_id is not None:
         from app.services.ssot_engine import enforce_module_readiness
-        await enforce_module_readiness(
+        snapshot = await enforce_module_readiness(
             db,
             exam_in.exam_id,
             "simulados_edital",
-            position_id=getattr(exam_in, "position_id", None),
+            position_id=exam_in.position_id,
+            notice_id=exam_in.notice_id,
             user_id=current_user.id,
         )
+        scoped_topic_ids = [
+            uuid.UUID(topic["id"])
+            for discipline in snapshot["official_facts"]["validated_disciplines"]
+            if exam_in.discipline_id is None or discipline["id"] == str(exam_in.discipline_id)
+            for topic in discipline["topics"]
+            if topic.get("validation_status") == "VALIDATED"
+        ]
     if (exam_in.mode or "standard").lower() == "adaptive":
         from app.services.entitlement_service import entitlement_service
         await entitlement_service.enforce_feature(db, current_user, "adaptive_simulated_exams")
@@ -87,14 +96,17 @@ async def create_simulated_exam(
 
     base_stmt = select(Question.id, Question.discipline_id, Question.statement).where(Question.is_annulled == False)  # noqa: E712
     if exam_in.exam_id:
-        base_stmt = base_stmt.where(Question.exam_id == exam_in.exam_id)
+        base_stmt = base_stmt.where(
+            Question.exam_id == exam_in.exam_id,
+            Question.topic_id.in_(scoped_topic_ids),
+        )
     if exam_in.discipline_id:
         base_stmt = base_stmt.where(Question.discipline_id == exam_in.discipline_id)
     if exam_in.difficulty_level:
         base_stmt = base_stmt.where(Question.difficulty_level == exam_in.difficulty_level)
 
     candidates = (await db.execute(base_stmt.limit(800))).all()
-    if not candidates and (exam_in.exam_id or exam_in.discipline_id or exam_in.difficulty_level):
+    if not candidates and exam_in.exam_id is None and (exam_in.discipline_id or exam_in.difficulty_level):
         # Fallback para o banco geral caso o filtro específico não tenha questões suficientes
         candidates = (
             await db.execute(

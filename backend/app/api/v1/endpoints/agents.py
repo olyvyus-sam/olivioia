@@ -22,6 +22,8 @@ class AgentExecuteRequest(BaseModel):
     preferred_agent: Optional[str] = Field(default=None, description="'coach', 'examiner' ou 'scholar'")
     context: Optional[str] = Field(default=None, description="Contexto adicional opcional")
     exam_id: Optional[uuid.UUID] = Field(default=None, description="ID do concurso selecionado")
+    position_id: Optional[uuid.UUID] = None
+    notice_id: Optional[uuid.UUID] = None
     discipline_id: Optional[uuid.UUID] = Field(default=None, description="ID da disciplina do edital")
     topic_id: Optional[uuid.UUID] = Field(default=None, description="ID do tópico do edital")
     action_mode: Optional[str] = Field(
@@ -141,65 +143,81 @@ async def execute_agent_task(
     db: AsyncSession = Depends(get_db),
 ) -> Any:
     await access_control_service.enforce_active_access(db, current_user)
-    enriched_context = dict(payload.context or {})
-    try:
-        from sqlalchemy import text as _sa_text
-        from app.services.ssot_engine import get_latest_ssot_snapshot
-        ctx_eid = enriched_context.get("exam_id")
-        ctx_pid = enriched_context.get("position_id")
-        if not ctx_eid or not ctx_pid:
-            row_ue = (
-                await db.execute(
-                    _sa_text("SELECT exam_id, position_id FROM user_exams WHERE user_id = :uid ORDER BY is_primary DESC, created_at DESC LIMIT 1"),
-                    {"uid": current_user.id},
-                )
-            ).mappings().first()
-            if row_ue:
-                if not ctx_eid:
-                    ctx_eid = row_ue["exam_id"]
-                if not ctx_pid and str(row_ue["exam_id"]) == str(ctx_eid):
-                    ctx_pid = row_ue["position_id"]
-        if ctx_eid:
-            import uuid as _u
-            _eid_uuid = ctx_eid if isinstance(ctx_eid, _u.UUID) else _u.UUID(str(ctx_eid))
-            _pid_uuid = (
-                (ctx_pid if isinstance(ctx_pid, _u.UUID) else _u.UUID(str(ctx_pid)))
-                if ctx_pid
-                else None
+    exam_id = payload.exam_id
+    position_id = payload.position_id
+    if exam_id is None:
+        enrollment = (
+            await db.execute(
+                select(UserExam).where(UserExam.user_id == current_user.id)
+                .order_by(UserExam.is_primary.desc(), UserExam.created_at.desc())
+                .limit(1)
             )
-            _ssot = await get_latest_ssot_snapshot(
-                db,
-                _eid_uuid,
-                position_id=_pid_uuid,
-                auto_compute=True,
-            )
-            enriched_context["ssot_official_facts"] = _ssot.get("official_facts", {})
-            enriched_context["ssot_state"] = _ssot.get("state")
-            enriched_context["ssot_has_validated_syllabus"] = _ssot.get("has_validated_syllabus", False)
-            enriched_context["ssot_guardrail"] = (
-                "REGRA SSOT: Responda sobre este concurso usando APENAS os fatos oficiais validados em ssot_official_facts. "
-                "Nunca mencione banca ou disciplina de outro concurso. Se ssot_has_validated_syllabus for False, "
-                "informe claramente que o conteúdo programático oficial ainda aguarda complementação em Concursos Disponíveis -> Documentos do Meu Concurso."
-            )
-        enriched_context["ajuda_olivio_routes"] = (
-            "Se o aluno perguntar como usar a plataforma (Ajuda Olivio): "
-            "Trocar concurso/cargo ou enviar retificação/livro PDF -> Concursos Disponíveis (/concursos/disponiveis); "
-            "Ver plano de estudos -> Plano de Estudos (/cronograma); "
-            "Revisar erros -> Caderno de Erros (/caderno-erros); "
-            "Flashcards -> Flashcards (/flashcards); Evolução -> Meu Desempenho (/desempenho)."
+        ).scalar_one_or_none()
+        if enrollment:
+            exam_id = enrollment.exam_id
+            position_id = position_id or enrollment.position_id
+
+    discipline_id = payload.discipline_id
+    official_topic = None
+    action_mode = payload.action_mode
+    if exam_id is not None:
+        from app.services.ssot_engine import enforce_module_readiness
+
+        module_key = {
+            "generate_questions": "questoes_contextuais",
+            "generate_flashcards": "flashcards_edital",
+            "schedule_blocks": "cronograma",
+        }.get(action_mode, "tutor_virtual")
+        snapshot = await enforce_module_readiness(
+            db, exam_id, module_key, position_id=position_id, notice_id=payload.notice_id,
+            user_id=current_user.id,
         )
-    except Exception:
-        pass
+        position_id = uuid.UUID(snapshot["position_id"])
+        notice_id = uuid.UUID(snapshot["notice_id"])
+        topics = [
+            (discipline, topic)
+            for discipline in snapshot["official_facts"].get("validated_disciplines", [])
+            if discipline_id is None or discipline["id"] == str(discipline_id)
+            for topic in discipline["topics"]
+            if topic.get("validation_status") == "VALIDATED"
+        ]
+        if payload.topic_id is not None:
+            match = next((pair for pair in topics if pair[1]["id"] == str(payload.topic_id)), None)
+            if match is None:
+                raise HTTPException(
+                    status_code=422,
+                    detail={"code": "SYLLABUS_PENDING_VALIDATION", "message": "Selecione um tópico validado para este cargo e edital."},
+                )
+            discipline, official_topic = match
+            discipline_id = uuid.UUID(discipline["id"])
+        else:
+            return AgentExecuteResponse(
+                agent_id="scholar",
+                agent_name="Tutor Virtual",
+                agent_role="Orientação de estudo",
+                query=payload.query,
+                response=(
+                    "Selecione um tópico validado deste edital para continuar."
+                    if topics else "O conteúdo oficial deste cargo aguarda validação. Confira os documentos do seu concurso."
+                ),
+                tool_calls=[],
+                tools_count=0,
+            )
+        action_mode = action_mode or "explain_and_summarize"
     try:
         result = await agent_orchestrator.execute_task(
             query=payload.query,
             preferred_agent=payload.preferred_agent,
-            context=enriched_context,
+            context=payload.context,
             user_id=str(current_user.id),
             db=db,
-            discipline_id=payload.discipline_id,
+            discipline_id=discipline_id,
             topic_id=payload.topic_id,
-            action_mode=payload.action_mode,
+            action_mode=action_mode,
+            exam_id=exam_id,
+            official_topic=official_topic,
+            position_id=position_id,
+            notice_id=notice_id,
         )
         return result
     except Exception as e:

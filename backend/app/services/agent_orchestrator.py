@@ -283,6 +283,10 @@ class AgentOrchestratorService:
         discipline_id: Optional[uuid.UUID] = None,
         topic_id: Optional[uuid.UUID] = None,
         action_mode: Optional[str] = None,
+        exam_id: Optional[uuid.UUID] = None,
+        official_topic: Optional[Dict[str, Any]] = None,
+        position_id: Optional[uuid.UUID] = None,
+        notice_id: Optional[uuid.UUID] = None,
     ) -> Dict[str, Any]:
         agent = self._select_agent(query, preferred_agent, action_mode)
         tool_calls_executed: List[Dict[str, Any]] = []
@@ -305,7 +309,12 @@ class AgentOrchestratorService:
         active_exam: Optional[Exam] = None
 
         if db:
-            exam_res = await db.execute(select(Exam).options(selectinload(Exam.board)).where(Exam.is_active == True).limit(1))
+            exam_query = select(Exam).options(selectinload(Exam.board))
+            if exam_id is not None:
+                exam_query = exam_query.where(Exam.id == exam_id)
+            else:
+                exam_query = exam_query.where(Exam.is_active.is_(True)).limit(1)
+            exam_res = await db.execute(exam_query)
             active_exam = exam_res.scalar_one_or_none()
             if discipline_id:
                 disc_obj = (
@@ -320,13 +329,22 @@ class AgentOrchestratorService:
         effective_disc_name = disc_obj.name if disc_obj else "Conhecimentos Específicos: Professor de Sociologia"
 
         # 1. Busca Híbrida nas Apostilas Reais (Embeddings BGE-M3 Local + PostgreSQL)
-        chunks = await self._retrieve_chunks_from_db(
-            db=db,
-            user_uuid=user_uuid,
-            query=effective_topic_title,
-            discipline_name=effective_disc_name,
-            limit=10,
-        )
+        if official_topic is not None:
+            from app.services.document_security import wrap_untrusted_document_block
+
+            chunks = [{
+                "title": official_topic["evidence_document_title"],
+                "page": official_topic["evidence_page"],
+                "text": wrap_untrusted_document_block(official_topic["evidence_excerpt"]),
+            }]
+        else:
+            chunks = await self._retrieve_chunks_from_db(
+                db=db,
+                user_uuid=user_uuid,
+                query=effective_topic_title,
+                discipline_name=effective_disc_name,
+                limit=10,
+            )
         tool_calls_executed.append(
             {
                 "tool": "retrieve_user_materials",
@@ -358,7 +376,7 @@ class AgentOrchestratorService:
             if resolved_mode == "generate_questions":
                 # Constrói contexto a partir dos chunks reais encontrados
                 chunk_texts = [c.get("text", "") for c in chunks if c.get("text")]
-                board_to_use = "LEGALLE CONCURSOS"
+                board_to_use = "Não informada" if official_topic is not None else "LEGALLE CONCURSOS"
                 if active_exam and active_exam.board_id:
                     b_row = (await db.execute(select(ExamBoard.name).where(ExamBoard.id == active_exam.board_id))).scalar_one_or_none()
                     if b_row:
@@ -532,12 +550,18 @@ class AgentOrchestratorService:
                     .order_by(StudyPlan.created_at.desc())
                     .limit(1)
                 )
+                if exam_id is not None:
+                    plan_stmt = plan_stmt.where(
+                        StudyPlan.exam_id == exam_id,
+                        StudyPlan.position_id == position_id,
+                        StudyPlan.notice_id == notice_id,
+                    )
                 active_plan = (await db.execute(plan_stmt)).scalar_one_or_none()
                 if active_plan:
                     short_topic = re.sub(r"^[a-z]\.\s*", "", effective_topic_title).split(":")[0][:65]
                     cycle_specs = [
                         ("theory", f"Teoria Fundamentada: {short_topic}", date.today(), 60),
-                        ("questions", f"Bateria Legalle: {short_topic}", date.today() + timedelta(days=1), 45),
+                        ("questions", f"Bateria de questões: {short_topic}", date.today() + timedelta(days=1), 45),
                         ("revision", f"Revisão Ativa FSRS: {short_topic}", date.today() + timedelta(days=3), 30),
                     ]
                     scheduled_out = []
@@ -589,6 +613,7 @@ class AgentOrchestratorService:
                     summary_type=SummaryTypeEnum.TOPICOS,
                     exam_id=active_exam.id if active_exam else None,
                     discipline_id=disc_obj.id if disc_obj else None,
+                    official_topic=official_topic,
                 )
                 new_sum = StudySummary(
                     user_id=user_uuid,
