@@ -59,7 +59,7 @@ jobs:
           ENVIRONMENT: test
         run: |
           cd backend
-          pytest tests/ -v
+          python -m pytest tests/ -v
 
       - name: Teste de Isolamento de Infraestrutura
         run: |
