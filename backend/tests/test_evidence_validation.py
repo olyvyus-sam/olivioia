@@ -12,6 +12,7 @@ from app.services.evidence_validation import (
     SemanticEvidenceResponse,
     assess_semantics_with_model,
     evaluate_evidence,
+    find_contextual_excerpt,
 )
 
 
@@ -72,6 +73,26 @@ def test_e02_context_negation_and_conditions(excerpt, expected):
     # Keep the excerpt on its cited page; the document itself still supplies the section context.
     s = source(c, page_text=f"Conteúdo programático. {excerpt}", excerpt=excerpt)
     assert evaluate_evidence(c, s).decision == expected
+
+
+def test_e02_topic_in_job_duties_is_not_a_syllabus_fact_and_tables_are_supported():
+    c = candidate(entity_type="topic", field_name="topic", value="Atendimento ao público")
+    s = source(c, page_text=(
+        "Conteúdo programático: Matemática.\nAtribuições do cargo: Atendimento ao público."
+    ), excerpt="Atribuições do cargo: Atendimento ao público.", section=None)
+    assert evaluate_evidence(c, s).decision == EvidenceDecision.INSUFFICIENT_EVIDENCE
+
+    table = "Conteúdo programático | Disciplina | Contabilidade Pública"
+    c2 = candidate()
+    assert evaluate_evidence(c2, source(c2, page_text=table, excerpt=table)).decision == EvidenceDecision.SUPPORTED
+
+
+def test_e02_local_excerpt_keeps_heading_and_reports_unreadable_page():
+    page = "Cargo: Auditor\nConteúdo programático\nDisciplina: Contabilidade Pública\nTópicos: Receitas públicas"
+    excerpt = find_contextual_excerpt(page, "Contabilidade Pública")
+    assert excerpt and "Conteúdo programático" in excerpt
+    c = candidate()
+    assert evaluate_evidence(c, source(c, page_text="", excerpt="Contabilidade Pública.")).decision == EvidenceDecision.NOT_FOUND
 
 
 def test_e02_invalid_page_hash_document_and_injection_fail_closed():

@@ -124,6 +124,26 @@ def _syllabus_context(text: str, section: Optional[str]) -> bool:
     ))
 
 
+def find_contextual_excerpt(page_text: str, value: str, *, max_chars: int = 1200) -> Optional[str]:
+    """Return a bounded, page-local line window containing the exact candidate.
+
+    This is only a locator. The downstream validator still checks the exact
+    excerpt, section context, scope, source identity and official status.
+    """
+    expected = _normalize(value)
+    lines = page_text.splitlines()
+    for index, line in enumerate(lines):
+        if expected and expected in _normalize(line):
+            start = max(0, index - 3)
+            end = min(len(lines), index + 3)
+            excerpt = "\n".join(lines[start:end]).strip()
+            if len(excerpt) > max_chars:
+                excerpt = excerpt[:max_chars]
+            if expected in _normalize(excerpt):
+                return excerpt
+    return None
+
+
 def evaluate_evidence(
     candidate: EvidenceCandidate,
     source: EvidenceSource,
@@ -167,7 +187,7 @@ def evaluate_evidence(
     if source.position_id is not None and candidate.position_id != source.position_id:
         return result(EvidenceDecision.AMBIGUOUS_SCOPE, "O documento está vinculado a cargo diferente.", unsupported=candidate.value)
     if candidate.position_id is not None and source.position_id is None and not source.common_to_all_positions:
-        if not _explicit_scope(source.page_text, candidate.position_title):
+        if not _explicit_scope(source.excerpt, candidate.position_title):
             return result(EvidenceDecision.AMBIGUOUS_SCOPE, "O trecho não comprova o escopo do cargo selecionado.", unsupported=candidate.value)
 
     # Negation and conditions are evaluated on the exact cited window, never on
@@ -180,7 +200,7 @@ def evaluate_evidence(
         return result(EvidenceDecision.PARTIALLY_SUPPORTED, "A afirmação aparece condicionada; falta confirmar se a condição se aplica.", supported=candidate.value, unsupported="aplicabilidade da condição")
 
     if candidate.field_name.casefold() in {"discipline", "discipline_name", "topic", "syllabus_item"}:
-        if not _syllabus_context(source.page_text, source.section):
+        if not _syllabus_context(source.excerpt, source.section):
             return result(EvidenceDecision.INSUFFICIENT_EVIDENCE, "A ocorrência não está em contexto identificável de conteúdo programático.", unsupported=candidate.value)
 
     return result(EvidenceDecision.SUPPORTED, "Trecho literal, página, origem, versão e escopo conferem.", supported=candidate.value)
