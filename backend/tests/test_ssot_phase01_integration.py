@@ -25,13 +25,15 @@ Cenários obrigatórios cobertos:
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import hashlib
 from io import BytesIO
 import os
 from pathlib import Path
+import socket
 import subprocess
 import sys
+import tarfile
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 import uuid
@@ -95,6 +97,7 @@ from app.models.exam import (
     Topic,
 )
 from app.models.catalog import Notification, UserExam
+from app.models.subscription import AccessEntitlement
 from app.models.adaptive import StudyPlan
 from app.services.access_control import access_control_service
 from app.services.question_generator import question_generator
@@ -211,6 +214,464 @@ def _synthetic_pdf(pages: List[str]) -> bytes:
         pdf.showPage()
     pdf.save()
     return output.getvalue()
+
+
+def _mock_public_pdf_transport(monkeypatch, source_url: str, response_status: int, payload: bytes = b""):
+    """Replace only external DNS/HTTP boundaries; keep URL, parser, and ingestion logic real."""
+    real_client = httpx.AsyncClient
+    real_getaddrinfo = socket.getaddrinfo
+
+    def public_test_dns(host, port, *args, **kwargs):
+        if host == "universidade-teste.gov.br":
+            return [(socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", ("93.184.216.34", port))]
+        return real_getaddrinfo(host, port, *args, **kwargs)
+
+    def outbound_handler(request):
+        if str(request.url) != source_url or request.method != "GET":
+            return httpx.Response(404, request=request)
+        return httpx.Response(
+            response_status,
+            headers={"content-type": "application/pdf"},
+            content=payload,
+            request=request,
+        )
+
+    monkeypatch.setattr(socket, "getaddrinfo", public_test_dns)
+    monkeypatch.setattr(
+        document_research_agent.httpx,
+        "AsyncClient",
+        lambda **kwargs: real_client(transport=httpx.MockTransport(outbound_handler), **kwargs),
+    )
+    monkeypatch.setattr(
+        document_research_agent, "_discover_official_urls_via_public_search",
+        AsyncMock(return_value=[]),
+    )
+
+
+@pytest.mark.parametrize("hostname", [
+    "gov.br", "universidade-teste.gov.br", "portal.edu.br", "tribunal.jus.br",
+    "assembleia.leg.br", "mp.exemplo.mp.br", "cebraspe.org.br",
+    "sub.cebraspe.org.br", "fgv.br", "sub.institutoaocp.org.br",
+])
+def test_trusted_official_host_accepts_registered_domains_and_subdomains(hostname):
+    assert document_research_agent._is_trusted_official_host(hostname) is True
+
+
+@pytest.mark.parametrize("hostname", [
+    "", "notgov.br", "universidade-teste.gov.br.attacker.example",
+    "universidade-teste-gov.br", "cebraspe.org.br.attacker.example",
+    "not-cebraspe.org.br", "fgv.br.example.org", "example.com",
+])
+def test_trusted_official_host_rejects_lookalikes(hostname):
+    assert document_research_agent._is_trusted_official_host(hostname) is False
+
+
+@pytest.mark.asyncio
+async def test_external_program_upload_research_ssot_and_generation_real_path(monkeypatch):
+    """Real PDF upload and complementary ingest; only Gemini, DNS, and HTTP are external seams."""
+    source_url = "https://universidade-teste.gov.br/concursos/edital-181-2026-programa.pdf"
+    supplement = _synthetic_pdf([
+        "UNIVERSIDADE AUTÔNOMA TESTE",
+        "Edital 181/2026 — Programa de Prova publicado separadamente",
+        "Conteúdo Programático — Auditor",
+        "Disciplina: Auditoria Pública",
+        "Tópicos: Controle externo; Auditoria governamental",
+        "Fim do conteúdo programático",
+        "Conteúdo Programático — Analista",
+        "Disciplina: Administração Pública",
+        "Tópicos: Gestão de políticas públicas; Planejamento governamental",
+        "Fim do conteúdo programático",
+    ])
+    main_pdf = _synthetic_pdf([
+        "UNIVERSIDADE AUTÔNOMA TESTE",
+        "EDITAL Nº 181/2026",
+        "Cargo: Auditor",
+        "Cargo: Analista",
+        "O conteúdo programático será publicado em documento complementar no portal oficial.",
+        f"Endereço: {source_url}",
+    ])
+    exam_id, board_id = uuid.uuid4(), None
+    previous_overrides = dict(app.dependency_overrides)
+    real_api_client = httpx.AsyncClient
+    try:
+        async with AsyncSessionLocal() as db:
+            owner = await db.get(User, _test_owner_id)
+            exam = Exam(
+                id=exam_id, title="Concurso Universidade Autônoma Teste",
+                organization="UNIVERSIDADE AUTÔNOMA TESTE", year=2026, is_active=True,
+            )
+            db.add(exam)
+            db.add(AccessEntitlement(
+                user_id=_test_owner_id, access_type="subscription",
+                starts_at=datetime.now(timezone.utc), expires_at=datetime(2030, 1, 1, tzinfo=timezone.utc),
+                status="SUBSCRIPTION_ACTIVE", source="synthetic-e2e", plan_code="synthetic",
+            ))
+            await db.commit()
+
+            async def db_override():
+                yield db
+
+            app.dependency_overrides[get_current_user] = lambda: owner
+            app.dependency_overrides[get_db] = db_override
+            api_client = real_api_client(
+                transport=httpx.ASGITransport(app=app), base_url="http://test"
+            )
+            monkeypatch.setattr(
+                contest_dna_service, "_extract_header_metadata_with_gemini",
+                AsyncMock(return_value=({}, 0)),
+            )
+            monkeypatch.setattr(
+                contest_dna_service, "_extract_positions_and_syllabus_with_gemini",
+                AsyncMock(return_value=([], [], 0)),
+            )
+            monkeypatch.setattr(qdrant_service, "ensure_collection_exists", AsyncMock())
+            _mock_public_pdf_transport(monkeypatch, source_url, 200, supplement)
+
+            response = await api_client.post(
+                f"/api/v1/exams/{exam_id}/notices/upload",
+                data={"notice_number": "181/2026", "is_rectification": "false"},
+                files={"file": ("edital-181-2026.pdf", main_pdf, "application/pdf")},
+            )
+            assert response.status_code == 201, response.text
+            notice_id = uuid.UUID(response.json()["id"])
+            notice = await db.get(ExamNotice, notice_id)
+            positions = (await db.scalars(select(ExamPosition).where(
+                ExamPosition.notice_id == notice_id
+            ))).all()
+            by_title = {position.title: position for position in positions}
+            assert set(by_title) == {"Auditor", "Analista"}
+            deps = (await db.execute(text("""
+                SELECT missing_info, resolution_status, reason_detail, sources_consulted_json FROM exam_document_dependencies
+                WHERE exam_id = :exam AND notice_id = :notice
+            """), {"exam": exam_id, "notice": notice_id})).all()
+            research_run = (await db.execute(text(
+                "SELECT documents_discovered_json, urls_inspected_json FROM exam_research_runs WHERE exam_id=:exam"
+            ), {"exam": exam_id})).one()
+            assert len(deps) == 1 and deps[0].resolution_status == "RESOLVED_AUTO", {
+                "dependencies": deps,
+                "documents": [(row.id, row.status, row.official_verification_status,
+                               row.metadata_payload.get("complete_syllabus_positions"))
+                              for row in (await db.scalars(select(Document).where(Document.exam_id == exam_id))).all()],
+                "research_runs": research_run,
+            }
+            assert notice is not None
+            documents = (await db.scalars(select(Document).where(
+                Document.exam_id == exam_id,
+                Document.official_verification_method == "official_research",
+            ))).all()
+            assert len(documents) == 1
+            external_doc = documents[0]
+            assert external_doc.official_verification_status == "verified"
+            assert external_doc.official_source_url == source_url
+            assert external_doc.user_id == _test_owner_id
+
+            snapshots = {}
+            for title, position in by_title.items():
+                snapshot = await validate_and_consolidate_ssot(
+                    db, exam_id, position_id=position.id, notice_id=notice_id,
+                )
+                assert snapshot["has_validated_syllabus"] is True, {
+                    "position": title, "position_id": str(position.id),
+                    "state": snapshot["state"],
+                    "facts": [(item.get("name"), [topic.get("title") for topic in item.get("topics", [])])
+                              for item in snapshot["official_facts"]["validated_disciplines"]],
+                    "readiness": snapshot["readiness_matrix"]["summary"],
+                    "complete_positions": external_doc.metadata_payload.get("complete_syllabus_positions"),
+                }
+                evidence = {
+                    topic["title"]: topic.get("evidence_document_id")
+                    for discipline in snapshot["official_facts"]["validated_disciplines"]
+                    for topic in discipline["topics"]
+                }
+                assert evidence and set(evidence.values()) == {str(external_doc.id)}
+                snapshots[title] = snapshot
+
+            audit_topics = {
+                topic["title"] for discipline in snapshots["Auditor"]["official_facts"]["validated_disciplines"]
+                for topic in discipline["topics"]
+            }
+            analyst_topics = {
+                topic["title"] for discipline in snapshots["Analista"]["official_facts"]["validated_disciplines"]
+                for topic in discipline["topics"]
+            }
+            assert "Auditoria governamental" in audit_topics
+            assert "Auditoria governamental" not in analyst_topics
+            assert "Planejamento governamental" in analyst_topics
+            assert "Planejamento governamental" not in audit_topics
+
+            selected_position = by_title["Auditor"]
+            enrollment = await catalog_pipeline_service.link_exam_to_user(
+                db, _test_owner_id, exam_id, selected_position.id,
+            )
+            await db.commit()
+            monkeypatch.setattr(question_generator, "generate_calibrated_question", AsyncMock(return_value={
+                "statement": "Questão sintética derivada do conteúdo oficial identificado.",
+                "options": [{"letter": "A", "text": "Alternativa"}], "correct_option": "A",
+                "justification": "Evidência sintética.", "distractor_explanations": {},
+                "source_reference": "Programa oficial, página 1.", "cognitive_skill": "Aplicação",
+            }))
+            plan = await api_client.post("/api/v1/study-plans/generate", json={
+                "exam_id": str(exam_id), "position_id": str(selected_position.id),
+                "notice_id": str(notice_id), "title": "Plano Auditor externo",
+            })
+            assert plan.status_code == 201, plan.text
+            assert plan.json()["ssot_snapshot_id"] == snapshots["Auditor"]["snapshot_id"]
+            question = await api_client.post("/api/v1/questions/generate", json={
+                "exam_id": str(exam_id), "position_id": str(selected_position.id),
+                "notice_id": str(notice_id),
+                "discipline_id": snapshots["Auditor"]["official_facts"]["validated_disciplines"][0]["id"],
+                "topic_title": "Auditoria governamental", "board_name": "VUNESP",
+            })
+            assert question.status_code == 201, question.text
+            attempt = QuestionAttempt(
+                user_id=_test_owner_id, question_id=uuid.UUID(question.json()["id"]),
+                selected_option="A", is_correct=True, time_spent_seconds=9,
+            )
+            db.add(attempt)
+            await db.commit()
+            active = await api_client.get("/api/v1/study-plans/active", params={"exam_id": str(exam_id)})
+            assert active.status_code == 200 and active.json()["id"] == plan.json()["id"]
+            question_list = await api_client.get("/api/v1/questions", params={"exam_id": str(exam_id)})
+            assert question_list.status_code == 200
+            assert any(row["id"] == question.json()["id"] for row in question_list.json())
+
+            enrollment.position_id = by_title["Analista"].id
+            await db.commit()
+            active_other = await api_client.get("/api/v1/study-plans/active", params={"exam_id": str(exam_id)})
+            assert active_other.status_code == 200 and active_other.json() is None
+            questions_other = await api_client.get("/api/v1/questions", params={"exam_id": str(exam_id)})
+            assert questions_other.status_code == 200
+            assert all(row["id"] != question.json()["id"] for row in questions_other.json())
+            assert await db.scalar(select(func.count()).select_from(QuestionAttempt).where(
+                QuestionAttempt.id == attempt.id
+            )) == 1
+            await api_client.aclose()
+    finally:
+        app.dependency_overrides.clear()
+        app.dependency_overrides.update(previous_overrides)
+        await _cleanup_exam(exam_id, board_id)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("source_status,wrong_notice", [(404, False), (200, True)])
+async def test_external_program_missing_or_not_pertinent_stays_pending_and_fails_closed(
+    monkeypatch, source_status, wrong_notice,
+):
+    source_url = "https://universidade-teste.gov.br/concursos/edital-182-2026-programa.pdf"
+    invalid = _synthetic_pdf([
+        "UNIVERSIDADE AUTÔNOMA TESTE", "Edital 999/2026 Programa de Prova",
+        "Cargo: Auditor", "Disciplina: Auditoria", "Tópicos: Controle externo",
+        "Conteúdo oficial publicado para outro edital, com texto suficiente para a validação documental.",
+    ]) if wrong_notice else b""
+    main_pdf = _synthetic_pdf([
+        "UNIVERSIDADE AUTÔNOMA TESTE", "EDITAL Nº 182/2026", "Cargo: Auditor",
+        "O conteúdo programático será publicado em documento complementar no portal oficial.",
+        f"Endereço: {source_url}",
+    ])
+    exam_id = uuid.uuid4()
+    previous_overrides = dict(app.dependency_overrides)
+    real_api_client = httpx.AsyncClient
+    try:
+        async with AsyncSessionLocal() as db:
+            owner = await db.get(User, _test_owner_id)
+            db.add(Exam(
+                id=exam_id, title="Concurso Universidade Autônoma Teste",
+                organization="UNIVERSIDADE AUTÔNOMA TESTE", year=2026, is_active=True,
+            ))
+            await db.commit()
+
+            async def db_override():
+                yield db
+
+            app.dependency_overrides[get_current_user] = lambda: owner
+            app.dependency_overrides[get_db] = db_override
+            api_client = real_api_client(transport=httpx.ASGITransport(app=app), base_url="http://test")
+            monkeypatch.setattr(
+                contest_dna_service, "_extract_header_metadata_with_gemini", AsyncMock(return_value=({}, 0)),
+            )
+            monkeypatch.setattr(
+                contest_dna_service, "_extract_positions_and_syllabus_with_gemini",
+                AsyncMock(return_value=([], [], 0)),
+            )
+            monkeypatch.setattr(qdrant_service, "ensure_collection_exists", AsyncMock())
+            _mock_public_pdf_transport(monkeypatch, source_url, source_status, invalid)
+            response = await api_client.post(
+                f"/api/v1/exams/{exam_id}/notices/upload",
+                data={"notice_number": "182/2026", "is_rectification": "false"},
+                files={"file": ("edital-182-2026.pdf", main_pdf, "application/pdf")},
+            )
+            assert response.status_code == 201, response.text
+            notice_id = uuid.UUID(response.json()["id"])
+            position = (await db.scalars(select(ExamPosition).where(
+                ExamPosition.notice_id == notice_id
+            ))).one()
+            dependency = (await db.execute(text("""
+                SELECT resolution_status, reason_detail FROM exam_document_dependencies
+                WHERE exam_id = :exam AND notice_id = :notice
+            """), {"exam": exam_id, "notice": notice_id})).one()
+            assert dependency.resolution_status != "RESOLVED_AUTO", dependency
+            assert dependency.reason_detail
+            assert await db.scalar(select(func.count()).select_from(Discipline).where(
+                Discipline.notice_id == notice_id
+            )) == 0
+            assert await db.scalar(select(func.count()).select_from(Topic).join(Discipline).where(
+                Discipline.notice_id == notice_id
+            )) == 0
+            blocked_plan = await api_client.post("/api/v1/study-plans/generate", json={
+                "exam_id": str(exam_id), "position_id": str(position.id),
+                "notice_id": str(notice_id), "title": "Não liberar plano",
+            })
+            assert blocked_plan.status_code == 422, blocked_plan.text
+            assert blocked_plan.json()["detail"]["code"] == "SYLLABUS_PENDING_VALIDATION"
+            notice = (await db.scalars(select(Notification).where(
+                Notification.user_id == _test_owner_id, Notification.exam_id == exam_id,
+            ).order_by(Notification.created_at.desc()))).first()
+            assert notice is not None
+            assert "documento complementar" in notice.title.lower()
+            assert "envie" in notice.message.lower() or "necessário" in notice.message.lower()
+            await api_client.aclose()
+    finally:
+        app.dependency_overrides.clear()
+        app.dependency_overrides.update(previous_overrides)
+        await _cleanup_exam(exam_id)
+
+
+@pytest.mark.asyncio
+async def test_external_research_resolution_is_limited_to_the_proven_position(monkeypatch, tmp_path):
+    source_url = "https://universidade-teste.gov.br/concursos/edital-184-2026-auditor.pdf"
+    main_pdf = _synthetic_pdf([
+        "UNIVERSIDADE AUTÔNOMA TESTE", "EDITAL Nº 184/2026", "Cargo: Auditor", "Cargo: Analista",
+        "Conteúdo programático do cargo Auditor será publicado no portal oficial.", f"Endereço: {source_url}",
+    ])
+    supplement = _synthetic_pdf([
+        "UNIVERSIDADE AUTÔNOMA TESTE", "Edital 184/2026 Programa de Prova",
+        "Conteúdo Programático — Auditor", "Disciplina: Auditoria Pública",
+        "Tópicos: Controle externo; Auditoria governamental", "Fim do conteúdo programático",
+    ])
+    exam_id = board_id = None
+    try:
+        async with AsyncSessionLocal() as db:
+            bundle = await _create_exam_bundle(db, "pesquisa-escopo", notice_number="184/2026")
+            exam_id, board_id = bundle["exam"].id, bundle["board"].id
+            notice = bundle["notice"]
+            auditor_id, analyst_id = uuid.uuid4(), uuid.uuid4()
+            auditor = ExamPosition(
+                id=auditor_id, notice_id=notice.id, title="Auditor", validation_status="VALIDATED",
+            )
+            analyst = ExamPosition(
+                id=analyst_id, notice_id=notice.id, title="Analista", validation_status="VALIDATED",
+            )
+            db.add_all([auditor, analyst])
+            path = tmp_path / "edital-184.pdf"
+            path.write_bytes(main_pdf)
+            notice.original_file_path = str(path)
+            await db.flush()
+            for pos_id, title in ((auditor_id, "Programa externo de Auditor"),
+                                  (analyst_id, "Programa externo de Analista")):
+                await db.execute(text("""
+                    INSERT INTO exam_document_dependencies
+                        (id,exam_id,notice_id,position_id,missing_info,expected_doc_type,criticality,resolution_status)
+                    VALUES (:id,:exam,:notice,:position,:info,'PROGRAMA_PROVA','CRITICAL','OPEN')
+                """), {"id": uuid.uuid4(), "exam": exam_id, "notice": notice.id,
+                       "position": pos_id, "info": title})
+            await db.commit()
+
+            monkeypatch.setattr(
+                contest_dna_service, "_extract_positions_and_syllabus_with_gemini",
+                AsyncMock(return_value=([], [], 0)),
+            )
+            monkeypatch.setattr(qdrant_service, "ensure_collection_exists", AsyncMock())
+            _mock_public_pdf_transport(monkeypatch, source_url, 200, supplement)
+            result = await document_research_agent.investigate_exam_official_sources(
+                db, exam_id, user_id=_test_owner_id, position_id=auditor_id,
+                notice_id=notice.id, trigger="auto_upload", extra_urls=[source_url],
+            )
+            assert result["dependencies_resolved"] == 1, {
+                "documents": result["documents_discovered"],
+                "inspection": result["urls_inspected"],
+                "ssot": result["ssot"]["readiness_matrix"]["summary"],
+            }
+            states = (await db.execute(text("""
+                SELECT position_id,resolution_status FROM exam_document_dependencies
+                WHERE exam_id=:exam AND notice_id=:notice ORDER BY position_id
+            """), {"exam": exam_id, "notice": notice.id})).all()
+            assert dict(states) == {auditor_id: "RESOLVED_AUTO", analyst_id: "OPEN"}
+            auditor_snapshot = await validate_and_consolidate_ssot(
+                db, exam_id, position_id=auditor_id, notice_id=notice.id,
+            )
+            analyst_snapshot = await validate_and_consolidate_ssot(
+                db, exam_id, position_id=analyst_id, notice_id=notice.id,
+            )
+            assert auditor_snapshot["has_validated_syllabus"] is True
+            assert analyst_snapshot["has_validated_syllabus"] is False
+    finally:
+        if exam_id:
+            await _cleanup_exam(exam_id, board_id)
+
+
+@pytest.mark.asyncio
+async def test_scheduled_monitoring_cycle_ingests_as_system_and_refreshes_enrolled_student(monkeypatch, tmp_path):
+    source_url = "https://universidade-teste.gov.br/concursos/edital-183-2026-programa.pdf"
+    main_pdf = _synthetic_pdf([
+        "UNIVERSIDADE AUTÔNOMA TESTE", "EDITAL Nº 183/2026", "Cargo: Auditor",
+        "Conteúdo programático será publicado em documento complementar.", f"Endereço: {source_url}",
+    ])
+    supplement = _synthetic_pdf([
+        "UNIVERSIDADE AUTÔNOMA TESTE", "Edital 183/2026 Programa de Prova",
+        "Conteúdo Programático — Auditor", "Disciplina: Auditoria Pública", "Tópicos: Controle externo",
+        "Fim do conteúdo programático",
+    ])
+    exam_id, board_id = uuid.uuid4(), None
+    try:
+        async with AsyncSessionLocal() as db:
+            bundle = await _create_exam_bundle(db, "monitor-autonomo", notice_number="183/2026")
+            exam_id, notice = bundle["exam"].id, bundle["notice"]
+            position = ExamPosition(
+                id=uuid.uuid4(), notice_id=notice.id, title="Auditor", validation_status="VALIDATED",
+            )
+            db.add(position)
+            doc_path = tmp_path / "edital-monitor.pdf"
+            doc_path.write_bytes(main_pdf)
+            notice.original_file_path = str(doc_path)
+            db.add(UserExam(user_id=_test_owner_id, exam_id=exam_id, position_id=position.id))
+            await db.flush()
+            await db.execute(text("""
+                INSERT INTO exam_document_dependencies
+                    (id, exam_id, notice_id, position_id, missing_info, expected_doc_type, criticality, resolution_status)
+                VALUES (:id, :exam, :notice, :position, 'Programa externo do cargo Auditor',
+                        'PROGRAMA_PROVA', 'CRITICAL', 'OPEN')
+            """), {"id": uuid.uuid4(), "exam": exam_id, "notice": notice.id, "position": position.id})
+            await db.commit()
+
+        _mock_public_pdf_transport(monkeypatch, source_url, 200, supplement)
+        monkeypatch.setattr(
+            contest_dna_service, "_extract_positions_and_syllabus_with_gemini",
+            AsyncMock(return_value=([], [], 0)),
+        )
+        processed = await document_research_agent.run_ssot_monitoring_cycle()
+        assert processed == 1
+        async with AsyncSessionLocal() as db:
+            stored = (await db.scalars(select(Document).where(
+                Document.exam_id == exam_id,
+                Document.official_verification_method == "official_research",
+            ))).one()
+            assert stored.user_id is None
+            assert stored.metadata_payload["system_ingested"] is True
+            assert (await db.scalar(text("""
+                SELECT resolution_status FROM exam_document_dependencies
+                WHERE exam_id = :exam AND notice_id = :notice AND position_id = :position
+            """), {"exam": exam_id, "notice": notice.id, "position": position.id})) == "RESOLVED_AUTO"
+            generated_plan = (await db.scalars(select(StudyPlan).where(
+                StudyPlan.user_id == _test_owner_id, StudyPlan.exam_id == exam_id,
+                StudyPlan.position_id == position.id,
+            ))).first()
+            assert generated_plan is not None
+            assert (await db.scalar(select(func.count()).select_from(Notification).where(
+                Notification.user_id == _test_owner_id, Notification.exam_id == exam_id,
+                Notification.title.ilike("%documento oficial encontrado%"),
+            ))) >= 1
+    finally:
+        await _cleanup_exam(exam_id, board_id)
 
 
 async def _create_exam_bundle(
@@ -1646,7 +2107,7 @@ async def test_research_records_and_updates_only_the_requested_notice(monkeypatc
             await db.commit()
 
             result = await document_research_agent.investigate_exam_official_sources(
-                db, exam_id, notice_id=notice.id,
+                db, exam_id, user_id=_test_owner_id, notice_id=notice.id,
             )
 
             assert result["ssot"]["notice_id"] == str(notice.id)
@@ -1732,7 +2193,10 @@ async def test_official_research_can_ingest_pertinent_source_without_manual_host
                 db, exam_id, user_id=_test_owner_id, notice_id=bundle["notice"].id,
                 trigger="auto_upload", extra_urls=[source_url],
             )
-            assert result["dependencies_resolved"] == 1
+            # An ingestion result alone is not proof that the position's full
+            # syllabus was validated; the real E2E below covers that contract.
+            assert result["dependencies_resolved"] == 0
+            assert len(result["documents_discovered"]) == 1
             ingest.assert_awaited_once()
             kwargs = ingest.await_args.kwargs
             assert kwargs["verified_source_url"] == source_url
@@ -2178,6 +2642,222 @@ async def test_t16_migration_preserves_existing_student_and_exam_data():
         async with engine.connect() as connection:
             assert await connection.scalar(text("SELECT version_num FROM alembic_version")) == "014"
             assert (await connection.execute(sample_query)).one() == before
+        migration_module = ScriptDirectory.from_config(config).get_revision("015").module
+        actual_op = migration_module.op
+
+        class FailAfterSystemOwnershipDDL:
+            def __init__(self):
+                self.executions = 0
+
+            def execute(self, *args, **kwargs):
+                result = actual_op.execute(*args, **kwargs)
+                self.executions += 1
+                if self.executions == 1:
+                    raise RuntimeError("synthetic ownership migration interruption")
+                return result
+
+            def __getattr__(self, name):
+                return getattr(actual_op, name)
+
+        def inject_ownership_migration_failure(sync_connection):
+            migration_module.op = FailAfterSystemOwnershipDDL()
+            try:
+                with Operations.context(MigrationContext.configure(sync_connection)):
+                    migration_module.upgrade()
+            finally:
+                migration_module.op = actual_op
+
+        with pytest.raises(RuntimeError, match="synthetic ownership migration interruption"):
+            async with engine.begin() as connection:
+                await connection.run_sync(inject_ownership_migration_failure)
+        async with engine.connect() as connection:
+            assert await connection.scalar(text("SELECT version_num FROM alembic_version")) == "014"
+            assert await connection.scalar(text("""
+                SELECT is_nullable FROM information_schema.columns
+                WHERE table_schema='public' AND table_name='documents' AND column_name='user_id'
+            """)) == "NO"
+        await upgrade("015")
+        async with engine.connect() as connection:
+            assert await connection.scalar(text("SELECT version_num FROM alembic_version")) == "015"
+            assert await connection.scalar(text("""
+                SELECT is_nullable FROM information_schema.columns
+                WHERE table_schema='public' AND table_name='documents' AND column_name='user_id'
+            """)) == "YES"
+            assert (await connection.execute(sample_query)).one() == before
+    finally:
+        await engine.dispose()
+        try:
+            if database_created:
+                async with admin.connect() as connection:
+                    await connection.execute(text(f"DROP DATABASE {name}"))
+        finally:
+            await admin.dispose()
+
+
+@pytest.mark.asyncio
+async def test_pre_etapa01_base_upgrade_preserves_commercial_and_academic_records(tmp_path):
+    """Build the actual pre-SSOT schema, seed synthetic records, then upgrade to current head."""
+    base_revision = "77e13b5a4ff07536f8e057b5fb1e21e3acc5d21b"
+    root = Path(__file__).resolve().parents[2]
+    base_backend = tmp_path / "base" / "backend"
+    base_backend.parent.mkdir(parents=True)
+    archive = subprocess.run(
+        ["git", "archive", "--format=tar", base_revision, "backend"],
+        cwd=root, check=True, stdout=subprocess.PIPE,
+    ).stdout
+    with tarfile.open(fileobj=BytesIO(archive), mode="r:") as source:
+        source.extractall(tmp_path / "base")
+
+    name = f"olivio_ci_base_{uuid.uuid4().hex}"
+    admin = create_async_engine(database, isolation_level="AUTOCOMMIT", poolclass=NullPool)
+    migration_url = database.set(database=name)
+    engine = create_async_engine(migration_url, poolclass=NullPool)
+    env = {**os.environ, "DATABASE_URL": migration_url.render_as_string(hide_password=False)}
+    database_created = False
+
+    def run_base(command, cwd, proc_env):
+        completed = subprocess.run(command, cwd=cwd, env=proc_env, capture_output=True, text=True)
+        if completed.returncode:
+            raise RuntimeError(
+                f"Base schema subprocess failed ({completed.returncode}): "
+                f"{(completed.stderr or completed.stdout)[-1800:]}"
+            )
+
+    try:
+        async with admin.connect() as connection:
+            await connection.execute(text(f"CREATE DATABASE {name}"))
+        database_created = True
+
+        # Build the base Alembic schema through 008, then exercise the actual
+        # base app startup metadata creation for tables that predated migrations.
+        await asyncio.to_thread(
+            run_base, [sys.executable, "-m", "alembic", "upgrade", "008"], base_backend, env,
+        )
+        current_backend = Path(__file__).resolve().parents[1]
+        await asyncio.to_thread(
+            run_base, [sys.executable, "-m", "alembic", "upgrade", "010"],
+            current_backend, env,
+        )
+        bootstrap = (
+            "import asyncio\nimport app.models\nfrom app.core.database import Base, engine\n"
+            "async def bootstrap():\n"
+            "    async with engine.begin() as connection:\n"
+            "        await connection.run_sync(Base.metadata.create_all)\n"
+            "    await engine.dispose()\n"
+            "asyncio.run(bootstrap())\n"
+        )
+        base_env = {**env, "PYTHONPATH": str(base_backend)}
+        await asyncio.to_thread(
+            run_base, [sys.executable, "-c", bootstrap], base_backend, base_env,
+        )
+        user_id = uuid.uuid4()
+        exam_id, notice_id, position_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+        discipline_id = uuid.uuid4()
+        plan_id, subscription_id, entitlement_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+        event_id, quota_id = uuid.uuid4(), uuid.uuid4()
+        question_id, attempt_id, enrollment_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+        academic_plan_id = uuid.uuid4()
+        stamp = datetime.now(timezone.utc)
+        async with engine.begin() as connection:
+            seed_statements = (
+                text("INSERT INTO users (id,email,hashed_password,full_name,role,created_at,updated_at) "
+                     "VALUES (:id,'base@example.test','synthetic','Estudante Base','auditor',:now,:now)"),
+                text("INSERT INTO exams (id,title,organization,year,created_at,updated_at) "
+                     "VALUES (:id,'Certame Base Sintético','Órgão Teste',2026,:now,:now)"),
+                text("INSERT INTO exam_notices "
+                     "(id,exam_id,notice_number,version_sequence,original_file_path,created_at,updated_at) "
+                     "VALUES (:id,:exam,'01/2026',1,'synthetic-base.pdf',:now,:now)"),
+                text("INSERT INTO exam_positions (id,notice_id,title,created_at,updated_at) "
+                     "VALUES (:id,:notice,'Analista Base',:now,:now)"),
+                text("INSERT INTO disciplines (id,notice_id,name,created_at,updated_at) "
+                     "VALUES (:id,:notice,'Administração Base',:now,:now)"),
+                text("INSERT INTO subscription_plans "
+                     "(id,name,code,duration_months,price_cents,currency,is_active,checkout_enabled,created_at,updated_at) "
+                     "VALUES (:id,'Plano Base','base-synthetic',1,1290,'BRL',TRUE,FALSE,:now,:now)"),
+                text("INSERT INTO subscriptions "
+                     "(id,user_id,plan_id,status,starts_at,expires_at,payment_provider,external_payment_id,created_at,updated_at) "
+                     "VALUES (:id,:user,:plan,'active',:now,:expires,'synthetic','payment-synthetic',:now,:now)"),
+                text("INSERT INTO access_entitlements "
+                     "(id,user_id,access_type,starts_at,expires_at,status,source,plan_code,pause_used_count,created_at,updated_at) "
+                     "VALUES (:id,:user,'subscription',:now,:expires,'SUBSCRIPTION_ACTIVE','synthetic','base-synthetic',0,:now,:now)"),
+                text("INSERT INTO subscription_events (id,user_id,event_type,metadata,created_at) "
+                     "VALUES (:id,:user,'payment_confirmed',CAST(:metadata AS jsonb),:now)"),
+                text("INSERT INTO ai_usage_quota_configs "
+                     "(id,scope,max_ai_requests_per_day,max_questions_generated,max_simulated_exams,max_documents_processed,max_upload_size_mb,is_enforced,created_at,updated_at) "
+                     "VALUES (:id,'base_synthetic',7,11,2,3,5,TRUE,:now,:now)"),
+                text("INSERT INTO user_exams (id,user_id,exam_id,position_id,is_primary,custom_hours_per_day,created_at,updated_at) "
+                     "VALUES (:id,:user,:exam,:position,TRUE,2.5,:now,:now)"),
+                text("INSERT INTO questions "
+                     "(id,exam_id,discipline_id,statement,correct_option,justification,source_reference,created_at,updated_at) "
+                     "VALUES (:id,:exam,:discipline,'Questão sintética da base','A','Justificativa sintética','Fonte base',:now,:now)"),
+                text("INSERT INTO question_attempts "
+                     "(id,user_id,question_id,selected_option,is_correct,time_spent_seconds,created_at,updated_at) "
+                     "VALUES (:id,:user,:question,'A',TRUE,17,:now,:now)"),
+                text("INSERT INTO study_plans "
+                     "(id,user_id,exam_id,title,hours_per_day,days_per_week,is_active,created_at,updated_at) "
+                     "VALUES (:id,:user,:exam,'Plano legado da base',2.5,5,TRUE,:now,:now)"),
+            )
+            seed_ids = (
+                user_id, exam_id, notice_id, position_id, discipline_id, plan_id,
+                subscription_id, entitlement_id, event_id, quota_id, enrollment_id,
+                question_id, attempt_id, academic_plan_id,
+            )
+            for statement, row_id in zip(seed_statements, seed_ids):
+                args = {
+                    "id": row_id, "user": user_id, "exam": exam_id, "notice": notice_id,
+                    "position": position_id, "plan": plan_id, "question": question_id,
+                    "discipline": discipline_id,
+                    "now": stamp, "expires": stamp + timedelta(days=30),
+                    "metadata": '{"source":"synthetic","event_id":"base-01"}',
+                }
+                # Bind names differ per row; unused bind values are harmless.
+                await connection.execute(statement, args)
+
+        assertions = (
+            "SELECT id::text,email,role::text FROM users WHERE id=:id",
+            "SELECT id::text,code,duration_months,price_cents FROM subscription_plans WHERE id=:id",
+            "SELECT id::text,status,external_payment_id FROM subscriptions WHERE id=:id",
+            "SELECT id::text,status,plan_code FROM access_entitlements WHERE id=:id",
+            "SELECT id::text,event_type,metadata::text FROM subscription_events WHERE id=:id",
+            "SELECT id::text,scope,max_ai_requests_per_day FROM ai_usage_quota_configs WHERE id=:id",
+            "SELECT id::text,exam_id::text,position_id::text,is_primary FROM user_exams WHERE id=:id",
+            "SELECT id::text,title,exam_id::text FROM study_plans WHERE id=:id",
+            "SELECT id::text,statement,exam_id::text FROM questions WHERE id=:id",
+            "SELECT id::text,selected_option,is_correct,time_spent_seconds FROM question_attempts WHERE id=:id",
+        )
+        row_ids = (user_id, plan_id, subscription_id, entitlement_id, event_id, quota_id,
+                   enrollment_id, academic_plan_id, question_id, attempt_id)
+
+        async def snapshot_rows():
+            async with engine.connect() as connection:
+                return [tuple((await connection.execute(text(query), {"id": row_id})).one())
+                        for query, row_id in zip(assertions, row_ids)]
+
+        async with engine.connect() as connection:
+            assert await connection.scalar(text("SELECT version_num FROM alembic_version")) == "010"
+            commercial_tables = (await connection.execute(text("""
+                SELECT table_name FROM information_schema.tables
+                WHERE table_schema='public' AND table_name IN
+                    ('subscription_plans','subscriptions','subscription_events','ai_usage_quota_configs')
+                ORDER BY table_name
+            """))).scalars().all()
+            assert commercial_tables == [
+                "ai_usage_quota_configs", "subscription_events", "subscription_plans", "subscriptions",
+            ]
+        before = await snapshot_rows()
+        await asyncio.to_thread(
+            run_base, [sys.executable, "-m", "alembic", "upgrade", "head"],
+            Path(__file__).resolve().parents[1], env,
+        )
+        after = await snapshot_rows()
+        assert after == before
+        async with engine.connect() as connection:
+            assert await connection.scalar(text("SELECT version_num FROM alembic_version")) == "015"
+            assert await connection.scalar(text("SELECT count(*) FROM subscription_plans")) == 1
+            assert await connection.scalar(text("SELECT count(*) FROM subscriptions")) == 1
+            assert await connection.scalar(text("SELECT count(*) FROM subscription_events")) == 1
+            assert await connection.scalar(text("SELECT count(*) FROM ai_usage_quota_configs")) == 1
+            assert await connection.scalar(text("SELECT count(*) FROM question_attempts")) == 1
     finally:
         await engine.dispose()
         try:

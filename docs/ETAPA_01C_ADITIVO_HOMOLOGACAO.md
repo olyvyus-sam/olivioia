@@ -67,3 +67,62 @@ Código: `backend/app/services/catalog_pipeline.py`, `document_research_agent.py
 ### Situação
 
 As verificações locais e o CI no SHA registrado passaram, mas os cenários 5 e 18 estão parciais. A Etapa 01 permanece **não homologada** até revisão independente O.SAM; sem merge, deploy ou Etapa 02.
+
+## Retificação final — missão de encerramento
+
+Esta seção substitui os estados parciais acima apenas quanto às novas evidências. Checkout isolado `/workspace/olivioia/.etapa01b.ZgnUAuSL`, branch `fix/phase01a-ssot-hardening`, base local `048e311c36640aa59174f4c50472d9e925fc4be8`. O checkout raiz permaneceu intocado.
+
+### Dois grupos impeditivos
+
+| Grupo | Evidência executada | Resultado e limite |
+|---|---|---|
+| Pesquisa documental autônoma | `test_external_program_upload_research_ssot_and_generation_real_path`; `test_external_program_missing_or_not_pertinent_stays_pending_and_fails_closed` (404 e documento não pertinente); `test_external_research_resolution_is_limited_to_the_proven_position`; `test_scheduled_monitoring_cycle_ingests_as_system_and_refreshes_enrolled_student`; testes positivos/negativos de `_is_trusted_official_host`. | **Passou localmente.** Transporte HTTP, pesquisa remota, Gemini e Qdrant são fronteiras simuladas; parsing, detecção, ingestão canônica, SSOT, dependências, banco, rotas, geração/persistência/recuperação são reais. Fontes ambíguas dependem de revisão administrativa. |
+| Migration e preservação comercial | `test_pre_etapa01_base_upgrade_preserves_commercial_and_academic_records`; `test_t16_migration_preserves_existing_student_and_exam_data`. | **Passou em PostgreSQL descartável.** Schema base anterior à Etapa 01 foi criado com migrations e `Base.metadata.create_all()` do código base; valores/IDs sintéticos comerciais e acadêmicos comparados até revisão 015. Falha injetada em 015 preserva versão/coluna e permite retry. |
+
+### Matriz final dos 20 cenários
+
+| # | Cenário | Evidência | Resultado |
+|---:|---|---|---|
+| 1 | Upload PDF cargo único | `test_t01_single_position_exam`, upload sintético canônico | Passou |
+| 2 | Upload PDF multicargo | E2E de pesquisa externa | Passou |
+| 3 | Disciplina comum e tópicos específicos | E2E A/B | Passou |
+| 4 | Conteúdo em várias páginas | PDF sintético multipágina | Passou |
+| 5 | Referência a programa externo | E2E upload→referência→busca/download→ingestão | Passou; fronteiras externas simuladas |
+| 6 | Edital sem conteúdo interno | E2E negativo: 404/não pertinente | Passou; sem conteúdo fabricado |
+| 7 | Complemento resolve dependência | Consolidação SSOT real por cargo | Passou para cargo comprovado |
+| 8 | Documento privado marcado oficial | `test_t11_private_material_never_promoted_to_official_ssot` | Passou |
+| 9 | Complemento não verificado não altera SSOT | Fingerprint/snapshot no E2E | Passou |
+| 10 | Troca de cargo e cronograma ativo | Rotas reais A→B | Passou |
+| 11 | Troca de versão e material | Testes de snapshot/histórico | Passou nos caminhos cobertos |
+| 12 | Disciplina sem tópicos | `test_validated_discipline_without_topics_and_critical_dependency_readiness` | Passou; bloqueio fail-closed |
+| 13 | Dependência crítica afeta readiness | Teste de readiness e E2E negativo | Passou |
+| 14 | Associação incompatível no PostgreSQL | Triggers/FKs migration 014 | Passou nos casos cobertos |
+| 15 | Questão legada sem rastreabilidade | Testes de artefato/questão contextual | Passou nos casos cobertos |
+| 16 | Recuperar material de outro cargo | E2E alterna cargo e valida plano/questões | Passou |
+| 17 | Vínculos concorrentes | `test_concurrent_position_discipline_link_is_idempotent`; T15 | Passou |
+| 18 | Migration preserva dados comerciais e acadêmicos | Base pré-Etapa 01→015 e T16 desde 009 | Passou com amostra sintética; nenhuma tabela inventada |
+| 19 | Falha e recuperação de migration | T16 injeta falha em 015 e repete upgrade | Passou |
+| 20 | Upload até geração e recuperação | E2E com SSOT, plano, questão e histórico | Passou; provedores externos simulados |
+
+Esses estados descrevem testes reproduzíveis; não significam que todas as fontes, editais, rotas ou interfaces foram exaustivamente homologadas.
+
+### Evidência local consolidada
+
+- `python -m pytest tests/test_ssot_homologation.py tests/test_ssot_phase01_integration.py -q --tb=short`: **79 passed, 0 failed, 0 skipped, 19 warnings, 23.52s**. Avisos Pydantic e pytest-asyncio visíveis.
+- `npm test`: **6 passed**; `npx tsc --noEmit`: exit 0; `CI=1 npm run lint`: exit 0, 13 warnings; `NEXT_TELEMETRY_DISABLED=1 CI=1 npm run build`: exit 0, 80 páginas. Avisos de lint/SWC mantidos.
+- `git diff --check`: passou após esta retificação; CI remoto para o novo SHA ainda pendente.
+- Migration adicionada: `015_system_ingested_document_ownership.py`; nenhuma migration histórica foi alterada. O downgrade falha fechado caso existam documentos de sistema sem proprietário.
+
+### Matriz final dos sete impeditivos
+
+| # | Impeditivo | Estado local | Limitação |
+|---:|---|---|---|
+| 1 | Ingestão multicargo e pesquisa complementar | Coberto pelo E2E com ingestão canônica | PDFs sintéticos; fronteiras remotas simuladas |
+| 2 | Recuperação por cargo/versão | APIs e alternância A/B testadas | Sem auditoria visual exaustiva da UI |
+| 3 | Origem/autorização | Host HTTPS confiável, pertinência e evidência exigidos | Ambiguidades vão à revisão administrativa |
+| 4 | Readiness | Disciplina sem tópicos e dependência incompleta bloqueiam | Módulos cobertos pelas regressões |
+| 5 | Integridade relacional | PostgreSQL com migration 014 e cadeia posterior | Dialeto PostgreSQL |
+| 6 | Reuso de questões/artefatos | Casos legados e escopo testados | Sem auditoria de dados reais |
+| 7 | Homologação integrada | 79 testes backend + 6 Vitest; verificações frontend verdes | CI no SHA final pendente |
+
+**Situação:** grupos impeditivos testados localmente. A Etapa 01 permanece **não homologada** até CI verde no SHA final e nova auditoria independente O.SAM. Sem merge, deploy ou Etapa 02.

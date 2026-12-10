@@ -508,6 +508,7 @@ async def validate_and_consolidate_ssot(
                 selectinload(Exam.notices).selectinload(ExamNotice.positions),
                 selectinload(Exam.notices).selectinload(ExamNotice.disciplines).selectinload(Discipline.topics),
             )
+            .execution_options(populate_existing=True)
         )
     ).scalar_one_or_none()
     if not exam_obj:

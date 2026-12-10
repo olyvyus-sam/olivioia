@@ -1213,9 +1213,10 @@ class CatalogPipelineService:
                 db, job, ProcessingJobStatusEnum.VALIDATING_OUTPUT, 7,
                 "Validando evidências oficiais e investigando documentos complementares."
             )
+            research_result = None
             try:
                 from app.services.document_research_agent import investigate_exam_official_sources
-                await investigate_exam_official_sources(
+                research_result = await investigate_exam_official_sources(
                     db,
                     exam_obj.id,
                     user_id=job.user_id,
@@ -1225,6 +1226,18 @@ class CatalogPipelineService:
                 )
             except Exception as res_exc:
                 logger.warning(f"[CatalogPipelineService] Investigação autônoma/SSOT falhou sem bloquear upload: {res_exc}")
+
+            # Research may have resolved a previously missing official syllabus.
+            # Recompute the student's plan only after the canonical SSOT pass.
+            user_plan = await cls._ensure_user_study_plan_from_exam(db, job.user_id, exam_obj.id)
+            pending_critical_dependency = await db.scalar(text("""
+                SELECT EXISTS (
+                    SELECT 1 FROM exam_document_dependencies
+                    WHERE exam_id = :exam_id AND notice_id = :notice_id
+                      AND criticality = 'CRITICAL'
+                      AND resolution_status NOT IN ('RESOLVED_AUTO', 'RESOLVED_USER')
+                )
+            """), {"exam_id": exam_obj.id, "notice_id": notice_obj.id})
 
             # ETAPA 8: Publicação e Notificação Persistente
             elapsed_ms = int((time.time() - t_start) * 1000)
@@ -1258,8 +1271,21 @@ class CatalogPipelineService:
                 notification_message = "Validamos parte do conteúdo. O restante permanece pendente e não será tratado como conteúdo oficial completo."
                 action_label, action_url = "ACOMPANHAR EDITAL", "/concursos"
             elif created_position or parsed.positions:
-                notification_title = "Cargos identificados; conteúdo programático pendente"
-                notification_message = "Identificamos os cargos, mas não encontramos tópicos oficiais suficientes para liberar um plano contextualizado."
+                if pending_critical_dependency:
+                    notification_title = "Documento complementar necessário"
+                    notification_message = (
+                        "Identificamos os cargos, mas o conteúdo programático oficial continua pendente. "
+                        "Envie o documento complementar indicado no edital; nenhum conteúdo foi inventado."
+                    )
+                elif research_result and research_result.get("documents_discovered"):
+                    notification_title = "Conteúdo parcialmente validado"
+                    notification_message = (
+                        "A pesquisa localizou documentação oficial, mas ela ainda não comprova todo o conteúdo "
+                        "programático necessário para liberar o plano."
+                    )
+                else:
+                    notification_title = "Cargos identificados; conteúdo programático pendente"
+                    notification_message = "Identificamos os cargos, mas não encontramos tópicos oficiais suficientes para liberar um plano contextualizado."
                 action_label, action_url = "ACOMPANHAR EDITAL", "/concursos"
             else:
                 notification_title = "Edital recebido; análise concluída"
@@ -1621,7 +1647,7 @@ class CatalogPipelineService:
         cls,
         db: AsyncSession,
         *,
-        user_id: uuid.UUID,
+        user_id: Optional[uuid.UUID],
         exam_id: uuid.UUID,
         filename: str,
         file_bytes: bytes,
@@ -1634,6 +1660,7 @@ class CatalogPipelineService:
         extract_syllabus: bool = True,
         is_shared_catalog: bool = True,
         verified_source_url: Optional[str] = None,
+        system_ingestion: bool = False,
     ) -> Dict[str, Any]:
         """
         Ingere um novo documento vinculado a um concurso do catálogo:
@@ -1651,6 +1678,12 @@ class CatalogPipelineService:
             raise ValueError("Categoria inválida. Use EDITAL_COMPLEMENTAR ou MATERIAL_ESTUDO.")
         requested_shared_catalog = is_shared_catalog and category != "MATERIAL_ESTUDO"
         is_shared_catalog = bool(verified_source_url and requested_shared_catalog)
+        if user_id is None and not (
+            system_ingestion and category == "EDITAL_COMPLEMENTAR" and verified_source_url and is_shared_catalog
+        ):
+            raise ValueError("Documentos sem proprietário só podem vir da pesquisa oficial interna autorizada.")
+        if system_ingestion and user_id is not None:
+            raise ValueError("A ingestão de sistema não pode representar um usuário humano.")
 
         if not file_bytes:
             raise ValueError("O arquivo enviado está vazio.")
@@ -1721,7 +1754,7 @@ class CatalogPipelineService:
             }
 
         storage_dir = _Path(settings.STORAGE_DIR) / "exam_documents" / str(exam_id)
-        if category == "MATERIAL_ESTUDO":
+        if category == "MATERIAL_ESTUDO" and user_id is not None:
             storage_dir /= str(user_id)
         if notice_key is not None:
             storage_dir /= notice_key
@@ -1754,7 +1787,9 @@ class CatalogPipelineService:
             "position_title": selected_position.title if selected_position else None,
             "is_shared_catalog": is_shared_catalog,
             "requested_shared_catalog": requested_shared_catalog,
-            "uploaded_by_user_id": str(user_id),
+            **({"uploaded_by_user_id": str(user_id)} if user_id else {
+                "ingestion_actor": "system_monitor", "system_ingested": True,
+            }),
         }
 
         doc = Document(
@@ -1788,7 +1823,8 @@ class CatalogPipelineService:
                 "position_id": position_key,
                 "page_number": ch.page_number,
                 "is_shared_catalog": bool(is_shared_catalog),
-                "user_id": str(user_id),
+                "user_id": str(user_id) if user_id else None,
+                "ingestion_actor": "system_monitor" if system_ingestion else "user_upload",
             }
             db.add(
                 DocumentChunk(
@@ -1802,6 +1838,10 @@ class CatalogPipelineService:
                     metadata_payload=chunk_meta,
                 )
             )
+
+        # This session factory disables autoflush. The canonical syllabus linker
+        # queries indexed page numbers below, so persist pending chunks first.
+        await db.flush()
 
         disciplines_added = 0
         topics_added = 0
@@ -1914,6 +1954,7 @@ class CatalogPipelineService:
             "disciplines_added": disciplines_added,
             "topics_added": topics_added,
             "validated_syllabus_from_document": validated_topics > 0,
+            "complete_syllabus_positions": (doc.metadata_payload or {}).get("complete_syllabus_positions", []),
             "message": (
                 f"Documento '{doc.title}' ingerido ({len(pages)} pág., {len(chunks_to_save)} trechos indexados"
                 + (f", +{disciplines_added} disciplina(s) e +{topics_added} tópico(s)" if disciplines_added or topics_added else "")

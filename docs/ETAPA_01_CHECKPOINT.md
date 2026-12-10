@@ -68,6 +68,25 @@ Blocos 1 e 2 concluídos; ver abaixo. Próximo: completar cenários HTTP/migrati
 - A documentação deste checkpoint e do aditivo foi atualizada após o CI; logo, será necessário gerar novo commit/push e esperar CI para o SHA final se essa alteração for incluída.
 - Ainda não homologada: cenário E2E de referência externa encadeado e cobertura de assinatura comercial no caminho de migration desde 009 permanecem parciais; revisão independente O.SAM é obrigatória.
 
+## Bloco 7 — auditoria da missão de encerramento e testes vermelhos
+
+- Checkout isolado confirmado em `048e311c36640aa59174f4c50472d9e925fc4be8`, branch `fix/phase01a-ssot-hardening`, limpo no início; nenhuma operação interrompida. Os cinco documentos pedidos e o handover foram lidos. Checkout raiz segue intocado.
+- Testes novos primeiro, sem alterar lógica produtiva: host oficial positivo/negativo; upload PDF principal→referência→download complementar→ingestão/SSOT/geração; fonte ausente/não pertinente; execução periódica do monitor e identidade do sistema.
+- Primeiro resultado direcionado: **14 passed, 8 failed, 28 deselected, 20 warnings** (PostgreSQL descartável). Falhas comprovadas: host exato oficial é rejeitado; sufixo `.gov.br` aceita subdomínio lookalike; E2E multicargo marca dependência resolvida apesar de snapshot sem syllabus para algum cargo; falta notificação explícita para envio de complemento; monitoramento não oferece execução de ciclo isolado/testável.
+- Ainda sem alteração de produção neste bloco. Próximo: instrumentar a causa do E2E sem mascarar; fechar identidade de serviço, resolução completa por cargo e notificação; depois adicionar teste independente de migração desde schema pré-Etapa 01 (base `77e13b5a4ff07536f8e057b5fb1e21e3acc5d21b`, migrada até 010 e inicializada pelo `Base.metadata.create_all()` do projeto base).
+- Base histórica verificada: `77e13b5a4ff07536f8e057b5fb1e21e3acc5d21b` contém migrations 001–010, `main.py` chama `Base.metadata.create_all`, e os modelos comerciais `SubscriptionPlan`, `Subscription`, `AccessEntitlement`, `SubscriptionEvent`, `AIUsageQuotaConfig` já existiam. Migrations 001–010 não criam `subscription_plans`, `subscriptions`, `subscription_events` nem `ai_usage_quota_configs`; create_all da versão base é o mecanismo de criação existente. Migration 009 cria/preserva `access_entitlements`.
+
+## Bloco 8 — fechamento dos dois grupos impeditivos
+
+- Conferido processo interrompido: sessão 49005 encerrada, suíte completa executada; `pgrep` não encontrou pytest/npm/alembic ativo. HEAD segue base `048e311c36640aa59174f4c50472d9e925fc4be8`; branch correta. Alterações apenas no checkout isolado.
+- E2E documental: edital PDF sintético pela rota → referência e dependência → pesquisa/download PDF sintético → verificação → pipeline real → SSOT por cargo → cronograma/questões gerados, persistidos e recuperados → troca de cargo e preservação do histórico. Negativos 404 e documento não pertinente mantêm pendência e bloqueiam geração oficial. Teste separado comprova que conteúdo de A não resolve B.
+- Monitor periódico: `run_ssot_monitoring_cycle` executado com ingestão de sistema sem representar usuário; dependência e cronograma da matrícula sintética atualizados. Testes de host aceitam raiz/subdomínio oficial e rejeitam lookalike.
+- Migration independente: schema pré-Etapa 01 criado pelo código/mecanismos reais da base; dados sintéticos de role/permissão, plano, assinatura, evento, entitlement, quotas, matrícula, progresso/plano acadêmico, questão e tentativa comparados antes/depois até 015. T16 injeta falha em 015, valida rollback e retry. Nenhuma tabela comercial foi inventada.
+- Backend SSOT/regressão: `python -m pytest tests/test_ssot_homologation.py tests/test_ssot_phase01_integration.py -q --tb=short` — **79 passed, 0 failed, 0 skipped, 19 warnings, 23.52s**.
+- Frontend: `npm test` — **6 passed**; `npx tsc --noEmit` exit 0; `CI=1 npm run lint` exit 0 com 13 warnings; `NEXT_TELEMETRY_DISABLED=1 CI=1 npm run build` exit 0 com 80 páginas e aviso SWC. CI remoto do novo SHA ainda pendente.
+- Arquivos funcionais/testes: workflow, modelo Document, `catalog_pipeline.py`, `document_research_agent.py`, parser, `ssot_engine.py`, migration 015 e `test_ssot_phase01_integration.py`. Documentação: matriz NC, aditivo 01-C, este checkpoint e relatório 01-B.
+- Próximo: `git diff --check`, revisão final do diff, commit/push autorizado, atualizar PR #2 e aguardar workflow do SHA final. A decisão de homologação é do O.SAM. Sem merge, deploy, acesso à produção ou Etapa 02.
+
 ## Bloco 4 — E2E, snapshot e regressão geral
 
 - E2E sintético ampliado no teste `test_real_multipage_pdf_review_links_topics_to_each_position`: PDF real multicargo enviado pela rota; validação do edital; plano e questão gerados pelas rotas; mudança do cargo impede recuperação de material exclusivo; complemento subido pendente deixa snapshot/versão intactos; revisão de origem do documento pelo fluxo real confere bytes; reanálise gera nova versão; plano antigo fica no histórico; tentativa de resposta permanece; novo plano usa snapshot atualizado.

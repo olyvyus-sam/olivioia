@@ -112,7 +112,7 @@ class ExamNoticeParserService:
                 if re.fullmatch(r"(?:conteudo programatico |conteudos |conhecimentos )?comuns? a todos os cargos", key):
                     scope, active, is_common, current, table_header = all_positions, True, True, None, None
                     continue
-                scoped_header = re.match(r"^(?:conte[uú]do program[aá]tico|programa de prova)\s*[-–:]\s*(.+)$", line, re.I)
+                scoped_header = re.match(r"^(?:conte[uú]do program[aá]tico|programa de prova)\s*[-–—:]\s*(.+)$", line, re.I)
                 if scoped_header:
                     scope = selected(scoped_header.group(1))
                     explicit_scope_positions.update(scope)

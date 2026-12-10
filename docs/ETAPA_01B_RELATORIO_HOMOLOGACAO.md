@@ -141,3 +141,7 @@ O caminho `/home/olyvyus/olivioia-phase01a` não foi acessado. Quando o propriet
 - Consulta somente leitura via integração GitHub ao PR #2, reviews e comentários; PR confirmado aberto e em rascunho antes das alterações.
 
 Não houve merge ou deploy. A tentativa inicial por HTTPS não autenticou; após confirmação de que SSH estava disponível, os commits foram enviados por fast-forward via `git push git@github.com:olyvyus-sam/olivioia.git HEAD:refs/heads/fix/phase01a-ssot-hardening`. O workflow `48565169904` passou no commit de código `6b73fed525cc07b440ee92a470748a6b6966b4a8`. O head remoto atual é `79330a8f9add0e4a7af50b21b7ef44e7e86e4f21`, cujo único delta adicional é este registro documental; não há workflow reportado para esse SHA no momento da consulta. O PR #2 segue aberto e em rascunho, sem merge.
+
+## 10. Atualização de encerramento da Etapa 01-C
+
+Os fatos e resultados antigos deste relatório são históricos. Para a execução conclusiva, consulte [`ETAPA_01C_ADITIVO_HOMOLOGACAO.md`](ETAPA_01C_ADITIVO_HOMOLOGACAO.md), que documenta a pesquisa externa ponta a ponta, o monitor periódico com identidade de sistema, a migração pré-Etapa 01→015 e a matriz individual dos vinte cenários. Resumo local: 79 testes backend e 6 testes frontend passaram; TypeScript, lint e build passaram com avisos visíveis. CI remoto para o SHA final ainda pendente. O PR permanece sem merge e a decisão de homologação pertence ao auditor independente O.SAM.
