@@ -94,7 +94,7 @@ O PR #2 não contém comentários de revisão, o corpo do PR registra as evidên
 | `CI=1 npm run lint` | Código 0; 13 avisos preexistentes de dependências de hooks/uso de `<img>`. |
 | `CI=1 NEXT_TELEMETRY_DISABLED=1 npm run build` | Código 0; 80 páginas estáticas geradas. O Next avisa que o lockfile não contém todos os pacotes SWC opcionais, mas não falha em CI. |
 | `git diff --check` | Passou após os últimos ajustes; sem whitespace errors. |
-| CI remoto novo | **Em execução** — o commit corretivo `6b73fed525cc07b440ee92a470748a6b6966b4a8` foi enviado por SSH. [Workflow de homologação SSOT](https://github.com/olyvyus-sam/olivioia/actions/runs/48565169904). |
+| CI remoto novo | **Passou** no commit de código `6b73fed525cc07b440ee92a470748a6b6966b4a8`; run `48565169904`, conclusão `success`. O commit `79330a8f9add0e4a7af50b21b7ef44e7e86e4f21` contém apenas atualização deste relatório. [Workflow de homologação SSOT](https://github.com/olyvyus-sam/olivioia/actions/runs/48565169904). |
 
 Em uma execução local fora do modo CI, o Next tentou reparar o lockfile e imprimiu erro interno (`fetchPkgInfo` sem `os` para versão SWC não encontrada), embora o comando tenha terminado com código 0. A execução em modo CI confirmou build com código 0. Esse aviso/erro auxiliar permanece risco residual e não foi ocultado.
 
@@ -138,4 +138,4 @@ O caminho `/home/olyvyus/olivioia-phase01a` não foi acessado. Quando o propriet
 - `npm ci --no-audit --no-fund`, `npm test`, `npx tsc --noEmit`, `CI=1 npm run lint`, `CI=1 NEXT_TELEMETRY_DISABLED=1 npm run build`.
 - Consulta somente leitura via integração GitHub ao PR #2, reviews e comentários; PR confirmado aberto e em rascunho antes das alterações.
 
-Não houve merge ou deploy. A tentativa inicial por HTTPS não autenticou; após confirmação de que SSH estava disponível, o push fast-forward foi feito por `git push git@github.com:olyvyus-sam/olivioia.git HEAD:refs/heads/fix/phase01a-ssot-hardening`. O PR #2 permaneceu aberto e em rascunho, sem merge, e seu head passou a `6b73fed525cc07b440ee92a470748a6b6966b4a8`. O workflow foi iniciado e ainda não tinha conclusão no momento desta atualização do relatório.
+Não houve merge ou deploy. A tentativa inicial por HTTPS não autenticou; após confirmação de que SSH estava disponível, os commits foram enviados por fast-forward via `git push git@github.com:olyvyus-sam/olivioia.git HEAD:refs/heads/fix/phase01a-ssot-hardening`. O workflow `48565169904` passou no commit de código `6b73fed525cc07b440ee92a470748a6b6966b4a8`. O head remoto atual é `79330a8f9add0e4a7af50b21b7ef44e7e86e4f21`, cujo único delta adicional é este registro documental; não há workflow reportado para esse SHA no momento da consulta. O PR #2 segue aberto e em rascunho, sem merge.
