@@ -56,7 +56,7 @@ Este aditivo registra os testes locais concluídos; onde divergir do histórico 
 | `CI=1 npm run lint` | Exit 0, **13 warnings** visíveis (hooks e `<img>`). |
 | `NEXT_TELEMETRY_DISABLED=1 CI=1 npm run build` | Exit 0, 80 páginas; aviso de dependências SWC ausentes do lockfile. |
 | `git diff --check` | Passou. |
-| CI GitHub novo SHA | **Pendente**: ainda sem commit/push. CI 48565636509 é do SHA anterior. |
+| CI GitHub no commit `9374295a76bf58d484f2b69dafae96df6f9c7d4b` | **Passou**: workflow [48608412708](https://github.com/olyvyus-sam/olivioia/actions/runs/48608412708), ambos jobs `success` (SSOT/PostgreSQL e frontend; Vitest, TypeScript, lint e build). O run `48608397315` também passou no evento `push`. |
 
 Avisos de backend: 17 deprecações Pydantic e 2 warnings pytest-asyncio; não foram suprimidos. O bubblewrap não inicializa neste kernel. Após aprovação explícita, os comandos foram executados no checkout isolado com PostgreSQL temporário. Sandbox global não foi desativado; isso não constitui teste de isolamento de rede do misscat.
 
@@ -66,4 +66,4 @@ Código: `backend/app/services/catalog_pipeline.py`, `document_research_agent.py
 
 ### Situação
 
-As verificações locais listadas passaram, mas os cenários 5 e 18 estão parciais. Não houve novo CI remoto nem commit/push. A Etapa 01 permanece **não homologada** até revisão independente O.SAM; sem merge, deploy ou Etapa 02.
+As verificações locais e o CI no SHA registrado passaram, mas os cenários 5 e 18 estão parciais. A Etapa 01 permanece **não homologada** até revisão independente O.SAM; sem merge, deploy ou Etapa 02.

@@ -60,6 +60,14 @@ Blocos 1 e 2 concluídos; ver abaixo. Próximo: completar cenários HTTP/migrati
 - Pendências operacionais: revisar diff completo, comparar branch remota/PR #2, commit e push autorizados anteriormente, acompanhar workflow novo e registrar resultado remoto. Não houve commit/push nesta sessão até este checkpoint. Nenhuma homologação foi declarada; auditor externo mantém decisão.
 - Sandbox bubblewrap continua não inicializável neste kernel; aprovação escalonada foi usada apenas para inspeção/testes no checkout isolado e PostgreSQL temporário. Nenhuma configuração global foi alterada.
 
+## Bloco 6 — PR/CI remoto
+
+- Commit funcional/documental enviado por SSH ao branch autorizado: `9374295a76bf58d484f2b69dafae96df6f9c7d4b`. O push HTTPS inicial falhou por ausência de credencial interativa; não revelou segredo. Push SSH concluiu `ffda0a6..9374295`.
+- PR #2 confirmado aberto, draft, não merged; corpo atualizado com resumo 01-C, resultados, limitações e link à matriz.
+- Workflow do evento PR `48608412708`: conclusão `success`; jobs `SSOT — Homologação e integração` e `Frontend — tipos, lint, testes e build` ambos `success`. Workflow `push` `48608397315` também `success`.
+- A documentação deste checkpoint e do aditivo foi atualizada após o CI; logo, será necessário gerar novo commit/push e esperar CI para o SHA final se essa alteração for incluída.
+- Ainda não homologada: cenário E2E de referência externa encadeado e cobertura de assinatura comercial no caminho de migration desde 009 permanecem parciais; revisão independente O.SAM é obrigatória.
+
 ## Bloco 4 — E2E, snapshot e regressão geral
 
 - E2E sintético ampliado no teste `test_real_multipage_pdf_review_links_topics_to_each_position`: PDF real multicargo enviado pela rota; validação do edital; plano e questão gerados pelas rotas; mudança do cargo impede recuperação de material exclusivo; complemento subido pendente deixa snapshot/versão intactos; revisão de origem do documento pelo fluxo real confere bytes; reanálise gera nova versão; plano antigo fica no histórico; tentativa de resposta permanece; novo plano usa snapshot atualizado.
