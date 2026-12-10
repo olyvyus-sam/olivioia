@@ -1,0 +1,80 @@
+# Checkpoint — Etapa 02
+
+## Estado de início
+
+- Repositório: `olyvyus-sam/olivioia`.
+- Branch de trabalho: `feat/phase02-evidence-validation`.
+- Base: `2916f2b940730510efa0246f94c04e467bf4e2f5`, descendente documental da homologação funcional `f196460ce809d1675b130640affefd1bf5cdd2ff`.
+- A diferença entre `f196460` e `2916f2b` contém somente o registro da decisão independente nos quatro documentos da Etapa 01. Nenhuma alteração da Etapa 02 foi feita na branch homologada.
+- PR #2 segue aberto em rascunho; a homologação da Etapa 01 não concede autorização de merge/deploy.
+- O checkout raiz `/workspace/olivioia` contém alterações independentes preexistentes e não foi inspecionado ou modificado nesta retomada.
+- Nenhum banco de produção foi acessado. Nenhum teste da Etapa 02 foi executado neste Bloco A.
+
+## Bloco A — auditoria preliminar concluída
+
+### Componentes e contratos existentes
+
+- `Document` já contém SHA-256, estado de processamento, origem oficial, URL, método e data de verificação; `DocumentChunk` guarda página/seção e conteúdo.
+- `ExamNotice`, `ExamPosition`, `Discipline`, `Topic` e `PositionDiscipline` já distinguem edital, cargo/especialidade, disciplinas/tópicos, escopo e vínculos.
+- Migration 011 introduz estado e evidência em posição/disciplina/tópico, vínculo cargo-disciplina e snapshots por concurso/cargo/edital/versão. Migrations 012–014 adicionam dependências, provenance, conflitos, readiness, fingerprint e integridade. Migration 015 é parte da Etapa 01 homologada.
+- `exam_provenance_records` já permite registrar tipo/ID do fato, campo/valor, concurso, edital, cargo, documento, hash, URL, página, excerto, método, modelo, estado e versão SSOT. `exam_conflicts` guarda duas fontes e estado. Evitar nova tabela até comprovar lacuna estrutural.
+- `ssot_engine.py` faz seleção de documentos oficiais por estado/origem/escopo; confere página e trecho, gera snapshot e readiness por módulo e bloqueia conflitos/dependências críticas.
+- `document_security.py` valida PDF, calcula hash, limita download, neutraliza padrões de prompt injection e delimita conteúdo como dado não confiável. `document_parser.py` preserva páginas e detecta imagens; parser genérico de PDF não executa OCR, embora sinalize páginas sem camada textual.
+- `exam_notice_parser.py` resolve cabeçalhos de escopo e tabelas delimitadas por `|`; `catalog_pipeline.py` e `contest_dna_service.py` fazem extração estruturada. A extração por modelo não equivale a validação semântica independente.
+- `ollama_client.py` já oferece LiteLLM/Gemini/local. O roteamento deliberadamente exclui `task_type="edital_pdf"` de LiteLLM; uma chamada de validação semântica deve ter tipo próprio, orçamento/timeout e permanecer opcional/fail-closed.
+- Testes existentes: suítes SSOT (`test_ssot_homologation.py`, `test_ssot_phase01_integration.py`), parser, pipeline, RAG, question generation e regressões gerais. Corpus homologado da Etapa 01: 79 backend + 6 frontend.
+
+### Classificação inicial por requisito
+
+| Requisito | Classificação | Evidência observada / lacuna inicial |
+|---|---|---|
+| Provenance estruturada para fatos oficiais (6, 16) | IMPLEMENTADO, MAS REQUER AJUSTE | Schema permite documento/hash/página/trecho/escopo/método/estado; gravação observada concentrada em fatos SSOT selecionados. Confirmar cobertura de todo fato promovido e hash/página na gravação atual. |
+| Gate semântico de evidência (7, 9–10) | IMPLEMENTADO, MAS REQUER AJUSTE | `_verify_discipline_has_evidence` aceita razão de 60% de tokens; esse é um indício lexical, não prova relação semântica. Extração e validação não estão suficientemente separadas. |
+| Pré-validação determinística e contexto (8) | IMPLEMENTADO, MAS REQUER AJUSTE | Hash, origem, edital, cargo, página/trecho e FKs existem. Correspondência de trecho precisa verificar a afirmação no mesmo documento/página e rejeitar valores inconsistentes antes de IA. |
+| Gemini estruturado, timeout e falha fechada (9) | IMPLEMENTADO, MAS SEM TESTE SUFICIENTE | Roteador suporta JSON, LiteLLM/Gemini, timeout e fallback local; não localizado ainda contrato Pydantic específico de veredito semântico. Model fallback não deve autorizar promoção. |
+| Completude documental por cargo e campo crítico (11–12) | IMPLEMENTADO, MAS REQUER AJUSTE | Readiness de módulo, `syllabus_complete`, dependências e estados existem. Não localizado inventário explícito por tipo de seleção/campo crítico nem cobertura com denominador conhecido. |
+| Conflitos entre fontes oficiais (13) | IMPLEMENTADO, MAS SEM TESTE SUFICIENTE | Tabela/API/readiness existem; fluxo automático de detecção e associação bilateral da evidência requer teste. Não ampliar automação de retificações. |
+| PDF/OCR/tabelas/diagnóstico (14) | IMPLEMENTADO, MAS REQUER AJUSTE | Parser preserva páginas e detecta baixa extração; OCR de PDF não executado nesse caminho. Não confundir página ilegível com ausência. Tabelas delimitadas cobertas apenas em formatos específicos. |
+| Prompt injection (15) | IMPLEMENTADO E SATISFATÓRIO no limite observado | Neutralização de padrões e delimitadores existem em ingestão/prompts. Requer testes contra não promoção, acesso a ferramentas e alteração SSOT; sanitização não substitui autorização backend. |
+| Interface e relatórios amigáveis (17) | IMPLEMENTADO, MAS SEM TESTE SUFICIENTE | Existem estados/amostras amigáveis no SSOT; mapear apresentação sem logs internos antes de ajustar UI. |
+| Indicador de confiabilidade/cobertura (18) | IMPLEMENTADO, MAS REQUER AJUSTE | `evidence_coverage_score` é calculado pela média de quatro flags booleanas; não representa denominador real do edital. Deve ser substituído/rotulado como contagem/cobertura de universo conhecido, sem confiança estatística. |
+| Custos e desempenho (19) | IMPLEMENTADO, MAS SEM TESTE SUFICIENTE | Há limite de bytes, timeout, semáforo e modo custo zero no roteador; falta medir bounded calls/retry/cache na validação semântica nova. |
+| Corpus e métricas independentes (20–21) | NÃO IMPLEMENTADO nesta forma | Há PDFs sintéticos/testes com expectativas codificadas, mas não foi encontrado corpus versionado com inventário independente e métricas P/R/omissões. Começar com amostras sintéticas controladas; fontes públicas reais só se obtidas legalmente e citadas. |
+| Cenários E02-T01..T32 e principal (22–23) | IMPLEMENTADO, MAS SEM TESTE SUFICIENTE / NÃO IMPLEMENTADO | Etapa 01 cobre isolamento, fontes pendentes, versões e parte do fluxo documental. A maioria das afirmações contraditórias/condicionais, evidência errada, Gemini inválido/timeout, OCR e métricas ainda precisa de cenários explícitos. |
+
+### Decisões de escopo
+
+1. Reutilizar `exam_provenance_records`, estados existentes e snapshots; não criar migration ou tabela até demonstrar que o schema não representa o contrato necessário.
+2. Reforçar primeiro o gate determinístico: evidência literal exata, mesma origem/página/hash/escopo, tratamento de negação/condição e localização verificável. Correspondência lexical parcial não autoriza promoção.
+3. Usar Gemini/LiteLLM só para casos que regras determinísticas classifiquem como semânticos/ambíguos. Sua resposta validada por schema é recomendação; nunca promove fato sem revalidação e decisão backend. Timeout, resposta inválida ou divergência mantém pendência.
+4. Produzir corpus sintético de referência com respostas escritas antes da chamada do modelo. Não coletar editais em massa nesta etapa.
+5. Preservar os 85 testes homologados; executar testes novos direcionados durante os blocos e regressão completa no Bloco D.
+
+## Bloco B — gate determinístico em andamento
+
+- Criado `backend/app/services/evidence_validation.py` com decisões estruturadas e fail-closed, schema fechado para resposta semântica, verificação determinística de concurso/edital/cargo/versão/documento/hash/página/trecho/origem oficial/contexto, além de tratamento de negação e condição.
+- O caminho de consolidação da SSOT passou a validar disciplinas e tópicos pelo documento e página efetivamente citados. A gravação existente de provenance passou a registrar excertos reais e referências/hash também para tópicos, sem migration nova.
+- `evidence_coverage_score` agora é calculado sobre fatos candidatos estruturados observados, e `validation_report.evidence_coverage` publica numerador, denominador, páginas não processadas e aviso explícito de que não representa completude integral nem probabilidade de acerto.
+- Testes executados: `python -m py_compile app/services/evidence_validation.py app/services/ssot_engine.py` — aprovado; `pytest tests/test_evidence_validation.py tests/test_ssot_homologation.py -q --tb=short` — **36 aprovados, 0 falhas, 19 avisos preexistentes de Pydantic/pytest**.
+- Teste de integração `test_real_multipage_pdf_review_links_topics_to_each_position` foi **impedido na coleta**: o harness exige `DATABASE_URL` e `SSOT_TEST_DATABASE_URL` apontando para o mesmo PostgreSQL descartável em loopback com `ENVIRONMENT=test`; essas variáveis não estão configuradas nesta sessão. Nenhum banco foi acessado e o teste não foi contabilizado como aprovado.
+- A tentativa adicional `pytest tests --ignore=tests/test_ssot_phase01_integration.py -q --tb=short` resultou em **40 passed, 33 failed, 2 skipped**. Os erros ocorreram em suítes não integrantes do workflow de homologação SSOT (ex.: testes que tentam acessar API local indisponível, fixtures async fora do modo/configuração esperado e imports/classes ausentes no checkout). Foram registrados como falhas reais desse comando; não foram ignorados ou mascarados. A causa exige triagem por suíte antes de usar esse comando como gate.
+- Frontend: `npm test -- --reporter=dot` — 6 aprovados; `npx tsc --noEmit` — aprovado; `CI=1 npm run lint` — código 0, avisos preexistentes de hooks/imagem; `NEXT_TELEMETRY_DISABLED=1 CI=1 npm run build` — aprovado (80 páginas estáticas). O build reportou alerta de dependências SWC ausentes no lockfile; não houve edição do lockfile.
+- `git diff --check` — aprovado no diff até este ponto.
+- Nenhuma chamada real a Gemini/LiteLLM foi feita. A função de assistência semântica possui validação de schema, referência e timeout com teste de resposta inválida/timeout; sua integração em promoção de fatos permanece pendente de desenho conservador e revisão.
+
+### Alterações atuais
+
+- `backend/app/services/evidence_validation.py` (novo).
+- `backend/app/services/ssot_engine.py` (gate de promoção para disciplinas/tópicos, provenance e métrica de cobertura dos candidatos conhecidos).
+- `backend/tests/test_evidence_validation.py` (novo; testes unitários por contexto/proveniência/schema).
+- `backend/tests/test_ssot_homologation.py` (teste de regressão lexical atualizado para exercitar o validador semântico novo; teste antigo de blacklist preservado).
+- `.github/workflows/ssot-homologation.yml` (habilita push da branch da Etapa 02 e PR tendo como base a branch homologada da Etapa 01; inclui os testes unitários novos no job isolado com PostgreSQL descartável).
+
+## Pendências e próximo passo
+
+- Completar inspeção do fluxo que grava provenance e de respostas RAG/citações.
+- Implementar teste vermelho para o gate lexical parcial e para rastreabilidade incompleta, sem alterar primeiro a lógica.
+- Fechar contrato Pydantic de `SUPPORTED`, `PARTIALLY_SUPPORTED`, `CONTRADICTED`, `INSUFFICIENT_EVIDENCE`, `AMBIGUOUS_SCOPE`, `NOT_FOUND` com mapeamento aos enums existentes.
+- Completar o Bloco B: auditar revisão e testar no PostgreSQL descartável os fluxos reais de PDF multi cargo; confirmar que não há incompatibilidade entre link comum e trecho/documento escopado; decidir e testar integração opcional de Gemini sem permitir promoção autônoma.
+- Bloco C: completude por ferramenta/cargo, corpus independente, matriz E02-T01..T32 e cenários sintéticos ponta a ponta.
+- Bloco D: regressão dos 85 testes, testes da Etapa 02, TypeScript/lint/build, CI, relatório, commit e PR draft. Não fazer merge/deploy nem iniciar Etapa 03.

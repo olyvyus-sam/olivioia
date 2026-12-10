@@ -40,6 +40,12 @@ from app.models.exam import (
     PositionDiscipline,
     Topic,
 )
+from app.services.evidence_validation import (
+    EvidenceCandidate,
+    EvidenceDecision,
+    EvidenceSource,
+    evaluate_evidence,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -563,6 +569,7 @@ async def validate_and_consolidate_ssot(
 
     validated_disciplines: List[Dict[str, Any]] = []
     unverified_disciplines: List[Dict[str, Any]] = []
+    candidate_topic_count = 0
 
     if target_position is not None and target_notice is not None:
         # NC-01 & NC-02: Busca EXCLUSIVAMENTE disciplinas explicitamente associadas a este (notice_id, position_id)
@@ -593,13 +600,52 @@ async def validate_and_consolidate_ssot(
                     or topic.validation_status != InfoValidationStatusEnum.VALIDATED.value
                 ):
                     continue
+                candidate_topic_count += 1
                 topic_document = topic.evidence_document_id or link.evidence_document_id
                 excerpt = topic.evidence_excerpt or topic.title
+                topic_doc = official_doc_map.get(topic_document)
+                if not topic_doc or not topic_doc.total_pages:
+                    continue
+                topic_metadata = topic_doc.metadata_payload or {}
+                topic_source_position = topic_metadata.get("position_id")
                 for page, page_text in document_pages.get(topic_document, {}).items():
                     if topic.evidence_page is not None and page != topic.evidence_page:
                         continue
-                    normalized_page = _norm(page_text)
-                    if _norm(topic.title) not in normalized_page or _norm(excerpt) not in normalized_page:
+                    if page > topic_doc.total_pages:
+                        continue
+                    try:
+                        topic_source = EvidenceSource(
+                            document_id=topic_doc.id,
+                            sha256=topic_doc.sha256_hash,
+                            exam_id=exam_id,
+                            notice_id=resolved_notice_id,
+                            position_id=uuid.UUID(str(topic_source_position)) if topic_source_position else None,
+                            official=(topic_metadata.get("is_shared_catalog") is True
+                                      and topic_metadata.get("doc_category") in OFFICIAL_DOC_CATEGORIES),
+                            verified=topic_doc.official_verification_status == "verified",
+                            page_number=int(page),
+                            total_pages=int(topic_doc.total_pages),
+                            page_text=page_text,
+                            excerpt=excerpt,
+                            common_to_all_positions=link.scope_type == DisciplineScopeTypeEnum.COMMON_ALL.value,
+                            document_version=doc_version,
+                        )
+                        topic_candidate = EvidenceCandidate(
+                            exam_id=exam_id,
+                            notice_id=resolved_notice_id,
+                            position_id=target_position.id,
+                            position_title=target_position.title,
+                            document_version=doc_version,
+                            entity_type="topic",
+                            entity_id=str(topic.id),
+                            field_name="topic",
+                            value=topic.title,
+                            expected_document_id=topic_doc.id,
+                            expected_document_sha256=topic_doc.sha256_hash,
+                        )
+                    except (ValueError, TypeError):
+                        continue
+                    if evaluate_evidence(topic_candidate, topic_source).decision != EvidenceDecision.SUPPORTED:
                         continue
                     scoped_topics.append({
                         "id": str(topic.id),
@@ -607,6 +653,7 @@ async def validate_and_consolidate_ssot(
                         "parent_topic_id": str(topic.parent_topic_id) if topic.parent_topic_id else None,
                         "validation_status": topic.validation_status,
                         "evidence_document_id": str(topic_document),
+                        "evidence_document_sha256": topic_doc.sha256_hash,
                         "evidence_document_title": official_doc_map[topic_document].title,
                         "evidence_page": page,
                         "evidence_excerpt": excerpt,
@@ -620,16 +667,56 @@ async def validate_and_consolidate_ssot(
             link_marked_valid = link.validation_status == InfoValidationStatusEnum.VALIDATED.value
             evidence_page = None
             ev_note = "Disciplina não localizada na página do documento oficial referenciado."
+            evidence_doc = official_doc_map.get(link.evidence_document_id)
             for page, page_text in document_pages.get(link.evidence_document_id, {}).items():
                 if link.evidence_page is not None and page != link.evidence_page:
                     continue
-                page_normalized = _norm(page_text)
-                if link.evidence_excerpt and _norm(link.evidence_excerpt) not in page_normalized:
+                if not evidence_doc or not link.evidence_excerpt:
                     continue
-                found, note = _verify_discipline_has_evidence(d.name, page_normalized)
-                if found:
-                    evidence_page, ev_note = page, note
+                if not evidence_doc.total_pages or page > evidence_doc.total_pages:
+                    ev_note = "A página da evidência não confere com a paginação registrada do documento."
+                    continue
+                source_metadata = evidence_doc.metadata_payload or {}
+                source_position = source_metadata.get("position_id")
+                try:
+                    source = EvidenceSource(
+                        document_id=evidence_doc.id,
+                        sha256=evidence_doc.sha256_hash,
+                        exam_id=exam_id,
+                        notice_id=resolved_notice_id,
+                        position_id=uuid.UUID(str(source_position)) if source_position else None,
+                        official=(source_metadata.get("is_shared_catalog") is True
+                                  and source_metadata.get("doc_category") in OFFICIAL_DOC_CATEGORIES),
+                        verified=evidence_doc.official_verification_status == "verified",
+                        page_number=int(page),
+                        total_pages=int(evidence_doc.total_pages or 0),
+                        page_text=page_text,
+                        excerpt=link.evidence_excerpt,
+                        section=None,
+                        common_to_all_positions=link.scope_type == DisciplineScopeTypeEnum.COMMON_ALL.value,
+                        document_version=doc_version,
+                    )
+                    candidate = EvidenceCandidate(
+                        exam_id=exam_id,
+                        notice_id=resolved_notice_id,
+                        position_id=target_position.id,
+                        position_title=target_position.title,
+                        document_version=doc_version,
+                        entity_type="discipline",
+                        entity_id=str(d.id),
+                        field_name="discipline_name",
+                        value=d.name,
+                        expected_document_id=link.evidence_document_id,
+                        expected_document_sha256=evidence_doc.sha256_hash,
+                    )
+                except (ValueError, TypeError):
+                    ev_note = "Metadados de origem, hash ou escopo inválidos; evidência mantida pendente."
+                    continue
+                assessment = evaluate_evidence(candidate, source)
+                if assessment.decision == EvidenceDecision.SUPPORTED:
+                    evidence_page, ev_note = page, assessment.rationale
                     break
+                ev_note = assessment.rationale
 
             if link_marked_valid and has_official_doc_ref and evidence_page is not None:
                 ev_ok = True
@@ -654,7 +741,9 @@ async def validate_and_consolidate_ssot(
                 "topics": scoped_topics,
                 "validation_status": final_status,
                 "evidence_document_id": str(link.evidence_document_id) if link.evidence_document_id else None,
+                "evidence_document_sha256": evidence_doc.sha256_hash if ev_ok and evidence_doc else None,
                 "evidence_page": evidence_page if ev_ok else link.evidence_page,
+                "evidence_excerpt": link.evidence_excerpt if ev_ok else None,
                 "evidence_verified": ev_ok,
                 "evidence_note": ev_note,
             }
@@ -781,13 +870,11 @@ async def validate_and_consolidate_ssot(
         syllabus_complete=syllabus_complete,
     )
 
-    coverage_parts = [
-        1.0 if extraction_ok else 0.0,
-        1.0 if has_validated_positions else 0.0,
-        1.0 if has_validated_syllabus else 0.0,
-        1.0 if has_validated_exam_rules else 0.0,
-    ]
-    evidence_score = round((sum(coverage_parts) / len(coverage_parts)) * 100.0, 1)
+    known_candidate_facts = len(validated_disciplines) + len(unverified_disciplines) + candidate_topic_count
+    validated_candidate_facts = len(validated_disciplines) + verified_topics_count
+    # Coverage is limited to structured candidate facts found in this run. It
+    # is not a measure of the whole notice or a statistical confidence score.
+    evidence_score = round((validated_candidate_facts / known_candidate_facts) * 100.0, 1) if known_candidate_facts else 0.0
 
     official_facts = {
         "exam_id": str(exam_obj.id),
@@ -817,7 +904,9 @@ async def validate_and_consolidate_ssot(
                 "weight": d["weight"],
                 "topics": d["topics"],
                 "evidence_document_id": d["evidence_document_id"],
+                "evidence_document_sha256": d.get("evidence_document_sha256"),
                 "evidence_page": d["evidence_page"],
+                "evidence_excerpt": d.get("evidence_excerpt"),
             }
             for d in validated_disciplines
         ],
@@ -835,6 +924,13 @@ async def validate_and_consolidate_ssot(
         "layer_2_structured_positions": len(real_positions),
         "layer_3_validated_disciplines": validated_disciplines,
         "layer_3_rejected_or_unverified_disciplines": unverified_disciplines,
+        "evidence_coverage": {
+            "validated_candidate_facts": validated_candidate_facts,
+            "known_candidate_facts": known_candidate_facts,
+            "percent": evidence_score,
+            "universe": "fatos candidatos estruturados nesta execução; não mede completude integral do edital nem probabilidade de acerto",
+            "unprocessed_pages": max(0, total_pages - sum(len(pages) for pages in document_pages.values())),
+        },
         "layer_4_is_non_objective_selection": is_non_objective_selection,
         "layer_5_deterministic_checks_passed": not has_open_conflicts,
         "layer_6_open_conflicts_count": len(conflicts_rows),
@@ -1023,10 +1119,40 @@ async def validate_and_consolidate_ssot(
                 "doc_id": ev_doc.id if ev_doc else None,
                 "sha": ev_doc.sha256_hash if ev_doc else None,
                 "pg": vd.get("evidence_page"),
-                "exc": vd["evidence_note"],
+                "exc": vd.get("evidence_excerpt") or vd["evidence_note"],
                 "ver": next_ver,
             },
         )
+        for topic in vd.get("topics", []):
+            topic_doc = official_doc_map.get(uuid.UUID(topic["evidence_document_id"])) if topic.get("evidence_document_id") else None
+            if not topic_doc:
+                continue
+            await db.execute(
+                text(
+                    """
+                    INSERT INTO exam_provenance_records (
+                        id, exam_id, notice_id, position_id, entity_type, entity_id, field_name, field_value,
+                        document_id, document_sha256, page_number, excerpt, extraction_method, validation_status, ssot_version
+                    ) VALUES (
+                        :id, :eid, :nid, :pid, 'topic', :ent_id, 'title', :val,
+                        :doc_id, :sha, :pg, :exc, 'ssot_8layer_validation', 'VALIDATED', :ver
+                    )
+                    """
+                ),
+                {
+                    "id": uuid.uuid4(),
+                    "eid": exam_id,
+                    "nid": resolved_notice_id,
+                    "pid": position_id,
+                    "ent_id": topic["id"],
+                    "val": topic["title"],
+                    "doc_id": topic_doc.id,
+                    "sha": topic_doc.sha256_hash,
+                    "pg": topic.get("evidence_page"),
+                    "exc": topic.get("evidence_excerpt"),
+                    "ver": next_ver,
+                },
+            )
 
     await db.commit()
 

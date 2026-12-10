@@ -1,0 +1,122 @@
+# Relatório de homologação — Etapa 02
+
+**Estado:** em desenvolvimento; não apto à homologação, sem PR criado.
+**Branch:** `feat/phase02-evidence-validation`.
+**Base:** `2916f2b940730510efa0246f94c04e467bf4e2f5` (descendente documental do commit homologado `f196460ce809d1675b130640affefd1bf5cdd2ff`).
+**PR:** ainda não criado.
+
+## 1. Resumo executivo
+
+O Bloco A confirmou que a Etapa 01 já possui SSOT por edital/cargo/versão, verificação documental, páginas/excertos, hashes, snapshots, dependências, conflitos, provenance e readiness por módulo. O Bloco B adicionou um gate determinístico de evidência e passou a aplicá-lo na promoção de disciplinas/tópicos à SSOT. A Etapa 02 ainda não está concluída: os testes ponta a ponta que exigem PostgreSQL descartável não puderam ser coletados, e a matriz de 32 cenários permanece parcialmente evidenciada.
+
+Evidência homologada de referência da Etapa 01: 79 backend e 6 frontend aprovados (85 no total) em commit/CI previamente auditados. Nesta execução, o conjunto direcionado `test_evidence_validation.py` + `test_ssot_homologation.py` teve 36 aprovados e 0 falhas. Isso não substitui uma nova execução integral dos 85 testes no código alterado.
+
+## 2. Resultado da auditoria inicial
+
+Ver matriz, componentes e classificação detalhada em [`ETAPA_02_CHECKPOINT.md`](ETAPA_02_CHECKPOINT.md). Achados principais:
+
+- `_verify_discipline_has_evidence` aceita correspondência parcial de palavras; esse critério não comprova que o trecho sustenta semanticamente a disciplina.
+- Provenance relacional já tem campos suficientes para fato, fonte, hash, página, excerto, método, estado e versão, mas sua gravação atual parece cobrir somente os fatos SSOT selecionados. Confirmar antes de ampliar.
+- Parser de PDF registra baixa extração/páginas vazias, mas não realiza OCR nessa função. Status técnico de extração deve distinguir falha de ausência.
+- Readiness existe por ferramenta, mas não foi localizado inventário de informação essencial com criticidade específica por tipo de concurso.
+- `evidence_coverage_score` derivava de quatro flags booleanas sem denominador real; foi alterado para cobertura de fatos candidatos estruturados vistos nesta execução e agora o relatório explicita numerador, denominador e a limitação de que isso não mede completude do edital ou probabilidade de acerto.
+- Prompt injection já é neutralizado/delimitado, porém a autorização final deve permanecer fora do modelo.
+
+## 3. Funcionalidades reaproveitadas
+
+Reaproveitados: `ssot_engine.py`, `Document`, `DocumentChunk`, `PositionDiscipline`, estado de verificação oficial, snapshots e `exam_provenance_records` (migrations existentes). Não foi criada migration. O roteador já existente `ollama_client.py` é a fronteira planejada para assistência semântica; nenhuma chamada de provedor foi feita.
+
+## 4. Implementação e testes direcionados
+
+Novo serviço: `backend/app/services/evidence_validation.py`. Ele usa schema Pydantic fechado para candidato/fonte/veredito; valida identidade de concurso/edital/documento/hash/cargo/versão, origem verificada, número de página, trecho encontrado na página, contexto programático, escopo, negações e condicionais. A opinião semântica opcional tem schema/timeout/referência verificados e falha fechada; ainda não é chamada pelo fluxo de consolidação para promover informação.
+
+`ssot_engine.py` aplica o validador determinístico a disciplinas e tópicos candidatos antes de incluí-los como validados. A gravação de provenance de tópicos usa documento, hash, página, excerto, campo e versão SSOT. O cálculo de cobertura agora se limita aos fatos candidatos estruturados observados e explicita essa população no relatório. `.github/workflows/ssot-homologation.yml` foi ajustado para executar os testes novos em push da branch Etapa 02 e em PR contra a branch homologada Etapa 01; o job provisiona PostgreSQL de CI descartável.
+
+Comando executado no venv preexistente: `python -m py_compile app/services/evidence_validation.py app/services/ssot_engine.py` — aprovado. Comando `pytest tests/test_evidence_validation.py tests/test_ssot_homologation.py -q --tb=short` — 36 aprovados, 0 falhas, 19 avisos de depreciação Pydantic/pytest.
+
+Teste de integração real tentou coleta, mas não executou: `test_real_multipage_pdf_review_links_topics_to_each_position` exige `DATABASE_URL`, `SSOT_TEST_DATABASE_URL` com a mesma URL loopback descartável e `ENVIRONMENT=test`. Como o harness recusou a coleta sem configuração, o cenário é **impedido**, não aprovado. Não foi acessado nem criado banco nesta missão.
+
+Tentativa adicional de toda a pasta backend menos o integration file terminou em **40 aprovados, 33 reprovados e 2 ignorados**. Falhas incluem conexão recusada a serviço local, fixture async incompatível com modo de execução e import de classes ausentes; parte do comando ultrapassa o workflow SSOT configurado. Essas falhas permanecem visíveis e requerem triagem, sem atribuição automática ao diff atual. O comando e o resultado estão no checkpoint.
+
+Frontend executado: Vitest **6 aprovados**, TypeScript `npx tsc --noEmit` código 0, lint código 0 com avisos preexistentes de dependências de hooks e `<img>`, build código 0 com 80 páginas estáticas. O build alertou que o lockfile não traz dependências SWC; o lockfile não foi alterado.
+
+## 5. Matriz E02-T01 a E02-T32 (estado atual)
+
+Legenda: **PASS-direcionado** significa que o critério determinístico teve teste unitário executado; não significa homologação ponta a ponta. **PARCIAL** indica cobertura relacionada, mas não demonstra o cenário completo. **PENDENTE/IMPEDIDO** não tem evidência executada suficiente.
+
+| Cenário | Estado | Evidência observada |
+|---|---|---|
+| T01 fato na página correta | PASS-direcionado | `test_e02_deterministic_provenance_scope_and_semantics` |
+| T02 fato ausente | PASS-direcionado | mesmo teste; página sem o valor |
+| T03 página incorreta | PASS-direcionado | teste determinístico e `test_e02_invalid_page_hash_document_and_injection_fail_closed` |
+| T04 outro documento | PASS-direcionado | `expected_document_id` incompatível |
+| T05 outro concurso | PASS-direcionado | `exam_id` incompatível |
+| T06 outro cargo | PASS-direcionado | `test_e02_cargo_scoping_common_specific_and_specialty` |
+| T07 outra versão | PASS-direcionado | `document_version` incompatível |
+| T08 disciplina comum | PASS-direcionado | fonte marcada comum e validada |
+| T09 específica atribuída globalmente | PASS-direcionado | escopo sem indicação comum retorna ambíguo |
+| T10 tópico só em atribuições | PARCIAL | falta cenário completo de atribuições e programa no pipeline |
+| T11 sobreposição lexical sem relação | PASS-direcionado | regressão em `test_ssot_homologation.py` via evidência contextual |
+| T12 negação | PASS-direcionado | trecho “não será cobrada” resulta contradito |
+| T13 condicional | PASS-direcionado | trecho condicional resulta parcialmente sustentado |
+| T14 várias páginas | PARCIAL | página errada é rejeitada; PDF multipágina bloqueado por DB ausente |
+| T15 tabela | PARCIAL | contexto de seção testado; parser de tabela ainda requer cobertura ponta a ponta |
+| T16 especialidades | PASS-direcionado | cargo/documento específico incompatível rejeitado |
+| T17 PDF escaneado/OCR | PENDENTE | parser atual detecta página sem texto, mas OCR de PDF não demonstrado |
+| T18 página ilegível | PARCIAL | página vazia/índice inválido não autoriza fato; OCR real pendente |
+| T19 informação crítica ausente | PARCIAL | readiness fail-closed existente; matriz de campos críticos por modalidade pendente |
+| T20 ausência importante sem bloqueio geral | PARCIAL | testes antigos de readiness por módulo; falta inventário de campos |
+| T21 conteúdo parcial | PASS-direcionado | decisão `PARTIALLY_SUPPORTED` para condição |
+| T22 conteúdo completo | PARCIAL | candidato isolado sustentado; completude integral do edital não demonstrada |
+| T23 conflito de fontes oficiais | PARCIAL | readiness bloqueia conflito aberto; geração automática/retificação fora da evidência atual |
+| T24 complemento não localizado | PARCIAL | teste anterior de detecção de dependência; pesquisa E2E bloqueada por DB |
+| T25 privado incorretamente oficial | PASS-direcionado | fonte não oficial retorna insuficiente |
+| T26 prompt injection | PARCIAL | injeção em texto não altera decisão literal; falta teste de ponta a ponta de ferramentas/SSOT |
+| T27 resposta Gemini inválida | PASS-direcionado | schema inválido falha fechado |
+| T28 timeout Gemini | PASS-direcionado | timeout fail-closed por mock da fronteira externa |
+| T29 promoção sem evidência | PASS-direcionado | escopo divergente impede chamada do modelo; fato insuficiente permanece pendente |
+| T30 geração pedagógica só com autorizados | PENDENTE | integração pedagógica completa não executada |
+| T31 reprocessamento idêntico | PARCIAL | fingerprint existente; integração depende de PostgreSQL descartável |
+| T32 relatório/prontidão | PARCIAL | readiness anterior e nova métrica existem; relatório completo ainda precisa E2E |
+
+**Critérios impeditivos não declarados aprovados:** PDF/OCR, geração pedagógica ponta a ponta, complementação externa consolidada, conflito automatizado, coverage/completude por modalidade e integração PostgreSQL continuam sem evidência executada nesta sessão.
+
+## 6. Corpus e métricas
+
+Corpus unitário sintético está escrito como fixtures inline e suas expectativas são definidas no código de teste, independentemente do modelo. Não há ainda corpus versionado com PDFs reais/sintéticos multipágina e métricas agregadas de precisão/recall. Nenhuma métrica estatística é reportada. O novo percentual SSOT mede apenas candidatos estruturados vistos no snapshot, com denominador registrado; não é confiabilidade.
+
+## 7. Regressão Etapa 01, frontend, CI e banco
+
+Os 85 testes da Etapa 01 permanecem como referência homologada anterior; não foi possível reexecutar o workflow SSOT inteiro localmente por falta de configuração de PostgreSQL descartável. A suíte focada SSOT + validador passou 36 testes. A tentativa de executar teste PostgreSQL foi impedida na coleta. O frontend (6 Vitest, TypeScript, lint e build) passou; CI remoto para este SHA ainda não existe. `git diff --check` passou. Sem PR.
+
+## 8. Limitações e backlog
+
+- OCR em PDF escaneado não executado pelo parser do pipeline analisado.
+- A assistência Gemini está isolada com schema/timeout, mas não integrada a decisões do pipeline; conservadoramente nenhum modelo pode promover fato.
+- A matriz de informações essenciais por modalidade ainda não foi construída.
+- Falta corpus PDF de aceitação e execução de 32 cenários ponta a ponta.
+- Testes de banco exigem PostgreSQL de teste em loopback explicitamente configurado. Não se deve substituir por produção ou por container de finalidade desconhecida.
+- Há 19 avisos preexistentes de depreciação Pydantic/pytest nos testes direcionados; foram registrados, sem alterações cosméticas.
+
+## 9. Arquivos alterados até o checkpoint
+
+- `backend/app/services/evidence_validation.py` (novo).
+- `backend/app/services/ssot_engine.py`.
+- `backend/tests/test_evidence_validation.py` (novo).
+- `backend/tests/test_ssot_homologation.py`.
+- `.github/workflows/ssot-homologation.yml`.
+- `docs/ETAPA_02_CHECKPOINT.md`.
+- `docs/ETAPA_02_RELATORIO_HOMOLOGACAO.md`.
+
+## Limitações registradas
+
+- Nenhum corpus E02 versionado completo de 32 casos nem métricas agregadas foram entregues.
+- OCR de PDF escaneado não demonstrado no parser usado pela SSOT.
+- Não houve chamada Gemini real nem custo externo; testes futuros devem simular apenas a fronteira externa.
+- O RAG atual deve ser revisado quanto a citação comprovável antes de alegar integração da evidência semântica.
+
+## Referências
+
+- [`ETAPA_02_CHECKPOINT.md`](ETAPA_02_CHECKPOINT.md)
+- [`ETAPA_01C_ADITIVO_HOMOLOGACAO.md`](ETAPA_01C_ADITIVO_HOMOLOGACAO.md)
+- [`ARCHITECTURE_AND_UX_RULES.md`](../ARCHITECTURE_AND_UX_RULES.md)

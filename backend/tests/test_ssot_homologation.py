@@ -97,6 +97,26 @@ def test_02_evidence_verification_blocks_generic_blacklist():
     assert _verify_discipline_has_evidence("Cardiologia", corpus)[0] is True
 
 
+def test_e02_t11_semantic_word_overlap_in_unrelated_context_is_not_syllabus_evidence():
+    from app.services.evidence_validation import EvidenceCandidate, EvidenceDecision, EvidenceSource, evaluate_evidence
+
+    exam_id, notice_id, doc_id = uuid4(), uuid4(), uuid4()
+    page = "Conteúdo Programático. O candidato tem direito à revisão constitucional do ato. Disciplinas da prova: Matemática."
+    assessment = evaluate_evidence(
+        EvidenceCandidate(
+            exam_id=exam_id, notice_id=notice_id, position_id=None, document_version=1,
+            entity_type="discipline", field_name="discipline_name", value="Direito Constitucional",
+        ),
+        EvidenceSource(
+            document_id=doc_id, sha256="a" * 64, exam_id=exam_id, notice_id=notice_id,
+            official=True, verified=True, page_number=1, total_pages=1, page_text=page,
+            excerpt="O candidato tem direito à revisão constitucional do ato.",
+            common_to_all_positions=True, document_version=1,
+        ),
+    )
+    assert assessment.decision == EvidenceDecision.INSUFFICIENT_EVIDENCE
+
+
 def test_03_dependency_detection_explicit_and_implicit():
     pages = [
         (1, "EDITAL Nº 151/2026-PROGESP. Prova Escrita e Prova Didática."),
