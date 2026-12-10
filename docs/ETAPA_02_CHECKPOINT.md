@@ -83,3 +83,15 @@
 - Completar o Bloco B: auditar revisão e testar no PostgreSQL descartável os fluxos reais de PDF multi cargo; confirmar que não há incompatibilidade entre link comum e trecho/documento escopado; decidir e testar integração opcional de Gemini sem permitir promoção autônoma.
 - Bloco C: completude por ferramenta/cargo, corpus independente, matriz E02-T01..T32 e cenários sintéticos ponta a ponta.
 - Bloco D: regressão dos 85 testes, testes da Etapa 02, TypeScript/lint/build, CI, relatório, commit e PR draft. Não fazer merge/deploy nem iniciar Etapa 03.
+
+## Retomada — correção do CI run 48655504185
+
+- SHA avaliado: `ab0370a0904ceddf29fe4d6b9824ca62ae8fb01f`; job SSOT terminou com **82 aprovados e 9 reprovados**. Nenhuma falha foi tratada como aprovada.
+- As falhas apontaram que tópicos persistiam apenas o título como `evidence_excerpt`; a SSOT reutilizava esse texto isolado e não fornecia contexto de programa/seção para o gate determinístico. Isso afetava complementos pesquisados, monitoramento, escopos comuns/específicos, readiness e fingerprints.
+- Corrigido o localizador para reter cabeçalho de conteúdo/cargo e preferir ocorrências no contexto programático e no escopo solicitado. `find_syllabus_section` agora localiza o alvo dentro de recortes com várias linhas. O reconhecimento inclui “conteúdos comuns”.
+- O pipeline canônico agora persiste trechos contextuais limitados para disciplina e tópico; a consolidação recalcula o contexto a partir da página atual e mantém a evidência antiga como fallback submetido ao mesmo gate. Nenhum critério foi relaxado.
+- Fixtures sintéticas T08, readiness e fingerprint agora incluem o cargo explicitamente identificado pelo documento, coerente com o que esses cenários afirmam comprovar. Acrescentado teste para preferir ocorrência programática a ocorrência em atribuições.
+- Teste executado: `pytest tests/test_evidence_validation.py tests/test_ssot_homologation.py -q --tb=short` — **40 aprovados, 0 falhas** (19 avisos de depreciação existentes). `py_compile` dos serviços e testes alterados e `git diff --check` — código 0.
+- Arquivos modificados neste bloco: `backend/app/services/catalog_pipeline.py`, `backend/app/services/evidence_validation.py`, `backend/app/services/ssot_engine.py`, `backend/tests/test_evidence_validation.py`, `backend/tests/test_ssot_phase01_integration.py`.
+- Estado: correção direcionada pronta para reexecução no CI PostgreSQL. Os testes de integração ainda não foram executados nesta sessão local, sem configuração de banco descartável; nenhuma nova execução remota está contabilizada ainda.
+- Próxima ação concreta: registrar este bloco na branch draft, aguardar CI e inspecionar cada resultado antes de avançar na matriz E02-T01..T32.

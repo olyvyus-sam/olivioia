@@ -120,7 +120,7 @@ def _syllabus_context(text: str, section: Optional[str]) -> bool:
     normalized = _normalize(candidates)
     return bool(re.search(
         r"\b(conteudo programatico|programa de prova|disciplinas? (?:da|do|para a|para o) prova|"
-        r"conhecimentos? (?:comuns?|basicos|gerais|especificos|pedagogicos)|conteudo da prova)\b",
+        r"conhecimentos? (?:comuns?|basicos|gerais|especificos|pedagogicos)|conteudos? comuns?|conteudo da prova)\b",
         normalized,
     ))
 
@@ -139,31 +139,38 @@ def find_contextual_excerpt(
     """
     expected = _normalize(value)
     lines = page_text.splitlines()
+    fallback: Optional[str] = None
     for index, line in enumerate(lines):
         if not expected or expected not in _normalize(line):
             continue
-        segments = re.split(r"(?=\bcargo\s*[:—-])", line, flags=re.IGNORECASE)
-        matching_segments = [segment.strip() for segment in segments if expected in _normalize(segment)]
-        if position_title:
-            scoped = [segment for segment in matching_segments if _explicit_scope(segment, position_title)]
-            if scoped:
-                excerpt = scoped[0]
-                if len(excerpt) <= max_chars:
-                    return excerpt
-        segment = matching_segments[0] if matching_segments else line
-        excerpt = "\n".join(part for part in (lines[index - 1].strip() if index else "", segment.strip()) if part)
+        start = index
+        for prior in range(index - 1, max(-1, index - 12), -1):
+            normalized = _normalize(lines[prior])
+            if re.match(r"^(cargo|funcao)\s*[:—-]", lines[prior].strip(), re.I) or re.search(
+                r"\b(conteudo programatico|programa de prova|conteudos? comuns?|"
+                r"conhecimentos? (?:comuns?|basicos|gerais|especificos))\b", normalized,
+            ):
+                start = prior
+                break
+        excerpt = "\n".join(part.strip() for part in lines[start:index + 1] if part.strip())
         if len(excerpt) > max_chars:
             excerpt = excerpt[-max_chars:]
         if expected in _normalize(excerpt):
-            return excerpt
-    return None
+            fallback = fallback or excerpt
+            if position_title and _explicit_scope(excerpt, position_title):
+                return excerpt
+            if not position_title and _syllabus_context(excerpt, None):
+                return excerpt
+    return fallback
 
 
 def find_syllabus_section(page_text: str, excerpt: str) -> Optional[str]:
     """Find the nearest explicit program/knowledge heading before a citation."""
     lines = page_text.splitlines()
+    excerpt_lines = [line.strip() for line in excerpt.splitlines() if line.strip()]
+    target = excerpt_lines[-1] if excerpt_lines else excerpt
     target_index = next(
-        (index for index, line in enumerate(lines) if _normalize(excerpt) in _normalize(line)),
+        (index for index, line in enumerate(lines) if _normalize(target) in _normalize(line)),
         None,
     )
     if target_index is None:

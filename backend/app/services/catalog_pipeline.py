@@ -1340,6 +1340,7 @@ class CatalogPipelineService:
     @classmethod
     async def link_verified_document_syllabus(cls, db, notice, document, positions, pages) -> int:
         """Publish only associations named in a verified document and backed by indexed pages."""
+        from app.services.evidence_validation import find_contextual_excerpt
         from app.services.ssot_engine import (
             DisciplineScopeTypeEnum,
             InfoValidationStatusEnum,
@@ -1365,6 +1366,7 @@ class CatalogPipelineService:
             (await db.scalars(select(DocumentChunk.page_number).where(DocumentChunk.document_id == document.id))).all()
         )
         blocks, completed = ExamNoticeParserService.extract_scoped_syllabus(pages, list(eligible))
+        page_texts = {int(number): content for number, content in pages}
         existing = (await db.scalars(
             select(Discipline).where(Discipline.notice_id == notice.id).order_by(Discipline.order_index, Discipline.id)
         )).all()
@@ -1405,7 +1407,10 @@ class CatalogPipelineService:
                     db, exam_id=notice.exam_id, notice_id=notice.id, position_id=position.id,
                     discipline_id=discipline.id, scope_type=scope.value, validation_status=validated,
                     evidence_document_id=document.id, evidence_page=block.discipline_page,
-                    evidence_excerpt=block.discipline,
+                    evidence_excerpt=find_contextual_excerpt(
+                        page_texts.get(block.discipline_page, ""), block.discipline,
+                        position_title=None if block.common_all else position.title,
+                    ) or block.discipline,
                 )
                 position.validation_status = validated
                 discipline.validation_status = validated
@@ -1425,7 +1430,10 @@ class CatalogPipelineService:
                     topic.validation_status = validated
                     topic.evidence_document_id = document.id
                     topic.evidence_page = page
-                    topic.evidence_excerpt = title
+                    topic.evidence_excerpt = find_contextual_excerpt(
+                        page_texts.get(page, ""), title,
+                        position_title=None if block.common_all else position.title,
+                    ) or title
                     await db.flush()
                     linked_topics.add(topic.id)
                     if name in completed:

@@ -1038,7 +1038,7 @@ async def test_t08_general_snapshot_does_not_authorize_pending_position():
             exam_id, board_id = exam.id, board.id
 
             doc = await _create_official_doc(
-                db, exam.id, "Edital T08", "Conteúdo programático. Cargo A: Estatística Aplicada. Probabilidade."
+                db, exam.id, "Edital T08", "Conteúdo programático. Cargo A Validado: Estatística Aplicada. Probabilidade."
             )
             pos_a = ExamPosition(notice_id=notice.id, title="Cargo A Validado", validation_status=InfoValidationStatusEnum.VALIDATED.value)
             pos_b = ExamPosition(notice_id=notice.id, title="Cargo B Pendente", validation_status=InfoValidationStatusEnum.PENDING.value)
@@ -1053,7 +1053,7 @@ async def test_t08_general_snapshot_does_not_authorize_pending_position():
                 discipline_id=disc_a.id, title="Probabilidade",
                 validation_status=InfoValidationStatusEnum.VALIDATED.value,
                 evidence_document_id=doc.id, scope_position_id=pos_a.id,
-                evidence_page=1, evidence_excerpt="Cargo A: Estatística Aplicada. Probabilidade.",
+                evidence_page=1, evidence_excerpt="Cargo A Validado: Estatística Aplicada. Probabilidade.",
             ))
             await db.commit()
 
@@ -1163,7 +1163,7 @@ async def test_validated_discipline_without_topics_and_critical_dependency_readi
             bundle = await _create_exam_bundle(db, "readiness-topics-dependency")
             exam, notice, board = bundle["exam"], bundle["notice"], bundle["board"]
             exam_id, board_id = exam.id, board.id
-            corpus = "Conteúdo programático. Disciplina: Auditoria Pública. Tópicos: Controle Interno."
+            corpus = "Conteúdo programático. Cargo: Auditor. Disciplina: Auditoria Pública. Tópicos: Controle Interno."
             doc = await _create_official_doc(db, exam.id, "Edital readiness", corpus)
             position = ExamPosition(notice_id=notice.id, title="Auditor")
             discipline = Discipline(
@@ -1567,7 +1567,7 @@ async def test_snapshot_fingerprint_ignores_unverified_upload_and_tracks_officia
             bundle = await _create_exam_bundle(db, "snapshot-fingerprint")
             exam, notice, board = bundle["exam"], bundle["notice"], bundle["board"]
             exam_id, board_id = exam.id, board.id
-            initial_text = "Conteúdo programático. Disciplina: Auditoria Pública. Tópicos: Licitação Pública."
+            initial_text = "Conteúdo programático. Cargo: Auditor. Disciplina: Auditoria Pública. Tópicos: Licitação Pública."
             doc = await _create_official_doc(db, exam.id, "Edital fingerprint", initial_text)
             position = ExamPosition(notice_id=notice.id, title="Auditor")
             discipline = Discipline(

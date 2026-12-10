@@ -105,6 +105,18 @@ def test_e02_specific_cargo_and_specialty_excerpt_uses_its_own_section():
     assert excerpt and "Cardiologia" in excerpt and "Pediatria" not in excerpt
 
 
+def test_e02_context_locator_skips_duty_occurrence_and_keeps_syllabus_scope():
+    page = (
+        "Atribuições do cargo: Auditoria Pública e fiscalização.\n"
+        "Conteúdo programático\nCargo: Auditor\nDisciplina: Auditoria Pública\n"
+        "Tópicos: Controle Interno"
+    )
+    excerpt = find_contextual_excerpt(page, "Controle Interno", position_title="Auditor")
+    assert excerpt and "Cargo: Auditor" in excerpt
+    assert "Atribuições" not in excerpt
+    assert "Tópicos: Controle Interno" in excerpt
+
+
 def test_e02_invalid_page_hash_document_and_injection_fail_closed():
     c = candidate()
     s = source(c)

@@ -122,3 +122,9 @@ Os 85 testes da Etapa 01 permanecem como referência homologada anterior; não f
 - [`ETAPA_02_CHECKPOINT.md`](ETAPA_02_CHECKPOINT.md)
 - [`ETAPA_01C_ADITIVO_HOMOLOGACAO.md`](ETAPA_01C_ADITIVO_HOMOLOGACAO.md)
 - [`ARCHITECTURE_AND_UX_RULES.md`](../ARCHITECTURE_AND_UX_RULES.md)
+
+## Atualização de continuidade — falhas do workflow 48655504185
+
+O CI do SHA `ab0370a0904ceddf29fe4d6b9824ca62ae8fb01f` reportou job frontend aprovado e job SSOT reprovado (**82 aprovados, 9 reprovados**). As falhas ocorreram principalmente porque os trechos persistidos para tópicos continham somente o título, sem a hierarquia de cargo e conteúdo programático que sustenta o escopo. Não foram mascaradas.
+
+A correção em andamento atualiza o localizador para selecionar o trecho programático correto, preservar o cabeçalho do cargo e encontrar seções em evidências multilinha. A ingestão canônica passa a persistir trechos contextuais de disciplina e tópico e a consolidação recalcula o contexto da página. Fixtures de testes relacionados receberam cargos explícitos, sem alterar resultados esperados. Testes locais do validador e regressão SSOT: **40 aprovados, 0 falhas**; compilação Python e `git diff --check`: código 0. A mudança ainda requer CI PostgreSQL antes de considerar estes cenários comprovados.

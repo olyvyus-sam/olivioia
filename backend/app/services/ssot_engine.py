@@ -614,12 +614,12 @@ async def validate_and_consolidate_ssot(
                         continue
                     if page > topic_doc.total_pages:
                         continue
-                    excerpt = topic.evidence_excerpt or find_contextual_excerpt(
+                    excerpt = find_contextual_excerpt(
                         page_text, topic.title,
                         position_title=(None if link.scope_type == DisciplineScopeTypeEnum.COMMON_ALL.value
                                         and topic.scope_position_id is None else
                                         " ".join(filter(None, (target_position.title, target_position.specialty)))),
-                    )
+                    ) or topic.evidence_excerpt
                     if not excerpt:
                         continue
                     try:
@@ -636,6 +636,7 @@ async def validate_and_consolidate_ssot(
                             total_pages=int(topic_doc.total_pages),
                             page_text=page_text,
                             excerpt=excerpt,
+                            section=find_syllabus_section(page_text, topic.title),
                             common_to_all_positions=link.scope_type == DisciplineScopeTypeEnum.COMMON_ALL.value,
                             document_version=doc_version,
                         )
@@ -690,11 +691,11 @@ async def validate_and_consolidate_ssot(
                     continue
                 source_metadata = evidence_doc.metadata_payload or {}
                 source_position = source_metadata.get("position_id")
-                excerpt = link.evidence_excerpt or find_contextual_excerpt(
+                excerpt = find_contextual_excerpt(
                     page_text, d.name,
                     position_title=(None if link.scope_type == DisciplineScopeTypeEnum.COMMON_ALL.value else
                                     " ".join(filter(None, (target_position.title, target_position.specialty)))),
-                )
+                ) or link.evidence_excerpt
                 if not excerpt:
                     ev_note = "Não foi localizado trecho contextualizado para a disciplina na página indicada."
                     continue
