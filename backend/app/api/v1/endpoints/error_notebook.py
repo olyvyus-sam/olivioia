@@ -168,6 +168,7 @@ async def create_flashcards_from_errors(
         db.add(
             Flashcard(
                 user_id=current_user.id,
+                artifact_origin="user_authored",
                 discipline_id=UUID(it["discipline_id"]) if it["discipline_id"] else None,
                 front=front,
                 back=back,

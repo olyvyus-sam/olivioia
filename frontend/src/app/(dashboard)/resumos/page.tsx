@@ -34,6 +34,7 @@ interface SummaryItem {
   tags: string[];
   is_favorite: boolean;
   created_at: string;
+  context_status?: "current" | "historical" | "personal_current" | "free_study";
 }
 
 export default function ResumosPage() {
@@ -53,27 +54,7 @@ export default function ResumosPage() {
       const data = await fetchApi<SummaryItem[]>("/summaries");
       setSummaries(data);
     } catch {
-      // Mock didático offline caso sem conexão
-      setSummaries([
-        {
-          id: "sum-1",
-          title: "Resumo (Quadro Comparativo): Ato Nulo vs Ato Anulável",
-          summary_type: "quadro_comparativo",
-          content_markdown: `| Critério | Ato Nulo | Ato Anulável |\n| :--- | :--- | :--- |\n| **Vício** | Insanável (objeto, motivo) | Sanável (forma, competência) |\n| **Efeito** | Ex Tunc (retroativo) | Ex Nunc ou Convalidação |`,
-          tags: ["Direito Administrativo", "Atos", "Vunesp"],
-          is_favorite: true,
-          created_at: new Date().toISOString(),
-        },
-        {
-          id: "sum-2",
-          title: "Resumo (Topicos): Princípios Expressos do Art. 37 da CF/88 (LIMPE)",
-          summary_type: "topicos",
-          content_markdown: `- **L**egalidade: Administração só faz o que a lei permite.\n- **I**mpessoalidade: Finalidade pública, sem promoção pessoal.\n- **M**oralidade: Probidade e lealdade institucional.\n- **P**ublicidade: Transparência como regra geral.\n- **E**ficiência: Rendimento funcional e desburocratização.`,
-          tags: ["Direito Constitucional", "CF/88"],
-          is_favorite: false,
-          created_at: new Date().toISOString(),
-        },
-      ]);
+      setSummaries([]);
     } finally {
       setLoading(false);
     }
@@ -203,6 +184,13 @@ export default function ResumosPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredSummaries.map((sum) => {
             const badgeInfo = getBadgeType(sum.summary_type);
+            const contextLabel = sum.context_status === "historical"
+              ? "Histórico · outro cargo/versão"
+              : sum.context_status === "personal_current"
+                ? "Material pessoal · contexto atual"
+                : sum.context_status === "free_study"
+                  ? "Estudo livre"
+                  : "Conteúdo oficial atual";
             return (
               <Card key={sum.id} className="flex flex-col justify-between hover:shadow-md transition-shadow">
                 <CardHeader className="space-y-2">
@@ -210,6 +198,9 @@ export default function ResumosPage() {
                     <Badge variant={badgeInfo.variant} className="text-[10px]">
                       {badgeInfo.label}
                     </Badge>
+                    <span className={`text-[10px] font-semibold ${sum.context_status === "historical" ? "text-amber-800" : "text-slate-500"}`}>
+                      {contextLabel}
+                    </span>
                   </div>
                   <CardTitle className="text-base font-bold leading-tight line-clamp-2">
                     {sum.title}

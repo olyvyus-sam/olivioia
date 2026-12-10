@@ -202,7 +202,9 @@ class CatalogPipelineService:
             discipline_label = "Todos os Conteúdos (Simulado Geral)"
 
         scoped_topics = None
+        snapshot_id = None
         if ssot_snapshot is not None:
+            snapshot_id = uuid.UUID(ssot_snapshot["snapshot_id"])
             scoped_disciplines = {
                 uuid.UUID(discipline["id"]): discipline
                 for discipline in ssot_snapshot["official_facts"]["validated_disciplines"]
@@ -228,7 +230,9 @@ class CatalogPipelineService:
         if discipline_id:
             q_stmt = q_stmt.where(Question.discipline_id == discipline_id)
         if scoped_topics is not None:
-            q_stmt = q_stmt.where(Question.topic_id.in_(scoped_topics))
+            q_stmt = q_stmt.where(
+                Question.topic_id.in_(scoped_topics), Question.ssot_snapshot_id == snapshot_id,
+            )
         existing_pool = list((await db.execute(q_stmt.order_by(Question.created_at.desc()))).scalars().all())
 
         # REGRA INEGOCIÁVEL ANTI-REPETIÇÃO (POR ID + ASSINATURA CANÔNICA DE TEXTO):
@@ -371,6 +375,7 @@ class CatalogPipelineService:
                         exam_id=exam.id,
                         discipline_id=disc.id if disc else None,
                         topic_id=top_obj.id if top_obj else None,
+                        ssot_snapshot_id=snapshot_id,
                         board_id=exam.board_id,
                         question_type=question_type,
                         difficulty_level=difficulty_level,
@@ -491,6 +496,8 @@ class CatalogPipelineService:
         position_title_override: Optional[str] = None,
         is_rectification: bool = False,
         is_shared_catalog: bool = True,
+        schedule_background: bool = True,
+        expected_notice_number: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Fluxo de Upload com Detecção Automática de Duplicidades (Seções 4 e 8):
@@ -509,6 +516,8 @@ class CatalogPipelineService:
             select(ProcessingJob)
             .where(
                 ProcessingJob.sha256_hash == sha256_hash,
+                ProcessingJob.user_id == user_id,
+                ProcessingJob.exam_id.is_not_distinct_from(target_exam_id),
                 ProcessingJob.status.not_in(
                     [ProcessingJobStatusEnum.COMPLETED.value, ProcessingJobStatusEnum.FAILED.value]
                 ),
@@ -540,9 +549,13 @@ class CatalogPipelineService:
             .where(
                 Document.sha256_hash == sha256_hash,
                 Document.status == DocumentStatusEnum.COMPLETED,
+                Document.metadata_payload["doc_category"].astext == "EDITAL_PRINCIPAL",
+                or_(Document.user_id == user_id, Document.official_verification_status == "verified"),
             )
             .limit(1)
         )
+        if target_exam_id is not None:
+            existing_doc_stmt = existing_doc_stmt.where(Document.exam_id == target_exam_id)
         existing_doc = (await db.execute(existing_doc_stmt)).scalar_one_or_none()
 
         if existing_doc and existing_doc.exam_id and not position_title_override and not is_rectification:
@@ -628,7 +641,10 @@ class CatalogPipelineService:
             sha256_hash=sha256_hash,
             status=DocumentStatusEnum.PENDING,
             metadata_payload={
-                "is_shared_catalog": is_shared_catalog,
+                "doc_category": "EDITAL_PRINCIPAL",
+                "is_shared_catalog": False,
+                "requested_shared_catalog": is_shared_catalog,
+                "expected_notice_number": expected_notice_number,
                 "is_rectification": is_rectification,
                 "position_title_override": position_title_override,
             },
@@ -664,7 +680,8 @@ class CatalogPipelineService:
         await db.commit()
 
         # Dispara o worker independente em background (não bloqueia a resposta HTTP)
-        asyncio.create_task(cls.execute_job_in_background(job.id))
+        if schedule_background:
+            asyncio.create_task(cls.execute_job_in_background(job.id))
 
         return {
             "job_id": str(job.id),
@@ -872,6 +889,9 @@ class CatalogPipelineService:
             org_name = _evidenced_value(parsed.organization, ai_header.get("organization"))
             board_str = _evidenced_value(parsed.exam_board, ai_header.get("exam_board"))
             notice_num = _evidenced_value(parsed.notice_number, ai_header.get("notice_number"))
+            expected_notice = (doc.metadata_payload or {}).get("expected_notice_number")
+            if expected_notice and cls.normalize_text(expected_notice) != cls.normalize_text(notice_num):
+                raise ValueError("O número informado não corresponde ao número comprovado no edital.")
             year_in_notice = re.search(r"\b(?:19|20)\d{2}\b", notice_num or "")
             exam_year_text = (
                 year_in_notice.group(0) if year_in_notice
@@ -978,70 +998,21 @@ class CatalogPipelineService:
             # Registra TODOS os cargos reais extraídos (deduplicados, sem inventar Cargo Geral quando houver cargos reais)
             created_positions: List[ExamPosition] = []
             created_position: Optional[ExamPosition] = None
-            if pos_override:
-                created_position = ExamPosition(
+            for candidate in parsed.positions:
+                position = ExamPosition(
                     notice_id=notice_obj.id,
-                    title=pos_override[:250],
-                    education_level="não informado",
-                    requirements="não informado",
-                    salary_raw="não informado",
-                    vacancies_direct=0,
-                    vacancies_cr=False,
+                    title=candidate.title[:250],
+                    specialty=candidate.specialty[:100] or None,
+                    education_level=candidate.education_level,
+                    requirements=candidate.requirements,
+                    salary_raw=candidate.salary,
+                    vacancies_direct=candidate.vacancies_direct,
+                    vacancies_cr=candidate.vacancies_cr,
                 )
-                db.add(created_position)
-                await db.flush()
-                created_positions.append(created_position)
-            elif ai_positions:
-                seen_pos_keys = set()
-                for p_raw in ai_positions:
-                    base_title = str(p_raw.get("title") or "").strip()
-                    specialty = str(p_raw.get("specialty") or "").strip()
-                    if not base_title:
-                        continue
-                    full_title = base_title
-                    if specialty and cls.normalize_text(specialty) not in cls.normalize_text(base_title):
-                        full_title = f"{base_title} — {specialty}"
-                    norm_key = cls.normalize_text(full_title)
-                    if not norm_key or norm_key in seen_pos_keys:
-                        continue
-                    seen_pos_keys.add(norm_key)
-                    try:
-                        v_dir = int(p_raw.get("vacancies_direct") or 0)
-                    except Exception:
-                        v_dir = 0
-                    pos_ent = ExamPosition(
-                        notice_id=notice_obj.id,
-                        title=full_title[:250],
-                        education_level=str(p_raw.get("education_level") or "Conforme edital")[:95],
-                        requirements=specialty or "Conforme edital",
-                        salary_raw=str(p_raw.get("salary") or "Conforme edital")[:95],
-                        vacancies_direct=max(0, v_dir),
-                        vacancies_cr=bool(p_raw.get("vacancies_cr", v_dir == 0)),
-                    )
-                    db.add(pos_ent)
-                    await db.flush()
-                    created_positions.append(pos_ent)
-                    if not created_position:
-                        created_position = pos_ent
-            elif parsed.positions:
-                for p_item in parsed.positions:
-                    pos_ent = ExamPosition(
-                        notice_id=notice_obj.id,
-                        title=p_item.title[:250],
-                        education_level=p_item.education_level[:95],
-                        requirements=p_item.requirements,
-                        salary_raw=p_item.salary[:95],
-                        vacancies_direct=p_item.vacancies_direct,
-                        vacancies_cr=p_item.vacancies_cr,
-                    )
-                    db.add(pos_ent)
-                    await db.flush()
-                    created_positions.append(pos_ent)
-                    if not created_position:
-                        created_position = pos_ent
-            else:
-                # ZERO FABRICATION: nenhum cargo oficial encontrado com evidência -> permanece pendente na SSOT
-                created_position = None
+                db.add(position)
+                created_positions.append(position)
+            await db.flush()
+            created_position = created_positions[0] if len(created_positions) == 1 else None
 
             # ETAPA 4: Pesquisa e Comparação com a Base Existente
             await cls._record_stage(
@@ -1126,7 +1097,7 @@ class CatalogPipelineService:
                     "document_title": doc.title,
                     "document_version": notice_obj.version_sequence,
                     "exam_id": str(exam_obj.id),
-                    "position_id": str(created_position.id) if created_position else None,
+                    "position_id": str(created_position.id) if pos_override and created_position else None,
                     "page_number": ch.page_number,
                     "is_shared_catalog": bool(doc.metadata_payload.get("is_shared_catalog", True)),
                     "user_id": str(job.user_id),
@@ -1145,15 +1116,16 @@ class CatalogPipelineService:
 
             doc.total_chunks = len(extracted_chunks[:80])
             doc.status = DocumentStatusEnum.COMPLETED
+            doc.official_notice_id = notice_obj.id
             doc.metadata_payload = {
                 **doc.metadata_payload,
                 "doc_category": "EDITAL_PRINCIPAL",
                 "content_fingerprint": content_fp,
                 "notice_id": str(notice_obj.id),
-                "position_id": str(created_position.id) if created_position else None,
+                "position_id": str(created_position.id) if pos_override and created_position else None,
             }
-            validated_topics = await cls._link_explicit_single_position_syllabus(
-                db, notice_obj, doc, created_positions, created_disciplines, parsed, pages,
+            validated_topics = await cls.link_verified_document_syllabus(
+                db, notice_obj, doc, created_positions, pages,
             )
             validated_disciplines = [
                 discipline for discipline in created_disciplines
@@ -1280,74 +1252,101 @@ class CatalogPipelineService:
             return job
 
     @classmethod
-    async def _link_explicit_single_position_syllabus(
-        cls, db, notice, document, positions, disciplines, parsed, pages,
-    ) -> int:
-        """Link single-position syllabus matches grounded on the parser's page."""
-        if len(positions) != 1 or len(parsed.positions) != 1:
-            return 0
-        position = positions[0]
-        normalized_title = cls.normalize_text(position.title)
-        if normalized_title != cls.normalize_text(parsed.positions[0].title):
-            return 0
+    async def link_verified_document_syllabus(cls, db, notice, document, positions, pages) -> int:
+        """Publish only associations named in a verified document and backed by indexed pages."""
+        from app.services.ssot_engine import (
+            DisciplineScopeTypeEnum,
+            InfoValidationStatusEnum,
+            _official_document_matches_scope,
+            ensure_ssot_schema,
+            link_discipline_to_position,
+        )
 
-        from app.services.ssot_engine import InfoValidationStatusEnum, ensure_ssot_schema, link_discipline_to_position
-
-        indexed_pages = (
-            await db.execute(
-                select(DocumentChunk.page_number)
-                .where(DocumentChunk.document_id == document.id)
-                .distinct()
-            )
-        ).scalars().all()
-        page_text = {page: cls.normalize_text(value) for page, value in pages if page in indexed_pages}
-        candidates = {cls.normalize_text(d.name): d for d in parsed.disciplines}
+        eligible = {
+            position.title: position
+            for position in positions
+            if _official_document_matches_scope(document, notice.id, position.id)
+        }
+        if not eligible:
+            return 0
+        await ensure_ssot_schema(db)
+        # A single notice owns discipline and topic creation across parallel uploads.
+        await db.execute(
+            text("SELECT pg_advisory_xact_lock(hashtext(:scope))"),
+            {"scope": f"ssot-ingestion:{notice.id}"},
+        )
+        indexed_pages = set(
+            (await db.scalars(select(DocumentChunk.page_number).where(DocumentChunk.document_id == document.id))).all()
+        )
+        blocks, completed = ExamNoticeParserService.extract_scoped_syllabus(pages, list(eligible))
+        existing = (await db.scalars(
+            select(Discipline).where(Discipline.notice_id == notice.id).order_by(Discipline.order_index, Discipline.id)
+        )).all()
+        disciplines = {cls.normalize_text(row.name): row for row in reversed(existing)}
+        scoped_topics = (await db.scalars(
+            select(Topic).join(Discipline).where(Discipline.notice_id == notice.id)
+        )).all()
+        topics = {
+            (topic.discipline_id, topic.scope_position_id, cls.normalize_text(topic.title)): topic
+            for topic in scoped_topics
+        }
         validated = InfoValidationStatusEnum.VALIDATED.value
-        linked = False
-        verified_topics = 0
-        for discipline in disciplines:
-            candidate = candidates.get(cls.normalize_text(discipline.name))
-            if candidate is None:
+        linked_topics: set[uuid.UUID] = set()
+        complete_positions: set[str] = set()
+        for block in blocks:
+            if block.discipline_page not in indexed_pages or len(block.discipline) > 150:
                 continue
-            source = page_text.get(candidate.source_page, "")
-            if (
-                "conteudo programatico" not in source
-                or normalized_title not in source
-                or cls.normalize_text(discipline.name) not in source
-            ):
+            discipline_key = cls.normalize_text(block.discipline)
+            if not discipline_key:
                 continue
-            if not linked:
-                await ensure_ssot_schema(db)
-            await link_discipline_to_position(
-                db,
-                exam_id=notice.exam_id,
-                notice_id=notice.id,
-                position_id=position.id,
-                discipline_id=discipline.id,
-                validation_status=validated,
-                evidence_document_id=document.id,
-                evidence_page=candidate.source_page,
-                evidence_excerpt=discipline.name,
-            )
-            discipline.validation_status = validated
-            discipline.evidence_document_id = document.id
-            discipline.evidence_page = candidate.source_page
-            topic_names = {cls.normalize_text(name) for name in candidate.topics}
-            topics = (
-                await db.execute(select(Topic).where(Topic.discipline_id == discipline.id))
-            ).scalars().all()
-            for topic in topics:
-                name = cls.normalize_text(topic.title)
-                if name in topic_names and name in source:
+            discipline = disciplines.get(discipline_key)
+            if discipline is None:
+                discipline = Discipline(
+                    notice_id=notice.id, name=block.discipline, order_index=len(disciplines),
+                )
+                db.add(discipline)
+                await db.flush()
+                disciplines[discipline_key] = discipline
+
+            for name in block.positions:
+                position = eligible[name]
+                scope = (
+                    DisciplineScopeTypeEnum.COMMON_ALL if block.common_all
+                    else DisciplineScopeTypeEnum.SPECIALTY_SPECIFIC if position.specialty
+                    else DisciplineScopeTypeEnum.SPECIFIC
+                )
+                await link_discipline_to_position(
+                    db, exam_id=notice.exam_id, notice_id=notice.id, position_id=position.id,
+                    discipline_id=discipline.id, scope_type=scope.value, validation_status=validated,
+                    evidence_document_id=document.id, evidence_page=block.discipline_page,
+                    evidence_excerpt=block.discipline,
+                )
+                position.validation_status = validated
+                discipline.validation_status = validated
+                discipline.evidence_document_id = document.id
+                discipline.evidence_page = block.discipline_page
+
+                position_scope = None if block.common_all else position.id
+                for title, page in block.topics:
+                    if page not in indexed_pages or len(title) > 450:
+                        continue
+                    key = (discipline.id, position_scope, cls.normalize_text(title))
+                    topic = topics.get(key)
+                    if topic is None:
+                        topic = Topic(discipline_id=discipline.id, title=title, scope_position_id=position_scope)
+                        db.add(topic)
+                        topics[key] = topic
                     topic.validation_status = validated
                     topic.evidence_document_id = document.id
-                    topic.evidence_page = candidate.source_page
-                    topic.evidence_excerpt = topic.title
-                    verified_topics += 1
-            linked = True
-        if linked:
-            position.validation_status = validated
-        return verified_topics
+                    topic.evidence_page = page
+                    topic.evidence_excerpt = title
+                    await db.flush()
+                    linked_topics.add(topic.id)
+                    if name in completed:
+                        complete_positions.add(str(position.id))
+        previous = document.metadata_payload or {}
+        document.metadata_payload = {**previous, "complete_syllabus_positions": sorted(complete_positions)}
+        return len(linked_topics)
 
     @classmethod
     async def link_exam_to_user(
@@ -1415,12 +1414,14 @@ class CatalogPipelineService:
             return None
         position_id = uuid.UUID(snapshot["position_id"])
         notice_id = uuid.UUID(snapshot["notice_id"])
+        snapshot_id = uuid.UUID(snapshot["snapshot_id"])
         existing_plan = (
             await db.execute(select(StudyPlan).where(
                 StudyPlan.user_id == user_id,
                 StudyPlan.exam_id == exam_id,
                 StudyPlan.position_id == position_id,
                 StudyPlan.notice_id == notice_id,
+                StudyPlan.ssot_snapshot_id == snapshot_id,
                 StudyPlan.is_active.is_(True),
             ))
         ).scalars().first()
@@ -1432,6 +1433,7 @@ class CatalogPipelineService:
             exam_id=exam.id,
             position_id=position_id,
             notice_id=notice_id,
+            ssot_snapshot_id=snapshot_id,
             title=f"Cronograma Personalizado — {exam.title}",
             hours_per_day=3.0,
             days_per_week=6,
@@ -1458,187 +1460,97 @@ class CatalogPipelineService:
         return plan
 
     @classmethod
-    async def reanalyze_exam_notice_with_ai(
-        cls,
-        db: AsyncSession,
-        exam_id: uuid.UUID,
+    async def review_document_origin(
+        cls, db: AsyncSession, *, exam_id: uuid.UUID, document_id: uuid.UUID,
+        reviewer_id: uuid.UUID, source_url: str,
     ) -> Dict[str, Any]:
-        """
-        Reexecuta a leitura profunda por IA no PDF oficial já armazenado de um edital
-        do catálogo, substituindo cargos genéricos ('Cargo Geral') por todos os cargos
-        e disciplinas reais sem remover o concurso nem as questões já vinculadas.
-        """
-        from pathlib import Path as _Path
-        from sqlalchemy import delete as _sa_delete, update as _sa_update
-        from app.services.contest_dna_service import (
-            _extract_header_metadata_with_gemini,
-            _extract_positions_and_syllabus_with_gemini,
+        """A reviewer attests an official URL and the server verifies the exact published bytes."""
+        from urllib.parse import urlsplit
+
+        from app.services.document_research_agent import verify_document_pertinence
+        from app.services.document_security import safe_fetch_pdf_from_url
+
+        document = (await db.scalars(
+            select(Document).where(Document.id == document_id, Document.exam_id == exam_id)
+        )).one_or_none()
+        metadata = (document.metadata_payload or {}) if document else {}
+        if (
+            document is None
+            or document.status != DocumentStatusEnum.COMPLETED
+            or metadata.get("doc_category") not in ("EDITAL_PRINCIPAL", "EDITAL_COMPLEMENTAR")
+            or not metadata.get("requested_shared_catalog", metadata.get("is_shared_catalog", False))
+            or document.official_notice_id is None
+        ):
+            raise ValueError("Este documento não está disponível para validação oficial.")
+        parsed_url = urlsplit(source_url)
+        if parsed_url.scheme != "https" or parsed_url.username or parsed_url.password:
+            raise ValueError("Informe o endereço HTTPS público da publicação oficial.")
+
+        notice = await db.get(ExamNotice, document.official_notice_id)
+        exam = await db.get(Exam, exam_id)
+        if notice is None or notice.exam_id != exam_id or exam is None:
+            raise ValueError("O documento não possui uma versão válida deste concurso.")
+        content, _ = await safe_fetch_pdf_from_url(source_url)
+        if hashlib.sha256(content).hexdigest() != document.sha256_hash:
+            raise ValueError("O arquivo publicado na fonte informada é diferente do arquivo enviado.")
+        pages = DocumentParserService.extract_text_from_file(Path(document.storage_path), document.file_type)
+        pertinent, _ = verify_document_pertinence(
+            "\n".join(text for _, text in pages),
+            organization=exam.organization, notice_number=notice.notice_number,
+            year=exam.year, exam_title=exam.title,
         )
+        if not pertinent:
+            raise ValueError("O arquivo não comprova o órgão e o número e ano deste edital.")
+        document.official_verification_status = "verified"
+        document.official_verification_method = "reviewed_source"
+        document.official_source_url = source_url
+        document.official_verified_by = reviewer_id
+        document.official_verified_at = datetime.now(timezone.utc)
+        document.metadata_payload = {**metadata, "is_shared_catalog": True}
+        await db.flush()
+        result = await cls._reanalyze_document_syllabus(db, notice, document, pages)
+        return {"document_id": str(document.id), "verification_status": "verified", **result}
 
-        exam_obj = (
-            await db.execute(
-                select(Exam)
-                .where(Exam.id == exam_id)
-                .options(
-                    selectinload(Exam.notices).selectinload(ExamNotice.positions),
-                    selectinload(Exam.notices).selectinload(ExamNotice.disciplines).selectinload(Discipline.topics),
-                    selectinload(Exam.board),
-                )
-            )
-        ).scalar_one_or_none()
-        if not exam_obj:
-            raise ValueError("Concurso não encontrado no catálogo.")
+    @classmethod
+    async def _reanalyze_document_syllabus(cls, db, notice, document, pages) -> Dict[str, Any]:
+        from app.services.ssot_engine import _official_document_matches_scope, validate_and_consolidate_ssot
 
-        latest_notice = (
-            sorted(exam_obj.notices, key=lambda n: n.version_sequence, reverse=True)[0]
-            if exam_obj.notices
-            else None
-        )
-        if not latest_notice or not latest_notice.original_file_path:
-            raise ValueError("Arquivo PDF original do edital não localizado para reanálise.")
-
-        pdf_path = _Path(latest_notice.original_file_path)
-        if not pdf_path.exists():
-            raise ValueError(f"Arquivo do edital não encontrado em disco: {pdf_path.name}")
-
-        mime = "text/plain" if pdf_path.suffix.lower() in (".txt", ".md") else "application/pdf"
-        pages = DocumentParserService.extract_text_from_file(pdf_path, mime)
-        if not pages:
-            raise ValueError("Não foi possível extrair texto do arquivo do edital.")
-
-        ai_header, _ = await _extract_header_metadata_with_gemini(pages)
-        ai_positions, ai_disciplines, _ = await _extract_positions_and_syllabus_with_gemini(pages, ai_header or {})
-
-        def _valid_val(val: Any) -> Optional[str]:
-            if not val:
-                return None
-            s = str(val).strip()
-            if not s or s.lower() in ("não informado", "nao informado", "n/a", "none", "null", "desconhecido"):
-                return None
-            return s
-
-        # Corrige UF e banca se estavam genéricos/incorretos
-        new_state = _valid_val(ai_header.get("state"))
-        if new_state and len(new_state) == 2:
-            exam_obj.state = new_state.upper()
-
-        ai_board = _valid_val(ai_header.get("exam_board"))
-        if not ai_board and exam_obj.board and exam_obj.board.name.upper() == "LEGALLE":
-            # Verifica se "legalle" realmente aparece no texto
-            full_low = " ".join(t.lower() for _, t in pages[:6])
-            if "legalle" not in full_low:
-                ai_board = "Banca Própria"
-        if ai_board:
-            b_obj = (
-                await db.execute(select(ExamBoard).where(ExamBoard.name == ai_board.upper()[:95]))
-            ).scalar_one_or_none()
-            if not b_obj:
-                b_obj = ExamBoard(name=ai_board.upper()[:95], description=f"Banca {ai_board}")
-                db.add(b_obj)
-                await db.flush()
-            exam_obj.board_id = b_obj.id
-
-        # Remove apenas cargos placeholder ("Cargo Geral...") se houver cargos reais extraídos
-        existing_pos = list(latest_notice.positions or [])
-        existing_norm = {cls.normalize_text(p.title): p for p in existing_pos}
-        added_positions = 0
-
-        if ai_positions:
-            placeholder_ids = [
-                p.id for p in existing_pos
-                if "cargo geral" in cls.normalize_text(p.title)
-            ]
-            if placeholder_ids:
-                await db.execute(
-                    _sa_update(UserExam)
-                    .where(UserExam.position_id.in_(placeholder_ids))
-                    .values(position_id=None)
-                )
-                await db.execute(
-                    _sa_update(StudyPlanTemplate)
-                    .where(StudyPlanTemplate.position_id.in_(placeholder_ids))
-                    .values(position_id=None)
-                )
-                await db.execute(
-                    _sa_delete(ExamPosition).where(ExamPosition.id.in_(placeholder_ids))
-                )
-                for pid in placeholder_ids:
-                    existing_pos = [p for p in existing_pos if p.id != pid]
-                existing_norm = {cls.normalize_text(p.title): p for p in existing_pos}
-
-            for p_raw in ai_positions:
-                base_title = str(p_raw.get("title") or "").strip()
-                specialty = str(p_raw.get("specialty") or "").strip()
-                if not base_title:
-                    continue
-                full_title = base_title
-                if specialty and cls.normalize_text(specialty) not in cls.normalize_text(base_title):
-                    full_title = f"{base_title} — {specialty}"
-                norm_key = cls.normalize_text(full_title)
-                if not norm_key or norm_key in existing_norm:
-                    continue
-                try:
-                    v_dir = int(p_raw.get("vacancies_direct") or 0)
-                except Exception:
-                    v_dir = 0
-                pos_ent = ExamPosition(
-                    notice_id=latest_notice.id,
-                    title=full_title[:250],
-                    education_level=str(p_raw.get("education_level") or "Conforme edital")[:95],
-                    requirements=specialty or "Conforme edital",
-                    salary_raw=str(p_raw.get("salary") or "Conforme edital")[:95],
-                    vacancies_direct=max(0, v_dir),
-                    vacancies_cr=bool(p_raw.get("vacancies_cr", v_dir == 0)),
-                )
-                db.add(pos_ent)
-                await db.flush()
-                existing_norm[norm_key] = pos_ent
-                added_positions += 1
-
-        # Enriquece disciplinas ausentes sem apagar as já existentes
-        existing_disc_norm = {cls.normalize_text(d.name) for d in (latest_notice.disciplines or [])}
-        added_disciplines = 0
-        base_idx = len(latest_notice.disciplines or [])
-        for d_idx, d_raw in enumerate(ai_disciplines or []):
-            d_name = str(d_raw.get("name") or "").strip()
-            if not d_name:
-                continue
-            d_key = cls.normalize_text(d_name)
-            if d_key in existing_disc_norm:
-                continue
-            existing_disc_norm.add(d_key)
-            try:
-                d_weight = float(d_raw.get("weight") or 1.0)
-            except Exception:
-                d_weight = 1.0
-            db_disc = Discipline(
-                notice_id=latest_notice.id,
-                name=d_name[:145],
-                weight=d_weight,
-                order_index=base_idx + d_idx,
-            )
-            db.add(db_disc)
-            await db.flush()
-            added_disciplines += 1
-            topics_list = [str(t).strip() for t in (d_raw.get("topics") or []) if str(t).strip()]
-            if not topics_list:
-                topics_list = []
-            for t_idx, t_title in enumerate(topics_list):
-                db.add(Topic(discipline_id=db_disc.id, title=t_title[:450], order_index=t_idx))
-
-        latest_notice.parsed_metadata = {
-            **(latest_notice.parsed_metadata or {}),
-            "ai_reanalyzed": True,
-            "ai_positions_count": len(existing_norm),
-        }
+        positions = (await db.scalars(
+            select(ExamPosition).where(ExamPosition.notice_id == notice.id)
+        )).all()
+        published = await cls.link_verified_document_syllabus(db, notice, document, positions, pages)
         await db.commit()
+        for position in positions:
+            if _official_document_matches_scope(document, notice.id, position.id):
+                await validate_and_consolidate_ssot(
+                    db, notice.exam_id, notice_id=notice.id, position_id=position.id,
+                    trigger="verified_document_reanalysis",
+                )
         return {
-            "exam_id": str(exam_obj.id),
-            "positions_total": len(existing_norm),
-            "positions_added": added_positions,
-            "disciplines_added": added_disciplines,
-            "state": exam_obj.state,
+            "exam_id": str(notice.exam_id), "notice_id": str(notice.id),
+            "positions_total": len(positions), "validated_topics_from_document": published,
         }
+
+    @classmethod
+    async def reanalyze_exam_notice_with_ai(
+        cls, db: AsyncSession, exam_id: uuid.UUID, notice_id: Optional[uuid.UUID] = None,
+    ) -> Dict[str, Any]:
+        query = select(ExamNotice).where(ExamNotice.exam_id == exam_id)
+        if notice_id is not None:
+            query = query.where(ExamNotice.id == notice_id)
+        notice = (await db.scalars(query.order_by(ExamNotice.version_sequence.desc()).limit(1))).first()
+        if notice is None:
+            raise ValueError("A versão do edital não foi localizada.")
+        document = (await db.scalars(select(Document).where(
+            Document.exam_id == exam_id,
+            Document.official_notice_id == notice.id,
+            Document.official_verification_status == "verified",
+            Document.metadata_payload["doc_category"].astext == "EDITAL_PRINCIPAL",
+        ).order_by(Document.official_verified_at.desc()).limit(1))).first()
+        if document is None:
+            raise ValueError("Valide a origem do edital antes de reanalisar seu conteúdo oficial.")
+        pages = DocumentParserService.extract_text_from_file(Path(document.storage_path), document.file_type)
+        return await cls._reanalyze_document_syllabus(db, notice, document, pages)
 
     @classmethod
     async def ingest_exam_document(
@@ -1657,7 +1569,7 @@ class CatalogPipelineService:
         notice_id: Optional[uuid.UUID] = None,
         extract_syllabus: bool = True,
         is_shared_catalog: bool = True,
-        official_source_verified: bool = False,
+        verified_source_url: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Ingere um novo documento vinculado a um concurso do catálogo:
@@ -1673,8 +1585,8 @@ class CatalogPipelineService:
         category = (doc_category or "EDITAL_COMPLEMENTAR").strip().upper()
         if category not in ("EDITAL_COMPLEMENTAR", "MATERIAL_ESTUDO"):
             raise ValueError("Categoria inválida. Use EDITAL_COMPLEMENTAR ou MATERIAL_ESTUDO.")
-        if category == "MATERIAL_ESTUDO":
-            is_shared_catalog = False
+        requested_shared_catalog = is_shared_catalog and category != "MATERIAL_ESTUDO"
+        is_shared_catalog = bool(verified_source_url and requested_shared_catalog)
 
         if not file_bytes:
             raise ValueError("O arquivo enviado está vazio.")
@@ -1727,8 +1639,7 @@ class CatalogPipelineService:
             Document.metadata_payload["notice_id"].astext == notice_key,
             Document.metadata_payload["position_id"].astext == position_key,
         )
-        if category == "MATERIAL_ESTUDO":
-            duplicate = duplicate.where(Document.user_id == user_id)
+        duplicate = duplicate.where(or_(Document.user_id == user_id, Document.official_verification_status == "verified"))
         existing_doc = (
             await db.execute(duplicate)
         ).scalars().first()
@@ -1777,7 +1688,8 @@ class CatalogPipelineService:
             "notice_id": notice_key,
             "position_id": position_key,
             "position_title": selected_position.title if selected_position else None,
-            "is_shared_catalog": bool(is_shared_catalog),
+            "is_shared_catalog": is_shared_catalog,
+            "requested_shared_catalog": requested_shared_catalog,
             "uploaded_by_user_id": str(user_id),
         }
 
@@ -1794,6 +1706,7 @@ class CatalogPipelineService:
             total_pages=len(pages),
             total_chunks=len(chunks_to_save),
             metadata_payload=doc_meta,
+            official_notice_id=target_notice.id if category == "EDITAL_COMPLEMENTAR" else None,
         )
         db.add(doc)
         await db.flush()
@@ -1830,7 +1743,7 @@ class CatalogPipelineService:
         topics_added = 0
 
         # Para documentos complementares do edital, extrai automaticamente disciplinas e tópicos reais via IA
-        if category == "EDITAL_COMPLEMENTAR" and target_notice is not None and extract_syllabus:
+        if verified_source_url and category == "EDITAL_COMPLEMENTAR" and target_notice is not None and extract_syllabus:
             try:
                 from app.services.contest_dna_service import _extract_positions_and_syllabus_with_gemini
 
@@ -1896,14 +1809,17 @@ class CatalogPipelineService:
             "extracted_topics_count": topics_added,
         }
         validated_topics = 0
-        if official_source_verified and category == "EDITAL_COMPLEMENTAR" and selected_position is not None:
+        if verified_source_url and category == "EDITAL_COMPLEMENTAR" and is_shared_catalog:
+            doc.official_notice_id = target_notice.id
+            doc.official_verification_status = "verified"
+            doc.official_verification_method = "official_research"
+            doc.official_source_url = verified_source_url
+            doc.official_verified_at = datetime.now(timezone.utc)
             await db.flush()
-            scoped_disciplines = (
-                await db.execute(select(Discipline).where(Discipline.notice_id == target_notice.id))
-            ).scalars().all()
-            validated_topics = await cls._link_explicit_single_position_syllabus(
-                db, target_notice, doc, [selected_position], scoped_disciplines,
-                ExamNoticeParserService.parse_notice_text(pages), pages,
+            validated_topics = await cls.link_verified_document_syllabus(
+                db, target_notice, doc,
+                [selected_position] if selected_position else list(target_notice.positions),
+                pages,
             )
         await db.commit()
 

@@ -29,6 +29,7 @@ interface SummaryDetail {
   is_favorite: boolean;
   created_at: string;
   updated_at: string;
+  context_status?: "current" | "historical" | "personal_current" | "free_study";
 }
 
 function renderInlineMarkdown(text: string): React.ReactNode[] {
@@ -277,6 +278,15 @@ export default function ResumoDetailPage() {
               {summary.title}
             </h1>
           )}
+          <Badge variant={summary.context_status === "historical" ? "secondary" : "outline"} className="mt-2">
+            {summary.context_status === "historical"
+              ? "Histórico · outro cargo ou versão documental"
+              : summary.context_status === "personal_current"
+                ? "Material pessoal · contexto atual"
+                : summary.context_status === "free_study"
+                  ? "Estudo livre"
+                  : "Conteúdo oficial atual"}
+          </Badge>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

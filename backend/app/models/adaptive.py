@@ -5,7 +5,7 @@ from sqlalchemy import Boolean, Date, DateTime, Enum, Float, ForeignKey, Integer
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.database import Base
-from app.models.base import TimestampMixin, UUIDMixin
+from app.models.base import SSOTArtifactMixin, TimestampMixin, UUIDMixin
 
 
 class FlashcardStateEnum(str, enum.Enum):
@@ -22,7 +22,7 @@ class FlashcardRatingEnum(str, enum.Enum):
     EASY = "easy"    # 4 - Fácil
 
 
-class Flashcard(Base, UUIDMixin, TimestampMixin):
+class Flashcard(Base, UUIDMixin, TimestampMixin, SSOTArtifactMixin):
     __tablename__ = "flashcards"
 
     user_id: Mapped[UUID] = mapped_column(
@@ -41,6 +41,7 @@ class Flashcard(Base, UUIDMixin, TimestampMixin):
     front: Mapped[str] = mapped_column(Text, nullable=False)
     back: Mapped[str] = mapped_column(Text, nullable=False)
     source_reference: Mapped[str] = mapped_column(String(255), default="Material do Aluno", nullable=False)
+    artifact_origin: Mapped[str] = mapped_column(String(20), default="legacy", server_default="legacy", nullable=False)
 
     # Parâmetros FSRS (Free Spaced Repetition Scheduler)
     difficulty: Mapped[float] = mapped_column(Float, default=5.0, nullable=False) # Escala 1.0 a 10.0
@@ -77,7 +78,7 @@ class FlashcardReview(Base, UUIDMixin, TimestampMixin):
     flashcard: Mapped["Flashcard"] = relationship("Flashcard", back_populates="reviews")
 
 
-class StudyPlan(Base, UUIDMixin, TimestampMixin):
+class StudyPlan(Base, UUIDMixin, TimestampMixin, SSOTArtifactMixin):
     __tablename__ = "study_plans"
 
     user_id: Mapped[UUID] = mapped_column(
@@ -140,7 +141,7 @@ class StudyPlanItem(Base, UUIDMixin, TimestampMixin):
     plan: Mapped["StudyPlan"] = relationship("StudyPlan", back_populates="items")
 
 
-class StudySessionGuide(Base, UUIDMixin, TimestampMixin):
+class StudySessionGuide(Base, UUIDMixin, TimestampMixin, SSOTArtifactMixin):
     __tablename__ = "study_session_guides"
 
     user_id: Mapped[UUID] = mapped_column(

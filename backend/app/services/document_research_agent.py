@@ -258,14 +258,21 @@ def verify_document_pertinence(
     )
 
     num_digits = re.findall(r"\d+", notice_number or "")
-    notice_match = bool(num_digits and num_digits[0] in cand_norm)
-    year_match = str(year) in cand_norm
+    notice_id_match = re.search(
+        r"\bedital\s+(?:(?:n|no|numero)\s+)?(\d+)\s+(\d{4})\b",
+        cand_norm,
+    )
+    notice_match = bool(
+        len(num_digits) >= 1 and notice_id_match
+        and int(notice_id_match.group(1)) == int(num_digits[0])
+        and int(notice_id_match.group(2)) == year
+    )
 
-    if org_match and (notice_match or year_match):
-        return True, f"Pertinência confirmada (órgão + {'número do edital' if notice_match else 'ano'})."
+    if org_match and notice_match:
+        return True, "Pertinência confirmada pelo órgão e pelo número e ano do edital."
     return False, (
         f"Documento rejeitado por pertinência insuficiente "
-        f"(org_match={org_match}, notice_match={notice_match}, year_match={year_match})."
+        f"(org_match={org_match}, notice_match={notice_match})."
     )
 
 
@@ -356,6 +363,15 @@ async def investigate_exam_official_sources(
     if target_notice is None:
         raise ValueError("Não foi encontrada uma versão do edital para o concurso e cargo informados.")
     notice_id = target_notice.id
+    approved_urls = (await db.scalars(
+        select(Document.official_source_url).where(
+            Document.exam_id == exam_id,
+            Document.official_notice_id == notice_id,
+            Document.official_verification_status == "verified",
+            Document.official_verification_method == "reviewed_source",
+        )
+    )).all()
+    approved_hosts = {urllib.parse.urlparse(url).hostname for url in approved_urls if url}
     disc_count = len(target_notice.disciplines or [])
     notice_num = target_notice.notice_number
 
@@ -508,7 +524,9 @@ async def investigate_exam_official_sources(
                         exam_title=exam_obj.title,
                     )
                     urls_inspected.append({"url": url, "status": "pdf_checked", "pertinent": pert_ok, "detail": pert_note})
-                    if pert_ok and user_id:
+                    final_url = str(resp.url)
+                    final_source = urllib.parse.urlparse(final_url)
+                    if pert_ok and user_id and final_source.scheme == "https" and final_source.hostname in approved_hosts:
                         fname = Path(urllib.parse.urlparse(url).path).name or "documento_oficial_complementar.pdf"
                         ing = await catalog_pipeline_service.ingest_exam_document(
                             db,
@@ -524,7 +542,7 @@ async def investigate_exam_official_sources(
                             notice_id=notice_id,
                             extract_syllabus=True,
                             is_shared_catalog=True,
-                            official_source_verified=True,
+                            verified_source_url=final_url,
                         )
                         docs_discovered.append({"url": url, **ing})
                         if ing.get("validated_syllabus_from_document") is True:

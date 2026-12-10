@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from app.models.exam import Discipline, Exam, ExamBoard, ExamNotice, Topic
+from app.models.catalog import UserExam
 from app.models.question import Question, QuestionTypeEnum
 from app.schemas.question import QuestionDetailRead
 from app.services.ollama_client import ollama_service
@@ -1141,7 +1142,20 @@ Gere o JSON com as seguintes chaves:
         Gera uma bateria completa de 10 a 20 questões inéditas comentadas,
         calibradas pela banca examinadora e ancoradas nos tópicos do concurso.
         """
-        # 1. Carrega dados completos do concurso
+        if user_id is None:
+            raise ValueError("Geração contextualizada exige usuário matriculado e cargo selecionado.")
+        enrollment = (await db.execute(select(UserExam).where(
+            UserExam.user_id == user_id, UserExam.exam_id == exam_id
+        ))).scalar_one_or_none()
+        if not enrollment or not enrollment.position_id:
+            raise ValueError("Selecione um cargo válido antes de gerar questões oficiais.")
+        from app.services.ssot_engine import enforce_module_readiness
+        ssot = await enforce_module_readiness(
+            db, exam_id, "questoes_contextuais", user_id=user_id,
+            position_id=enrollment.position_id,
+        )
+
+        # 1. Carrega dados completos do concurso e reduz ao snapshot atual.
         exam_stmt = (
             select(Exam)
             .where(Exam.id == exam_id)
@@ -1158,15 +1172,22 @@ Gere o JSON com as seguintes chaves:
         b_name = (board_name or (exam.board.name if exam.board else "LEGALLE")).upper().strip()
 
         # 2. Localiza as disciplinas alvo
-        all_disciplines = [d for notice in exam.notices for d in notice.disciplines]
-        if discipline_id:
-            target_disciplines = [d for d in all_disciplines if d.id == discipline_id]
-            if not target_disciplines:
-                target_disciplines = all_disciplines
-            discipline_label = target_disciplines[0].name if target_disciplines else "Geral"
-        else:
-            target_disciplines = all_disciplines
-            discipline_label = "Todas as Matérias (Simulado Geral)"
+        official_disciplines = ssot.get("official_facts", {}).get("validated_disciplines", [])
+        official_by_id = {uuid.UUID(row["id"]): row for row in official_disciplines}
+        if discipline_id and discipline_id not in official_by_id:
+            raise ValueError("A disciplina não está validada no cargo e versão atuais.")
+        allowed_ids = [discipline_id] if discipline_id else list(official_by_id)
+        target_disciplines = list((await db.scalars(
+            select(Discipline).where(Discipline.id.in_(allowed_ids)).options(selectinload(Discipline.topics))
+        )).all()) if allowed_ids else []
+        topic_ids = {
+            uuid.UUID(topic["id"])
+            for fact in official_disciplines if not discipline_id or fact["id"] == str(discipline_id)
+            for topic in fact.get("topics", []) if topic.get("validation_status") == "VALIDATED"
+        }
+        for discipline in target_disciplines:
+            discipline.topics = [topic for topic in discipline.topics if topic.id in topic_ids]
+        discipline_label = target_disciplines[0].name if discipline_id and target_disciplines else "Conteúdo validado do cargo"
 
         # 3. Monta o pool de tópicos
         pool: List[Dict[str, Any]] = []
@@ -1178,7 +1199,7 @@ Gere o JSON com as seguintes chaves:
                 pool.append({"discipline": d, "topic_title": d.name, "topic_obj": None})
 
         if not pool:
-            pool = [{"discipline": None, "topic_title": exam.title, "topic_obj": None}]
+            raise ValueError("Não há tópicos validados neste cargo e versão para gerar questões oficiais.")
 
         # 4. Gera cada questão da bateria
         questions_to_save: List[Question] = []
@@ -1200,6 +1221,7 @@ Gere o JSON com as seguintes chaves:
 
             q_entity = Question(
                 exam_id=exam.id,
+                ssot_snapshot_id=uuid.UUID(ssot["snapshot_id"]),
                 discipline_id=disc.id if disc else None,
                 topic_id=top_obj.id if top_obj else None,
                 board_id=exam.board_id,

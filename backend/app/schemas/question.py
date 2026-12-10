@@ -78,6 +78,7 @@ class SimulatedExamRead(BaseModel):
     duration_minutes: int
     questions: List[QuestionRead] = []
     created_at: datetime
+    context_status: str = "historical"
 
     class Config:
         from_attributes = True

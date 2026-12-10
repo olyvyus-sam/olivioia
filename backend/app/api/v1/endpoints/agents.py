@@ -159,6 +159,7 @@ async def execute_agent_task(
 
     discipline_id = payload.discipline_id
     official_topic = None
+    snapshot_id = None
     action_mode = payload.action_mode
     if exam_id is not None:
         from app.services.ssot_engine import enforce_module_readiness
@@ -174,6 +175,7 @@ async def execute_agent_task(
         )
         position_id = uuid.UUID(snapshot["position_id"])
         notice_id = uuid.UUID(snapshot["notice_id"])
+        snapshot_id = uuid.UUID(snapshot["snapshot_id"])
         topics = [
             (discipline, topic)
             for discipline in snapshot["official_facts"].get("validated_disciplines", [])
@@ -218,6 +220,7 @@ async def execute_agent_task(
             official_topic=official_topic,
             position_id=position_id,
             notice_id=notice_id,
+            ssot_snapshot_id=snapshot_id,
         )
         return result
     except Exception as e:

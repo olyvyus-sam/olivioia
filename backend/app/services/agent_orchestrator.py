@@ -287,6 +287,7 @@ class AgentOrchestratorService:
         official_topic: Optional[Dict[str, Any]] = None,
         position_id: Optional[uuid.UUID] = None,
         notice_id: Optional[uuid.UUID] = None,
+        ssot_snapshot_id: Optional[uuid.UUID] = None,
     ) -> Dict[str, Any]:
         agent = self._select_agent(query, preferred_agent, action_mode)
         tool_calls_executed: List[Dict[str, Any]] = []
@@ -395,6 +396,7 @@ class AgentOrchestratorService:
                 generated_questions_list = []
                 for idx, q_data in enumerate(raw_calibrated_questions):
                     q_entity = Question(
+                        ssot_snapshot_id=ssot_snapshot_id,
                         exam_id=active_exam.id if active_exam else None,
                         discipline_id=disc_obj.id if disc_obj else None,
                         topic_id=topic_obj.id if topic_obj else None,
@@ -505,6 +507,8 @@ class AgentOrchestratorService:
 
                 for item in ai_cards_list[:10]:
                     new_fc = Flashcard(
+                        ssot_snapshot_id=ssot_snapshot_id,
+                        artifact_origin="official" if ssot_snapshot_id else "free_generated",
                         user_id=user_uuid,
                         exam_id=active_exam.id if active_exam else None,
                         discipline_id=disc_obj.id if disc_obj else None,
@@ -555,6 +559,7 @@ class AgentOrchestratorService:
                         StudyPlan.exam_id == exam_id,
                         StudyPlan.position_id == position_id,
                         StudyPlan.notice_id == notice_id,
+                        StudyPlan.ssot_snapshot_id == ssot_snapshot_id,
                     )
                 active_plan = (await db.execute(plan_stmt)).scalar_one_or_none()
                 if active_plan:
@@ -616,6 +621,7 @@ class AgentOrchestratorService:
                     official_topic=official_topic,
                 )
                 new_sum = StudySummary(
+                    ssot_snapshot_id=ssot_snapshot_id,
                     user_id=user_uuid,
                     exam_id=active_exam.id if active_exam else None,
                     discipline_id=disc_obj.id if disc_obj else None,

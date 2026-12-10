@@ -34,6 +34,7 @@ from app.services.ssot_engine import (
     compute_rectification_diff,
     enforce_module_readiness,
 )
+from app.api.v1.endpoints.flashcards import _generate_batch_cards_from_chunks
 
 
 def test_01_zero_fabrication_notice_parser():
@@ -46,6 +47,46 @@ def test_01_zero_fabrication_notice_parser():
     assert parsed.positions == []
     assert parsed.approval_criteria == "não informado"
     assert parsed.elimination_criteria == "não informado"
+
+
+def test_scoped_syllabus_keeps_common_and_cargo_topics_across_pages():
+    positions = ["Analista Técnico", "Auditor"]
+    blocks, complete = ExamNoticeParserService.extract_scoped_syllabus([
+        (1, "Conteúdo programático\nConteúdos comuns a todos os cargos\n"
+            "Disciplina: Língua Portuguesa\nTópicos: Interpretação de texto"),
+        (2, "Cargo: Auditor\nDisciplina: Língua Portuguesa\n"
+            "Tópicos: Auditoria governamental\nFim do conteúdo programático"),
+    ], positions)
+    assert [(block.positions, block.common_all, block.discipline) for block in blocks] == [
+        (("Analista Técnico", "Auditor"), True, "Língua Portuguesa"),
+        (("Auditor",), False, "Língua Portuguesa"),
+    ]
+    assert blocks[0].topics == [("Interpretação de texto", 1)]
+    assert blocks[1].topics == [("Auditoria governamental", 2)]
+    assert complete == {"Auditor"}
+
+
+def test_scoped_syllabus_table_rejects_unknown_position_rows():
+    blocks, _ = ExamNoticeParserService.extract_scoped_syllabus([
+        (1, "Cargo | Especialidade | Disciplina | Tópicos\n"
+            "Médico | Cardiologia | Clínica Médica | Arritmias; ECG\n"
+            "Cargo Inventado | Cardiologia | Clínica Médica | Item alheio"),
+    ], ["Médico — Cardiologia", "Médico — Pediatria"])
+    assert len(blocks) == 1
+    assert blocks[0].positions == ("Médico — Cardiologia",)
+    assert blocks[0].topics == [("Arritmias", 1), ("ECG", 1)]
+
+
+@pytest.mark.asyncio
+async def test_official_flashcard_generation_requires_current_ssot_topic_and_evidence():
+    db = AsyncMock()
+    with pytest.raises(HTTPException) as exc:
+        await _generate_batch_cards_from_chunks(
+            db=db, user_id=uuid4(), exam_id=uuid4(), count=1,
+        )
+    assert exc.value.status_code == 422
+    assert exc.value.detail["code"] == "SYLLABUS_PENDING_VALIDATION"
+    db.execute.assert_not_awaited()
 
 
 def test_02_evidence_verification_blocks_generic_blacklist():
@@ -224,7 +265,7 @@ async def test_contextual_generation_rejects_topic_outside_snapshot(monkeypatch,
     exam_id, position_id, notice_id, discipline_id, other_discipline_id = (uuid4() for _ in range(5))
     user = SimpleNamespace(id=uuid4())
     db = object()
-    snapshot = {"official_facts": {"validated_disciplines": [{
+    snapshot = {"snapshot_id": str(uuid4()), "official_facts": {"validated_disciplines": [{
         "id": str(other_discipline_id),
         "topics": [{"title": "Tópico válido", "validation_status": "VALIDATED"}],
     }]}}
@@ -258,7 +299,7 @@ async def test_contextual_simulated_exam_never_uses_the_general_pool(monkeypatch
     exam_id, position_id, notice_id, discipline_id, topic_id = (uuid4() for _ in range(5))
     user = SimpleNamespace(id=uuid4())
     db = SimpleNamespace(execute=AsyncMock(return_value=Mock(**{"all.return_value": []})))
-    snapshot = {"official_facts": {"validated_disciplines": [{
+    snapshot = {"snapshot_id": str(uuid4()), "official_facts": {"validated_disciplines": [{
         "id": str(discipline_id),
         "topics": [{"id": str(topic_id), "validation_status": "VALIDATED"}],
     }]}}
@@ -288,6 +329,7 @@ async def test_contextual_simulated_exam_never_uses_the_general_pool(monkeypatch
 async def test_contextual_tutor_rejects_a_topic_from_another_scope(monkeypatch):
     exam_id, position_id, notice_id, topic_id = (uuid4() for _ in range(4))
     snapshot = {
+        "snapshot_id": str(uuid4()),
         "position_id": str(position_id),
         "notice_id": str(notice_id),
         "official_facts": {"validated_disciplines": []},

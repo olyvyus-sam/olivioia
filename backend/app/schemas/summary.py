@@ -38,6 +38,9 @@ class StudySummaryRead(BaseModel):
     exam_id: Optional[uuid.UUID] = None
     discipline_id: Optional[uuid.UUID] = None
     topic_id: Optional[uuid.UUID] = None
+    ssot_snapshot_id: Optional[uuid.UUID] = None
+    artifact_origin: str = "legacy"
+    context_status: str = "historical"
     title: str
     summary_type: SummaryTypeEnum
     content_markdown: str

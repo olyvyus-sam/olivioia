@@ -44,6 +44,10 @@ class MergeExamsRequest(BaseModel):
     target_exam_id: uuid.UUID
 
 
+class ReviewDocumentOriginRequest(BaseModel):
+    source_url: str
+
+
 def _is_admin_user(user: User) -> bool:
     role_str = user.role.value if hasattr(user.role, "value") else str(user.role)
     return role_str == "admin" or user.role == UserRoleEnum.ADMIN
@@ -543,10 +547,15 @@ async def list_exam_documents(
     out = []
     for d in docs:
         meta = d.metadata_payload or {}
-        is_shared = bool(meta.get("is_shared_catalog", True))
+        category = meta.get("doc_category") or "EDITAL_PRINCIPAL"
+        is_shared = bool(
+            meta.get("is_shared_catalog") is True
+            and category in {"EDITAL_PRINCIPAL", "EDITAL_COMPLEMENTAR"}
+            and d.official_verification_status == "verified"
+            and d.official_notice_id is not None
+        )
         if not is_shared and d.user_id != current_user.id and not _is_admin_user(current_user):
             continue
-        category = meta.get("doc_category") or "EDITAL_PRINCIPAL"
         out.append(
             {
                 "id": str(d.id),
@@ -561,6 +570,8 @@ async def list_exam_documents(
                 "file_size_bytes": d.file_size_bytes or 0,
                 "status": d.status.value if hasattr(d.status, "value") else str(d.status),
                 "is_shared_catalog": is_shared,
+                "official_verification_status": d.official_verification_status,
+                "notice_id": str(d.official_notice_id) if d.official_notice_id else meta.get("notice_id"),
                 "can_delete": (d.user_id == current_user.id or _is_admin_user(current_user)) and category != "EDITAL_PRINCIPAL",
                 "extracted_disciplines_count": meta.get("extracted_disciplines_count", 0),
                 "extracted_topics_count": meta.get("extracted_topics_count", 0),
@@ -611,6 +622,24 @@ async def upload_exam_document(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
 
 
+@router.post("/exams/{exam_id}/documents/{document_id}/verify-origin")
+async def verify_exam_document_origin(
+    exam_id: uuid.UUID,
+    document_id: uuid.UUID,
+    payload: ReviewDocumentOriginRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+):
+    _require_admin_user(current_user)
+    try:
+        return await catalog_pipeline_service.review_document_origin(
+            db, exam_id=exam_id, document_id=document_id,
+            reviewer_id=current_user.id, source_url=payload.source_url,
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
 @router.delete("/exams/{exam_id}/documents/{document_id}")
 async def delete_exam_document(
     exam_id: uuid.UUID,
@@ -629,6 +658,8 @@ async def delete_exam_document(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Documento não encontrado.")
     if doc.user_id != current_user.id and not _is_admin_user(current_user):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Sem permissão para remover este documento.")
+    if doc.official_verification_status == "verified":
+        raise HTTPException(status_code=409, detail="O documento é evidência oficial e deve ser preservado no histórico.")
     await db.execute(delete(DocumentChunk).where(DocumentChunk.document_id == doc.id))
     await db.execute(delete(Document).where(Document.id == doc.id))
     await db.commit()
@@ -640,6 +671,7 @@ async def reanalyze_catalog_exam(
     exam_id: uuid.UUID,
     current_user: Annotated[User, Depends(get_current_user)],
     db: AsyncSession = Depends(get_db),
+    notice_id: Optional[uuid.UUID] = None,
 ):
     """
     Reexecuta a leitura profunda por IA no PDF original do edital para extrair todos
@@ -647,11 +679,11 @@ async def reanalyze_catalog_exam(
     """
     await access_control_service.enforce_active_access(db, current_user)
     try:
-        result = await catalog_pipeline_service.reanalyze_exam_notice_with_ai(db, exam_id)
+        result = await catalog_pipeline_service.reanalyze_exam_notice_with_ai(db, exam_id, notice_id=notice_id)
         return {
             "status": "reanalyzed",
             **result,
-            "message": f"Edital reanalisado com IA: {result['positions_total']} cargo(s) identificado(s).",
+            "message": f"Conteúdo oficial reanalisado para {result['positions_total']} cargo(s).",
         }
     except ValueError as ve:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))

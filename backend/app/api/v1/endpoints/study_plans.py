@@ -98,6 +98,7 @@ async def generate_study_plan(
         exam_id=payload.exam_id,
         position_id=position_id,
         notice_id=notice_id,
+        ssot_snapshot_id=UUID(ssot_snapshot["snapshot_id"]),
         title=payload.title,
         hours_per_day=payload.hours_per_day,
         days_per_week=payload.days_per_week,
@@ -143,18 +144,53 @@ async def get_active_study_plan(
     current_user: User = Depends(get_current_user),
 ) -> Any:
     """Retorna o plano de estudos ativo do aluno com os itens agendados."""
+    from app.services.ssot_engine import get_enrolled_snapshot
+
+    snapshot = await get_enrolled_snapshot(db, current_user.id, exam_id)
+    if not snapshot or not snapshot["readiness_matrix"]["cronograma"]["allowed"]:
+        return None
     query = (
         select(StudyPlan)
-        .where(StudyPlan.user_id == current_user.id, StudyPlan.is_active == True)
+        .where(
+            StudyPlan.user_id == current_user.id,
+            StudyPlan.is_active.is_(True),
+            StudyPlan.exam_id == UUID(snapshot["exam_id"]),
+            StudyPlan.position_id == UUID(snapshot["position_id"]),
+            StudyPlan.notice_id == UUID(snapshot["notice_id"]),
+            StudyPlan.ssot_snapshot_id == UUID(snapshot["snapshot_id"]),
+        )
         .options(selectinload(StudyPlan.items))
     )
-    if exam_id:
-        query = query.where(StudyPlan.exam_id == exam_id)
 
     query = query.order_by(StudyPlan.created_at.desc())
     result = await db.execute(query)
     plan = result.scalars().first()
     return plan
+
+
+@router.get("/history", response_model=List[StudyPlanResponse])
+async def get_study_plan_history(
+    exam_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    from app.services.ssot_engine import get_enrolled_snapshot
+
+    snapshot = await get_enrolled_snapshot(db, current_user.id, exam_id)
+    current_snapshot = UUID(snapshot["snapshot_id"]) if snapshot else None
+    plans = (await db.scalars(
+        select(StudyPlan)
+        .where(StudyPlan.user_id == current_user.id, StudyPlan.exam_id == exam_id)
+        .options(selectinload(StudyPlan.items))
+        .order_by(StudyPlan.created_at.desc())
+    )).all()
+    return [
+        StudyPlanResponse.model_validate(plan).model_copy(update={
+            "context_status": "current" if plan.ssot_snapshot_id is not None
+            and plan.ssot_snapshot_id == current_snapshot else "historical",
+        })
+        for plan in plans
+    ]
 
 
 @router.patch("/items/{item_id}/toggle", response_model=StudyPlanItemResponse)
@@ -201,6 +237,11 @@ async def recalculate_study_plan(
 
     if not plan:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Plano de estudos não encontrado.")
+    from app.services.ssot_engine import get_enrolled_snapshot
+
+    snapshot = await get_enrolled_snapshot(db, current_user.id, plan.exam_id)
+    if not snapshot or plan.ssot_snapshot_id != UUID(snapshot["snapshot_id"]):
+        raise HTTPException(status_code=409, detail="Este plano pertence ao histórico de outro cargo ou versão.")
 
     today = date.today()
     items_raw = [

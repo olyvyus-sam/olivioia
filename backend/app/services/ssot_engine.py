@@ -24,6 +24,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import HTTPException, status
 from sqlalchemy import select, text
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -170,6 +171,11 @@ async def ensure_ssot_schema(db: AsyncSession) -> None:
                     WHERE table_schema = 'public' AND table_name = 'exam_document_dependencies'
                         AND column_name = 'notice_id'
                 )
+                AND EXISTS (
+                    SELECT 1 FROM information_schema.columns
+                    WHERE table_schema = 'public' AND table_name = 'documents'
+                        AND column_name = 'official_verification_status'
+                )
         """)
     )
     if not schema_ready:
@@ -228,43 +234,26 @@ async def link_discipline_to_position(
     if validation_status == InfoValidationStatusEnum.VALIDATED.value and evidence_document_id is None:
         raise ValueError("Vínculo não pode ser marcado como VALIDATED sem evidence_document_id oficial.")
 
-    existing = (
-        await db.execute(
-            select(PositionDiscipline).where(
-                PositionDiscipline.notice_id == notice_id,
-                PositionDiscipline.position_id == position_id,
-                PositionDiscipline.discipline_id == discipline_id,
-            )
-        )
-    ).scalar_one_or_none()
-
-    if existing:
-        existing.scope_type = scope_type
-        existing.validation_status = validation_status
-        existing.evidence_document_id = evidence_document_id
-        existing.evidence_page = evidence_page
-        existing.evidence_excerpt = evidence_excerpt
-        existing.weight_override = weight_override
-        existing.question_count_override = question_count_override
-        await db.flush()
-        return existing
-
-    link = PositionDiscipline(
+    values = dict(
+        scope_type=DisciplineScopeTypeEnum(scope_type).value,
+        validation_status=InfoValidationStatusEnum(validation_status).value,
+        evidence_document_id=evidence_document_id,
+        evidence_page=evidence_page,
+        evidence_excerpt=evidence_excerpt,
+        weight_override=weight_override,
+        question_count_override=question_count_override,
+    )
+    statement = insert(PositionDiscipline).values(
         exam_id=exam_id,
         notice_id=notice_id,
         position_id=position_id,
         discipline_id=discipline_id,
-        scope_type=scope_type,
-        weight_override=weight_override,
-        question_count_override=question_count_override,
-        validation_status=validation_status,
-        evidence_document_id=evidence_document_id,
-        evidence_page=evidence_page,
-        evidence_excerpt=evidence_excerpt,
+        **values,
     )
-    db.add(link)
-    await db.flush()
-    return link
+    statement = statement.on_conflict_do_update(
+        constraint="uq_pos_disc_notice", set_={**values, "updated_at": datetime.now(timezone.utc)}
+    ).returning(PositionDiscipline)
+    return (await db.scalars(statement.execution_options(populate_existing=True))).one()
 
 
 def build_readiness_matrix(
@@ -277,6 +266,7 @@ def build_readiness_matrix(
     has_open_conflicts: bool,
     open_critical_deps: int,
     position_scoped: bool = True,
+    syllabus_complete: Optional[bool] = None,
 ) -> Dict[str, Dict[str, Any]]:
     """
     Camada 7 — Matriz determinística de prontidão por módulo.
@@ -284,6 +274,9 @@ def build_readiness_matrix(
     a preparação contextualizada sem seleção e validação específica do cargo.
     """
     syllabus_ready = position_scoped and has_validated_syllabus and not has_open_conflicts
+    complete = syllabus_ready and open_critical_deps == 0 and syllabus_complete is True
+    planning_ready = syllabus_ready and open_critical_deps == 0
+    simulation_ready = planning_ready and not is_non_objective_selection
 
     def _entry(allowed: bool, mode: str, reason: Optional[str] = None) -> Dict[str, Any]:
         return {"allowed": allowed, "mode": mode, "reason": reason}
@@ -294,6 +287,9 @@ def build_readiness_matrix(
     elif has_open_conflicts:
         block_reason = "Há conflito documental pendente de revisão entre publicações oficiais deste concurso/cargo."
         blocked_mode = "blocked_conflict"
+    elif open_critical_deps:
+        block_reason = "Há documentação oficial crítica pendente para este cargo."
+        blocked_mode = "blocked_critical_dependency"
     else:
         block_reason = (
             "Conteúdo programático oficial ainda não validado com evidência documental para o cargo selecionado. "
@@ -311,11 +307,15 @@ def build_readiness_matrix(
             "official_ssot" if syllabus_ready else "restricted_no_fabrication",
             None if syllabus_ready else "Modo restrito: o Tutor informará explicitamente a pendência do cargo/edital.",
         ),
-        "edital_verticalizado": _entry(syllabus_ready, "official" if syllabus_ready else blocked_mode, None if syllabus_ready else block_reason),
-        "cronograma": _entry(
-            syllabus_ready,
-            ("official_with_date" if has_validated_test_date else "official_without_date") if syllabus_ready else blocked_mode,
+        "edital_verticalizado": _entry(
+            syllabus_ready, ("official" if complete else "partial") if syllabus_ready else blocked_mode,
             None if syllabus_ready else block_reason,
+        ),
+        "cronograma": _entry(
+            planning_ready,
+            ("partial" if syllabus_complete is False else
+             "official_with_date" if has_validated_test_date else "official_without_date") if planning_ready else blocked_mode,
+            None if planning_ready else block_reason,
         ),
         "questoes_contextuais": _entry(
             syllabus_ready,
@@ -323,12 +323,12 @@ def build_readiness_matrix(
             None if syllabus_ready else block_reason,
         ),
         "simulados_edital": _entry(
-            syllabus_ready and not is_non_objective_selection,
-            ("faithful_exam" if has_validated_exam_rules else "training_only") if (syllabus_ready and not is_non_objective_selection) else blocked_mode,
+            simulation_ready,
+            ("faithful_exam" if complete and has_validated_exam_rules else "training_only") if simulation_ready else blocked_mode,
             (
                 "Este certame não prevê prova objetiva convencional (seleção docente/didática/títulos)."
                 if is_non_objective_selection and syllabus_ready
-                else (None if syllabus_ready else block_reason)
+                else (None if simulation_ready else block_reason)
             ),
         ),
         "flashcards_edital": _entry(syllabus_ready, "official" if syllabus_ready else "blocked_free_only", None if syllabus_ready else block_reason),
@@ -348,6 +348,7 @@ def build_readiness_matrix(
             "position_scoped": position_scoped,
             "has_validated_positions": has_validated_positions,
             "has_validated_syllabus": has_validated_syllabus,
+            "syllabus_status": "complete" if complete else "partial" if has_validated_syllabus else "absent",
             "has_validated_exam_rules": has_validated_exam_rules,
             "has_validated_test_date": has_validated_test_date,
             "is_non_objective_selection": is_non_objective_selection,
@@ -366,6 +367,9 @@ def _official_document_matches_scope(
     return (
         doc.status == DocumentStatusEnum.COMPLETED
         and category in OFFICIAL_DOC_CATEGORIES
+        and metadata.get("is_shared_catalog") is True
+        and doc.official_verification_status == "verified"
+        and doc.official_notice_id == notice_id
         and metadata.get("notice_id") == str(notice_id)
         and (
             category == "EDITAL_PRINCIPAL"
@@ -389,7 +393,8 @@ async def _collect_official_corpus_text(
             select(Document)
             .where(
                 Document.exam_id == exam_id,
-                Document.metadata_payload["notice_id"].astext == str(notice_id),
+                Document.official_notice_id == notice_id,
+                Document.official_verification_status == "verified",
             )
             .order_by(Document.created_at, Document.id)
         )
@@ -639,8 +644,8 @@ async def validate_and_consolidate_ssot(
             )
 
     position_scoped = target_position is not None
-    # NC-05: has_validated_syllabus só é True quando há cargo selecionado + >=1 disciplina VALIDATED com evidência oficial
-    has_validated_syllabus = position_scoped and len(validated_disciplines) > 0
+    verified_topics_count = sum(len(d["topics"]) for d in validated_disciplines)
+    has_validated_syllabus = position_scoped and verified_topics_count > 0
 
     # Layer 4: Modalidade da seleção
     title_and_corpus = _norm(f"{exam_obj.title} {corpus_raw[:12000]}")
@@ -708,13 +713,24 @@ async def validate_and_consolidate_ssot(
         )
     ).mappings().all()
     has_open_conflicts = len(conflicts_rows) > 0
+    syllabus_complete = (
+        has_validated_syllabus
+        and all(d["topics"] for d in validated_disciplines)
+        and not unverified_disciplines
+        and not has_open_conflicts
+        and open_critical_deps == 0
+        and any(
+            str(position_id) in (doc.metadata_payload or {}).get("complete_syllabus_positions", [])
+            for doc in official_docs
+        )
+    )
 
     if has_open_conflicts:
         state = SSOTStateEnum.CONFLICTING.value
     elif not position_scoped:
         state = SSOTStateEnum.PARTIALLY_VALIDATED.value if has_validated_positions else SSOTStateEnum.PENDING.value
     elif has_validated_positions and has_validated_syllabus:
-        state = SSOTStateEnum.VALIDATED.value if open_critical_deps == 0 else SSOTStateEnum.PARTIALLY_VALIDATED.value
+        state = SSOTStateEnum.VALIDATED.value if syllabus_complete else SSOTStateEnum.PARTIALLY_VALIDATED.value
     elif awaiting_pub and not has_validated_syllabus:
         state = SSOTStateEnum.AWAITING_PUBLICATION.value
     else:
@@ -729,6 +745,7 @@ async def validate_and_consolidate_ssot(
         has_open_conflicts=has_open_conflicts,
         open_critical_deps=open_critical_deps,
         position_scoped=position_scoped,
+        syllabus_complete=syllabus_complete,
     )
 
     coverage_parts = [
@@ -745,7 +762,7 @@ async def validate_and_consolidate_ssot(
         "document_version": doc_version,
         "title": exam_obj.title,
         "organization": exam_obj.organization,
-        "board_name": exam_obj.board.name if exam_obj.board else "Banca Própria",
+        "board_name": exam_obj.board.name if exam_obj.board else None,
         "year": exam_obj.year,
         "state": exam_obj.state,
         "notice_number": target_notice.notice_number if target_notice else None,
@@ -757,6 +774,8 @@ async def validate_and_consolidate_ssot(
         "position_locality": target_position.locality if target_position else None,
         "positions_count": len(real_positions),
         "validated_disciplines_count": len(validated_disciplines),
+        "validated_topics_count": verified_topics_count,
+        "syllabus_status": readiness_matrix["summary"]["syllabus_status"],
         "validated_disciplines": [
             {
                 "id": d["id"],
@@ -776,7 +795,7 @@ async def validate_and_consolidate_ssot(
 
     validation_report = {
         "trigger": trigger,
-        "evidence_scope_version": 1,
+        "evidence_scope_version": 2,
         "scope": "position" if position_scoped else "exam_general",
         "document_version": doc_version,
         "layer_1_extraction_ok": extraction_ok,
@@ -990,7 +1009,7 @@ async def get_latest_ssot_snapshot(
                 )
             ).mappings().first()
 
-    if not row or (row["validation_report_json"] or {}).get("evidence_scope_version") != 1:
+    if not row or (row["validation_report_json"] or {}).get("evidence_scope_version") != 2:
         if auto_compute:
             return await validate_and_consolidate_ssot(
                 db, exam_id, position_id=position_id, notice_id=notice_id, trigger="on_demand"
@@ -1073,7 +1092,7 @@ async def enforce_module_readiness(
     4. Consulta estritamente o snapshot SSOT daquele cargo/versão; nunca usa snapshot geral para liberar cargo pendente.
     """
     resolved_pos_id = position_id
-    if resolved_pos_id is None and user_id is not None:
+    if user_id is not None:
         ue_row = (
             await db.execute(
                 select(UserExam.position_id).where(
@@ -1082,8 +1101,16 @@ async def enforce_module_readiness(
                 )
             )
         ).first()
-        if ue_row and ue_row[0]:
-            resolved_pos_id = ue_row[0]
+        selected_position = ue_row[0] if ue_row else None
+        if position_id is not None and position_id != selected_position:
+            raise HTTPException(
+                status_code=422,
+                detail={
+                    "code": "POSITION_SELECTION_REQUIRED",
+                    "message": "Selecione este cargo no seu concurso antes de acessar o conteúdo oficial.",
+                },
+            )
+        resolved_pos_id = selected_position
 
     # Se cargo ainda ausente, verifica se o concurso exige seleção de cargo
     if resolved_pos_id is None:
@@ -1142,6 +1169,20 @@ async def enforce_module_readiness(
             },
         )
     return ssot
+
+
+async def get_enrolled_snapshot(
+    db: AsyncSession, user_id: uuid.UUID, exam_id: Optional[uuid.UUID] = None,
+) -> Optional[Dict[str, Any]]:
+    query = select(UserExam).where(UserExam.user_id == user_id)
+    if exam_id is not None:
+        query = query.where(UserExam.exam_id == exam_id)
+    enrollment = (
+        await db.scalars(query.order_by(UserExam.is_primary.desc(), UserExam.created_at.desc()).limit(1))
+    ).first()
+    if enrollment is None or enrollment.position_id is None:
+        return None
+    return await get_latest_ssot_snapshot(db, enrollment.exam_id, position_id=enrollment.position_id)
 
 
 def require_ssot_topic(
