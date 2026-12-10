@@ -94,7 +94,7 @@ O PR #2 não contém comentários de revisão, o corpo do PR registra as evidên
 | `CI=1 npm run lint` | Código 0; 13 avisos preexistentes de dependências de hooks/uso de `<img>`. |
 | `CI=1 NEXT_TELEMETRY_DISABLED=1 npm run build` | Código 0; 80 páginas estáticas geradas. O Next avisa que o lockfile não contém todos os pacotes SWC opcionais, mas não falha em CI. |
 | `git diff --check` | Passou após os últimos ajustes; sem whitespace errors. |
-| CI remoto novo | **Pendente** — o commit `f82c486` existe apenas no checkout local; `git push` falhou porque o remoto HTTPS não disponibilizou autenticação interativa. Nenhum token foi solicitado ou armazenado. |
+| CI remoto novo | **Em execução** — o commit corretivo `6b73fed525cc07b440ee92a470748a6b6966b4a8` foi enviado por SSH. [Workflow de homologação SSOT](https://github.com/olyvyus-sam/olivioia/actions/runs/48565169904). |
 
 Em uma execução local fora do modo CI, o Next tentou reparar o lockfile e imprimiu erro interno (`fetchPkgInfo` sem `os` para versão SWC não encontrada), embora o comando tenha terminado com código 0. A execução em modo CI confirmou build com código 0. Esse aviso/erro auxiliar permanece risco residual e não foi ocultado.
 
@@ -138,4 +138,4 @@ O caminho `/home/olyvyus/olivioia-phase01a` não foi acessado. Quando o propriet
 - `npm ci --no-audit --no-fund`, `npm test`, `npx tsc --noEmit`, `CI=1 npm run lint`, `CI=1 NEXT_TELEMETRY_DISABLED=1 npm run build`.
 - Consulta somente leitura via integração GitHub ao PR #2, reviews e comentários; PR confirmado aberto e em rascunho antes das alterações.
 
-Não houve merge ou deploy. O commit corretivo foi criado localmente; a tentativa de `git push origin HEAD:fix/phase01a-ssot-hardening` retornou `fatal: could not read Username for 'https://github.com': No such device or address`. O GitHub connector confirmou antes da tentativa que o PR #2 permanecia aberto, em rascunho, sem merge, com head `7dd972e0fe059471ab7210e403e3029fdfc3d5ff`. É necessário restabelecer uma credencial GitHub autorizada neste ambiente para publicar o commit e disparar CI remoto.
+Não houve merge ou deploy. A tentativa inicial por HTTPS não autenticou; após confirmação de que SSH estava disponível, o push fast-forward foi feito por `git push git@github.com:olyvyus-sam/olivioia.git HEAD:refs/heads/fix/phase01a-ssot-hardening`. O PR #2 permaneceu aberto e em rascunho, sem merge, e seu head passou a `6b73fed525cc07b440ee92a470748a6b6966b4a8`. O workflow foi iniciado e ainda não tinha conclusão no momento desta atualização do relatório.
