@@ -57,8 +57,8 @@ from app.core.database import get_db
 from app.api.deps import get_current_user
 from app.main import app
 from app.models.document import Document, DocumentChunk, DocumentStatusEnum
-from app.models.user import User
-from app.models.question import Question, QuestionTypeEnum
+from app.models.user import User, UserRoleEnum
+from app.models.question import Question, QuestionAttempt, QuestionTypeEnum, SimulatedExam
 from app.services.catalog_pipeline import catalog_pipeline_service
 from app.services import document_research_agent
 from app.services import contest_dna_service
@@ -94,9 +94,14 @@ from app.models.exam import (
     PositionDiscipline,
     Topic,
 )
+from app.models.catalog import Notification, UserExam
+from app.models.adaptive import StudyPlan
+from app.services.access_control import access_control_service
+from app.services.question_generator import question_generator
 from app.services.ssot_engine import (
     DisciplineScopeTypeEnum,
     InfoValidationStatusEnum,
+    _official_document_matches_scope,
     enforce_module_readiness,
     ensure_ssot_schema,
     get_latest_ssot_snapshot,
@@ -113,7 +118,7 @@ def _prepare_orm_schema(connection):
     config.set_main_option("script_location", str(Path(__file__).resolve().parents[1] / "alembic"))
     scripts = ScriptDirectory.from_config(config)
     with Operations.context(MigrationContext.configure(connection)):
-        for revision in ("011", "012", "013"):
+        for revision in ("011", "012", "013", "014"):
             scripts.get_revision(revision).module.upgrade()
 
 
@@ -243,7 +248,6 @@ async def _create_exam_bundle(
 
 async def _cleanup_exam(exam_id: uuid.UUID, board_id: Optional[uuid.UUID] = None) -> None:
     async with AsyncSessionLocal() as db:
-        await db.execute(text("DELETE FROM exam_ssot_snapshots WHERE exam_id = :eid"), {"eid": exam_id})
         await db.execute(text("DELETE FROM exam_provenance_records WHERE exam_id = :eid"), {"eid": exam_id})
         await db.execute(text("DELETE FROM exam_document_dependencies WHERE exam_id = :eid"), {"eid": exam_id})
         await db.execute(text("DELETE FROM exam_conflicts WHERE exam_id = :eid"), {"eid": exam_id})
@@ -691,6 +695,75 @@ async def test_t10_unvalidated_discipline_does_not_unlock_syllabus():
 
 
 @pytest.mark.asyncio
+async def test_validated_discipline_without_topics_and_critical_dependency_readiness():
+    exam_id = board_id = None
+    try:
+        async with AsyncSessionLocal() as db:
+            bundle = await _create_exam_bundle(db, "readiness-topics-dependency")
+            exam, notice, board = bundle["exam"], bundle["notice"], bundle["board"]
+            exam_id, board_id = exam.id, board.id
+            corpus = "Conteúdo programático. Disciplina: Auditoria Pública. Tópicos: Controle Interno."
+            doc = await _create_official_doc(db, exam.id, "Edital readiness", corpus)
+            position = ExamPosition(notice_id=notice.id, title="Auditor")
+            discipline = Discipline(
+                notice_id=notice.id, name="Auditoria Pública", validation_status="VALIDATED",
+                evidence_document_id=doc.id, evidence_page=1, evidence_excerpt="Auditoria Pública",
+            )
+            db.add_all([position, discipline])
+            await db.flush()
+            await link_discipline_to_position(
+                db, exam_id=exam.id, notice_id=notice.id, position_id=position.id,
+                discipline_id=discipline.id, validation_status="VALIDATED",
+                evidence_document_id=doc.id, evidence_page=1, evidence_excerpt="Auditoria Pública",
+            )
+            await db.commit()
+            without_topics = await validate_and_consolidate_ssot(
+                db, exam.id, position_id=position.id, notice_id=notice.id,
+            )
+            assert without_topics["has_validated_syllabus"] is False
+            assert without_topics["official_facts"]["validated_topics_count"] == 0
+            assert without_topics["readiness_matrix"]["summary"]["syllabus_status"] == "absent"
+
+            topic = Topic(
+                discipline_id=discipline.id, title="Controle Interno",
+                validation_status="VALIDATED", evidence_document_id=doc.id,
+                evidence_page=1, evidence_excerpt="Controle Interno",
+            )
+            db.add(topic)
+            await db.execute(text("""
+                INSERT INTO exam_document_dependencies
+                    (id, exam_id, notice_id, position_id, missing_info, expected_doc_type, criticality, resolution_status)
+                VALUES (:id, :exam, :notice, :position, 'Anexo técnico de pesos', 'ANEXO', 'CRITICAL', 'OPEN')
+            """), {
+                "id": uuid.uuid4(), "exam": exam.id, "notice": notice.id, "position": position.id,
+            })
+            await db.commit()
+            db.expire(discipline, ["topics"])
+            with_dependency = await validate_and_consolidate_ssot(
+                db, exam.id, position_id=position.id, notice_id=notice.id,
+            )
+            matrix = with_dependency["readiness_matrix"]
+            assert with_dependency["has_validated_syllabus"] is True
+            assert matrix["summary"]["syllabus_status"] == "partial"
+            assert matrix["summary"]["open_critical_dependencies"] == 1
+            assert matrix["cronograma"]["allowed"] is False
+            assert matrix["questoes_contextuais"]["allowed"] is True
+            with pytest.raises(HTTPException) as blocked:
+                await enforce_module_readiness(
+                    db, exam.id, "cronograma", position_id=position.id, notice_id=notice.id,
+                )
+            assert blocked.value.status_code == 422
+            assert blocked.value.detail["module"] == "cronograma"
+            permitted = await enforce_module_readiness(
+                db, exam.id, "questoes_contextuais", position_id=position.id, notice_id=notice.id,
+            )
+            assert permitted["snapshot_id"] == with_dependency["snapshot_id"]
+    finally:
+        if exam_id:
+            await _cleanup_exam(exam_id, board_id)
+
+
+@pytest.mark.asyncio
 async def test_t11_private_material_never_promoted_to_official_ssot():
     """T11 — Material privado (MATERIAL_ESTUDO) não integra a SSOT oficial compartilhada."""
     exam_id = board_id = None
@@ -935,7 +1008,8 @@ async def test_t14_reprocessing_idempotent_no_duplicates():
             s1 = await validate_and_consolidate_ssot(db, exam.id, position_id=pos.id, notice_id=notice.id, trigger="run_1")
             s2 = await validate_and_consolidate_ssot(db, exam.id, position_id=pos.id, notice_id=notice.id, trigger="run_2")
             assert s1["ssot_version"] == 1
-            assert s2["ssot_version"] == 2
+            assert s2["ssot_version"] == 1
+            assert s2["snapshot_id"] == s1["snapshot_id"]
             assert len(s2["official_facts"]["validated_disciplines"]) == 1
     finally:
         if exam_id:
@@ -965,15 +1039,138 @@ async def test_t15_concurrent_consolidation_serialized_cleanly():
             await db.commit()
             pos_id, notice_id = pos.id, notice.id
 
-        async def _worker(idx: int) -> int:
+        async def _worker(idx: int) -> tuple[str, int]:
             async with AsyncSessionLocal() as sdb:
                 res = await validate_and_consolidate_ssot(
                     sdb, exam_id, position_id=pos_id, notice_id=notice_id, trigger=f"concurrent_{idx}"
                 )
-                return int(res["ssot_version"])
+                return str(res["snapshot_id"]), int(res["ssot_version"])
 
-        versions = await asyncio.gather(_worker(1), _worker(2), _worker(3))
-        assert sorted(versions) == [1, 2, 3]
+        snapshots = await asyncio.gather(_worker(1), _worker(2), _worker(3))
+        assert len({snapshot_id for snapshot_id, _ in snapshots}) == 1
+        assert {version for _, version in snapshots} == {1}
+    finally:
+        if exam_id:
+            await _cleanup_exam(exam_id, board_id)
+
+
+@pytest.mark.asyncio
+async def test_concurrent_position_discipline_link_is_idempotent():
+    exam_id = board_id = None
+    try:
+        async with AsyncSessionLocal() as db:
+            bundle = await _create_exam_bundle(db, "concurrent-position-link")
+            exam, notice, board = bundle["exam"], bundle["notice"], bundle["board"]
+            exam_id, board_id = exam.id, board.id
+            doc = await _create_official_doc(db, exam.id, "Edital concorrente", "Auditoria Pública")
+            position = ExamPosition(notice_id=notice.id, title="Auditor")
+            discipline = Discipline(
+                notice_id=notice.id, name="Auditoria Pública",
+                validation_status="VALIDATED", evidence_document_id=doc.id,
+                evidence_page=1, evidence_excerpt="Auditoria Pública",
+            )
+            db.add_all([position, discipline])
+            await db.commit()
+            position_id, notice_id, discipline_id, evidence_id = position.id, notice.id, discipline.id, doc.id
+
+        async def _link_once():
+            async with AsyncSessionLocal() as db:
+                row = await link_discipline_to_position(
+                    db, exam_id=exam_id, notice_id=notice_id, position_id=position_id,
+                    discipline_id=discipline_id, validation_status="VALIDATED",
+                    evidence_document_id=evidence_id, evidence_page=1,
+                    evidence_excerpt="Auditoria Pública",
+                )
+                await db.commit()
+                return row.id
+
+        linked_ids = await asyncio.gather(_link_once(), _link_once(), _link_once())
+        assert len(set(linked_ids)) == 1
+        async with AsyncSessionLocal() as db:
+            assert await db.scalar(select(func.count()).select_from(PositionDiscipline).where(
+                PositionDiscipline.position_id == position_id,
+                PositionDiscipline.discipline_id == discipline_id,
+                PositionDiscipline.notice_id == notice_id,
+            )) == 1
+    finally:
+        if exam_id:
+            await _cleanup_exam(exam_id, board_id)
+
+
+@pytest.mark.asyncio
+async def test_snapshot_fingerprint_ignores_unverified_upload_and_tracks_official_content_change():
+    """Unverified files are inert; real official evidence changes create an immutable version."""
+    exam_id = board_id = None
+    try:
+        async with AsyncSessionLocal() as db:
+            bundle = await _create_exam_bundle(db, "snapshot-fingerprint")
+            exam, notice, board = bundle["exam"], bundle["notice"], bundle["board"]
+            exam_id, board_id = exam.id, board.id
+            initial_text = "Conteúdo programático. Disciplina: Auditoria Pública. Tópicos: Licitação Pública."
+            doc = await _create_official_doc(db, exam.id, "Edital fingerprint", initial_text)
+            position = ExamPosition(notice_id=notice.id, title="Auditor")
+            discipline = Discipline(
+                notice_id=notice.id, name="Auditoria Pública",
+                validation_status="VALIDATED", evidence_document_id=doc.id,
+                evidence_page=1, evidence_excerpt="Auditoria Pública",
+            )
+            db.add_all([position, discipline])
+            await db.flush()
+            await link_discipline_to_position(
+                db, exam_id=exam.id, notice_id=notice.id, position_id=position.id,
+                discipline_id=discipline.id, validation_status="VALIDATED",
+                evidence_document_id=doc.id, evidence_page=1,
+                evidence_excerpt="Auditoria Pública",
+            )
+            first_topic = Topic(
+                discipline_id=discipline.id, title="Licitação Pública",
+                validation_status="VALIDATED", evidence_document_id=doc.id,
+                evidence_page=1, evidence_excerpt="Licitação Pública",
+            )
+            db.add(first_topic)
+            await db.commit()
+            v1 = await validate_and_consolidate_ssot(
+                db, exam.id, position_id=position.id, notice_id=notice.id, trigger="initial",
+            )
+            assert v1["official_facts"]["validated_topics_count"] == 1
+
+            private = await _create_official_doc(
+                db, exam.id, "Material privado não verificado", "Conteúdo privado sem autorização.",
+                doc_category="MATERIAL_ESTUDO",
+            )
+            await db.commit()
+            unchanged = await validate_and_consolidate_ssot(
+                db, exam.id, position_id=position.id, notice_id=notice.id, trigger="pending_upload",
+            )
+            assert unchanged["snapshot_id"] == v1["snapshot_id"]
+            assert unchanged["ssot_version"] == v1["ssot_version"]
+
+            chunk = (await db.scalars(
+                select(DocumentChunk).where(DocumentChunk.document_id == doc.id)
+            )).one()
+            chunk.text_content = initial_text + " Tópicos: Controle Interno."
+            second_topic = Topic(
+                discipline_id=discipline.id, title="Controle Interno",
+                validation_status="VALIDATED", evidence_document_id=doc.id,
+                evidence_page=1, evidence_excerpt="Controle Interno",
+            )
+            db.add(second_topic)
+            await db.commit()
+            # The first validation loaded this relationship in the identity map;
+            # expire it so the second run observes the committed new evidence as
+            # a separate reprocessing transaction would.
+            db.expire(discipline, ["topics"])
+            v2 = await validate_and_consolidate_ssot(
+                db, exam.id, position_id=position.id, notice_id=notice.id, trigger="official_content_changed",
+            )
+            assert v2["snapshot_id"] != v1["snapshot_id"]
+            assert v2["ssot_version"] == v1["ssot_version"] + 1
+            assert v2["official_facts"]["validated_topics_count"] == 2
+            historical = (await db.execute(text(
+                "SELECT official_facts_json FROM exam_ssot_snapshots WHERE id = :id"
+            ), {"id": uuid.UUID(v1["snapshot_id"])})).scalar_one()
+            assert historical["validated_topics_count"] == 1
+            assert private.official_verification_status == "pending"
     finally:
         if exam_id:
             await _cleanup_exam(exam_id, board_id)
@@ -1082,6 +1279,14 @@ async def test_real_pdf_upload_uses_canonical_pipeline_and_preserves_positions(m
                 Document.official_notice_id == notice_id
             ))).one()
             assert document.official_verification_status == "pending"
+            notifications = (await db.scalars(
+                select(Notification).where(Notification.exam_id == exam_id)
+            )).all()
+            assert not any(
+                "plano" in (notification.title or "").lower()
+                and "pronto" in (notification.title or "").lower()
+                for notification in notifications
+            ), "An edital without validated syllabus must not claim a study plan is ready."
     finally:
         app.dependency_overrides.clear()
         app.dependency_overrides.update(previous_overrides)
@@ -1183,6 +1388,178 @@ async def test_real_multipage_pdf_review_links_topics_to_each_position(monkeypat
             assert analyst_topics == {"Interpretação de texto"}
             assert auditor_topics == {"Interpretação de texto", "Auditoria governamental"}
             assert document.official_verification_status == "verified"
+
+            # Continue the real HTTP flow through selection, contextual plan and
+            # question generation/retrieval. Only external authorization/LLM
+            # providers are replaced; route and SSOT logic remain real.
+            auditor_snapshot, analyst_snapshot = auditor, analyst
+            auditor_position = by_title["Auditor"]
+            analyst_position = by_title["Analista Técnico"]
+            enrollment = await catalog_pipeline_service.link_exam_to_user(
+                db, _test_owner_id, exam_id, auditor_position.id,
+            )
+            await db.commit()
+            monkeypatch.setattr(access_control_service, "enforce_active_access", AsyncMock())
+            monkeypatch.setattr(question_generator, "generate_calibrated_question", AsyncMock(return_value={
+                "statement": "Enunciado sintético contextualizado com base na evidência oficial do tópico do edital.",
+                "options": [{"letter": "A", "text": "Alternativa"}],
+                "correct_option": "A", "justification": "Justificativa de teste.",
+                "distractor_explanations": {}, "source_reference": "Edital sintético, página 1.",
+                "cognitive_skill": "Aplicação",
+            }))
+            async with httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app), base_url="http://test"
+            ) as client:
+                plan_response = await client.post("/api/v1/study-plans/generate", json={
+                    "exam_id": str(exam_id), "position_id": str(auditor_position.id),
+                    "notice_id": str(notice_id), "title": "Plano Auditor sintético",
+                })
+                assert plan_response.status_code == 201, plan_response.text
+                plan_a = plan_response.json()
+                assert plan_a["ssot_snapshot_id"] == auditor_snapshot["snapshot_id"]
+                assert any("Auditoria governamental" in item["title"] for item in plan_a["items"])
+
+                question_response = await client.post("/api/v1/questions/generate", json={
+                    "exam_id": str(exam_id), "position_id": str(auditor_position.id),
+                    "notice_id": str(notice_id), "discipline_id": str(
+                        auditor_snapshot["official_facts"]["validated_disciplines"][0]["id"]
+                    ), "topic_title": "Auditoria governamental", "board_name": "VUNESP",
+                })
+                assert question_response.status_code == 201, question_response.text
+                question_a = question_response.json()
+                assert question_a["id"]
+
+                persisted_question = await db.get(Question, uuid.UUID(question_a["id"]))
+                original_metadata = dict(document.metadata_payload)
+                document.metadata_payload = {**original_metadata, "position_id": str(analyst_position.id)}
+                await db.flush()
+                assert not _official_document_matches_scope(document, notice_id, auditor_position.id)
+                with pytest.raises(IntegrityError, match="Official artifact topic, evidence, or notice is incompatible"):
+                    async with db.begin_nested():
+                        db.add(Question(
+                            exam_id=persisted_question.exam_id,
+                            discipline_id=persisted_question.discipline_id,
+                            topic_id=persisted_question.topic_id,
+                            ssot_snapshot_id=persisted_question.ssot_snapshot_id,
+                            question_type=persisted_question.question_type,
+                            difficulty_level=persisted_question.difficulty_level,
+                            statement="Artefato sintético com documento de outro cargo.",
+                            options_json=[], correct_option="A", justification="Fixture",
+                            distractor_explanations={}, source_reference="fixture",
+                            cognitive_skill="teste", taxonomic_metadata={}, review_status="approved",
+                        ))
+                        await db.flush()
+                document.metadata_payload = original_metadata
+                await db.commit()
+
+                active_a = await client.get("/api/v1/study-plans/active", params={"exam_id": str(exam_id)})
+                assert active_a.status_code == 200
+                assert active_a.json()["id"] == plan_a["id"]
+
+                attempt = QuestionAttempt(
+                    user_id=_test_owner_id, question_id=uuid.UUID(question_a["id"]),
+                    selected_option="A", is_correct=True, time_spent_seconds=17,
+                )
+                db.add(attempt)
+                await db.commit()
+                owner.role = UserRoleEnum.ADMIN
+                await db.commit()
+                supplement_pdf = _synthetic_pdf([
+                    "UNIVERSIDADE TESTE", "EDITAL Nº 151/2026", "Programa de Prova",
+                    "Conteúdo programático", "Cargo: Auditor", "Disciplina: Língua Portuguesa",
+                    "Tópicos: Interpretação de texto; Auditoria governamental; Amostragem de auditoria",
+                    "Fim do conteúdo programático",
+                ])
+                pending_supplement = await client.post(
+                    f"/api/v1/catalog/exams/{exam_id}/documents",
+                    data={
+                        "doc_category": "EDITAL_COMPLEMENTAR", "doc_subtype": "PROGRAMA_PROVA",
+                        "position_id": str(auditor_position.id), "notice_id": str(notice_id),
+                        "extract_syllabus": "true", "is_shared_catalog": "true",
+                    },
+                    files={"file": ("programa-complementar.pdf", supplement_pdf, "application/pdf")},
+                )
+                assert pending_supplement.status_code == 201, pending_supplement.text
+                pending_id = uuid.UUID(pending_supplement.json()["document_id"])
+                pending_doc = await db.get(Document, pending_id)
+                assert pending_doc.official_verification_status == "pending"
+                pending_snapshot = await get_latest_ssot_snapshot(
+                    db, exam_id, position_id=auditor_position.id, notice_id=notice_id,
+                )
+                assert pending_snapshot["snapshot_id"] == auditor_snapshot["snapshot_id"]
+                assert pending_snapshot["ssot_version"] == auditor_snapshot["ssot_version"]
+
+                from app.services import document_security
+                monkeypatch.setattr(
+                    document_security, "safe_fetch_pdf_from_url",
+                    AsyncMock(return_value=(supplement_pdf, "https://universidade.example/programa.pdf")),
+                )
+                verified_response = await client.post(
+                    f"/api/v1/catalog/exams/{exam_id}/documents/{pending_id}/verify-origin",
+                    json={"source_url": "https://universidade.example/programa.pdf"},
+                )
+                assert verified_response.status_code == 200, verified_response.text
+                assert verified_response.json()["validated_topics_from_document"] > 0, verified_response.json()
+                verified_snapshot = await get_latest_ssot_snapshot(
+                    db, exam_id, position_id=auditor_position.id, notice_id=notice_id,
+                )
+                assert verified_snapshot["snapshot_id"] != auditor_snapshot["snapshot_id"]
+                verified_topics = {
+                    topic["title"] for discipline in verified_snapshot["official_facts"]["validated_disciplines"]
+                    for topic in discipline["topics"]
+                }
+                complement_linked_titles = (await db.scalars(select(Topic.title).where(
+                    Topic.evidence_document_id == pending_id
+                ))).all()
+                assert "Amostragem de auditoria" in verified_topics, {
+                    "validated_topics_from_document": verified_response.json().get("validated_topics_from_document"),
+                    "official_verification_status": (await db.get(Document, pending_id)).official_verification_status,
+                    "topics_linked_to_complement": complement_linked_titles,
+                    "topics_in_snapshot": sorted(verified_topics),
+                }
+                assert await db.scalar(select(func.count()).select_from(QuestionAttempt).where(
+                    QuestionAttempt.id == attempt.id
+                )) == 1
+                active_after_update = await client.get(
+                    "/api/v1/study-plans/active", params={"exam_id": str(exam_id)}
+                )
+                assert active_after_update.status_code == 200 and active_after_update.json() is None
+                history = await client.get(
+                    "/api/v1/study-plans/history", params={"exam_id": str(exam_id)}
+                )
+                assert history.status_code == 200
+                assert any(item["id"] == plan_a["id"] and item["context_status"] == "historical"
+                           for item in history.json())
+                refreshed_plan = await client.post("/api/v1/study-plans/generate", json={
+                    "exam_id": str(exam_id), "position_id": str(auditor_position.id),
+                    "notice_id": str(notice_id), "title": "Plano Auditor atualizado",
+                })
+                assert refreshed_plan.status_code == 201, refreshed_plan.text
+                assert refreshed_plan.json()["ssot_snapshot_id"] == verified_snapshot["snapshot_id"]
+                assert any("Amostragem de auditoria" in item["title"] for item in refreshed_plan.json()["items"])
+
+                owner.role = UserRoleEnum.STUDENT
+                await db.commit()
+
+                enrollment.position_id = analyst_position.id
+                await db.commit()
+                active_b = await client.get("/api/v1/study-plans/active", params={"exam_id": str(exam_id)})
+                assert active_b.status_code == 200 and active_b.json() is None
+                question_list_b = await client.get(
+                    "/api/v1/questions", params={"exam_id": str(exam_id)}
+                )
+                assert question_list_b.status_code == 200
+                assert all(item["id"] != question_a["id"] for item in question_list_b.json())
+
+                plan_b_response = await client.post("/api/v1/study-plans/generate", json={
+                    "exam_id": str(exam_id), "position_id": str(analyst_position.id),
+                    "notice_id": str(notice_id), "title": "Plano Analista sintético",
+                })
+                assert plan_b_response.status_code == 201, plan_b_response.text
+                plan_b = plan_b_response.json()
+                assert plan_b["ssot_snapshot_id"] == analyst_snapshot["snapshot_id"]
+                assert all("Auditoria governamental" not in item["title"] for item in plan_b["items"])
+                assert (await db.scalar(select(StudyPlan.id).where(StudyPlan.id == uuid.UUID(plan_a["id"]))))
     finally:
         app.dependency_overrides.clear()
         app.dependency_overrides.update(previous_overrides)
@@ -1284,6 +1661,89 @@ async def test_research_records_and_updates_only_the_requested_notice(monkeypatc
 
 
 @pytest.mark.asyncio
+async def test_official_research_can_ingest_pertinent_source_without_manual_host_preapproval(monkeypatch):
+    """Safe official publication discovery must not require an earlier admin approval for its host."""
+    exam_id = board_id = None
+    source_url = "https://orgaoteste.gov.br/edital-42-2026-programa.pdf"
+    pdf_payload = b"%PDF-1.4\nsynthetic official program bytes"
+    fetched_text = (
+        "Orgao Teste autonomia. Edital 42 2026. Programa de Prova. "
+        "Disciplina: Auditoria Pública. Tópicos: Controle externo."
+    )
+
+    class FakeResponse:
+        status_code = 200
+        headers = {"content-type": "application/pdf"}
+        is_redirect = False
+
+        def __init__(self, url):
+            self.url = url
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def aiter_bytes(self, chunk_size=65536):
+            yield pdf_payload
+
+    class FakeClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        def stream(self, method, url):
+            return FakeResponse(url)
+
+        async def post(self, *args, **kwargs):
+            raise AssertionError("No public search is needed when an official URL is already referenced.")
+
+    ingest = AsyncMock(return_value={"validated_syllabus_from_document": True, "document_id": str(uuid.uuid4())})
+    monkeypatch.setattr(document_research_agent.httpx, "AsyncClient", lambda **kwargs: FakeClient())
+    monkeypatch.setattr(document_research_agent, "is_safe_public_url", lambda url: (True, "ok"))
+    monkeypatch.setattr(
+        document_research_agent, "_discover_official_urls_via_public_search",
+        AsyncMock(return_value=[]),
+    )
+    monkeypatch.setattr(
+        document_research_agent.DocumentParserService,
+        "extract_text_from_file", lambda path, mime: [(1, fetched_text)],
+    )
+    monkeypatch.setattr(
+        document_research_agent, "detect_document_dependencies", lambda *args, **kwargs: [{
+            "missing_info": "Programa da prova publicado no portal do órgão",
+            "expected_doc_type": "PROGRAMA_PROVA",
+            "source_page": 1,
+            "evidence_excerpt": "Programa da prova publicado no portal do órgão",
+            "referenced_urls": [source_url],
+            "criticality": "CRITICAL",
+            "resolution_status": "OPEN",
+        }],
+    )
+    monkeypatch.setattr(catalog_pipeline_service, "ingest_exam_document", ingest)
+    try:
+        async with AsyncSessionLocal() as db:
+            bundle = await _create_exam_bundle(db, "pesquisa-autonomia", notice_number="042/2026")
+            exam_id, board_id = bundle["exam"].id, bundle["board"].id
+            result = await document_research_agent.investigate_exam_official_sources(
+                db, exam_id, user_id=_test_owner_id, notice_id=bundle["notice"].id,
+                trigger="auto_upload", extra_urls=[source_url],
+            )
+            assert result["dependencies_resolved"] == 1
+            ingest.assert_awaited_once()
+            kwargs = ingest.await_args.kwargs
+            assert kwargs["verified_source_url"] == source_url
+            assert kwargs["is_shared_catalog"] is True
+            assert kwargs["notice_id"] == bundle["notice"].id
+    finally:
+        if exam_id:
+            await _cleanup_exam(exam_id, board_id)
+
+
+@pytest.mark.asyncio
 async def test_t17_question_snapshot_cannot_cross_exam_or_position_scope():
     """T17 — A FK válida para snapshot não autoriza associação de outro concurso/cargo."""
     exam_a = board_a = exam_b = board_b = None
@@ -1324,6 +1784,223 @@ async def test_t17_question_snapshot_cannot_cross_exam_or_position_scope():
 
 
 @pytest.mark.asyncio
+async def test_database_rejects_topic_added_after_snapshot_from_historical_artifact():
+    """An artifact may only reference topics actually serialized into its snapshot."""
+    exam_id = board_id = None
+    try:
+        async with AsyncSessionLocal() as db:
+            bundle = await _create_exam_bundle(db, "topic-after-snapshot")
+            exam, notice, board = bundle["exam"], bundle["notice"], bundle["board"]
+            exam_id, board_id = exam.id, board.id
+            doc = await _create_official_doc(
+                db, exam.id, "Edital sintético", "Conteúdo programático. Auditoria Pública. Controle externo."
+            )
+            position = ExamPosition(notice_id=notice.id, title="Auditor")
+            discipline = Discipline(
+                notice_id=notice.id, name="Auditoria Pública",
+                validation_status="VALIDATED", evidence_document_id=doc.id,
+                evidence_page=1, evidence_excerpt="Auditoria Pública",
+            )
+            db.add_all([position, discipline])
+            await db.flush()
+            await link_discipline_to_position(
+                db, exam_id=exam.id, notice_id=notice.id, position_id=position.id,
+                discipline_id=discipline.id, validation_status="VALIDATED",
+                evidence_document_id=doc.id, evidence_page=1,
+                evidence_excerpt="Auditoria Pública",
+            )
+            await db.commit()
+            snapshot = await validate_and_consolidate_ssot(
+                db, exam.id, position_id=position.id, notice_id=notice.id,
+            )
+            assert snapshot["official_facts"]["validated_topics_count"] == 0
+            snapshot_uuid = uuid.UUID(snapshot["snapshot_id"])
+            with pytest.raises(IntegrityError, match="SSOT snapshots are immutable"):
+                async with db.begin_nested():
+                    await db.execute(text(
+                        "UPDATE exam_ssot_snapshots SET state = 'CONFLICTING' WHERE id = :id"
+                    ), {"id": snapshot_uuid})
+            with pytest.raises(IntegrityError, match="SSOT snapshots are immutable"):
+                async with db.begin_nested():
+                    await db.execute(text(
+                        "DELETE FROM exam_ssot_snapshots WHERE id = :id"
+                    ), {"id": snapshot_uuid})
+
+            late_topic = Topic(
+                discipline_id=discipline.id, title="Controle externo",
+                validation_status="VALIDATED", evidence_document_id=doc.id,
+                evidence_page=1, evidence_excerpt="Controle externo",
+            )
+            db.add(late_topic)
+            await db.flush()
+            db.add(Question(
+                exam_id=exam.id, discipline_id=discipline.id, topic_id=late_topic.id,
+                ssot_snapshot_id=uuid.UUID(snapshot["snapshot_id"]),
+                question_type=QuestionTypeEnum.MULTIPLA_ESCOLHA_5,
+                difficulty_level=3, statement="Questão sintética pós-snapshot.",
+                options_json=[], correct_option="A", justification="Fixture",
+                distractor_explanations={}, source_reference="fixture",
+                cognitive_skill="teste", taxonomic_metadata={}, review_status="approved",
+            ))
+            with pytest.raises(IntegrityError, match="Official artifact topic, evidence, or notice is incompatible"):
+                await db.commit()
+            await db.rollback()
+    finally:
+        if exam_id:
+            await _cleanup_exam(exam_id, board_id)
+
+
+@pytest.mark.asyncio
+async def test_database_blocks_untraced_question_and_simulated_exam_mixing_legacy_questions():
+    exam_id = board_id = None
+    try:
+        async with AsyncSessionLocal() as db:
+            bundle = await _create_exam_bundle(db, "legacy-question-scope")
+            exam, notice, board = bundle["exam"], bundle["notice"], bundle["board"]
+            exam_id, board_id = exam.id, board.id
+            position = ExamPosition(notice_id=notice.id, title="Cargo sintético")
+            db.add(position)
+            await db.commit()
+            snapshot = await validate_and_consolidate_ssot(
+                db, exam.id, position_id=position.id, notice_id=notice.id,
+            )
+
+            untraced_contextual = Question(
+                exam_id=exam.id, question_type=QuestionTypeEnum.MULTIPLA_ESCOLHA_5,
+                difficulty_level=3, statement="Questão contextual sem snapshot.",
+                options_json=[], correct_option="A", justification="Fixture",
+                distractor_explanations={}, source_reference="fixture", cognitive_skill="teste",
+                taxonomic_metadata={}, review_status="approved",
+            )
+            db.add(untraced_contextual)
+            with pytest.raises(IntegrityError, match="Contextual artifact requires an SSOT snapshot"):
+                await db.flush()
+            await db.rollback()
+
+            legacy_question = Question(
+                exam_id=None, question_type=QuestionTypeEnum.MULTIPLA_ESCOLHA_5,
+                difficulty_level=3, statement="Questão livre legada sintética.",
+                options_json=[], correct_option="A", justification="Histórico preservado",
+                distractor_explanations={}, source_reference="fixture", cognitive_skill="teste",
+                taxonomic_metadata={}, review_status="approved",
+            )
+            db.add(legacy_question)
+            await db.flush()
+            simulated = SimulatedExam(
+                user_id=_test_owner_id, exam_id=exam_id,
+                ssot_snapshot_id=uuid.UUID(snapshot["snapshot_id"]), title="Simulado incompatível",
+                question_ids=[str(legacy_question.id)], total_questions=1,
+            )
+            db.add(simulated)
+            with pytest.raises(IntegrityError, match="Simulated exam question does not match"):
+                await db.flush()
+            await db.rollback()
+    finally:
+        if exam_id:
+            await _cleanup_exam(exam_id, board_id)
+
+
+@pytest.mark.asyncio
+async def test_database_blocks_topics_from_another_position_or_notice_snapshot():
+    exam_id = board_id = None
+    try:
+        async with AsyncSessionLocal() as db:
+            bundle = await _create_exam_bundle(db, "snapshot-position-version")
+            exam, notice_a, board = bundle["exam"], bundle["notice"], bundle["board"]
+            exam_id, board_id = exam.id, board.id
+            notice_b = ExamNotice(
+                exam_id=exam.id, notice_number="002/2026", version_sequence=2,
+                original_file_path=f"/tmp/test_notice_{uuid.uuid4().hex}.pdf",
+            )
+            pos_a = ExamPosition(notice_id=notice_a.id, title="Cargo A")
+            pos_b = ExamPosition(notice_id=notice_a.id, title="Cargo B")
+            db.add_all([notice_b, pos_a, pos_b])
+            await db.flush()
+            pos_v2 = ExamPosition(notice_id=notice_b.id, title="Cargo A")
+            db.add(pos_v2)
+            await db.flush()
+
+            doc_a = await _create_official_doc(
+                db, exam.id, "Edital v1", "Conteúdo programático. Auditoria Pública. Tópicos: Controle A; Controle B.",
+                notice_id=notice_a.id,
+            )
+            discipline_a = Discipline(
+                notice_id=notice_a.id, name="Auditoria Pública",
+                validation_status="VALIDATED", evidence_document_id=doc_a.id,
+                evidence_page=1, evidence_excerpt="Auditoria Pública",
+            )
+            topic_a = Topic(
+                title="Controle A", discipline=discipline_a, scope_position_id=pos_a.id,
+                validation_status="VALIDATED", evidence_document_id=doc_a.id,
+                evidence_page=1, evidence_excerpt="Controle A",
+            )
+            topic_b = Topic(
+                title="Controle B", discipline=discipline_a, scope_position_id=pos_b.id,
+                validation_status="VALIDATED", evidence_document_id=doc_a.id,
+                evidence_page=1, evidence_excerpt="Controle B",
+            )
+            doc_b = await _create_official_doc(
+                db, exam.id, "Edital v2", "Conteúdo programático. Auditoria Pública. Tópicos: Controle V2.",
+                notice_id=notice_b.id,
+            )
+            discipline_b = Discipline(
+                notice_id=notice_b.id, name="Auditoria Pública",
+                validation_status="VALIDATED", evidence_document_id=doc_b.id,
+                evidence_page=1, evidence_excerpt="Auditoria Pública",
+            )
+            topic_v2 = Topic(
+                title="Controle V2", discipline=discipline_b, scope_position_id=pos_v2.id,
+                validation_status="VALIDATED", evidence_document_id=doc_b.id,
+                evidence_page=1, evidence_excerpt="Controle V2",
+            )
+            db.add_all([discipline_a, topic_a, topic_b, discipline_b, topic_v2])
+            await db.flush()
+            for position, notice_id, discipline, doc in (
+                (pos_a, notice_a.id, discipline_a, doc_a),
+                (pos_b, notice_a.id, discipline_a, doc_a),
+                (pos_v2, notice_b.id, discipline_b, doc_b),
+            ):
+                await link_discipline_to_position(
+                    db, exam_id=exam.id, notice_id=notice_id, position_id=position.id,
+                    discipline_id=discipline.id, validation_status="VALIDATED",
+                    evidence_document_id=doc.id, evidence_page=1,
+                    evidence_excerpt="Auditoria Pública",
+                )
+            await db.commit()
+
+            snapshot_a = await validate_and_consolidate_ssot(
+                db, exam.id, position_id=pos_a.id, notice_id=notice_a.id,
+            )
+            snapshot_b = await validate_and_consolidate_ssot(
+                db, exam.id, position_id=pos_b.id, notice_id=notice_a.id,
+            )
+            snapshot_v2 = await validate_and_consolidate_ssot(
+                db, exam.id, position_id=pos_v2.id, notice_id=notice_b.id,
+            )
+
+            async def assert_rejected(topic, discipline, snapshot, statement):
+                with pytest.raises(IntegrityError, match="Official artifact topic, evidence, or notice is incompatible"):
+                    async with db.begin_nested():
+                        db.add(Question(
+                            exam_id=exam.id, discipline_id=discipline.id, topic_id=topic.id,
+                            ssot_snapshot_id=uuid.UUID(snapshot["snapshot_id"]),
+                            question_type=QuestionTypeEnum.MULTIPLA_ESCOLHA_5,
+                            difficulty_level=3, statement=statement, options_json=[],
+                            correct_option="A", justification="Fixture", distractor_explanations={},
+                            source_reference="fixture", cognitive_skill="teste",
+                            taxonomic_metadata={}, review_status="approved",
+                        ))
+                        await db.flush()
+
+            await assert_rejected(topic_a, discipline_a, snapshot_b, "Tópico exclusivo do cargo A no cargo B")
+            await assert_rejected(topic_v2, discipline_b, snapshot_a, "Tópico da versão 2 na versão 1")
+            assert snapshot_v2["notice_id"] == str(notice_b.id)
+    finally:
+        if exam_id:
+            await _cleanup_exam(exam_id, board_id)
+
+
+@pytest.mark.asyncio
 async def test_t16_migration_preserves_existing_student_and_exam_data():
     """T16 — Upgrade de instalação já na revisão 009 preserva amostra acadêmica sintética."""
     name = f"olivio_ci_migration_{uuid.uuid4().hex}"
@@ -1359,8 +2036,8 @@ async def test_t16_migration_preserves_existing_student_and_exam_data():
         await upgrade("009")
         async with engine.begin() as connection:
             for statement in (
-                "INSERT INTO users (id, email, hashed_password, full_name) VALUES "
-                "('00000000-0000-0000-0000-000000000001', 'migration@example.test', 'unused', 'Estudante sintético')",
+                "INSERT INTO users (id, email, hashed_password, full_name, role) VALUES "
+                "('00000000-0000-0000-0000-000000000001', 'migration@example.test', 'unused', 'Estudante sintético', 'auditor')",
                 "INSERT INTO exams (id, title, organization, year) VALUES "
                 "('00000000-0000-0000-0000-000000000002', 'Concurso sintético', 'Fixture', 2000)",
                 "INSERT INTO exam_notices (id, exam_id, notice_number, original_file_path) VALUES "
@@ -1416,6 +2093,9 @@ async def test_t16_migration_preserves_existing_student_and_exam_data():
         """)
         async with engine.connect() as connection:
             before = (await connection.execute(sample_query)).one()
+            permission_before = await connection.scalar(text(
+                "SELECT role::text FROM users WHERE id = '00000000-0000-0000-0000-000000000001'"
+            ))
             history_before = (await connection.execute(text("""
                 SELECT p.title, a.selected_option, a.is_correct, e.plan_code, ue.is_primary
                 FROM study_plans p
@@ -1426,6 +2106,9 @@ async def test_t16_migration_preserves_existing_student_and_exam_data():
         await upgrade("011")
         async with engine.connect() as connection:
             assert (await connection.execute(sample_query)).one() == before
+            assert await connection.scalar(text(
+                "SELECT role::text FROM users WHERE id = '00000000-0000-0000-0000-000000000001'"
+            )) == permission_before
             assert (await connection.execute(text("""
                 SELECT p.title, a.selected_option, a.is_correct, e.plan_code, ue.is_primary
                 FROM study_plans p
@@ -1447,7 +2130,7 @@ async def test_t16_migration_preserves_existing_student_and_exam_data():
             assert exc.value.status_code == 503
         config = Config()
         config.set_main_option("script_location", str(backend / "alembic"))
-        migration_module = ScriptDirectory.from_config(config).get_revision("013").module
+        migration_module = ScriptDirectory.from_config(config).get_revision("014").module
         actual_op = migration_module.op
 
         class FailAfterPartialDDL:
@@ -1483,17 +2166,17 @@ async def test_t16_migration_preserves_existing_student_and_exam_data():
                     WHERE table_name = 'documents' AND column_name = 'official_verification_status'
                 )
             """)) is True
-        await upgrade("013")
+        await upgrade("014")
         async with async_sessionmaker(engine)() as session:
             await ensure_ssot_schema(session)
         async with engine.connect() as connection:
             assert (await connection.execute(sample_query)).one() == before
-            assert await connection.scalar(text("SELECT version_num FROM alembic_version")) == "013"
+            assert await connection.scalar(text("SELECT version_num FROM alembic_version")) == "014"
             assert await connection.scalar(text("SELECT count(*) FROM questions")) == 1
-        await downgrade("012")
-        await upgrade("013")
+        await downgrade("013")
+        await upgrade("014")
         async with engine.connect() as connection:
-            assert await connection.scalar(text("SELECT version_num FROM alembic_version")) == "013"
+            assert await connection.scalar(text("SELECT version_num FROM alembic_version")) == "014"
             assert (await connection.execute(sample_query)).one() == before
     finally:
         await engine.dispose()

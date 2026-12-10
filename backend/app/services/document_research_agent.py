@@ -41,6 +41,11 @@ MAX_URLS_PER_INVESTIGATION = 6
 MAX_PDF_DOWNLOADS_PER_RUN = 3
 MAX_DOWNLOAD_BYTES = 15 * 1024 * 1024
 HTTP_TIMEOUT_SECONDS = 10.0
+OFFICIAL_DOMAIN_SUFFIXES = ("gov.br", "edu.br", "jus.br", "leg.br", "mp.br")
+OFFICIAL_EXAM_DOMAINS = (
+    "cebraspe.org.br", "fgv.br", "vunesp.com.br", "ibfc.org.br",
+    "institutoaocp.org.br", "quadrix.org.br", "fcc.org.br", "legalleconcursos.com.br",
+)
 
 URL_REGEX = re.compile(r"https?://[^\s<>\"'\)\]\},;]+", re.IGNORECASE)
 
@@ -158,6 +163,52 @@ def extract_urls_from_pages(pages: List[Tuple[int, str]]) -> List[str]:
                 seen.add(clean)
                 found.append(clean)
     return found[:20]
+
+
+def _is_trusted_official_host(hostname: Optional[str]) -> bool:
+    host = (hostname or "").strip().lower().rstrip(".")
+    if not host:
+        return False
+    return any(
+        host.endswith(f".{suffix}")
+        for suffix in (*OFFICIAL_DOMAIN_SUFFIXES, *OFFICIAL_EXAM_DOMAINS)
+    )
+
+
+async def _fetch_bounded_response(client: httpx.AsyncClient, url: str) -> Dict[str, Any]:
+    """Fetch a public response with per-hop SSRF checks and a hard streamed byte cap."""
+    request_url = url
+    for redirect_count in range(3):
+        async with client.stream("GET", request_url) as response:
+            if response.is_redirect:
+                location = response.headers.get("location")
+                if not location or redirect_count == 2:
+                    return {"status": "redirect_limit", "url": request_url}
+                next_url = urllib.parse.urljoin(request_url, location)
+                safe, reason = is_safe_public_url(next_url)
+                if not safe:
+                    return {"status": "blocked_ssrf_redirect", "url": next_url, "detail": reason}
+                request_url = next_url
+                continue
+
+            if response.status_code in (401, 403):
+                return {"status": "access_blocked", "url": request_url, "http": response.status_code}
+            if response.status_code >= 400:
+                return {"status": "unavailable", "url": request_url, "http": response.status_code}
+
+            chunks: List[bytes] = []
+            total = 0
+            async for chunk in response.aiter_bytes(chunk_size=65536):
+                total += len(chunk)
+                if total > MAX_DOWNLOAD_BYTES:
+                    return {"status": "oversized_response", "url": request_url, "bytes_limit": MAX_DOWNLOAD_BYTES}
+                chunks.append(chunk)
+            return {
+                "status": "ok", "url": request_url,
+                "content_type": (response.headers.get("content-type") or "").lower(),
+                "content": b"".join(chunks),
+            }
+    return {"status": "redirect_limit", "url": request_url}
 
 
 def detect_document_dependencies(
@@ -450,6 +501,7 @@ async def investigate_exam_official_sources(
     async with httpx.AsyncClient(
         timeout=HTTP_TIMEOUT_SECONDS,
         follow_redirects=False,
+        trust_env=False,
         headers={"User-Agent": "OlivioAI-OfficialDocVerifier/1.0 (+https://olivio.com.br)"},
     ) as client:
         if len(candidate_urls) < 3:
@@ -474,37 +526,15 @@ async def investigate_exam_official_sources(
                 continue
 
             try:
-                resp = await client.get(url)
-                # Segue até 2 redirecionamentos validando SSRF a cada salto
-                hops = 0
-                while resp.is_redirect and hops < 2:
-                    loc = resp.headers.get("location")
-                    if not loc:
-                        break
-                    next_url = urllib.parse.urljoin(url, loc)
-                    ok_hop, hop_reason = is_safe_public_url(next_url)
-                    if not ok_hop:
-                        urls_inspected.append({"url": next_url, "status": "blocked_ssrf_redirect", "detail": hop_reason})
-                        resp = None
-                        break
-                    url = next_url
-                    resp = await client.get(url)
-                    hops += 1
-
-                if resp is None:
+                fetched = await _fetch_bounded_response(client, url)
+                if fetched["status"] != "ok":
+                    urls_inspected.append({"url": fetched.get("url", url), **fetched})
                     continue
-
-                if resp.status_code in (401, 403):
-                    urls_inspected.append({"url": url, "status": "access_blocked", "http": resp.status_code})
-                    continue
-                if resp.status_code >= 400:
-                    urls_inspected.append({"url": url, "status": "unavailable", "http": resp.status_code})
-                    continue
-
-                ctype = (resp.headers.get("content-type") or "").lower()
+                url = fetched["url"]
+                ctype = fetched["content_type"]
+                raw_bytes = fetched["content"]
                 # Caso 1: PDF oficial direto
                 if ("application/pdf" in ctype or url.lower().endswith(".pdf")) and pdf_downloads < MAX_PDF_DOWNLOADS_PER_RUN:
-                    raw_bytes = resp.content
                     if len(raw_bytes) > MAX_DOWNLOAD_BYTES or not raw_bytes[:8].startswith(b"%PDF"):
                         urls_inspected.append({"url": url, "status": "invalid_pdf", "bytes": len(raw_bytes)})
                         continue
@@ -524,9 +554,12 @@ async def investigate_exam_official_sources(
                         exam_title=exam_obj.title,
                     )
                     urls_inspected.append({"url": url, "status": "pdf_checked", "pertinent": pert_ok, "detail": pert_note})
-                    final_url = str(resp.url)
+                    final_url = url
                     final_source = urllib.parse.urlparse(final_url)
-                    if pert_ok and user_id and final_source.scheme == "https" and final_source.hostname in approved_hosts:
+                    if (
+                        pert_ok and user_id and final_source.scheme == "https"
+                        and (final_source.hostname in approved_hosts or _is_trusted_official_host(final_source.hostname))
+                    ):
                         fname = Path(urllib.parse.urlparse(url).path).name or "documento_oficial_complementar.pdf"
                         ing = await catalog_pipeline_service.ingest_exam_document(
                             db,
@@ -550,7 +583,7 @@ async def investigate_exam_official_sources(
 
                 # Caso 2: Página HTML oficial -> extrai links candidatos relevantes
                 elif "text/html" in ctype:
-                    html_txt = resp.text[:250000]
+                    html_txt = raw_bytes[:250000].decode("utf-8", errors="replace")
                     if any(k in html_txt.lower() for k in ("captcha", "g-recaptcha", "hcaptcha")):
                         urls_inspected.append({"url": url, "status": "captcha_protected"})
                         continue

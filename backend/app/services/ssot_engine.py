@@ -14,6 +14,7 @@ Correções estruturais da Etapa 01:
 from __future__ import annotations
 
 import json
+import hashlib
 import logging
 import re
 import unicodedata
@@ -150,6 +151,33 @@ def _norm(s: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", clean.lower()).strip()
 
 
+def _semantic_snapshot_fingerprint(
+    *, state: str, has_validated_positions: bool, has_validated_syllabus: bool,
+    has_validated_exam_rules: bool, has_validated_test_date: bool,
+    is_non_objective_selection: bool, evidence_coverage_score: float,
+    document_version: int, readiness_matrix: Dict[str, Any],
+    official_facts: Dict[str, Any], exam_rules: Dict[str, Any],
+    official_corpus: str = "",
+) -> str:
+    """Hash only consolidated official semantics, excluding trigger/time audit fields."""
+    payload = {
+        "state": state,
+        "has_validated_positions": has_validated_positions,
+        "has_validated_syllabus": has_validated_syllabus,
+        "has_validated_exam_rules": has_validated_exam_rules,
+        "has_validated_test_date": has_validated_test_date,
+        "is_non_objective_selection": is_non_objective_selection,
+        "evidence_coverage_score": evidence_coverage_score,
+        "document_version": document_version,
+        "readiness_matrix": readiness_matrix,
+        "official_facts": official_facts,
+        "exam_rules": exam_rules,
+        "official_corpus": _norm(official_corpus),
+    }
+    canonical = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"), default=str)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
 async def ensure_ssot_schema(db: AsyncSession) -> None:
     """Check the provisioned schema without creating or changing it at runtime."""
     schema_ready = await db.scalar(
@@ -175,6 +203,11 @@ async def ensure_ssot_schema(db: AsyncSession) -> None:
                     SELECT 1 FROM information_schema.columns
                     WHERE table_schema = 'public' AND table_name = 'documents'
                         AND column_name = 'official_verification_status'
+                )
+                AND EXISTS (
+                    SELECT 1 FROM information_schema.columns
+                    WHERE table_schema = 'public' AND table_name = 'exam_ssot_snapshots'
+                        AND column_name = 'content_fingerprint'
                 )
         """)
     )
@@ -372,8 +405,7 @@ def _official_document_matches_scope(
         and doc.official_notice_id == notice_id
         and metadata.get("notice_id") == str(notice_id)
         and (
-            category == "EDITAL_PRINCIPAL"
-            or document_position is None
+            document_position is None
             or (position_id is not None and document_position == str(position_id))
         )
     )
@@ -809,6 +841,108 @@ async def validate_and_consolidate_ssot(
         "validated_at": datetime.now(timezone.utc).isoformat(),
     }
 
+    content_fingerprint = _semantic_snapshot_fingerprint(
+        state=state,
+        has_validated_positions=has_validated_positions,
+        has_validated_syllabus=has_validated_syllabus,
+        has_validated_exam_rules=has_validated_exam_rules,
+        has_validated_test_date=has_validated_test_date,
+        is_non_objective_selection=is_non_objective_selection,
+        evidence_coverage_score=evidence_score,
+        document_version=doc_version,
+        readiness_matrix=readiness_matrix,
+        official_facts=official_facts,
+        exam_rules=exam_rules,
+        official_corpus=corpus_raw,
+    )
+
+    latest_snapshot = (
+        await db.execute(
+            text("""
+                SELECT id, ssot_version, state, has_validated_positions,
+                       has_validated_syllabus, has_validated_exam_rules,
+                       has_validated_test_date, is_non_objective_selection,
+                       evidence_coverage_score, document_version,
+                       readiness_matrix_json, official_facts_json, exam_rules_json,
+                       content_fingerprint
+                FROM exam_ssot_snapshots
+                WHERE exam_id = :eid
+                  AND position_id IS NOT DISTINCT FROM :pid
+                  AND notice_id IS NOT DISTINCT FROM :nid
+                ORDER BY ssot_version DESC
+                LIMIT 1
+            """),
+            {"eid": exam_id, "pid": position_id, "nid": resolved_notice_id},
+        )
+    ).mappings().first()
+    if latest_snapshot is not None:
+        previous_fingerprint = latest_snapshot["content_fingerprint"]
+        if previous_fingerprint is None:
+            # Snapshots created before revision 014 have no fingerprint. Compare
+            # their persisted canonical facts, then require the provenance hashes
+            # to match before reusing a previously validated syllabus snapshot.
+            previous_fingerprint = _semantic_snapshot_fingerprint(
+                state=latest_snapshot["state"],
+                has_validated_positions=latest_snapshot["has_validated_positions"],
+                has_validated_syllabus=latest_snapshot["has_validated_syllabus"],
+                has_validated_exam_rules=latest_snapshot["has_validated_exam_rules"],
+                has_validated_test_date=latest_snapshot["has_validated_test_date"],
+                is_non_objective_selection=latest_snapshot["is_non_objective_selection"],
+                evidence_coverage_score=float(latest_snapshot["evidence_coverage_score"]),
+                document_version=latest_snapshot["document_version"],
+                readiness_matrix=latest_snapshot["readiness_matrix_json"],
+                official_facts=latest_snapshot["official_facts_json"],
+                exam_rules=latest_snapshot["exam_rules_json"],
+            )
+            if previous_fingerprint == _semantic_snapshot_fingerprint(
+                state=state,
+                has_validated_positions=has_validated_positions,
+                has_validated_syllabus=has_validated_syllabus,
+                has_validated_exam_rules=has_validated_exam_rules,
+                has_validated_test_date=has_validated_test_date,
+                is_non_objective_selection=is_non_objective_selection,
+                evidence_coverage_score=evidence_score,
+                document_version=doc_version,
+                readiness_matrix=readiness_matrix,
+                official_facts=official_facts,
+                exam_rules=exam_rules,
+            ):
+                legacy_sources_verified = True
+                if latest_snapshot["has_validated_syllabus"]:
+                    evidence_ids = {
+                        str(item["evidence_document_id"])
+                        for discipline in validated_disciplines
+                        for item in [discipline, *discipline["topics"]]
+                        if item.get("evidence_document_id")
+                    }
+                    current_hashes = {
+                        str(official_doc_map[uuid.UUID(doc_id)].sha256_hash)
+                        for doc_id in evidence_ids
+                        if uuid.UUID(doc_id) in official_doc_map
+                    }
+                    old_hashes = set((await db.execute(text("""
+                        SELECT DISTINCT document_sha256 FROM exam_provenance_records
+                        WHERE exam_id = :eid
+                          AND position_id IS NOT DISTINCT FROM :pid
+                          AND notice_id IS NOT DISTINCT FROM :nid
+                          AND ssot_version = :version
+                          AND document_sha256 IS NOT NULL
+                    """), {
+                        "eid": exam_id, "pid": position_id, "nid": resolved_notice_id,
+                        "version": latest_snapshot["ssot_version"],
+                    })).scalars().all())
+                    legacy_sources_verified = bool(old_hashes) and old_hashes == current_hashes
+                if legacy_sources_verified:
+                    return await get_latest_ssot_snapshot(
+                        db, exam_id, position_id=position_id,
+                        notice_id=resolved_notice_id, auto_compute=False,
+                    )
+        elif previous_fingerprint == content_fingerprint:
+            return await get_latest_ssot_snapshot(
+                db, exam_id, position_id=position_id,
+                notice_id=resolved_notice_id, auto_compute=False,
+            )
+
     prev_ver = (
         await db.execute(
             text(
@@ -830,12 +964,12 @@ async def validate_and_consolidate_ssot(
         text(
             """
             INSERT INTO exam_ssot_snapshots (
-                id, exam_id, position_id, notice_id, document_version, ssot_version, state,
+                id, exam_id, position_id, notice_id, document_version, ssot_version, content_fingerprint, state,
                 has_validated_positions, has_validated_syllabus, has_validated_exam_rules,
                 has_validated_test_date, is_non_objective_selection, evidence_coverage_score,
                 readiness_matrix_json, official_facts_json, exam_rules_json, validation_report_json
             ) VALUES (
-                :id, :eid, :pid, :nid, :dver, :ver, :state,
+                :id, :eid, :pid, :nid, :dver, :ver, :fingerprint, :state,
                 :h_pos, :h_syl, :h_rules,
                 :h_date, :non_obj, :score,
                 CAST(:rm AS jsonb), CAST(:facts AS jsonb), CAST(:rules AS jsonb), CAST(:rep AS jsonb)
@@ -849,6 +983,7 @@ async def validate_and_consolidate_ssot(
             "nid": resolved_notice_id,
             "dver": doc_version,
             "ver": next_ver,
+            "fingerprint": content_fingerprint,
             "state": state,
             "h_pos": has_validated_positions,
             "h_syl": has_validated_syllabus,

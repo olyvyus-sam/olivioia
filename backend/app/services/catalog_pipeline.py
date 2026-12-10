@@ -568,7 +568,7 @@ class CatalogPipelineService:
                 sha256_hash=sha256_hash,
                 content_fingerprint=existing_doc.metadata_payload.get("content_fingerprint"),
                 status=ProcessingJobStatusEnum.COMPLETED.value,
-                current_stage_message="Plano de estudos concluído (Reutilizado do Catálogo Central).",
+            current_stage_message="Edital reutilizado; verificando a disponibilidade do plano para o cargo.",
                 completed_steps=8,
                 total_steps=8,
                 progress_percent=100,
@@ -589,22 +589,28 @@ class CatalogPipelineService:
                 ProcessingJobEvent(
                     job_id=reused_job.id,
                     stage=ProcessingJobStatusEnum.COMPLETED.value,
-                    message="Documento idêntico detectado via SHA-256. Estrutura, questões e plano-base reutilizados sem reprocessamento de IA.",
+                    message="Documento idêntico detectado via SHA-256. Estrutura validada reutilizada sem reprocessamento de IA.",
                     details_json={"sha256": sha256_hash, "exam_id": str(existing_doc.exam_id)},
                 )
+            )
+            user_plan = await cls._ensure_user_study_plan_from_exam(db, user_id, existing_doc.exam_id)
+            reused_job.current_stage_message = (
+                "Plano de estudos concluído (Reutilizado do Catálogo Central)."
+                if user_plan else "Edital reutilizado; conteúdo oficial ainda aguarda validação para liberar o plano."
             )
             db.add(
                 Notification(
                     user_id=user_id,
                     exam_id=existing_doc.exam_id,
                     job_id=reused_job.id,
-                    title="Seu plano de estudos está pronto!",
+                    title=("Seu plano de estudos está pronto!" if user_plan else "Edital vinculado; validação pendente"),
                     message=(
-                        "Concluímos a análise do edital e organizamos os conteúdos necessários para sua preparação. "
-                        "Seu plano de estudos já está disponível."
+                        "Seu plano de estudos está disponível para o cargo selecionado."
+                        if user_plan else
+                        "O edital foi vinculado. Cargos e conteúdo oficial ainda precisam ser conferidos antes da geração do plano."
                     ),
-                    action_label="ACESSAR MEU PLANO DE ESTUDOS",
-                    action_url="/cronograma",
+                    action_label=("ACESSAR MEU PLANO DE ESTUDOS" if user_plan else "ACOMPANHAR EDITAL"),
+                    action_url=("/cronograma" if user_plan else "/concursos"),
                 )
             )
             await db.commit()
@@ -615,8 +621,12 @@ class CatalogPipelineService:
                 "is_duplicate_reused": True,
                 "dedup_resolution": "identical_sha256_reused",
                 "exam_id": str(existing_doc.exam_id),
-                "title": "Seu plano de estudos está pronto!",
-                "message": "Este edital já constava no catálogo da plataforma e foi vinculado imediatamente aos seus estudos.",
+                "title": ("Seu plano de estudos está pronto!" if user_plan else "Edital vinculado; validação pendente"),
+                "message": (
+                    "Este edital já constava no catálogo e o plano foi vinculado ao cargo selecionado."
+                    if user_plan else
+                    "Este edital já constava no catálogo e foi vinculado. O plano depende da validação do conteúdo oficial para o cargo."
+                ),
                 "estimated_minutes": 0.0,
                 "estimated_message": "Disponível imediatamente.",
             }
@@ -669,6 +679,16 @@ class CatalogPipelineService:
         db.add(job)
         await db.flush()
 
+        db.add(Notification(
+            user_id=user_id,
+            exam_id=target_exam_id,
+            job_id=job.id,
+            title="Edital recebido e em processamento",
+            message="Recebemos o edital e estamos identificando cargos e verificando o conteúdo programático.",
+            action_label="ACOMPANHAR EDITAL",
+            action_url="/concursos",
+        ))
+
         db.add(
             ProcessingJobEvent(
                 job_id=job.id,
@@ -691,8 +711,8 @@ class CatalogPipelineService:
             "exam_id": str(target_exam_id) if target_exam_id else None,
             "title": "Seu edital foi recebido!",
             "message": (
-                "Nossa Inteligência Artificial está analisando o documento, identificando as disciplinas, "
-                "organizando os conteúdos e preparando seu plano de estudos.\n"
+                "Estamos analisando o edital e identificando os cargos e documentos necessários. "
+                "O cronograma contextualizado ficará disponível após a validação do conteúdo oficial.\n"
                 "Você pode continuar utilizando outras áreas da plataforma enquanto o processamento acontece."
             ),
             "estimated_minutes": est_min,
@@ -718,6 +738,17 @@ class CatalogPipelineService:
         job.completed_steps = step_number
         job.progress_percent = int(round((step_number / max(1, job.total_steps)) * 100))
         job.current_stage_message = ui_message
+        notice = (await db.execute(
+            select(Notification).where(Notification.job_id == job.id).order_by(Notification.created_at.asc()).limit(1)
+        )).scalar_one_or_none()
+        if notice:
+            notice.message = ui_message
+            notice.title = {
+                ProcessingJobStatusEnum.IDENTIFYING: "Identificando cargos e disciplinas",
+                ProcessingJobStatusEnum.RESEARCHING: "Pesquisando documentos complementares oficiais",
+                ProcessingJobStatusEnum.VALIDATING_OUTPUT: "Validando conteúdo programático",
+                ProcessingJobStatusEnum.NEEDS_REVIEW: "Documento complementar necessário",
+            }.get(status_enum, "Edital recebido e em processamento")
         db.add(
             ProcessingJobEvent(
                 job_id=job.id,
@@ -828,10 +859,10 @@ class CatalogPipelineService:
                     job.is_duplicate_reused = True
                     job.dedup_resolution = "textual_equivalence_reused"
                     await cls.link_exam_to_user(db, job.user_id, comp_doc.exam_id)
-                    await cls._ensure_user_study_plan_from_exam(db, job.user_id, comp_doc.exam_id)
+                    user_plan = await cls._ensure_user_study_plan_from_exam(db, job.user_id, comp_doc.exam_id)
                     await cls._record_stage(
                         db, job, ProcessingJobStatusEnum.COMPLETED, 8,
-                        "Plano de estudos concluído.",
+                        ("Plano de estudos concluído." if user_plan else "Documento equivalente vinculado; conteúdo oficial ainda aguarda validação."),
                         details={"dedup_resolution": "textual_equivalence_reused", "exam_id": str(comp_doc.exam_id)},
                     )
                     job.completed_at = datetime.now(timezone.utc)
@@ -840,10 +871,14 @@ class CatalogPipelineService:
                             user_id=job.user_id,
                             exam_id=comp_doc.exam_id,
                             job_id=job.id,
-                            title="Seu plano de estudos está pronto!",
-                            message="Concluímos a análise do edital e organizamos os conteúdos necessários para sua preparação. Seu plano de estudos já está disponível.",
-                            action_label="ACESSAR MEU PLANO DE ESTUDOS",
-                            action_url="/cronograma",
+                            title=("Seu plano de estudos está pronto!" if user_plan else "Edital vinculado; validação pendente"),
+                            message=(
+                                "Seu plano de estudos está disponível para o cargo selecionado."
+                                if user_plan else
+                                "O edital equivalente foi vinculado, mas o conteúdo oficial ainda precisa de validação para gerar um plano."
+                            ),
+                            action_label=("ACESSAR MEU PLANO DE ESTUDOS" if user_plan else "ACOMPANHAR EDITAL"),
+                            action_url=("/cronograma" if user_plan else "/concursos"),
                         )
                     )
                     await db.commit()
@@ -1214,20 +1249,37 @@ class CatalogPipelineService:
                 duration_ms=elapsed_ms,
             )
 
-            db.add(
-                Notification(
-                    user_id=job.user_id,
-                    exam_id=exam_obj.id,
-                    job_id=job.id,
-                    title="Seu plano de estudos está pronto!",
-                    message=(
-                        "Concluímos a análise do edital e organizamos os conteúdos necessários para sua preparação. "
-                        "Seu plano de estudos já está disponível."
-                    ),
-                    action_label="ACESSAR MEU PLANO DE ESTUDOS",
-                    action_url="/cronograma",
-                )
-            )
+            if user_plan:
+                notification_title = "Seu plano de estudos está pronto!"
+                notification_message = "Seu plano de estudos está disponível para o cargo selecionado."
+                action_label, action_url = "ACESSAR MEU PLANO DE ESTUDOS", "/cronograma"
+            elif total_topics_created:
+                notification_title = "Conteúdo parcialmente validado"
+                notification_message = "Validamos parte do conteúdo. O restante permanece pendente e não será tratado como conteúdo oficial completo."
+                action_label, action_url = "ACOMPANHAR EDITAL", "/concursos"
+            elif created_position or parsed.positions:
+                notification_title = "Cargos identificados; conteúdo programático pendente"
+                notification_message = "Identificamos os cargos, mas não encontramos tópicos oficiais suficientes para liberar um plano contextualizado."
+                action_label, action_url = "ACOMPANHAR EDITAL", "/concursos"
+            else:
+                notification_title = "Edital recebido; análise concluída"
+                notification_message = "O edital foi recebido. A validação do conteúdo oficial permanece pendente."
+                action_label, action_url = "ACOMPANHAR EDITAL", "/concursos"
+            notice = (await db.execute(
+                select(Notification).where(Notification.job_id == job.id).order_by(Notification.created_at.asc()).limit(1)
+            )).scalar_one_or_none()
+            if notice:
+                notice.exam_id = exam_obj.id
+                notice.title = notification_title
+                notice.message = notification_message
+                notice.action_label = action_label
+                notice.action_url = action_url
+            else:
+                db.add(Notification(
+                    user_id=job.user_id, exam_id=exam_obj.id, job_id=job.id,
+                    title=notification_title, message=notification_message,
+                    action_label=action_label, action_url=action_url,
+                ))
             await db.commit()
             return job
 
@@ -1237,6 +1289,14 @@ class CatalogPipelineService:
             job.error_message = str(exc)
             job.status = ProcessingJobStatusEnum.FAILED.value
             job.current_stage_message = f"O processamento não pôde ser concluído: {str(exc)}"
+            notice = (await db.execute(
+                select(Notification).where(Notification.job_id == job.id).order_by(Notification.created_at.asc()).limit(1)
+            )).scalar_one_or_none()
+            if notice:
+                notice.title = "O processamento do edital foi interrompido"
+                notice.message = "Não foi possível concluir a análise. O conteúdo não será tratado como validado."
+                notice.action_label = "ACOMPANHAR EDITAL"
+                notice.action_url = "/concursos"
             if doc:
                 doc.status = DocumentStatusEnum.FAILED
                 doc.error_message = str(exc)
@@ -1522,10 +1582,14 @@ class CatalogPipelineService:
         await db.commit()
         for position in positions:
             if _official_document_matches_scope(document, notice.id, position.id):
-                await validate_and_consolidate_ssot(
-                    db, notice.exam_id, notice_id=notice.id, position_id=position.id,
-                    trigger="verified_document_reanalysis",
-                )
+                # Ingestion may have loaded this notice's discipline/topic graph
+                # before linking evidence. Revalidate from committed rows with a
+                # fresh identity map to avoid publishing a stale snapshot.
+                async with AsyncSessionLocal() as validation_db:
+                    await validate_and_consolidate_ssot(
+                        validation_db, notice.exam_id, notice_id=notice.id,
+                        position_id=position.id, trigger="verified_document_reanalysis",
+                    )
         return {
             "exam_id": str(notice.exam_id), "notice_id": str(notice.id),
             "positions_total": len(positions), "validated_topics_from_document": published,
@@ -1827,10 +1891,14 @@ class CatalogPipelineService:
         if category == "EDITAL_COMPLEMENTAR":
             try:
                 from app.services.ssot_engine import validate_and_consolidate_ssot
-                await validate_and_consolidate_ssot(
-                    db, exam_id, position_id=position_id, notice_id=target_notice.id,
-                    trigger="user_document_upload",
-                )
+                # This upload loaded the exam's notice/discipline/topic graph
+                # before adding evidence. Consolidate in a fresh identity map
+                # so the snapshot includes the committed supplement.
+                async with AsyncSessionLocal() as validation_db:
+                    await validate_and_consolidate_ssot(
+                        validation_db, exam_id, position_id=position_id, notice_id=target_notice.id,
+                        trigger="user_document_upload",
+                    )
             except Exception as ssot_exc:
                 logger.warning(f"[CatalogPipelineService] Falha ao revalidar SSOT após doc complementar: {ssot_exc}")
 

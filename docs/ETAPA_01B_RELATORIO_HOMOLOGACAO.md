@@ -130,6 +130,8 @@ O caminho `/home/olyvyus/olivioia-phase01a` não foi acessado. Quando o propriet
 
 ## 10. Comandos executados (sem segredos)
 
+> **Atualização Etapa 01-C:** consulte [o aditivo de homologação 01-C](ETAPA_01C_ADITIVO_HOMOLOGACAO.md) para as matrizes de sete impeditivos e vinte cenários, resultados finais e limitações. Ele substitui os resultados locais anteriores onde houver conflito e não declara homologação.
+
 - `git status --short --branch`, `git diff --stat`, `git diff --check`.
 - `python -m compileall -q app`.
 - PostgreSQL sintético temporário: `initdb`, `pg_ctl`, `psql`, Alembic `upgrade`/`downgrade`, com limpeza via `trap`.
