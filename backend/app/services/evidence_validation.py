@@ -106,7 +106,8 @@ def _explicit_scope(text: str, position_title: Optional[str]) -> bool:
         return False
     normalized = _normalize(text)
     title = _normalize(position_title)
-    if not title or title not in normalized:
+    title_terms = [term for term in title.split() if len(term) > 1]
+    if not title_terms or not all(term in normalized.split() for term in title_terms):
         return False
     return bool(re.search(
         r"(?:cargo|funcao|conteudo programatico|programa de prova|conhecimentos especificos|especialidade)",
@@ -119,12 +120,18 @@ def _syllabus_context(text: str, section: Optional[str]) -> bool:
     normalized = _normalize(candidates)
     return bool(re.search(
         r"\b(conteudo programatico|programa de prova|disciplinas? (?:da|do|para a|para o) prova|"
-        r"conhecimentos (?:basicos|gerais|especificos|pedagogicos)|conteudo da prova)\b",
+        r"conhecimentos? (?:comuns?|basicos|gerais|especificos|pedagogicos)|conteudo da prova)\b",
         normalized,
     ))
 
 
-def find_contextual_excerpt(page_text: str, value: str, *, max_chars: int = 1200) -> Optional[str]:
+def find_contextual_excerpt(
+    page_text: str,
+    value: str,
+    *,
+    position_title: Optional[str] = None,
+    max_chars: int = 1200,
+) -> Optional[str]:
     """Return a bounded, page-local line window containing the exact candidate.
 
     This is only a locator. The downstream validator still checks the exact
@@ -133,14 +140,43 @@ def find_contextual_excerpt(page_text: str, value: str, *, max_chars: int = 1200
     expected = _normalize(value)
     lines = page_text.splitlines()
     for index, line in enumerate(lines):
-        if expected and expected in _normalize(line):
-            start = max(0, index - 3)
-            end = min(len(lines), index + 3)
-            excerpt = "\n".join(lines[start:end]).strip()
-            if len(excerpt) > max_chars:
-                excerpt = excerpt[:max_chars]
-            if expected in _normalize(excerpt):
-                return excerpt
+        if not expected or expected not in _normalize(line):
+            continue
+        segments = re.split(r"(?=\bcargo\s*[:—-])", line, flags=re.IGNORECASE)
+        matching_segments = [segment.strip() for segment in segments if expected in _normalize(segment)]
+        if position_title:
+            scoped = [segment for segment in matching_segments if _explicit_scope(segment, position_title)]
+            if scoped:
+                excerpt = scoped[0]
+                if len(excerpt) <= max_chars:
+                    return excerpt
+        segment = matching_segments[0] if matching_segments else line
+        excerpt = "\n".join(part for part in (lines[index - 1].strip() if index else "", segment.strip()) if part)
+        if len(excerpt) > max_chars:
+            excerpt = excerpt[-max_chars:]
+        if expected in _normalize(excerpt):
+            return excerpt
+    return None
+
+
+def find_syllabus_section(page_text: str, excerpt: str) -> Optional[str]:
+    """Find the nearest explicit program/knowledge heading before a citation."""
+    lines = page_text.splitlines()
+    target_index = next(
+        (index for index, line in enumerate(lines) if _normalize(excerpt) in _normalize(line)),
+        None,
+    )
+    if target_index is None:
+        return None
+    heading_pattern = re.compile(
+        r"\b(conteudo programatico|programa de prova|conteudos? comuns?|conhecimentos comuns|"
+        r"conhecimentos basicos|conhecimentos gerais|conhecimentos especificos|"
+        r"conteudo da prova|disciplinas da prova)\b"
+    )
+    for line in reversed(lines[:target_index + 1]):
+        normalized = _normalize(line)
+        if heading_pattern.search(normalized):
+            return line.strip()[:255]
     return None
 
 

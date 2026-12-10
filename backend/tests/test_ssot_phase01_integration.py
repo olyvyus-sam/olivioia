@@ -888,7 +888,7 @@ async def test_t05_different_specialties_isolated():
                 db,
                 exam.id,
                 "Edital Especialidades 005/2026",
-                "Cargo Médico Especialidade Cardiologia: Clínica Médica (Eletrocardiograma e Arritmias). "
+                "Conteúdo programático. Cargo Médico Especialidade Cardiologia: Clínica Médica (Eletrocardiograma e Arritmias). "
                 "Cargo Médico Especialidade Pediatria: Clínica Médica (Puericultura e Vacinação Infantil).",
             )
             pos_cardio = ExamPosition(
@@ -1038,7 +1038,7 @@ async def test_t08_general_snapshot_does_not_authorize_pending_position():
             exam_id, board_id = exam.id, board.id
 
             doc = await _create_official_doc(
-                db, exam.id, "Edital T08", "Cargo A: Estatística Aplicada. Probabilidade."
+                db, exam.id, "Edital T08", "Conteúdo programático. Cargo A: Estatística Aplicada. Probabilidade."
             )
             pos_a = ExamPosition(notice_id=notice.id, title="Cargo A Validado", validation_status=InfoValidationStatusEnum.VALIDATED.value)
             pos_b = ExamPosition(notice_id=notice.id, title="Cargo B Pendente", validation_status=InfoValidationStatusEnum.PENDING.value)
@@ -1295,7 +1295,7 @@ async def test_t12_exam_with_50_positions_no_mixing_or_omission():
             exam, notice, board = b["exam"], b["notice"], b["board"]
             exam_id, board_id = exam.id, board.id
 
-            corpus_lines = ["Conhecimento Comum: Legislação Institucional. Normas institucionais."]
+            corpus_lines = ["Conteúdo programático. Conhecimento Comum: Legislação Institucional. Normas institucionais."]
             for i in range(1, 51):
                 corpus_lines.append(
                     f"Cargo {i:02d}: Disciplina Exclusiva C{i:02d}. Tópico exclusivo C{i:02d}."
@@ -1382,10 +1382,10 @@ async def test_t13_different_document_versions_isolated():
             await db.flush()
 
             doc_v1 = await _create_official_doc(
-                db, exam.id, "Edital", "Versão 1: Direito Civil Antigo.", notice_id=notice_v1.id,
+                db, exam.id, "Edital", "Conteúdo programático. Cargo Analista Jurídico. Versão 1: Direito Civil Antigo.", notice_id=notice_v1.id,
             )
             doc_v2 = await _create_official_doc(
-                db, exam.id, "Retificação", "Versão 2: Direito Digital Atualizado.", notice_id=notice_v2.id,
+                db, exam.id, "Retificação", "Conteúdo programático. Cargo Analista Jurídico. Versão 2: Direito Digital Atualizado.", notice_id=notice_v2.id,
             )
             pos_v1 = ExamPosition(notice_id=notice_v1.id, title="Analista Jurídico", position_code="AJ-01", validation_status=InfoValidationStatusEnum.VALIDATED.value)
             pos_v2 = ExamPosition(notice_id=notice_v2.id, title="Analista Jurídico", position_code="AJ-01", validation_status=InfoValidationStatusEnum.VALIDATED.value)
@@ -1440,7 +1440,7 @@ async def test_t14_reprocessing_idempotent_no_duplicates():
             exam, notice, board = b["exam"], b["notice"], b["board"]
             exam_id, board_id = exam.id, board.id
 
-            doc = await _create_official_doc(db, exam.id, "Edital T14", "Arquivologia e Gestão Documental.")
+            doc = await _create_official_doc(db, exam.id, "Edital T14", "Conteúdo programático. Cargo Arquivista. Arquivologia e Gestão Documental.")
             pos = ExamPosition(notice_id=notice.id, title="Arquivista", validation_status=InfoValidationStatusEnum.VALIDATED.value)
             disc = Discipline(notice_id=notice.id, name="Arquivologia", validation_status=InfoValidationStatusEnum.VALIDATED.value, evidence_document_id=doc.id)
             db.add_all([pos, disc])

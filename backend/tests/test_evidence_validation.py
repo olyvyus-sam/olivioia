@@ -95,6 +95,16 @@ def test_e02_local_excerpt_keeps_heading_and_reports_unreadable_page():
     assert evaluate_evidence(c, source(c, page_text="", excerpt="Contabilidade Pública.")).decision == EvidenceDecision.NOT_FOUND
 
 
+def test_e02_specific_cargo_and_specialty_excerpt_uses_its_own_section():
+    page = (
+        "Conhecimentos Comuns a todos os cargos: Língua Portuguesa.\n"
+        "Cargo Médico Especialidade Cardiologia: Clínica Médica; Arritmias.\n"
+        "Cargo Médico Especialidade Pediatria: Clínica Médica; Vacinação Infantil."
+    )
+    excerpt = find_contextual_excerpt(page, "Clínica Médica", position_title="Médico Cardiologia")
+    assert excerpt and "Cardiologia" in excerpt and "Pediatria" not in excerpt
+
+
 def test_e02_invalid_page_hash_document_and_injection_fail_closed():
     c = candidate()
     s = source(c)

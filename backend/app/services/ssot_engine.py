@@ -46,6 +46,7 @@ from app.services.evidence_validation import (
     EvidenceSource,
     evaluate_evidence,
     find_contextual_excerpt,
+    find_syllabus_section,
 )
 
 logger = logging.getLogger(__name__)
@@ -613,7 +614,12 @@ async def validate_and_consolidate_ssot(
                         continue
                     if page > topic_doc.total_pages:
                         continue
-                    excerpt = topic.evidence_excerpt or find_contextual_excerpt(page_text, topic.title)
+                    excerpt = topic.evidence_excerpt or find_contextual_excerpt(
+                        page_text, topic.title,
+                        position_title=(None if link.scope_type == DisciplineScopeTypeEnum.COMMON_ALL.value
+                                        and topic.scope_position_id is None else
+                                        " ".join(filter(None, (target_position.title, target_position.specialty)))),
+                    )
                     if not excerpt:
                         continue
                     try:
@@ -660,6 +666,7 @@ async def validate_and_consolidate_ssot(
                         "evidence_document_title": official_doc_map[topic_document].title,
                         "evidence_page": page,
                         "evidence_excerpt": excerpt,
+                        "evidence_section": topic_source.section,
                     })
                     break
 
@@ -672,6 +679,7 @@ async def validate_and_consolidate_ssot(
             ev_note = "Disciplina não localizada na página do documento oficial referenciado."
             evidence_doc = official_doc_map.get(link.evidence_document_id)
             verified_excerpt = None
+            verified_section = None
             for page, page_text in document_pages.get(link.evidence_document_id, {}).items():
                 if link.evidence_page is not None and page != link.evidence_page:
                     continue
@@ -682,7 +690,11 @@ async def validate_and_consolidate_ssot(
                     continue
                 source_metadata = evidence_doc.metadata_payload or {}
                 source_position = source_metadata.get("position_id")
-                excerpt = link.evidence_excerpt or find_contextual_excerpt(page_text, d.name)
+                excerpt = link.evidence_excerpt or find_contextual_excerpt(
+                    page_text, d.name,
+                    position_title=(None if link.scope_type == DisciplineScopeTypeEnum.COMMON_ALL.value else
+                                    " ".join(filter(None, (target_position.title, target_position.specialty)))),
+                )
                 if not excerpt:
                     ev_note = "Não foi localizado trecho contextualizado para a disciplina na página indicada."
                     continue
@@ -700,7 +712,7 @@ async def validate_and_consolidate_ssot(
                         total_pages=int(evidence_doc.total_pages or 0),
                         page_text=page_text,
                         excerpt=excerpt,
-                        section=None,
+                            section=find_syllabus_section(page_text, excerpt),
                         common_to_all_positions=link.scope_type == DisciplineScopeTypeEnum.COMMON_ALL.value,
                         document_version=doc_version,
                     )
@@ -722,7 +734,9 @@ async def validate_and_consolidate_ssot(
                     continue
                 assessment = evaluate_evidence(candidate, source)
                 if assessment.decision == EvidenceDecision.SUPPORTED:
-                    evidence_page, verified_excerpt, ev_note = page, excerpt, assessment.rationale
+                    evidence_page, verified_excerpt, verified_section, ev_note = (
+                        page, excerpt, source.section, assessment.rationale
+                    )
                     break
                 ev_note = assessment.rationale
 
@@ -752,6 +766,7 @@ async def validate_and_consolidate_ssot(
                 "evidence_document_sha256": evidence_doc.sha256_hash if ev_ok and evidence_doc else None,
                 "evidence_page": evidence_page if ev_ok else link.evidence_page,
                 "evidence_excerpt": verified_excerpt if ev_ok else None,
+                "evidence_section": verified_section if ev_ok else None,
                 "evidence_verified": ev_ok,
                 "evidence_note": ev_note,
             }
