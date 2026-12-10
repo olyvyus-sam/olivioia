@@ -83,9 +83,9 @@ Blocos 1 e 2 concluídos; ver abaixo. Próximo: completar cenários HTTP/migrati
 - Monitor periódico: `run_ssot_monitoring_cycle` executado com ingestão de sistema sem representar usuário; dependência e cronograma da matrícula sintética atualizados. Testes de host aceitam raiz/subdomínio oficial e rejeitam lookalike.
 - Migration independente: schema pré-Etapa 01 criado pelo código/mecanismos reais da base; dados sintéticos de role/permissão, plano, assinatura, evento, entitlement, quotas, matrícula, progresso/plano acadêmico, questão e tentativa comparados antes/depois até 015. T16 injeta falha em 015, valida rollback e retry. Nenhuma tabela comercial foi inventada.
 - Backend SSOT/regressão: `python -m pytest tests/test_ssot_homologation.py tests/test_ssot_phase01_integration.py -q --tb=short` — **79 passed, 0 failed, 0 skipped, 19 warnings, 23.52s**.
-- Frontend: `npm test` — **6 passed**; `npx tsc --noEmit` exit 0; `CI=1 npm run lint` exit 0 com 13 warnings; `NEXT_TELEMETRY_DISABLED=1 CI=1 npm run build` exit 0 com 80 páginas e aviso SWC. CI remoto do novo SHA ainda pendente.
+- Frontend: `npm test` — **6 passed**; `npx tsc --noEmit` exit 0; `CI=1 npm run lint` exit 0 com 13 warnings; `NEXT_TELEMETRY_DISABLED=1 CI=1 npm run build` exit 0 com 80 páginas e aviso SWC. CI [48629477747](https://github.com/olyvyus-sam/olivioia/actions/runs/48629477747), SHA `d613c2e9ca07944e994fb43cb99d5c2292b68974`: **success**, dois jobs aprovados.
 - Arquivos funcionais/testes: workflow, modelo Document, `catalog_pipeline.py`, `document_research_agent.py`, parser, `ssot_engine.py`, migration 015 e `test_ssot_phase01_integration.py`. Documentação: matriz NC, aditivo 01-C, este checkpoint e relatório 01-B.
-- Próximo: `git diff --check`, revisão final do diff, commit/push autorizado, atualizar PR #2 e aguardar workflow do SHA final. A decisão de homologação é do O.SAM. Sem merge, deploy, acesso à produção ou Etapa 02.
+- Próximo: validar diff documental, registrar o CI bem-sucedido do SHA de código e aguardar o workflow do commit documental final. PR #2 foi atualizado e continua draft. A decisão de homologação é do O.SAM. Sem merge, deploy, acesso à produção ou Etapa 02.
 
 ## Bloco 4 — E2E, snapshot e regressão geral
 

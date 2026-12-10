@@ -110,7 +110,7 @@ Esses estados descrevem testes reproduzíveis; não significam que todas as font
 
 - `python -m pytest tests/test_ssot_homologation.py tests/test_ssot_phase01_integration.py -q --tb=short`: **79 passed, 0 failed, 0 skipped, 19 warnings, 23.52s**. Avisos Pydantic e pytest-asyncio visíveis.
 - `npm test`: **6 passed**; `npx tsc --noEmit`: exit 0; `CI=1 npm run lint`: exit 0, 13 warnings; `NEXT_TELEMETRY_DISABLED=1 CI=1 npm run build`: exit 0, 80 páginas. Avisos de lint/SWC mantidos.
-- `git diff --check`: passou após esta retificação; CI remoto para o novo SHA ainda pendente.
+- `git diff --check`: passou. Workflow [48629477747](https://github.com/olyvyus-sam/olivioia/actions/runs/48629477747), SHA `d613c2e9ca07944e994fb43cb99d5c2292b68974`: **success**, 2/2 jobs (SSOT/PostgreSQL e frontend). A próxima alteração documental requer confirmação do workflow no SHA resultante.
 - Migration adicionada: `015_system_ingested_document_ownership.py`; nenhuma migration histórica foi alterada. O downgrade falha fechado caso existam documentos de sistema sem proprietário.
 
 ### Matriz final dos sete impeditivos
@@ -123,6 +123,6 @@ Esses estados descrevem testes reproduzíveis; não significam que todas as font
 | 4 | Readiness | Disciplina sem tópicos e dependência incompleta bloqueiam | Módulos cobertos pelas regressões |
 | 5 | Integridade relacional | PostgreSQL com migration 014 e cadeia posterior | Dialeto PostgreSQL |
 | 6 | Reuso de questões/artefatos | Casos legados e escopo testados | Sem auditoria de dados reais |
-| 7 | Homologação integrada | 79 testes backend + 6 Vitest; verificações frontend verdes | CI no SHA final pendente |
+| 7 | Homologação integrada | 79 testes backend + 6 Vitest; verificações frontend verdes; workflow 48629477747 2/2 success no SHA d613c2e | CI do commit documental subsequente pendente |
 
 **Situação:** grupos impeditivos testados localmente. A Etapa 01 permanece **não homologada** até CI verde no SHA final e nova auditoria independente O.SAM. Sem merge, deploy ou Etapa 02.
