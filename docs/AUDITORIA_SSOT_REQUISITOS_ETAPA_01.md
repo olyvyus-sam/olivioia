@@ -18,3 +18,9 @@ Este registro consolida os dez requisitos originais fornecidos na Etapa 01-C. A 
 ## Regra de conclusão
 
 Não declarar homologação quando houver cenário crítico parcial, sem evidência ou impedido. Esta matriz é documental e não substitui a revisão independente O.SAM.
+
+## Decisão independente
+
+Em 2026-12-10, o auditor independente ChatGPT — O.SAM revisou o commit `f196460ce809d1675b130640affefd1bf5cdd2ff`, confirmou o workflow CI `48630028768` e homologou a Etapa 01. Os dois impeditivos finais foram aceitos no escopo dos testes e requisitos estabelecidos. Resultado reportado: **85 testes aprovados** (79 backend e 6 frontend); TypeScript, lint, build e ambos os jobs do CI aprovados.
+
+Esta decisão homologa o desenvolvimento e não autoriza merge, deploy ou implantação em produção. O início da Etapa 02 depende do recebimento do respectivo prompt de implementação.

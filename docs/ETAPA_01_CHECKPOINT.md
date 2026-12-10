@@ -87,6 +87,14 @@ Blocos 1 e 2 concluídos; ver abaixo. Próximo: completar cenários HTTP/migrati
 - Arquivos funcionais/testes: workflow, modelo Document, `catalog_pipeline.py`, `document_research_agent.py`, parser, `ssot_engine.py`, migration 015 e `test_ssot_phase01_integration.py`. Documentação: matriz NC, aditivo 01-C, este checkpoint e relatório 01-B.
 - Próximo: validar diff documental, registrar o CI bem-sucedido do SHA de código e aguardar o workflow do commit documental final. PR #2 foi atualizado e continua draft. A decisão de homologação é do O.SAM. Sem merge, deploy, acesso à produção ou Etapa 02.
 
+## Decisão formal — homologação da Etapa 01
+
+- Em 2026-12-10, o auditor independente ChatGPT — O.SAM homologou a Etapa 01 após revisar o commit `f196460ce809d1675b130640affefd1bf5cdd2ff` e confirmar o CI `48630028768`.
+- Os dois impeditivos remanescentes (pesquisa documental autônoma e migração/preservação comercial) foram aceitos no escopo dos testes e requisitos estabelecidos.
+- Evidências preservadas: **85 testes aprovados** (79 backend SSOT e 6 frontend/Vitest), sem falhas ou ignorados nas suítes reportadas; TypeScript, lint, build e ambos os jobs do CI aprovados. Os avisos continuam registrados.
+- Esta homologação é de desenvolvimento. Não autoriza merge, deploy ou implantação em produção.
+- A Etapa 02 está liberada para desenvolvimento quando forem recebidas as instruções/prompt de implementação. Até lá, aguardar e não iniciar atividades da Etapa 02.
+
 ## Bloco 4 — E2E, snapshot e regressão geral
 
 - E2E sintético ampliado no teste `test_real_multipage_pdf_review_links_topics_to_each_position`: PDF real multicargo enviado pela rota; validação do edital; plano e questão gerados pelas rotas; mudança do cargo impede recuperação de material exclusivo; complemento subido pendente deixa snapshot/versão intactos; revisão de origem do documento pelo fluxo real confere bytes; reanálise gera nova versão; plano antigo fica no histórico; tentativa de resposta permanece; novo plano usa snapshot atualizado.

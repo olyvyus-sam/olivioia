@@ -125,4 +125,12 @@ Esses estados descrevem testes reproduzíveis; não significam que todas as font
 | 6 | Reuso de questões/artefatos | Casos legados e escopo testados | Sem auditoria de dados reais |
 | 7 | Homologação integrada | 79 testes backend + 6 Vitest; verificações frontend verdes; workflow 48629477747 2/2 success no SHA d613c2e | CI do commit documental subsequente pendente |
 
-**Situação:** grupos impeditivos testados localmente. A Etapa 01 permanece **não homologada** até CI verde no SHA final e nova auditoria independente O.SAM. Sem merge, deploy ou Etapa 02.
+**Situação registrada antes da decisão independente:** os grupos impeditivos estavam testados localmente e aguardavam CI e auditoria O.SAM. A decisão posterior consta abaixo.
+
+## Decisão formal de homologação
+
+Em 2026-12-10, o auditor independente ChatGPT — O.SAM revisou o commit `f196460ce809d1675b130640affefd1bf5cdd2ff`, confirmou o CI [48630028768](https://github.com/olyvyus-sam/olivioia/actions/runs/48630028768) e **homologou a Etapa 01**. Os dois impeditivos finais foram considerados resolvidos no escopo dos testes e requisitos estabelecidos.
+
+Ficam preservadas as evidências de **85 testes aprovados** (79 backend e 6 frontend), sem falhas ou testes ignorados nas suítes reportadas, e os resultados aprovados de TypeScript, lint, build e CI. Avisos e limitações de cobertura permanecem descritos acima.
+
+A homologação vale para desenvolvimento e não autoriza merge, deploy ou implantação em produção. A Etapa 02 está liberada para desenvolvimento após o recebimento de seu prompt de implementação; até então, aguardar instruções.
