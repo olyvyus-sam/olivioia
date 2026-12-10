@@ -408,6 +408,7 @@ async def convert_article_to_flashcard(
 
     card = Flashcard(
         user_id=current_user.id,
+        artifact_origin="free_generated",
         front=front,
         back=back,
         source_reference=source_ref[:255],

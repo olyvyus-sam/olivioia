@@ -40,7 +40,15 @@ class StudyGuideGeneratorService:
         user_id: UUID,
         topic_title: str,
         discipline_id: Optional[UUID] = None,
+        official_evidence_excerpt: Optional[str] = None,
+        official_source_title: Optional[str] = None,
+        official_source_page: Optional[int] = None,
     ) -> List[str]:
+        if official_evidence_excerpt:
+            return [
+                f"[{official_source_title or 'Documento oficial verificado'} — pág. {official_source_page or 'n/i'}]\n"
+                f"{official_evidence_excerpt[:2400]}"
+            ]
         stmt = (
             select(DocumentChunk, Document.title)
             .join(Document, DocumentChunk.document_id == Document.id)
@@ -74,8 +82,14 @@ class StudyGuideGeneratorService:
         exam_title: str = "Concurso Público",
         position_title: Optional[str] = None,
         discipline_id: Optional[UUID] = None,
+        official_evidence_excerpt: Optional[str] = None,
+        official_source_title: Optional[str] = None,
+        official_source_page: Optional[int] = None,
     ) -> Dict[str, Any]:
-        snippets = await self._fetch_rag_context(db, user_id, topic_title, discipline_id)
+        snippets = await self._fetch_rag_context(
+            db, user_id, topic_title, discipline_id,
+            official_evidence_excerpt, official_source_title, official_source_page,
+        )
         context_block = (
             "\n\n".join(snippets)
             if snippets

@@ -19,6 +19,7 @@ from app.models.adaptive import (
     FlashcardStateEnum,
 )
 from app.models.document import Document, DocumentChunk
+from app.models.catalog import UserExam
 from app.models.user import User
 from app.schemas.adaptive import (
     FlashcardCreate,
@@ -30,6 +31,7 @@ from app.services.access_control import access_control_service
 from app.services.fsrs_engine import FSRSCardState, fsrs_engine
 from app.services.ollama_client import ollama_service
 from app.services.summary_generator import SummaryGeneratorService
+from app.services.ssot_engine import enforce_module_readiness, get_latest_ssot_snapshot
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -41,20 +43,36 @@ async def _generate_batch_cards_from_chunks(
     count: int = 10,
     theme: Optional[str] = None,
     exam_id: Optional[UUID] = None,
+    discipline_id: Optional[UUID] = None,
+    topic_id: Optional[UUID] = None,
+    snapshot_id: Optional[UUID] = None,
+    evidence_document_id: Optional[UUID] = None,
 ) -> List[Flashcard]:
     """
     Extrai e gera exatamente `count` (10) flashcards inéditos baseados nos chunks reais
     das apostilas do aluno (Sociologia, Legislação, Português), evitando repetir frentes já criadas.
     """
+    if exam_id and (not topic_id or not snapshot_id or not evidence_document_id):
+        raise HTTPException(status_code=422, detail={"code": "SYLLABUS_PENDING_VALIDATION", "message": "Flashcards oficiais exigem tópico validado e evidência documental do cargo e versão atuais."})
+
     existing_stmt = select(Flashcard.front).where(Flashcard.user_id == user_id)
     existing_fronts = set((await db.execute(existing_stmt)).scalars().all())
 
     chunk_stmt = (
         select(DocumentChunk, Document.title, Document.exam_id, Document.discipline_id)
         .join(Document, DocumentChunk.document_id == Document.id)
-        .where(Document.user_id == user_id)
         .where(~Document.title.ilike("%Edital Completo%"))
     )
+    if exam_id:
+        chunk_stmt = chunk_stmt.where(
+            Document.id == evidence_document_id,
+            Document.exam_id == exam_id,
+            Document.official_verification_status == "verified",
+            Document.official_notice_id.is_not(None),
+        )
+    else:
+        # Free study uses only personal material outside any contest scope.
+        chunk_stmt = chunk_stmt.where(Document.exam_id.is_(None), Document.official_notice_id.is_(None))
     if theme and len(theme.strip()) > 2:
         words = [w for w in re.findall(r"\w+", theme.lower()) if len(w) > 3]
         if words:
@@ -69,10 +87,18 @@ async def _generate_batch_cards_from_chunks(
         fallback_stmt = (
             select(DocumentChunk, Document.title, Document.exam_id, Document.discipline_id)
             .join(Document, DocumentChunk.document_id == Document.id)
-            .where(Document.user_id == user_id)
             .where(~Document.title.ilike("%Edital Completo%"))
             .limit(120)
         )
+        if exam_id:
+            fallback_stmt = fallback_stmt.where(
+                Document.id == evidence_document_id,
+                Document.exam_id == exam_id,
+                Document.official_notice_id.is_not(None),
+                Document.official_verification_status == "verified",
+            )
+        else:
+            fallback_stmt = fallback_stmt.where(Document.user_id == user_id, Document.exam_id.is_(None), Document.official_notice_id.is_(None))
         rows = list((await db.execute(fallback_stmt)).all())
 
     random.shuffle(rows)
@@ -122,8 +148,8 @@ async def _generate_batch_cards_from_chunks(
             if m_json:
                 parsed_fc = json.loads(m_json.group(0))
                 ai_cards = parsed_fc.get("flashcards", [])
-                default_exam_id = exam_id or (ref_meta[0][2] if ref_meta else None)
-                default_disc_id = ref_meta[0][3] if ref_meta else None
+                default_exam_id = exam_id
+                default_disc_id = discipline_id if exam_id else None
                 default_ref = f"{ref_meta[0][0]}" if ref_meta else f"Edital — {theme_label}"
                 for item in ai_cards:
                     f_txt = re.sub(r"^\s*\[[^\]]+\]\s*", "", str(item.get("front", "")).strip()).strip()
@@ -137,6 +163,7 @@ async def _generate_batch_cards_from_chunks(
                             "source_reference": s_ref[:180],
                             "exam_id": default_exam_id,
                             "discipline_id": default_disc_id,
+                            "topic_id": topic_id if exam_id else None,
                         })
                     if len(candidates) >= count:
                         break
@@ -182,8 +209,9 @@ async def _generate_batch_cards_from_chunks(
                         "front": front_text,
                         "back": answer_snippet,
                         "source_reference": f"{doc_title}",
-                        "exam_id": exam_id or doc_exam_id,
-                        "discipline_id": doc_disc_id,
+                        "exam_id": exam_id,
+                        "discipline_id": discipline_id if exam_id else None,
+                        "topic_id": topic_id if exam_id else None,
                     }
                 )
             if len(candidates) >= count:
@@ -198,6 +226,8 @@ async def _generate_batch_cards_from_chunks(
             user_id=user_id,
             exam_id=item["exam_id"],
             discipline_id=item["discipline_id"],
+            topic_id=item.get("topic_id"),
+            ssot_snapshot_id=snapshot_id if exam_id else None,
             front=item["front"],
             back=item["back"],
             source_reference=item["source_reference"],
@@ -205,6 +235,7 @@ async def _generate_batch_cards_from_chunks(
             stability=1.0,
             state=FlashcardStateEnum.NEW,
             next_review_at=now,
+            artifact_origin="official" if exam_id else "free_generated",
         )
         db.add(card)
         created_cards.append(card)
@@ -217,17 +248,71 @@ async def _generate_batch_cards_from_chunks(
     return created_cards
 
 
+async def _resolve_official_flashcard_scope(db: AsyncSession, user_id: UUID, exam_id: UUID, topic_id: UUID, discipline_id: Optional[UUID] = None):
+    ssot = await enforce_module_readiness(db, exam_id, "flashcards_edital", user_id=user_id)
+    topic_matches = [
+        (discipline, topic)
+        for discipline in ssot.get("official_facts", {}).get("validated_disciplines", [])
+        if discipline_id is None or discipline.get("id") == str(discipline_id)
+        for topic in discipline.get("topics", [])
+        if topic.get("id") == str(topic_id) and topic.get("validation_status") == "VALIDATED"
+    ]
+    if len(topic_matches) != 1:
+        raise HTTPException(status_code=422, detail={"code": "SYLLABUS_PENDING_VALIDATION", "message": "O tópico precisa estar validado no cargo e na versão documental selecionados."})
+    discipline, topic = topic_matches[0]
+    evidence_id = topic.get("evidence_document_id") or discipline.get("evidence_document_id")
+    if not evidence_id:
+        raise HTTPException(status_code=422, detail={"code": "SYLLABUS_PENDING_VALIDATION", "message": "Não há evidência documental autorizada para este tópico."})
+    doc = (await db.execute(select(Document).where(
+        Document.id == UUID(str(evidence_id)), Document.exam_id == exam_id,
+        Document.official_notice_id == UUID(str(ssot["notice_id"])),
+        Document.official_verification_status == "verified",
+        Document.metadata_payload["is_shared_catalog"].as_boolean().is_(True),
+    ))).scalar_one_or_none()
+    if not doc:
+        raise HTTPException(status_code=422, detail={"code": "SYLLABUS_PENDING_VALIDATION", "message": "A evidência do tópico não está autorizada como fonte oficial."})
+    return ssot, UUID(str(discipline["id"])), UUID(str(evidence_id))
+
+
+def _mark_flashcard_context(cards: List[Flashcard], snapshot_id: Optional[UUID]) -> List[Flashcard]:
+    for card in cards:
+        if card.exam_id is None:
+            card.context_status = "free_study"
+        elif snapshot_id is None or card.ssot_snapshot_id != snapshot_id:
+            card.context_status = "historical"
+        elif card.artifact_origin == "user_authored":
+            card.context_status = "personal_current"
+        elif card.artifact_origin == "official":
+            card.context_status = "current"
+        else:
+            card.context_status = "historical"
+    return cards
+
+
 @router.post("/", response_model=FlashcardResponse, status_code=status.HTTP_201_CREATED)
 async def create_flashcard(
     payload: FlashcardCreate,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> Any:
+    snapshot_id = None
+    if payload.exam_id:
+        if not payload.topic_id:
+            raise HTTPException(status_code=422, detail={"code": "SYLLABUS_PENDING_VALIDATION", "message": "Flashcards oficiais precisam de tópico validado."})
+        ssot, scoped_discipline_id, _ = await _resolve_official_flashcard_scope(
+            db, current_user.id, payload.exam_id, payload.topic_id, payload.discipline_id
+        )
+        snapshot_id = UUID(str(ssot["snapshot_id"]))
+        payload.discipline_id = scoped_discipline_id
+    elif payload.discipline_id or payload.topic_id:
+        raise HTTPException(status_code=422, detail="Estudo livre não pode referenciar conteúdo oficial de concurso.")
     card = Flashcard(
         user_id=current_user.id,
         exam_id=payload.exam_id,
         discipline_id=payload.discipline_id,
         topic_id=payload.topic_id,
+        ssot_snapshot_id=snapshot_id,
+        artifact_origin="user_authored" if payload.exam_id else "free_generated",
         front=payload.front,
         back=payload.back,
         source_reference=payload.source_reference or "Material do Aluno",
@@ -255,7 +340,20 @@ async def get_or_create_daily_batch(
       a partir das apostilas reais para completar o lote de 10.
     """
     await access_control_service.enforce_active_access(db, current_user)
+    active_snapshot_id = None
+    if exam_id:
+        enrollment = (await db.execute(select(UserExam).where(
+            UserExam.user_id == current_user.id, UserExam.exam_id == exam_id
+        ))).scalar_one_or_none()
+        if not enrollment or not enrollment.position_id:
+            raise HTTPException(status_code=422, detail={"code": "POSITION_SELECTION_REQUIRED", "message": "Selecione um cargo para acessar flashcards do concurso."})
+        ssot = await get_latest_ssot_snapshot(db, exam_id, position_id=enrollment.position_id, auto_compute=False)
+        if not ssot:
+            raise HTTPException(status_code=422, detail={"code": "SYLLABUS_PENDING_VALIDATION", "message": "Conteúdo programático pendente de validação."})
+        active_snapshot_id = UUID(str(ssot["snapshot_id"]))
     if force_new:
+        if exam_id:
+            raise HTTPException(status_code=422, detail="A geração oficial exige a seleção explícita de um tópico validado.")
         new_batch = await _generate_batch_cards_from_chunks(
             db=db,
             user_id=current_user.id,
@@ -263,7 +361,7 @@ async def get_or_create_daily_batch(
             exam_id=exam_id,
         )
         if new_batch:
-            return new_batch
+            return _mark_flashcard_context(new_batch, None)
 
     now = datetime.now(timezone.utc)
     query = (
@@ -276,11 +374,15 @@ async def get_or_create_daily_batch(
         .limit(10)
     )
     if exam_id:
-        query = query.where(Flashcard.exam_id == exam_id)
+        query = query.where(Flashcard.exam_id == exam_id, Flashcard.ssot_snapshot_id == active_snapshot_id)
+    else:
+        query = query.where(Flashcard.exam_id.is_(None))
 
     due_cards = list((await db.execute(query)).scalars().all())
 
     if len(due_cards) < 10:
+        if exam_id:
+            return due_cards[:10]
         missing = 10 - len(due_cards)
         generated = await _generate_batch_cards_from_chunks(
             db=db,
@@ -290,7 +392,7 @@ async def get_or_create_daily_batch(
         )
         due_cards.extend(generated)
 
-    return due_cards[:10]
+    return _mark_flashcard_context(due_cards[:10], active_snapshot_id)
 
 
 @router.get("/due", response_model=List[FlashcardResponse])
@@ -311,10 +413,18 @@ async def list_due_flashcards(
         .limit(limit)
     )
     if exam_id:
-        query = query.where(Flashcard.exam_id == exam_id)
+        enrollment = (await db.execute(select(UserExam).where(UserExam.user_id == current_user.id, UserExam.exam_id == exam_id))).scalar_one_or_none()
+        if not enrollment or not enrollment.position_id:
+            raise HTTPException(status_code=422, detail={"code": "POSITION_SELECTION_REQUIRED", "message": "Selecione um cargo para acessar flashcards do concurso."})
+        ssot = await get_latest_ssot_snapshot(db, exam_id, position_id=enrollment.position_id, auto_compute=False)
+        if not ssot:
+            return []
+        query = query.where(Flashcard.exam_id == exam_id, Flashcard.ssot_snapshot_id == UUID(str(ssot["snapshot_id"])))
+    else:
+        query = query.where(Flashcard.exam_id.is_(None))
 
     result = await db.execute(query)
-    return result.scalars().all()
+    return _mark_flashcard_context(result.scalars().all(), UUID(str(ssot["snapshot_id"])) if exam_id and ssot else None)
 
 
 @router.get("/", response_model=List[FlashcardResponse])
@@ -326,14 +436,27 @@ async def list_all_flashcards(
     current_user: User = Depends(get_current_user),
 ) -> Any:
     query = select(Flashcard).where(Flashcard.user_id == current_user.id)
+    active_snapshot_id = None
     if exam_id:
+        enrollment = (await db.execute(select(UserExam).where(UserExam.user_id == current_user.id, UserExam.exam_id == exam_id))).scalar_one_or_none()
+        if not enrollment or not enrollment.position_id:
+            raise HTTPException(status_code=422, detail={"code": "POSITION_SELECTION_REQUIRED", "message": "Selecione um cargo para acessar flashcards do concurso."})
+        ssot = await get_latest_ssot_snapshot(db, exam_id, position_id=enrollment.position_id, auto_compute=False)
+        if not ssot:
+            return []
+        active_snapshot_id = UUID(str(ssot["snapshot_id"]))
+        # Keep the learner's prior cards visible for academic history. The response
+        # marks every card from another snapshot as historical.
         query = query.where(Flashcard.exam_id == exam_id)
+    else:
+        query = query.where(Flashcard.exam_id.is_(None))
     if discipline_id:
         query = query.where(Flashcard.discipline_id == discipline_id)
 
     query = query.order_by(Flashcard.created_at.desc()).limit(limit)
     result = await db.execute(query)
-    return result.scalars().all()
+    cards = result.scalars().all()
+    return _mark_flashcard_context(cards, active_snapshot_id)
 
 
 @router.post("/{card_id}/review", response_model=FlashcardResponse)
@@ -392,12 +515,28 @@ async def generate_flashcards_from_rag(
     """Gera um novo lote de flashcards (padrão 10) a partir das apostilas reais do aluno."""
     await access_control_service.enforce_active_access(db, current_user)
     target_count = max(1, min(20, payload.count or 10))
+    snapshot_id = None
+    evidence_document_id = None
+    discipline_id = payload.discipline_id
+    if payload.exam_id:
+        if not payload.topic_id:
+            raise HTTPException(status_code=422, detail={"code": "SYLLABUS_PENDING_VALIDATION", "message": "Selecione um tópico validado para gerar flashcards oficiais."})
+        ssot, discipline_id, evidence_document_id = await _resolve_official_flashcard_scope(
+            db, current_user.id, payload.exam_id, payload.topic_id, payload.discipline_id
+        )
+        snapshot_id = UUID(str(ssot["snapshot_id"]))
+    elif payload.discipline_id or payload.topic_id or payload.document_ids:
+        raise HTTPException(status_code=422, detail="Estudo livre aceita apenas materiais pessoais sem IDs de conteúdo oficial.")
     cards = await _generate_batch_cards_from_chunks(
         db=db,
         user_id=current_user.id,
         count=target_count,
         theme=payload.theme,
         exam_id=payload.exam_id,
+        discipline_id=discipline_id,
+        topic_id=payload.topic_id,
+        snapshot_id=snapshot_id,
+        evidence_document_id=evidence_document_id,
     )
     return cards
 
@@ -420,6 +559,16 @@ async def convert_flashcard_to_question(
     card = res.scalar_one_or_none()
     if not card:
         raise HTTPException(status_code=404, detail="Flashcard não encontrado.")
+
+    if card.exam_id:
+        enrollment = (await db.execute(select(UserExam).where(
+            UserExam.user_id == current_user.id, UserExam.exam_id == card.exam_id
+        ))).scalar_one_or_none()
+        current_ssot = await get_latest_ssot_snapshot(
+            db, card.exam_id, position_id=enrollment.position_id if enrollment else None, auto_compute=False
+        ) if enrollment and enrollment.position_id else {}
+        if not current_ssot or str(card.ssot_snapshot_id) != str(current_ssot.get("snapshot_id")):
+            raise HTTPException(status_code=409, detail={"code": "ARTIFACT_CONTEXT_STALE", "message": "Este flashcard pertence a uma versão anterior e não pode gerar questão oficial."})
 
     system_prompt = (
         "Você é um elaborador sênior de questões de concursos públicos brasileiros. "
@@ -475,6 +624,7 @@ async def convert_flashcard_to_question(
         exam_id=card.exam_id,
         discipline_id=card.discipline_id,
         topic_id=card.topic_id,
+        ssot_snapshot_id=card.ssot_snapshot_id,
         question_type=QuestionTypeEnum.MULTIPLA_ESCOLHA_5,
         difficulty_level=3,
         statement=str(parsed["statement"]).strip(),

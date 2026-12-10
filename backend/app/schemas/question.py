@@ -16,6 +16,8 @@ class QuestionGenerateRequest(BaseModel):
     difficulty_level: int = Field(3, ge=1, le=5)
     question_type: QuestionTypeEnum = QuestionTypeEnum.MULTIPLA_ESCOLHA_5
     exam_id: Optional[uuid.UUID] = None
+    position_id: Optional[uuid.UUID] = None
+    notice_id: Optional[uuid.UUID] = None
     discipline_id: Optional[uuid.UUID] = None
 
 
@@ -60,6 +62,8 @@ class QuestionAttemptResult(BaseModel):
 class SimulatedExamCreate(BaseModel):
     title: str = Field(..., min_length=3, max_length=255)
     exam_id: Optional[uuid.UUID] = None
+    position_id: Optional[uuid.UUID] = None
+    notice_id: Optional[uuid.UUID] = None
     discipline_id: Optional[uuid.UUID] = None
     difficulty_level: Optional[int] = Field(default=None, ge=1, le=5)
     mode: str = Field(default="adaptive", max_length=30)
@@ -74,6 +78,7 @@ class SimulatedExamRead(BaseModel):
     duration_minutes: int
     questions: List[QuestionRead] = []
     created_at: datetime
+    context_status: str = "historical"
 
     class Config:
         from_attributes = True
@@ -98,6 +103,8 @@ class SimulatedExamResult(BaseModel):
 
 class QuestionBatchGenerateRequest(BaseModel):
     exam_id: uuid.UUID
+    position_id: Optional[uuid.UUID] = None
+    notice_id: Optional[uuid.UUID] = None
     discipline_id: Optional[uuid.UUID] = None
     board_name: Optional[str] = "LEGALLE"
     difficulty_level: int = Field(3, ge=1, le=5)

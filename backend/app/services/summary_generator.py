@@ -190,16 +190,19 @@ Foco exclusivo em:
         summary_type: SummaryTypeEnum,
         exam_id: Optional[uuid.UUID] = None,
         discipline_id: Optional[uuid.UUID] = None,
+        official_topic: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         # 1. Busca Vetorial no Qdrant (prioriza apostilas teóricas em vez do Edital administrativo)
-        query_vector = await ollama_service.get_embedding(topic_title)
-        vector_hits = await qdrant_service.search_similar_chunks(
-            query_vector=query_vector,
-            limit=8,
-            filter_user_id=str(user_id),
-            filter_exam_id=str(exam_id) if exam_id else None,
-            filter_discipline_id=str(discipline_id) if discipline_id else None,
-        )
+        vector_hits = []
+        if official_topic is None:
+            query_vector = await ollama_service.get_embedding(topic_title)
+            vector_hits = await qdrant_service.search_similar_chunks(
+                query_vector=query_vector,
+                limit=8,
+                filter_user_id=str(user_id),
+                filter_exam_id=str(exam_id) if exam_id else None,
+                filter_discipline_id=str(discipline_id) if discipline_id else None,
+            )
 
         # 2. Busca Lexical no PostgreSQL priorizando documentos que NÃO sejam edital administrativo
         t_low = topic_title.lower()
@@ -225,7 +228,13 @@ Foco exclusivo em:
         seen_pages = set()
 
         # Se há termos exatos específicos, busca com eles primeiro
-        if exact_terms:
+        if official_topic is not None:
+            lexical_chunks.append({
+                "title": official_topic["evidence_document_title"],
+                "page": official_topic["evidence_page"],
+                "text": official_topic["evidence_excerpt"],
+            })
+        elif exact_terms:
             exact_conds = [DocumentChunk.text_content.ilike(f"%{t}%") for t in exact_terms]
             stmt_exact = (
                 select(DocumentChunk, Document.title)
@@ -253,7 +262,7 @@ Foco exclusivo em:
                         }
                     )
 
-        if len(lexical_chunks) < 6 and expanded_terms:
+        if official_topic is None and len(lexical_chunks) < 6 and expanded_terms:
             conditions = [DocumentChunk.text_content.ilike(f"%{kw}%") for kw in expanded_terms[:8]]
             is_edital_Query = "edital" in topic_title.lower()
             stmt = (
@@ -317,6 +326,10 @@ Foco exclusivo em:
         sources_cited = []
         for ch in combined_chunks[:4]:
             cleaned_text = self._clean_chunk_text(ch["text"])
+            if official_topic is not None:
+                from app.services.document_security import wrap_untrusted_document_block
+
+                cleaned_text = wrap_untrusted_document_block(cleaned_text)
             context_blocks.append(
                 f'<fonte titulo="{ch["title"]}" pagina="{ch["page"]}">\n{cleaned_text[:1800]}\n</fonte>'
             )

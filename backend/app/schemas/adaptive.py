@@ -34,6 +34,7 @@ class FlashcardReviewRequest(BaseModel):
 class FlashcardResponse(FlashcardBase):
     id: UUID
     user_id: UUID
+    artifact_origin: str = "legacy"
     difficulty: float
     stability: float
     reps: int
@@ -42,6 +43,7 @@ class FlashcardResponse(FlashcardBase):
     next_review_at: datetime
     last_review_at: Optional[datetime] = None
     created_at: datetime
+    context_status: str = "current"
 
     class Config:
         from_attributes = True
@@ -78,6 +80,8 @@ class StudyPlanItemResponse(StudyPlanItemBase):
 
 class StudyPlanCreate(BaseModel):
     exam_id: UUID
+    position_id: Optional[UUID] = None
+    notice_id: Optional[UUID] = None
     title: str
     hours_per_day: float = Field(default=3.0, ge=0.5, le=16.0)
     days_per_week: int = Field(default=6, ge=1, le=7)
@@ -88,6 +92,10 @@ class StudyPlanResponse(BaseModel):
     id: UUID
     user_id: UUID
     exam_id: UUID
+    position_id: Optional[UUID] = None
+    notice_id: Optional[UUID] = None
+    ssot_snapshot_id: Optional[UUID] = None
+    context_status: str = "current"
     title: str
     hours_per_day: float
     days_per_week: int

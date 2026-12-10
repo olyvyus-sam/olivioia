@@ -29,3 +29,10 @@ class TimestampMixin:
         onupdate=func.now(),
         nullable=False,
     )
+
+
+class SSOTArtifactMixin:
+    """A NULL snapshot denotes free-study or historical material without official provenance."""
+
+    # The referenced table is managed by Alembic, outside the ORM metadata.
+    ssot_snapshot_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)

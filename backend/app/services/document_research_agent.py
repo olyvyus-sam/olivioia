@@ -25,7 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.models.document import Document
-from app.models.exam import Exam, ExamNotice
+from app.models.exam import Exam, ExamNotice, ExamPosition
 from app.services.document_parser import DocumentParserService
 from app.services.ssot_engine import (
     _norm,
@@ -41,6 +41,11 @@ MAX_URLS_PER_INVESTIGATION = 6
 MAX_PDF_DOWNLOADS_PER_RUN = 3
 MAX_DOWNLOAD_BYTES = 15 * 1024 * 1024
 HTTP_TIMEOUT_SECONDS = 10.0
+OFFICIAL_DOMAIN_SUFFIXES = ("gov.br", "edu.br", "jus.br", "leg.br", "mp.br")
+OFFICIAL_EXAM_DOMAINS = (
+    "cebraspe.org.br", "fgv.br", "vunesp.com.br", "ibfc.org.br",
+    "institutoaocp.org.br", "quadrix.org.br", "fcc.org.br", "legalleconcursos.com.br",
+)
 
 URL_REGEX = re.compile(r"https?://[^\s<>\"'\)\]\},;]+", re.IGNORECASE)
 
@@ -160,6 +165,52 @@ def extract_urls_from_pages(pages: List[Tuple[int, str]]) -> List[str]:
     return found[:20]
 
 
+def _is_trusted_official_host(hostname: Optional[str]) -> bool:
+    host = (hostname or "").strip().lower().rstrip(".")
+    if not host:
+        return False
+    return any(
+        host == suffix or host.endswith(f".{suffix}")
+        for suffix in (*OFFICIAL_DOMAIN_SUFFIXES, *OFFICIAL_EXAM_DOMAINS)
+    )
+
+
+async def _fetch_bounded_response(client: httpx.AsyncClient, url: str) -> Dict[str, Any]:
+    """Fetch a public response with per-hop SSRF checks and a hard streamed byte cap."""
+    request_url = url
+    for redirect_count in range(3):
+        async with client.stream("GET", request_url) as response:
+            if response.is_redirect:
+                location = response.headers.get("location")
+                if not location or redirect_count == 2:
+                    return {"status": "redirect_limit", "url": request_url}
+                next_url = urllib.parse.urljoin(request_url, location)
+                safe, reason = is_safe_public_url(next_url)
+                if not safe:
+                    return {"status": "blocked_ssrf_redirect", "url": next_url, "detail": reason}
+                request_url = next_url
+                continue
+
+            if response.status_code in (401, 403):
+                return {"status": "access_blocked", "url": request_url, "http": response.status_code}
+            if response.status_code >= 400:
+                return {"status": "unavailable", "url": request_url, "http": response.status_code}
+
+            chunks: List[bytes] = []
+            total = 0
+            async for chunk in response.aiter_bytes(chunk_size=65536):
+                total += len(chunk)
+                if total > MAX_DOWNLOAD_BYTES:
+                    return {"status": "oversized_response", "url": request_url, "bytes_limit": MAX_DOWNLOAD_BYTES}
+                chunks.append(chunk)
+            return {
+                "status": "ok", "url": request_url,
+                "content_type": (response.headers.get("content-type") or "").lower(),
+                "content": b"".join(chunks),
+            }
+    return {"status": "redirect_limit", "url": request_url}
+
+
 def detect_document_dependencies(
     pages: List[Tuple[int, str]],
     *,
@@ -258,14 +309,21 @@ def verify_document_pertinence(
     )
 
     num_digits = re.findall(r"\d+", notice_number or "")
-    notice_match = bool(num_digits and num_digits[0] in cand_norm)
-    year_match = str(year) in cand_norm
+    notice_id_match = re.search(
+        r"\bedital\s+(?:(?:n|no|numero)\s+)?(\d+)\s+(\d{4})\b",
+        cand_norm,
+    )
+    notice_match = bool(
+        len(num_digits) >= 1 and notice_id_match
+        and int(notice_id_match.group(1)) == int(num_digits[0])
+        and int(notice_id_match.group(2)) == year
+    )
 
-    if org_match and (notice_match or year_match):
-        return True, f"Pertinência confirmada (órgão + {'número do edital' if notice_match else 'ano'})."
+    if org_match and notice_match:
+        return True, "Pertinência confirmada pelo órgão e pelo número e ano do edital."
     return False, (
         f"Documento rejeitado por pertinência insuficiente "
-        f"(org_match={org_match}, notice_match={notice_match}, year_match={year_match})."
+        f"(org_match={org_match}, notice_match={notice_match})."
     )
 
 
@@ -317,8 +375,10 @@ async def investigate_exam_official_sources(
     *,
     user_id: Optional[uuid.UUID] = None,
     position_id: Optional[uuid.UUID] = None,
+    notice_id: Optional[uuid.UUID] = None,
     trigger: str = "auto_upload",
     extra_urls: Optional[List[str]] = None,
+    system_ingestion: bool = False,
 ) -> Dict[str, Any]:
     """
     Executa o ciclo completo do Olivio Autonomous Document Research Agent:
@@ -329,6 +389,9 @@ async def investigate_exam_official_sources(
     5. Atualiza a SSOT e notifica estudantes afetados.
     """
     from app.services.catalog_pipeline import catalog_pipeline_service
+
+    if user_id is None and not (system_ingestion and trigger == "scheduled_monitor"):
+        raise ValueError("Document research requires an authenticated owner or the scheduled system monitor.")
 
     t0 = time.time()
     await ensure_ssot_schema(db)
@@ -346,17 +409,30 @@ async def investigate_exam_official_sources(
     if not exam_obj:
         raise ValueError("Concurso não encontrado.")
 
-    latest_notice = (
-        sorted(exam_obj.notices, key=lambda n: n.version_sequence, reverse=True)[0]
-        if exam_obj.notices
-        else None
-    )
-    disc_count = sum(len(n.disciplines or []) for n in (exam_obj.notices or []))
-    notice_num = latest_notice.notice_number if latest_notice else ""
+    notices = [
+        notice for notice in exam_obj.notices
+        if (notice_id is None or notice.id == notice_id)
+        and (position_id is None or any(position.id == position_id for position in notice.positions))
+    ]
+    target_notice = max(notices, key=lambda notice: notice.version_sequence, default=None)
+    if target_notice is None:
+        raise ValueError("Não foi encontrada uma versão do edital para o concurso e cargo informados.")
+    notice_id = target_notice.id
+    approved_urls = (await db.scalars(
+        select(Document.official_source_url).where(
+            Document.exam_id == exam_id,
+            Document.official_notice_id == notice_id,
+            Document.official_verification_status == "verified",
+            Document.official_verification_method == "reviewed_source",
+        )
+    )).all()
+    approved_hosts = {urllib.parse.urlparse(url).hostname for url in approved_urls if url}
+    disc_count = len(target_notice.disciplines or [])
+    notice_num = target_notice.notice_number
 
     pages: List[Tuple[int, str]] = []
-    if latest_notice and latest_notice.original_file_path:
-        fpath = Path(latest_notice.original_file_path)
+    if target_notice.original_file_path:
+        fpath = Path(target_notice.original_file_path)
         if fpath.exists():
             mime = "text/plain" if fpath.suffix.lower() in (".txt", ".md") else "application/pdf"
             pages = DocumentParserService.extract_text_from_file(fpath, mime)
@@ -371,8 +447,11 @@ async def investigate_exam_official_sources(
     # Persiste dependências novas sem duplicar
     existing_deps = (
         await db.execute(
-            text("SELECT id, expected_doc_type, resolution_status FROM exam_document_dependencies WHERE exam_id = :eid"),
-            {"eid": exam_id},
+            text("""
+                SELECT id, expected_doc_type, resolution_status FROM exam_document_dependencies
+                WHERE exam_id = :eid AND notice_id = :nid AND position_id IS NOT DISTINCT FROM :pid
+            """),
+            {"eid": exam_id, "nid": notice_id, "pid": position_id},
         )
     ).mappings().all()
     existing_types = {d["expected_doc_type"]: d for d in existing_deps}
@@ -391,11 +470,11 @@ async def investigate_exam_official_sources(
                 text(
                     """
                     INSERT INTO exam_document_dependencies (
-                        id, exam_id, position_id, missing_info, expected_doc_type,
+                        id, exam_id, notice_id, position_id, missing_info, expected_doc_type,
                         source_page, evidence_excerpt, referenced_urls_json,
                         criticality, resolution_status, attempts_count
                     ) VALUES (
-                        :id, :eid, :pid, :info, :dtype,
+                        :id, :eid, :nid, :pid, :info, :dtype,
                         :page, :exc, CAST(:urls AS jsonb),
                         :crit, :rstat, 0
                     )
@@ -404,6 +483,7 @@ async def investigate_exam_official_sources(
                 {
                     "id": uuid.uuid4(),
                     "eid": exam_id,
+                    "nid": notice_id,
                     "pid": position_id,
                     "info": dep["missing_info"][:155],
                     "dtype": dep["expected_doc_type"],
@@ -421,10 +501,12 @@ async def investigate_exam_official_sources(
     docs_discovered: List[Dict[str, Any]] = []
     pdf_downloads = 0
     dependencies_resolved = 0
+    verified_complete_position_ids: set[uuid.UUID] = set()
 
     async with httpx.AsyncClient(
         timeout=HTTP_TIMEOUT_SECONDS,
         follow_redirects=False,
+        trust_env=False,
         headers={"User-Agent": "OlivioAI-OfficialDocVerifier/1.0 (+https://olivio.com.br)"},
     ) as client:
         if len(candidate_urls) < 3:
@@ -449,37 +531,15 @@ async def investigate_exam_official_sources(
                 continue
 
             try:
-                resp = await client.get(url)
-                # Segue até 2 redirecionamentos validando SSRF a cada salto
-                hops = 0
-                while resp.is_redirect and hops < 2:
-                    loc = resp.headers.get("location")
-                    if not loc:
-                        break
-                    next_url = urllib.parse.urljoin(url, loc)
-                    ok_hop, hop_reason = is_safe_public_url(next_url)
-                    if not ok_hop:
-                        urls_inspected.append({"url": next_url, "status": "blocked_ssrf_redirect", "detail": hop_reason})
-                        resp = None
-                        break
-                    url = next_url
-                    resp = await client.get(url)
-                    hops += 1
-
-                if resp is None:
+                fetched = await _fetch_bounded_response(client, url)
+                if fetched["status"] != "ok":
+                    urls_inspected.append({"url": fetched.get("url", url), **fetched})
                     continue
-
-                if resp.status_code in (401, 403):
-                    urls_inspected.append({"url": url, "status": "access_blocked", "http": resp.status_code})
-                    continue
-                if resp.status_code >= 400:
-                    urls_inspected.append({"url": url, "status": "unavailable", "http": resp.status_code})
-                    continue
-
-                ctype = (resp.headers.get("content-type") or "").lower()
+                url = fetched["url"]
+                ctype = fetched["content_type"]
+                raw_bytes = fetched["content"]
                 # Caso 1: PDF oficial direto
                 if ("application/pdf" in ctype or url.lower().endswith(".pdf")) and pdf_downloads < MAX_PDF_DOWNLOADS_PER_RUN:
-                    raw_bytes = resp.content
                     if len(raw_bytes) > MAX_DOWNLOAD_BYTES or not raw_bytes[:8].startswith(b"%PDF"):
                         urls_inspected.append({"url": url, "status": "invalid_pdf", "bytes": len(raw_bytes)})
                         continue
@@ -499,7 +559,13 @@ async def investigate_exam_official_sources(
                         exam_title=exam_obj.title,
                     )
                     urls_inspected.append({"url": url, "status": "pdf_checked", "pertinent": pert_ok, "detail": pert_note})
-                    if pert_ok and user_id:
+                    final_url = url
+                    final_source = urllib.parse.urlparse(final_url)
+                    if (
+                        pert_ok and (user_id is not None or system_ingestion)
+                        and final_source.scheme == "https"
+                        and (final_source.hostname in approved_hosts or _is_trusted_official_host(final_source.hostname))
+                    ):
                         fname = Path(urllib.parse.urlparse(url).path).name or "documento_oficial_complementar.pdf"
                         ing = await catalog_pipeline_service.ingest_exam_document(
                             db,
@@ -512,16 +578,37 @@ async def investigate_exam_official_sources(
                             doc_subtype="PROGRAMA_PROVA",
                             title=f"Documento Oficial ({fname})",
                             position_id=position_id,
+                            notice_id=notice_id,
                             extract_syllabus=True,
                             is_shared_catalog=True,
+                            verified_source_url=final_url,
+                            system_ingestion=system_ingestion,
                         )
                         docs_discovered.append({"url": url, **ing})
-                        if ing.get("disciplines_added", 0) > 0:
-                            dependencies_resolved += 1
+                        for raw_position_id in ing.get("complete_syllabus_positions") or []:
+                            try:
+                                candidate_position_id = uuid.UUID(raw_position_id)
+                                candidate_snapshot = await validate_and_consolidate_ssot(
+                                    db, exam_id, position_id=candidate_position_id,
+                                    notice_id=notice_id, trigger=f"research_evidence:{trigger}",
+                                )
+                                summary = candidate_snapshot.get("readiness_matrix", {}).get("summary", {})
+                                scoped_disciplines = candidate_snapshot.get("official_facts", {}).get(
+                                    "validated_disciplines", []
+                                )
+                                if (
+                                    summary.get("has_validated_syllabus") is True
+                                    and summary.get("has_open_conflicts") is False
+                                    and scoped_disciplines
+                                    and all(item.get("topics") for item in scoped_disciplines)
+                                ):
+                                    verified_complete_position_ids.add(candidate_position_id)
+                            except (ValueError, TypeError):
+                                logger.warning("Ignoring invalid position scope in verified document metadata")
 
                 # Caso 2: Página HTML oficial -> extrai links candidatos relevantes
                 elif "text/html" in ctype:
-                    html_txt = resp.text[:250000]
+                    html_txt = raw_bytes[:250000].decode("utf-8", errors="replace")
                     if any(k in html_txt.lower() for k in ("captcha", "g-recaptcha", "hcaptcha")):
                         urls_inspected.append({"url": url, "status": "captcha_protected"})
                         continue
@@ -545,28 +632,47 @@ async def investigate_exam_official_sources(
                 urls_inspected.append({"url": url, "status": "fetch_error", "detail": str(req_exc)[:160]})
 
     # Atualiza status das dependências conforme resultado real da investigação
+    if verified_complete_position_ids:
+        all_position_ids = set((await db.scalars(
+            select(ExamPosition.id).where(ExamPosition.notice_id == notice_id)
+        )).all())
+        dependency_rows = (await db.execute(text("""
+            SELECT id, position_id FROM exam_document_dependencies
+            WHERE exam_id = :eid AND notice_id = :nid
+              AND expected_doc_type = 'PROGRAMA_PROVA'
+              AND resolution_status IN ('OPEN', 'NOT_FOUND', 'AWAITING_PUBLICATION', 'ACCESS_BLOCKED')
+        """), {"eid": exam_id, "nid": notice_id})).all()
+        resolved_ids = []
+        for dependency_id, dependency_position_id in dependency_rows:
+            scope_is_complete = (
+                dependency_position_id in verified_complete_position_ids
+                if dependency_position_id is not None
+                else bool(all_position_ids) and all_position_ids.issubset(verified_complete_position_ids)
+            )
+            if scope_is_complete:
+                resolved_ids.append(dependency_id)
+        if resolved_ids:
+            await db.execute(
+                text("""
+                    UPDATE exam_document_dependencies
+                    SET resolution_status = 'RESOLVED_AUTO',
+                        attempts_count = attempts_count + 1,
+                        sources_consulted_json = CAST(:srcs AS jsonb),
+                        reason_detail = 'Programa oficial completo validado por cargo e versão documental.',
+                        updated_at = NOW()
+                    WHERE id = ANY(:ids)
+                """),
+                {"ids": resolved_ids, "srcs": json.dumps(urls_inspected, ensure_ascii=False)},
+            )
+            dependencies_resolved = len(resolved_ids)
     if dependencies_resolved > 0:
-        await db.execute(
-            text(
-                """
-                UPDATE exam_document_dependencies
-                SET resolution_status = 'RESOLVED_AUTO',
-                    attempts_count = attempts_count + 1,
-                    sources_consulted_json = CAST(:srcs AS jsonb),
-                    reason_detail = 'Documento complementar oficial localizado, validado e incorporado automaticamente.',
-                    updated_at = NOW()
-                WHERE exam_id = :eid AND resolution_status IN ('OPEN', 'NOT_FOUND', 'AWAITING_PUBLICATION')
-                """
-            ),
-            {"eid": exam_id, "srcs": json.dumps(urls_inspected, ensure_ascii=False)},
-        )
         await notify_exam_update(
             db,
             exam_id,
             title="Novo documento oficial encontrado!",
             message=(
                 f"Localizamos e incorporamos automaticamente documentação complementar oficial para '{exam_obj.title}'. "
-                "Seu plano de estudos foi atualizado."
+                "Confira a documentação no seu concurso."
             ),
         )
     else:
@@ -574,7 +680,11 @@ async def investigate_exam_official_sources(
         final_reason = (
             "Portal oficial exige autenticação/proteção ou bloqueou acesso automatizado; envie o documento complementar manualmente."
             if any_blocked
-            else "Fontes oficiais referenciadas foram consultadas, mas o programa de provas ainda não foi localizado automaticamente."
+            else (
+                "Documento localizado, mas a evidência do programa completo não cobriu todos os cargos da pendência."
+                if verified_complete_position_ids
+                else "Fontes oficiais referenciadas foram consultadas, mas o programa de provas ainda não foi localizado automaticamente."
+            )
         )
         await db.execute(
             text(
@@ -589,11 +699,14 @@ async def investigate_exam_official_sources(
                     END,
                     reason_detail = :reason,
                     updated_at = NOW()
-                WHERE exam_id = :eid AND resolution_status NOT IN ('RESOLVED_AUTO', 'RESOLVED_USER')
+                WHERE exam_id = :eid AND notice_id = :nid AND position_id IS NOT DISTINCT FROM :pid
+                  AND resolution_status NOT IN ('RESOLVED_AUTO', 'RESOLVED_USER')
                 """
             ),
             {
                 "eid": exam_id,
+                "nid": notice_id,
+                "pid": position_id,
                 "srcs": json.dumps(urls_inspected, ensure_ascii=False),
                 "blocked": any_blocked,
                 "reason": final_reason,
@@ -605,11 +718,11 @@ async def investigate_exam_official_sources(
         text(
             """
             INSERT INTO exam_research_runs (
-                id, exam_id, position_id, trigger_source, status,
+                id, exam_id, notice_id, position_id, trigger_source, status,
                 urls_inspected_json, documents_discovered_json,
                 dependencies_resolved, duration_ms
             ) VALUES (
-                :id, :eid, :pid, :trig, 'COMPLETED',
+                :id, :eid, :nid, :pid, :trig, 'COMPLETED',
                 CAST(:urls AS jsonb), CAST(:docs AS jsonb),
                 :res_cnt, :dur
             )
@@ -618,6 +731,7 @@ async def investigate_exam_official_sources(
         {
             "id": uuid.uuid4(),
             "eid": exam_id,
+            "nid": notice_id,
             "pid": position_id,
             "trig": trigger,
             "urls": json.dumps(urls_inspected, ensure_ascii=False),
@@ -628,7 +742,9 @@ async def investigate_exam_official_sources(
     )
     await db.commit()
 
-    ssot = await validate_and_consolidate_ssot(db, exam_id, position_id=position_id, trigger=f"research:{trigger}")
+    ssot = await validate_and_consolidate_ssot(
+        db, exam_id, position_id=position_id, notice_id=notice_id, trigger=f"research:{trigger}",
+    )
     return {
         "exam_id": str(exam_id),
         "trigger": trigger,
@@ -640,6 +756,46 @@ async def investigate_exam_official_sources(
     }
 
 
+async def run_ssot_monitoring_cycle() -> int:
+    """Run one bounded monitoring pass as the non-human system ingestion actor."""
+    from app.core.database import AsyncSessionLocal
+    from app.models.catalog import UserExam
+    from app.services.catalog_pipeline import catalog_pipeline_service
+
+    processed = 0
+    async with AsyncSessionLocal() as db:
+        await ensure_ssot_schema(db)
+        pending_exams = (await db.execute(text("""
+            SELECT DISTINCT exam_id, notice_id, position_id FROM exam_document_dependencies
+            WHERE notice_id IS NOT NULL
+              AND resolution_status IN ('OPEN', 'AWAITING_PUBLICATION', 'NOT_FOUND', 'ACCESS_BLOCKED')
+            ORDER BY exam_id, notice_id, position_id
+            LIMIT 5
+        """))).all()
+        for exam_id, notice_id, position_id in pending_exams:
+            try:
+                result = await investigate_exam_official_sources(
+                    db, exam_id, notice_id=notice_id, position_id=position_id,
+                    trigger="scheduled_monitor", system_ingestion=True,
+                )
+                enrollments = (await db.execute(
+                    select(UserExam.user_id, UserExam.position_id).where(UserExam.exam_id == exam_id)
+                )).all()
+                for enrolled_user_id, enrolled_position_id in enrollments:
+                    if enrolled_position_id is not None:
+                        # A fresh identity map sees the latest official evidence
+                        # after every scheduled investigation (idempotent retrieval).
+                        async with AsyncSessionLocal() as plan_db:
+                            await catalog_pipeline_service._ensure_user_study_plan_from_exam(
+                                plan_db, enrolled_user_id, exam_id,
+                            )
+                            await plan_db.commit()
+                processed += 1
+            except Exception as exc:
+                logger.warning("[SSOT Monitor] Falha ao monitorar exam %s: %s", exam_id, exc)
+    return processed
+
+
 async def continuous_ssot_monitoring_loop() -> None:
     """
     Loop contínuo de monitoramento documental (Fase XV):
@@ -647,33 +803,10 @@ async def continuous_ssot_monitoring_loop() -> None:
     respeitando limites de requisições, SSRF e custo.
     """
     import asyncio
-    from app.core.database import AsyncSessionLocal
-
     await asyncio.sleep(120)
     while True:
         try:
-            async with AsyncSessionLocal() as db:
-                await ensure_ssot_schema(db)
-                pending_exams = (
-                    await db.execute(
-                        text(
-                            """
-                            SELECT DISTINCT exam_id FROM exam_document_dependencies
-                            WHERE resolution_status IN ('OPEN', 'AWAITING_PUBLICATION', 'NOT_FOUND')
-                            LIMIT 5
-                            """
-                        )
-                    )
-                ).scalars().all()
-                for eid in pending_exams:
-                    try:
-                        await investigate_exam_official_sources(
-                            db,
-                            eid,
-                            trigger="scheduled_monitor",
-                        )
-                    except Exception as ex:
-                        logger.warning(f"[SSOT Monitor] Falha ao monitorar exam {eid}: {ex}")
+            await run_ssot_monitoring_cycle()
         except asyncio.CancelledError:
             break
         except Exception as exc:

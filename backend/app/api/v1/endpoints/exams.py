@@ -22,6 +22,7 @@ from app.schemas.exam import (
 )
 from app.services.document_parser import DocumentParserService
 from app.services.exam_notice_parser import ExamNoticeParserService
+from app.services.catalog_pipeline import catalog_pipeline_service
 
 router = APIRouter()
 
@@ -142,102 +143,46 @@ async def upload_exam_notice(
     current_user: Annotated[User, Depends(get_current_user)] = None,
     db: AsyncSession = Depends(get_db),
 ):
-    """
-    Realiza o upload de um edital ou retificação (PDF),
-    executa o parser semântico de regras e gera o conteúdo programático verticalizado.
-    """
-    exam_res = await db.execute(select(Exam).where(Exam.id == exam_id))
-    exam = exam_res.scalar_one_or_none()
+    """Usa o pipeline canônico de catálogo para evitar ingestão SSOT paralela."""
+    exam = (await db.execute(select(Exam).where(Exam.id == exam_id))).scalar_one_or_none()
     if not exam:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Concurso não encontrado.")
 
-    # Salva arquivo localmente
-    ext = Path(file.filename or "").suffix.lower()
-    storage_dir = Path(settings.STORAGE_DIR) / "notices"
-    storage_dir.mkdir(parents=True, exist_ok=True)
-    dest_path = storage_dir / f"{uuid.uuid4()}{ext}"
-    content_bytes = await file.read()
-    dest_path.write_bytes(content_bytes)
-
-    # Conta versões anteriores para determinar a sequência
-    count_stmt = select(ExamNotice).where(ExamNotice.exam_id == exam_id)
-    count_res = await db.execute(count_stmt)
-    existing_notices = count_res.scalars().all()
-    version_seq = len(existing_notices) + 1
-
-    # Executa extração semântica do edital
-    pages = DocumentParserService.extract_text_from_file(dest_path, file.content_type or "application/pdf")
-    parsed_data = ExamNoticeParserService.parse_notice_text(pages)
-
-    # Criação do Edital no banco
-    notice = ExamNotice(
-        exam_id=exam_id,
-        notice_number=notice_number.strip(),
-        version_sequence=version_seq,
+    result = await catalog_pipeline_service.enqueue_notice_upload(
+        db,
+        user_id=current_user.id,
+        filename=file.filename or "edital.pdf",
+        file_bytes=await file.read(),
+        content_type=file.content_type or "application/pdf",
+        target_exam_id=exam_id,
         is_rectification=is_rectification,
-        original_file_path=str(dest_path),
-        parsed_metadata={
-            "exam_name": parsed_data.exam_name,
-            "organization": parsed_data.organization,
-            "exam_board": parsed_data.exam_board,
-            "registration_start": parsed_data.registration_start_date,
-            "registration_end": parsed_data.registration_end_date,
-            "test_date": parsed_data.test_date,
-            "approval_criteria": parsed_data.approval_criteria,
-            "elimination_criteria": parsed_data.elimination_criteria,
-            "discursive_rules": parsed_data.discursive_test_rules,
-            "source_references": parsed_data.source_references,
-        },
+        is_shared_catalog=True,
+        schedule_background=False,
+        expected_notice_number=notice_number.strip(),
     )
-    db.add(notice)
-    await db.flush()
-
-    # Criação dos Cargos extraídos
-    for pos in parsed_data.positions:
-        exam_pos = ExamPosition(
-            notice_id=notice.id,
-            title=pos.title,
-            education_level=pos.education_level,
-            requirements=pos.requirements,
-            salary_raw=pos.salary,
-            vacancies_direct=pos.vacancies_direct,
-            vacancies_cr=pos.vacancies_cr,
-            test_stages={"stages": pos.stages},
+    job_id = uuid.UUID(result["job_id"])
+    job = await catalog_pipeline_service.process_job_pipeline(db, job_id)
+    if job.status != "COMPLETED":
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"code": "NOTICE_INGESTION_INCOMPLETE", "message": job.error_message or job.current_stage_message},
         )
-        db.add(exam_pos)
 
-    # Criação das Disciplinas e Tópicos do Conteúdo Programático
-    for d_idx, disc in enumerate(parsed_data.disciplines):
-        db_disc = Discipline(
-            notice_id=notice.id,
-            name=disc.name,
-            weight=disc.weight,
-            order_index=d_idx,
-        )
-        db.add(db_disc)
-        await db.flush()
-
-        for t_idx, topic_title in enumerate(disc.topics):
-            db_topic = Topic(
-                discipline_id=db_disc.id,
-                title=topic_title,
-                order_index=t_idx,
+    notice = (
+        await db.execute(
+            select(ExamNotice)
+            .where(ExamNotice.exam_id == exam_id)
+            .order_by(ExamNotice.version_sequence.desc())
+            .options(
+                selectinload(ExamNotice.positions),
+                selectinload(ExamNotice.disciplines).selectinload(Discipline.topics),
             )
-            db.add(db_topic)
-
-    await db.commit()
-
-    # Recarrega com todas as relações
-    full_stmt = (
-        select(ExamNotice)
-        .where(ExamNotice.id == notice.id)
-        .options(
-            selectinload(ExamNotice.positions),
-            selectinload(ExamNotice.disciplines).selectinload(Discipline.topics),
+            .limit(1)
         )
-    )
-    res = await db.execute(full_stmt)
-    return res.scalar_one()
+    ).scalar_one_or_none()
+    if notice is None:
+        raise HTTPException(status_code=422, detail="O processamento terminou sem criar uma versão de edital.")
+    return notice
 
 
 @router.get("/{exam_id}/notices/{notice_id}/diff/{other_notice_id}", response_model=NoticeDiffResponse)

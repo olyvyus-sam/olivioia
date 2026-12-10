@@ -20,6 +20,19 @@ from app.services.summary_generator import summary_generator
 router = APIRouter()
 
 
+async def _summary_response(db: AsyncSession, user: User, summary: StudySummary) -> StudySummaryRead:
+    if summary.exam_id is None:
+        state = "free_study"
+    else:
+        state = "historical"
+        if summary.ssot_snapshot_id is not None:
+            from app.services.ssot_engine import get_enrolled_snapshot
+            snapshot = await get_enrolled_snapshot(db, user.id, summary.exam_id)
+            if snapshot and summary.ssot_snapshot_id == uuid.UUID(snapshot["snapshot_id"]):
+                state = "current" if summary.artifact_origin == "official" else "personal_current"
+    return StudySummaryRead.model_validate(summary).model_copy(update={"context_status": state})
+
+
 @router.post("/generate", response_model=StudySummaryRead, status_code=status.HTTP_201_CREATED)
 async def generate_and_save_summary(
     request: StudySummaryCreateRequest,
@@ -30,16 +43,29 @@ async def generate_and_save_summary(
     Gera um novo resumo pedagógico com IA (protegido pelo controle de acesso de 7 dias).
     """
     await access_control_service.enforce_active_access(db, current_user)
-    _sum_eid = getattr(request, "exam_id", None)
-    if _sum_eid:
-        from app.services.ssot_engine import enforce_module_readiness
-        await enforce_module_readiness(
+    discipline_id = request.discipline_id
+    topic_id = None
+    snapshot_id = None
+    official_topic = None
+    if request.exam_id is not None:
+        from app.services.ssot_engine import enforce_module_readiness, require_ssot_topic
+        snapshot = await enforce_module_readiness(
             db,
-            _sum_eid,
+            request.exam_id,
             "resumos_edital",
-            position_id=getattr(request, "position_id", None),
+            position_id=request.position_id,
+            notice_id=request.notice_id,
             user_id=current_user.id,
         )
+        discipline, official_topic = require_ssot_topic(snapshot, request.topic_title, discipline_id)
+        snapshot_id = uuid.UUID(snapshot["snapshot_id"])
+        discipline_id = uuid.UUID(discipline["id"])
+        topic_id = uuid.UUID(official_topic["id"])
+    elif request.discipline_id is not None or request.position_id is not None or request.notice_id is not None:
+        raise HTTPException(status_code=422, detail={
+            "code": "OFFICIAL_CONTEXT_REQUIRED",
+            "message": "Resumo por disciplina/cargo exige o contexto validado do concurso.",
+        })
 
     res = await summary_generator.generate_summary(
         db=db,
@@ -47,13 +73,17 @@ async def generate_and_save_summary(
         topic_title=request.topic_title,
         summary_type=request.summary_type,
         exam_id=request.exam_id,
-        discipline_id=request.discipline_id,
+        discipline_id=discipline_id,
+        official_topic=official_topic,
     )
 
     summary = StudySummary(
         user_id=current_user.id,
         exam_id=request.exam_id,
-        discipline_id=request.discipline_id,
+        discipline_id=discipline_id,
+        topic_id=topic_id,
+        ssot_snapshot_id=snapshot_id,
+        artifact_origin="official" if request.exam_id is not None else "free_generated",
         title=res["title"],
         summary_type=request.summary_type,
         content_markdown=res["content_markdown"],
@@ -64,7 +94,7 @@ async def generate_and_save_summary(
     db.add(summary)
     await db.commit()
     await db.refresh(summary)
-    return summary
+    return await _summary_response(db, current_user, summary)
 
 
 @router.post("", response_model=StudySummaryRead, status_code=status.HTTP_201_CREATED)
@@ -74,11 +104,33 @@ async def create_custom_summary(
     db: AsyncSession = Depends(get_db),
 ):
     await access_control_service.enforce_active_access(db, current_user)
+    snapshot_id = None
+    if summary_in.exam_id is not None:
+        from app.services.ssot_engine import get_enrolled_snapshot
+        snapshot = await get_enrolled_snapshot(db, current_user.id, summary_in.exam_id)
+        if snapshot is None or snapshot["readiness_matrix"]["resumos_edital"]["allowed"] is not True:
+            raise HTTPException(status_code=422, detail={
+                "code": "SYLLABUS_PENDING_VALIDATION",
+                "message": "Resumo vinculado a concurso exige cargo e conteúdo oficial validados.",
+            })
+        valid_disciplines = {
+            uuid.UUID(item["id"]): {uuid.UUID(topic["id"]) for topic in item["topics"]}
+            for item in snapshot["official_facts"]["validated_disciplines"]
+        }
+        if summary_in.discipline_id is None or summary_in.discipline_id not in valid_disciplines:
+            raise HTTPException(status_code=422, detail="Disciplina fora do contexto oficial selecionado.")
+        if summary_in.topic_id is None or summary_in.topic_id not in valid_disciplines[summary_in.discipline_id]:
+            raise HTTPException(status_code=422, detail="Tópico fora do contexto oficial selecionado.")
+        snapshot_id = uuid.UUID(snapshot["snapshot_id"])
+    elif summary_in.discipline_id is not None or summary_in.topic_id is not None:
+        raise HTTPException(status_code=422, detail="Material livre não pode referenciar disciplina oficial de concurso.")
     summary = StudySummary(
         user_id=current_user.id,
         exam_id=summary_in.exam_id,
         discipline_id=summary_in.discipline_id,
         topic_id=summary_in.topic_id,
+        ssot_snapshot_id=snapshot_id,
+        artifact_origin="user_authored",
         title=summary_in.title,
         summary_type=summary_in.summary_type,
         content_markdown=summary_in.content_markdown,
@@ -88,7 +140,7 @@ async def create_custom_summary(
     db.add(summary)
     await db.commit()
     await db.refresh(summary)
-    return summary
+    return await _summary_response(db, current_user, summary)
 
 
 @router.get("", response_model=List[StudySummaryRead])
@@ -113,7 +165,7 @@ async def list_summaries(
         stmt = stmt.where(StudySummary.is_favorite == is_favorite)
 
     res = await db.execute(stmt)
-    return res.scalars().all()
+    return [await _summary_response(db, current_user, summary) for summary in res.scalars().all()]
 
 
 @router.get("/{summary_id}", response_model=StudySummaryRead)
@@ -130,7 +182,7 @@ async def get_summary(
     summary = res.scalar_one_or_none()
     if not summary:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Resumo não encontrado.")
-    return summary
+    return await _summary_response(db, current_user, summary)
 
 
 @router.put("/{summary_id}", response_model=StudySummaryRead)
@@ -160,7 +212,7 @@ async def update_summary(
 
     await db.commit()
     await db.refresh(summary)
-    return summary
+    return await _summary_response(db, current_user, summary)
 
 
 @router.delete("/{summary_id}", status_code=status.HTTP_204_NO_CONTENT)

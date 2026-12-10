@@ -411,13 +411,19 @@ async def generate_calibrated_board_questions(
     exam_title = active_ue.exam.title if (active_ue and active_ue.exam) else "Concurso Público"
 
     allowed_disciplines = []
+    ssot_snapshot_id = None
+    discipline_id = None
+    topic_id = None
     if active_ue and active_ue.exam:
-        d_stmt = (
-            select(Discipline.name)
-            .join(ExamNotice, Discipline.notice_id == ExamNotice.id)
-            .where(ExamNotice.exam_id == active_ue.exam_id)
+        if not position_id:
+            raise HTTPException(status_code=422, detail={"code": "POSITION_SELECTION_REQUIRED", "message": "Selecione um cargo antes de gerar questões oficiais."})
+        from app.services.ssot_engine import enforce_module_readiness
+        scoped_ssot = await enforce_module_readiness(
+            db, exam_id, "questoes_contextuais", position_id=position_id, user_id=current_user.id
         )
-        allowed_disciplines = list((await db.execute(d_stmt)).scalars().all())
+        ssot_snapshot_id = uuid.UUID(scoped_ssot["snapshot_id"])
+        validated_disciplines = scoped_ssot.get("official_facts", {}).get("validated_disciplines", [])
+        allowed_disciplines = [row["name"] for row in validated_disciplines]
 
     # Respeita a disciplina explicitamente escolhida pelo usuário; se omitida, usa a primeira do cargo ativo
     effective_discipline = (payload.discipline_name or "").strip()
@@ -425,6 +431,17 @@ async def generate_calibrated_board_questions(
         effective_discipline = allowed_disciplines[0] if allowed_disciplines else "Conhecimentos Específicos"
 
     effective_topic = (payload.topic_title or "").strip() or f"Conteúdo Programático Oficial: {effective_discipline}"
+    if exam_id:
+        matching_disciplines = [d for d in validated_disciplines if d["name"].casefold() == effective_discipline.casefold()]
+        matching_topics = [
+            (d, topic) for d in matching_disciplines for topic in d.get("topics", [])
+            if topic.get("validation_status") == "VALIDATED" and topic.get("title", "").casefold() == effective_topic.casefold()
+        ]
+        if len(matching_topics) != 1:
+            raise HTTPException(status_code=422, detail={"code": "SYLLABUS_PENDING_VALIDATION", "message": "Selecione uma disciplina e um tópico comprovados no cargo e edital atuais."})
+        selected_discipline, selected_topic = matching_topics[0]
+        discipline_id = uuid.UUID(selected_discipline["id"])
+        topic_id = uuid.UUID(selected_topic["id"])
 
     generated_list = []
     for _ in range(payload.quantity):
@@ -441,6 +458,9 @@ async def generate_calibrated_board_questions(
 
         new_q = Question(
             exam_id=exam_id,
+            discipline_id=discipline_id,
+            topic_id=topic_id,
+            ssot_snapshot_id=ssot_snapshot_id,
             board_id=board_id,
             question_type=QuestionTypeEnum.MULTIPLA_ESCOLHA_4 if len(gen_q.options) == 4 else QuestionTypeEnum.MULTIPLA_ESCOLHA_5,
             difficulty_level=gen_q.difficulty_level,

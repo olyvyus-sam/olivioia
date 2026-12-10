@@ -1,4 +1,5 @@
 import re
+import unicodedata
 from dataclasses import asdict, dataclass
 from typing import Any, Dict, List, Optional
 
@@ -13,6 +14,7 @@ class NoticePositionItem:
     vacancies_cr: bool
     stages: List[str]
     source_page: int
+    specialty: str = ""
 
 
 @dataclass
@@ -22,6 +24,15 @@ class NoticeDisciplineItem:
     question_count: int
     topics: List[str]
     source_page: int
+
+
+@dataclass
+class ScopedSyllabusBlock:
+    positions: tuple[str, ...]
+    common_all: bool
+    discipline: str
+    discipline_page: int
+    topics: List[tuple[str, int]]
 
 
 @dataclass
@@ -43,6 +54,117 @@ class ParsedNoticeData:
 
 
 class ExamNoticeParserService:
+    @staticmethod
+    def scope_key(value: str) -> str:
+        plain = unicodedata.normalize("NFKD", value.casefold())
+        plain = "".join(char for char in plain if not unicodedata.combining(char))
+        return " ".join(re.findall(r"\w+", plain))
+
+    @classmethod
+    def extract_scoped_syllabus(
+        cls, pages: List[tuple[int, str]], position_names: List[str],
+    ) -> tuple[List[ScopedSyllabusBlock], set[str]]:
+        """Recognize explicit syllabus headings and labelled table rows, preserving page scope."""
+        known: Dict[str, List[str]] = {}
+        for name in position_names:
+            key = cls.scope_key(name)
+            known.setdefault(key, []).append(name)
+        all_positions = tuple(name for names in known.values() if len(names) == 1 for name in names)
+        blocks: List[ScopedSyllabusBlock] = []
+        scope: tuple[str, ...] = ()
+        active = False
+        is_common = False
+        current: Optional[ScopedSyllabusBlock] = None
+        table_header: Optional[List[str]] = None
+        completed: set[str] = set()
+        explicit_scope_positions: set[str] = set()
+        full_name = ""
+
+        def selected(value: str) -> tuple[str, ...]:
+            # A plain title resolves only if it is unambiguous in this version of the notice.
+            names = known.get(cls.scope_key(value), [])
+            return tuple(names) if len(names) == 1 else ()
+
+        def add_topic(value: str, page: int) -> None:
+            if current is not None:
+                current.topics.extend((item.strip(" ."), page) for item in value.split(";") if item.strip(" ."))
+
+        for page, content in sorted(pages):
+            for raw in content.splitlines():
+                line = raw.strip()
+                if not line:
+                    continue
+                key = cls.scope_key(line)
+                if key in {"fim do conteudo programatico", "fim do programa de prova"}:
+                    # A common block does not prove that no cargo-specific
+                    # syllabus follows, so it can never mark every position complete.
+                    if active and not is_common and current is not None and current.topics:
+                        completed.update(scope)
+                    active, table_header, current = False, None, None
+                    continue
+
+                if re.match(r"^(?:\d+\s+)?(?:das inscricoes|dos recursos|da classificacao|das disposicoes finais)$", key):
+                    active, scope, current, table_header = False, (), None, None
+                    continue
+                if key in {"conteudo programatico", "programa de prova", "conteudo programatico do edital"}:
+                    active, scope, is_common, current, table_header = True, (), False, None, None
+                    continue
+                if re.fullmatch(r"(?:conteudo programatico |conteudos |conhecimentos )?comuns? a todos os cargos", key):
+                    scope, active, is_common, current, table_header = all_positions, True, True, None, None
+                    continue
+                scoped_header = re.match(r"^(?:conte[uú]do program[aá]tico|programa de prova)\s*[-–—:]\s*(.+)$", line, re.I)
+                if scoped_header:
+                    scope = selected(scoped_header.group(1))
+                    explicit_scope_positions.update(scope)
+                    active, is_common, current, table_header = True, False, None, None
+                    continue
+                cargo = re.match(r"^(?:cargo|fun[çc][ãa]o)\s*:\s*(.+)$", line, re.I)
+                if cargo:
+                    full_name = cargo.group(1)
+                    scope, is_common, current, table_header = selected(full_name), False, None, None
+                    explicit_scope_positions.update(scope)
+                    continue
+                specialty = re.match(r"^especialidade\s*:\s*(.+)$", line, re.I)
+                if specialty:
+                    scope = selected(f"{full_name} {specialty.group(1)}")
+                    explicit_scope_positions.update(scope)
+                    is_common, current, table_header = False, None, None
+                    continue
+
+                if "|" in line:
+                    cells = [cell.strip() for cell in line.strip("|").split("|")]
+                    keys = [cls.scope_key(cell) for cell in cells]
+                    if "cargo" in keys and "disciplina" in keys and any(
+                        column in keys for column in ("topicos", "conteudo programatico")
+                    ):
+                        table_header, active, current = keys, True, None
+                        continue
+                    if table_header is not None and len(cells) == len(table_header):
+                        row = dict(zip(table_header, cells))
+                        title = " ".join(filter(None, (row["cargo"], row.get("especialidade"))))
+                        common = cls.scope_key(title) == "todos os cargos"
+                        targets = all_positions if common else selected(title)
+                        if targets and row["disciplina"]:
+                            scope = targets
+                            if not common:
+                                explicit_scope_positions.update(targets)
+                            current = ScopedSyllabusBlock(targets, common, row["disciplina"], page, [])
+                            blocks.append(current)
+                            add_topic(row.get("topicos") or row.get("conteudo programatico") or "", page)
+                        continue
+
+                if not active or not scope:
+                    continue
+                label = re.match(r"^disciplina\s*:\s*(.+)$", line, re.I)
+                if label:
+                    current = ScopedSyllabusBlock(scope, is_common, label.group(1).strip(" ."), page, [])
+                    blocks.append(current)
+                    continue
+                topic = re.match(r"^(?:t[oó]picos?\s*:\s*|[-•]\s+)(.+)$", line, re.I)
+                if topic:
+                    add_topic(topic.group(1), page)
+        return blocks, completed.intersection(explicit_scope_positions)
+
     @classmethod
     def parse_notice_text(cls, pages: List[tuple[int, str]]) -> ParsedNoticeData:
         """
@@ -101,38 +223,48 @@ class ExamNoticeParserService:
         # 5. Extração de Cargos e Vagas
         positions: List[NoticePositionItem] = []
         pos_regex = re.compile(
-            r"(?i)(?:cargo|fun[çc][ãa]o):\s*([^\n;\-]+)",
+            r"(?im)^\s*(?:cargo|fun[çc][ãa]o):\s*([^\n;]+)",
         )
 
+        def add_position(title: str, specialty: str, page_num: int) -> None:
+            title = title.strip()
+            specialty = specialty.strip()
+            if not title or cls.scope_key(title) == "todos os cargos":
+                return
+            label = f"{title} — {specialty}" if specialty else title
+            if any(cls.scope_key(p.title) == cls.scope_key(label) for p in positions):
+                return
+            positions.append(NoticePositionItem(
+                title=label,
+                education_level="não informado",
+                requirements="não informado",
+                salary="não informado",
+                vacancies_direct=0,
+                vacancies_cr=False,
+                stages=[],
+                source_page=page_num,
+                specialty=specialty,
+            ))
+
+        table_columns = None
         for page_num, text in pages:
-            matches = pos_regex.findall(text)
-            for m in matches:
-                title = m.strip()
-                if len(title) > 3 and not any(p.title.lower() == title.lower() for p in positions):
-                    # Procura salário próximo
-                    sal_match = re.search(r"(?i)(?:remunera[çc][ãa]o|vencimento[s]?)[^\d\n]*?R\$\s*([\d.,]+)", text)
-                    salary = f"R$ {sal_match.group(1)}" if sal_match else "não informado"
-
-                    # Procura vagas
-                    vac_match = re.search(r"(\d+)\s*vaga[s]?", text)
-                    vacancies = int(vac_match.group(1)) if vac_match else 0
-                    has_cr = "cadastro de reserva" in text.lower() or " cr " in text.lower() or " cr" in text.lower()
-
-                    # Escolaridade
-                    esc = "Superior" if "superior" in text.lower() else "Médio" if ("médio" in text.lower() or "medio" in text.lower()) else "não informado"
-
-                    positions.append(
-                        NoticePositionItem(
-                            title=title,
-                            education_level=esc,
-                            requirements="Diploma devidamente registrado ou certificado de conclusão conforme exigência do edital.",
-                            salary=salary,
-                            vacancies_direct=vacancies,
-                            vacancies_cr=has_cr,
-                            stages=["Prova Objetiva", "Prova Discursiva"] if "discursiva" in text.lower() else ["Prova Objetiva"],
-                            source_page=page_num,
-                        )
-                    )
+            for match in pos_regex.finditer(text):
+                title = match.group(1).strip()
+                inline = re.split(r"\s*[-–—]\s*especialidade\s*:\s*", title, maxsplit=1, flags=re.I)
+                following = re.match(r"\s*\n\s*especialidade\s*:\s*([^\n;]+)", text[match.end():], re.I)
+                add_position(inline[0], inline[1] if len(inline) == 2 else following.group(1) if following else "", page_num)
+            for raw in text.splitlines():
+                if "|" not in raw:
+                    continue
+                cells = [cell.strip() for cell in raw.strip().strip("|").split("|")]
+                keys = [cls.scope_key(cell) for cell in cells]
+                if "cargo" in keys and ("disciplina" in keys or "especialidade" in keys):
+                    table_columns = keys
+                    continue
+                if table_columns is not None and len(cells) == len(table_columns):
+                    row = dict(zip(table_columns, cells))
+                    if any(char.isalnum() for char in row["cargo"]):
+                        add_position(row["cargo"], row.get("especialidade", ""), page_num)
 
         # REGRA ZERO FABRICATION: nunca inventar "Cargo Geral" quando nenhum cargo for extraído com evidência.
 

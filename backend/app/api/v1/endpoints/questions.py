@@ -7,6 +7,7 @@ from sqlalchemy.orm import selectinload
 from app.api.deps import get_current_user
 from app.core.database import get_db
 from app.models.document import Document
+from app.models.catalog import UserExam
 from app.models.exam import Discipline, Exam, ExamBoard, ExamNotice, Topic
 from app.models.question import Question, QuestionAttempt, QuestionTypeEnum
 from app.models.user import User
@@ -28,8 +29,34 @@ from app.services.question_generator import question_generator
 router = APIRouter()
 
 
+async def _assert_question_current_context(db: AsyncSession, user: User, question: Question) -> None:
+    """Hide stale, private, or cross-position official questions from current practice flows."""
+    if question.exam_id is None:
+        if question.ssot_snapshot_id is not None or question.discipline_id is not None or question.topic_id is not None:
+            raise HTTPException(status_code=404, detail="Questão não encontrada.")
+        return
+    from app.services.ssot_engine import get_enrolled_snapshot
+
+    snapshot = await get_enrolled_snapshot(db, user.id, question.exam_id)
+    if (
+        snapshot is None
+        or question.ssot_snapshot_id is None
+        or question.ssot_snapshot_id != uuid.UUID(snapshot["snapshot_id"])
+        or snapshot["readiness_matrix"]["questoes_contextuais"]["allowed"] is not True
+    ):
+        raise HTTPException(status_code=404, detail="Questão não pertence ao contexto oficial atual.")
+    valid_topics = {
+        uuid.UUID(topic["id"])
+        for discipline in snapshot["official_facts"]["validated_disciplines"]
+        for topic in discipline["topics"]
+    }
+    if question.topic_id not in valid_topics:
+        raise HTTPException(status_code=404, detail="Questão não encontrada neste cargo e versão documental.")
+
+
 @router.get("/exams-summary", response_model=List[ExamIngestedSummary])
 async def get_exams_summary(
+    current_user: Annotated[User, Depends(get_current_user)],
     db: AsyncSession = Depends(get_db),
 ):
     """
@@ -53,23 +80,39 @@ async def get_exams_summary(
     for ex in exams:
         docs_stmt = select(Document).where(Document.exam_id == ex.id)
         docs_res = await db.execute(docs_stmt)
-        docs = docs_res.scalars().all()
+        docs = [
+            doc for doc in docs_res.scalars().all()
+            if (
+                doc.user_id == current_user.id
+                or (
+                    doc.official_verification_status == "verified"
+                    and doc.official_notice_id is not None
+                    and (doc.metadata_payload or {}).get("is_shared_catalog") is True
+                )
+            )
+        ]
         total_docs = len(docs)
         total_chunks = sum(d.total_chunks or 0 for d in docs)
 
         disciplines_summary: List[DisciplineSummary] = []
-        for notice in ex.notices:
-            for disc in notice.disciplines:
-                disc_docs = [d for d in docs if d.discipline_id == disc.id]
+        enrollment = (await db.scalars(select(UserExam).where(
+            UserExam.user_id == current_user.id, UserExam.exam_id == ex.id,
+        ))).one_or_none()
+        if enrollment and enrollment.position_id:
+            from app.services.ssot_engine import get_latest_ssot_snapshot
+            snapshot = await get_latest_ssot_snapshot(
+                db, ex.id, position_id=enrollment.position_id, auto_compute=True,
+            )
+            for disc in snapshot["official_facts"]["validated_disciplines"]:
+                disc_docs = [d for d in docs if str(d.id) == disc["evidence_document_id"]]
                 d_chunks = sum(d.total_chunks or 0 for d in disc_docs)
-                topic_names = [t.title for t in disc.topics][:10] if disc.topics else []
                 disciplines_summary.append(
                     DisciplineSummary(
-                        id=disc.id,
-                        name=disc.name,
-                        weight=float(disc.weight or 1.0),
-                        topics_count=len(disc.topics) if disc.topics else 0,
-                        topics=topic_names,
+                        id=uuid.UUID(disc["id"]),
+                        name=disc["name"],
+                        weight=float(disc["weight"] or 1.0),
+                        topics_count=len(disc["topics"]),
+                        topics=[topic["title"] for topic in disc["topics"][:10]],
                         documents_count=len(disc_docs),
                         chunks_count=d_chunks,
                     )
@@ -104,15 +147,15 @@ async def generate_batch_questions(
     com verificação de redundância em 3 níveis e preservação permanente.
     """
     await access_control_service.enforce_active_access(db, current_user)
-    if getattr(request, "exam_id", None):
-        from app.services.ssot_engine import enforce_module_readiness
-        await enforce_module_readiness(
-            db,
-            request.exam_id,
-            "questoes_contextuais",
-            position_id=getattr(request, "position_id", None),
-            user_id=current_user.id,
-        )
+    from app.services.ssot_engine import enforce_module_readiness
+    snapshot = await enforce_module_readiness(
+        db,
+        request.exam_id,
+        "questoes_contextuais",
+        position_id=request.position_id,
+        notice_id=request.notice_id,
+        user_id=current_user.id,
+    )
     try:
         res = await catalog_pipeline_service.get_or_generate_permanent_questions(
             db=db,
@@ -123,8 +166,11 @@ async def generate_batch_questions(
             quantity=request.quantity,
             user_id=current_user.id,
             question_type=request.question_type,
+            ssot_snapshot=snapshot,
         )
         return QuestionBatchGenerateResponse(**res)
+    except HTTPException:
+        raise
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
     except Exception as e:
@@ -145,27 +191,44 @@ async def generate_question(
     ancorada nas fontes do acervo do estudante, e a armazena permanentemente no banco de questões.
     """
     await access_control_service.enforce_active_access(db, current_user)
-    if getattr(request, "exam_id", None):
-        from app.services.ssot_engine import enforce_module_readiness
-        await enforce_module_readiness(
+    discipline_id = request.discipline_id
+    topic_id = None
+    snapshot_id = None
+    official_topic = None
+    board_name = request.board_name
+    if request.exam_id is not None:
+        from app.services.ssot_engine import enforce_module_readiness, require_ssot_topic
+        snapshot = await enforce_module_readiness(
             db,
             request.exam_id,
             "questoes_contextuais",
-            position_id=getattr(request, "position_id", None),
+            position_id=request.position_id,
+            notice_id=request.notice_id,
             user_id=current_user.id,
+        )
+        discipline, official_topic = require_ssot_topic(snapshot, request.topic_title, discipline_id)
+        snapshot_id = uuid.UUID(snapshot["snapshot_id"])
+        discipline_id = uuid.UUID(discipline["id"])
+        topic_id = uuid.UUID(official_topic["id"])
+        board_name = snapshot.get("exam_rules", {}).get("board_name") or "Não informada"
+    elif request.discipline_id is not None or request.position_id is not None or request.notice_id is not None:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "OFFICIAL_CONTEXT_REQUIRED", "message": "Conteúdo por disciplina/cargo exige o contexto validado do concurso."},
         )
     res = await question_generator.generate_calibrated_question(
         topic_title=request.topic_title,
-        board_name=request.board_name,
+        board_name=board_name,
         difficulty_level=request.difficulty_level,
         question_type=request.question_type,
         user_id=current_user.id,
         exam_id=request.exam_id,
-        discipline_id=request.discipline_id,
+        discipline_id=discipline_id,
+        official_topic=official_topic,
     )
 
     board_id = None
-    board_clean = request.board_name.upper().strip()
+    board_clean = board_name.upper().strip()
     if board_clean:
         board_stmt = select(ExamBoard).where(
             ExamBoard.name.ilike(f"%{board_clean}%")
@@ -177,7 +240,9 @@ async def generate_question(
 
     question = Question(
         exam_id=request.exam_id,
-        discipline_id=request.discipline_id,
+        discipline_id=discipline_id,
+        topic_id=topic_id,
+        ssot_snapshot_id=snapshot_id,
         board_id=board_id,
         question_type=request.question_type,
         difficulty_level=request.difficulty_level,
@@ -214,6 +279,7 @@ async def generate_question(
 
 @router.get("", response_model=List[QuestionRead])
 async def list_questions(
+    current_user: Annotated[User, Depends(get_current_user)],
     db: AsyncSession = Depends(get_db),
     exam_id: Optional[uuid.UUID] = None,
     discipline_id: Optional[uuid.UUID] = None,
@@ -222,10 +288,33 @@ async def list_questions(
     skip: int = 0,
     limit: int = 50,
 ):
-    """Lista questões disponíveis para treino com filtros de concurso, disciplina, dificuldade e origem."""
-    stmt = select(Question).order_by(Question.created_at.desc()).offset(skip).limit(limit)
+    """Lists free material or only questions matching the student's current SSOT snapshot."""
+    snapshot_id = None
     if exam_id:
-        stmt = stmt.where(Question.exam_id == exam_id)
+        from app.services.ssot_engine import enforce_module_readiness
+        snapshot = await enforce_module_readiness(
+            db, exam_id, "questoes_contextuais", user_id=current_user.id,
+        )
+        snapshot_id = uuid.UUID(snapshot["snapshot_id"])
+    elif discipline_id is not None:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "OFFICIAL_CONTEXT_REQUIRED", "message": "Selecione o concurso e o cargo para listar questões por disciplina."},
+        )
+
+    stmt = select(Question).order_by(Question.created_at.desc())
+    if exam_id:
+        stmt = stmt.where(
+            Question.exam_id == exam_id,
+            Question.ssot_snapshot_id == snapshot_id,
+            Question.topic_id.is_not(None),
+        )
+    else:
+        # Legacy exam-bound questions without provenance are not free questions.
+        stmt = stmt.where(
+            Question.exam_id.is_(None), Question.ssot_snapshot_id.is_(None),
+            Question.discipline_id.is_(None), Question.topic_id.is_(None),
+        )
     if discipline_id:
         stmt = stmt.where(Question.discipline_id == discipline_id)
     if difficulty_level:
@@ -371,6 +460,7 @@ async def search_question_bank(
 @router.get("/{question_id}", response_model=QuestionRead)
 async def get_question(
     question_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
     db: AsyncSession = Depends(get_db),
 ):
     """Retorna uma questão específica (sem expor o gabarito)."""
@@ -378,6 +468,7 @@ async def get_question(
     q = res.scalar_one_or_none()
     if not q:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Questão não encontrada.")
+    await _assert_question_current_context(db, current_user, q)
 
     return QuestionRead(
         id=q.id,
@@ -407,6 +498,7 @@ async def submit_question_attempt(
     question = res.scalar_one_or_none()
     if not question:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Questão não encontrada.")
+    await _assert_question_current_context(db, current_user, question)
 
     selected_clean = attempt_in.selected_option.upper().strip()
     is_correct = selected_clean == question.correct_option.upper().strip()

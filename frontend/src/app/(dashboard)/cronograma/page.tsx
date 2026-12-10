@@ -22,6 +22,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Input } from "@/components/ui/input";
 import { fetchApi } from "@/lib/api";
 import { formatDateBR } from "@/lib/utils";
+import { useStudyContext } from "@/contexts/study-context";
 
 interface ExamSummary {
   id: string;
@@ -63,15 +64,21 @@ interface StudyPlan {
   is_active: boolean;
   items: StudyPlanItem[];
   created_at: string;
+  position_id?: string | null;
+  notice_id?: string | null;
+  ssot_snapshot_id?: string | null;
+  context_status?: "current" | "historical";
 }
 
 export default function CronogramaPage() {
+  const { activeContext } = useStudyContext();
   const router = useRouter();
   const [exams, setExams] = useState<ExamSummary[]>([]);
   const [loadingExams, setLoadingExams] = useState(true);
   const [selectedExamId, setSelectedExamId] = useState<string>("");
 
   const [activePlan, setActivePlan] = useState<StudyPlan | null>(null);
+  const [historicalPlans, setHistoricalPlans] = useState<StudyPlan[]>([]);
   const [loadingPlan, setLoadingPlan] = useState(false);
   const [isRecalculating, setIsRecalculating] = useState(false);
   const [selectedFilter, setSelectedFilter] = useState<string>("all");
@@ -109,11 +116,16 @@ export default function CronogramaPage() {
     if (!examId) return;
     try {
       setLoadingPlan(true);
-      const plan = await fetchApi<StudyPlan | null>(`/study-plans/active?exam_id=${examId}`);
+      const [plan, history] = await Promise.all([
+        fetchApi<StudyPlan | null>(`/study-plans/active?exam_id=${examId}`),
+        fetchApi<StudyPlan[]>(`/study-plans/history?exam_id=${examId}`),
+      ]);
       setActivePlan(plan);
+      setHistoricalPlans(history.filter((entry) => entry.context_status === "historical"));
     } catch (err) {
       console.error("Erro ao carregar plano ativo:", err);
       setActivePlan(null);
+      setHistoricalPlans([]);
     } finally {
       setLoadingPlan(false);
     }
@@ -130,7 +142,7 @@ export default function CronogramaPage() {
         setTargetDate(defaultDate.toISOString().split("T")[0]);
       }
     }
-  }, [selectedExamId, exams]);
+  }, [selectedExamId, exams, activeContext?.exam?.id, activeContext?.position?.id]);
 
   // Pula uma sessão do cronograma
   const handleSkipItem = async (itemId: string) => {
@@ -650,6 +662,25 @@ export default function CronogramaPage() {
             )}
           </div>
         </div>
+      )}
+
+      {historicalPlans.length > 0 && (
+        <Card className="border-amber-200 bg-amber-50/60">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm text-amber-950">Histórico de cronogramas</CardTitle>
+            <CardDescription>
+              Estes planos pertencem a outro cargo ou versão documental e não são usados como plano ativo.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {historicalPlans.map((plan) => (
+              <div key={plan.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-white px-3 py-2">
+                <span className="text-sm font-semibold text-[#142B45]">{plan.title}</span>
+                <span className="text-xs text-amber-900">Histórico · {formatDateBR(plan.created_at)}</span>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
       )}
 
       {/* Modal para Gerar / Recriar Cronograma Adaptativo */}

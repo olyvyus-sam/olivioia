@@ -1,7 +1,7 @@
 "use client";
 import { AlignmentBadge } from "@/components/ui/alignment-badge";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   ArrowRight,
   BookOpen,
@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { fetchApi } from "@/lib/api";
 import { useQuestionModal } from "@/contexts/question-modal-context";
+import { useStudyContext } from "@/contexts/study-context";
 import { normalizeQuestion } from "@/types/question-modal";
 import {
   FlashcardRunnerModal,
@@ -40,16 +41,26 @@ export default function FlashcardsPage() {
   const [showGenerateModal, setShowGenerateModal] = useState(false);
   const [generateTheme, setGenerateTheme] = useState("");
   const [generateCount, setGenerateCount] = useState(10);
+  const [scopeMode, setScopeMode] = useState<"official" | "free">("free");
+  const { activeContext } = useStudyContext();
+  const selectedExamId = activeContext?.has_active_context ? activeContext.exam?.id : undefined;
 
   const { openQuestionModal, updateQuestionModal } = useQuestionModal();
 
-  const loadDailyBatch = async (forceNewBatch = false, autoOpen = false) => {
+  const loadDailyBatch = useCallback(async (forceNewBatch = false, autoOpen = false) => {
+    if (forceNewBatch && selectedExamId) {
+      alert("Para gerar cartões oficiais, escolha um tópico validado dentro de uma sessão do cronograma.");
+      return;
+    }
     setLoading(true);
     try {
       const endpoint = forceNewBatch
         ? "/flashcards/daily-batch?force_new=true"
-        : "/flashcards/daily-batch";
+        : selectedExamId
+          ? `/flashcards/daily-batch?exam_id=${encodeURIComponent(selectedExamId)}`
+          : "/flashcards/daily-batch";
       const data = await fetchApi<Flashcard[]>(endpoint);
+      setScopeMode(selectedExamId ? "official" : "free");
       const list = Array.isArray(data) ? data : [];
       setCards(list);
       if (autoOpen && list.length > 0) {
@@ -61,11 +72,11 @@ export default function FlashcardsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [selectedExamId]);
 
   useEffect(() => {
     loadDailyBatch(false, false);
-  }, []);
+  }, [loadDailyBatch]);
 
   const handleRateCard = async (
     card: ModalFlashcardItem,
@@ -124,6 +135,7 @@ export default function FlashcardsPage() {
       });
       const list = Array.isArray(created) ? created : [];
       if (list.length > 0) {
+        setScopeMode("free");
         setCards(list);
         setShowGenerateModal(false);
         setGenerateTheme("");
@@ -150,7 +162,7 @@ export default function FlashcardsPage() {
             <h1 className="h4 fw-extrabold text-cream mb-1">
               Cartões de Memorização no <span className="text-gold">momento exato da retenção</span>
             </h1>
-            <div className="mt-1"><AlignmentBadge variant="official" /></div>
+            <div className="mt-1"><AlignmentBadge variant={scopeMode} /></div>
             <p className="small text-cream opacity-75 mb-0">
               Todas as revisões acontecem em modo focado no modal flutuante com atalhos de teclado (Espaço e 1–4).
             </p>
@@ -179,6 +191,8 @@ export default function FlashcardsPage() {
             </button>
             <button
               type="button"
+              disabled={Boolean(selectedExamId)}
+              title={selectedExamId ? "A geração oficial exige um tópico validado da sessão." : undefined}
               onClick={() => loadDailyBatch(true, true)}
               className="btn btn-outline-light border-gold text-cream d-inline-flex align-items-center gap-1"
             >
@@ -321,7 +335,7 @@ export default function FlashcardsPage() {
             <form onSubmit={handleGenerateByTheme} className="p-4 d-flex flex-column gap-3">
               <div>
                 <label className="form-label small fw-bold text-navy mb-1">
-                  Tema ou Assunto do Edital *
+                  Tema de estudo livre *
                 </label>
                 <input
                   required

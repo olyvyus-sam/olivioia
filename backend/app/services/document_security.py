@@ -222,24 +222,30 @@ def _assert_safe_public_url(url: str) -> str:
 async def safe_fetch_pdf_from_url(url: str, max_bytes: int = MAX_PDF_SIZE_BYTES) -> Tuple[bytes, str]:
     """Baixa PDF de uma URL pública oficial com proteção SSRF e limite estrito de bytes."""
     safe_url = _assert_safe_public_url(url)
+    request_url = safe_url
     headers = {
         "User-Agent": "OlivioAI-EditalFetcher/1.0 (+https://olivio.com.br)",
         "Accept": "application/pdf,application/octet-stream;q=0.9,*/*;q=0.5",
     }
-    async with httpx.AsyncClient(timeout=25.0, follow_redirects=True, max_redirects=5) as client:
-        async with client.stream("GET", safe_url, headers=headers) as resp:
-            # Revalida o host final após redirects contra SSRF
-            _assert_safe_public_url(str(resp.url))
-            if resp.status_code >= 400:
-                raise ValueError(f"O link informado retornou erro HTTP {resp.status_code}.")
-            chunks: List[bytes] = []
-            total = 0
-            async for chunk in resp.aiter_bytes(chunk_size=65536):
-                total += len(chunk)
-                if total > max_bytes:
-                    raise ValueError("O arquivo do link excede o limite máximo permitido.")
-                chunks.append(chunk)
-            content = b"".join(chunks)
+    async with httpx.AsyncClient(timeout=25.0, follow_redirects=False, trust_env=False) as client:
+        for redirect_count in range(6):
+            async with client.stream("GET", request_url, headers=headers) as resp:
+                if resp.next_request is not None:
+                    if redirect_count == 5:
+                        raise ValueError("O link do edital excedeu o limite de redirecionamentos.")
+                    request_url = _assert_safe_public_url(str(resp.next_request.url))
+                    continue
+                if not resp.is_success:
+                    raise ValueError(f"O link informado retornou erro HTTP {resp.status_code}.")
+                chunks: List[bytes] = []
+                total = 0
+                async for chunk in resp.aiter_bytes(chunk_size=65536):
+                    total += len(chunk)
+                    if total > max_bytes:
+                        raise ValueError("O arquivo do link excede o limite máximo permitido.")
+                    chunks.append(chunk)
+                content = b"".join(chunks)
+                break
 
     filename = pathlib.Path(urlparse(safe_url).path).name or "edital_oficial.pdf"
     if not filename.lower().endswith(".pdf"):

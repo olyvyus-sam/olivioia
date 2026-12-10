@@ -20,6 +20,16 @@ from app.schemas.question import (
 router = APIRouter()
 
 
+async def _simulated_exam_context_status(db: AsyncSession, user: User, sim: SimulatedExam) -> str:
+    if sim.exam_id is None:
+        return "free_study"
+    if sim.ssot_snapshot_id is None:
+        return "historical"
+    from app.services.ssot_engine import get_enrolled_snapshot
+    snapshot = await get_enrolled_snapshot(db, user.id, sim.exam_id)
+    return "current" if snapshot and sim.ssot_snapshot_id == uuid.UUID(snapshot["snapshot_id"]) else "historical"
+
+
 async def _load_questions_with_disciplines(
     db: AsyncSession, question_ids: List[str]
 ) -> List[QuestionRead]:
@@ -64,15 +74,26 @@ async def create_simulated_exam(
     db: AsyncSession = Depends(get_db),
 ):
     """Cria simulado cronometrado (Padrão ou Adaptativo focado nas lacunas e questões inéditas)."""
-    if getattr(exam_in, "exam_id", None):
+    scoped_topic_ids = None
+    snapshot_id = None
+    if exam_in.exam_id is not None:
         from app.services.ssot_engine import enforce_module_readiness
-        await enforce_module_readiness(
+        snapshot = await enforce_module_readiness(
             db,
             exam_in.exam_id,
             "simulados_edital",
-            position_id=getattr(exam_in, "position_id", None),
+            position_id=exam_in.position_id,
+            notice_id=exam_in.notice_id,
             user_id=current_user.id,
         )
+        scoped_topic_ids = [
+            uuid.UUID(topic["id"])
+            for discipline in snapshot["official_facts"]["validated_disciplines"]
+            if exam_in.discipline_id is None or discipline["id"] == str(exam_in.discipline_id)
+            for topic in discipline["topics"]
+            if topic.get("validation_status") == "VALIDATED"
+        ]
+        snapshot_id = uuid.UUID(snapshot["snapshot_id"])
     if (exam_in.mode or "standard").lower() == "adaptive":
         from app.services.entitlement_service import entitlement_service
         await entitlement_service.enforce_feature(db, current_user, "adaptive_simulated_exams")
@@ -87,14 +108,18 @@ async def create_simulated_exam(
 
     base_stmt = select(Question.id, Question.discipline_id, Question.statement).where(Question.is_annulled == False)  # noqa: E712
     if exam_in.exam_id:
-        base_stmt = base_stmt.where(Question.exam_id == exam_in.exam_id)
+        base_stmt = base_stmt.where(
+            Question.exam_id == exam_in.exam_id,
+            Question.topic_id.in_(scoped_topic_ids),
+            Question.ssot_snapshot_id == snapshot_id,
+        )
     if exam_in.discipline_id:
         base_stmt = base_stmt.where(Question.discipline_id == exam_in.discipline_id)
     if exam_in.difficulty_level:
         base_stmt = base_stmt.where(Question.difficulty_level == exam_in.difficulty_level)
 
     candidates = (await db.execute(base_stmt.limit(800))).all()
-    if not candidates and (exam_in.exam_id or exam_in.discipline_id or exam_in.difficulty_level):
+    if not candidates and exam_in.exam_id is None and (exam_in.discipline_id or exam_in.difficulty_level):
         # Fallback para o banco geral caso o filtro específico não tenha questões suficientes
         candidates = (
             await db.execute(
@@ -172,6 +197,7 @@ async def create_simulated_exam(
     simulated = SimulatedExam(
         user_id=current_user.id,
         exam_id=exam_in.exam_id,
+        ssot_snapshot_id=snapshot_id,
         title=exam_in.title.strip(),
         total_questions=len(selected_ids),
         duration_minutes=exam_in.duration_minutes,
@@ -190,6 +216,7 @@ async def create_simulated_exam(
         duration_minutes=simulated.duration_minutes,
         questions=questions_list,
         created_at=simulated.created_at,
+        context_status=await _simulated_exam_context_status(db, current_user, simulated),
     )
 
 
@@ -214,6 +241,7 @@ async def list_simulated_exams(
             duration_minutes=e.duration_minutes,
             questions=[],
             created_at=e.created_at,
+            context_status=await _simulated_exam_context_status(db, current_user, e),
         )
         for e in exams
     ]
@@ -277,6 +305,7 @@ async def get_simulated_exam_for_test(
         duration_minutes=sim.duration_minutes,
         questions=questions_list,
         created_at=sim.created_at,
+        context_status=await _simulated_exam_context_status(db, current_user, sim),
     )
 
 
@@ -322,6 +351,12 @@ async def submit_simulated_exam(
     ).scalar_one_or_none()
     if not sim:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Simulado não encontrado.")
+    context_status = await _simulated_exam_context_status(db, current_user, sim)
+    if context_status == "historical":
+        raise HTTPException(
+            status_code=409,
+            detail="Este simulado pertence a outro cargo ou versão documental e permanece apenas no histórico.",
+        )
 
     sim_q_uuids = []
     for qid in (sim.question_ids or []):

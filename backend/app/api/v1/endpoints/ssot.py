@@ -27,6 +27,7 @@ router = APIRouter()
 
 
 class InvestigateRequest(BaseModel):
+    notice_id: Optional[uuid.UUID] = None
     position_id: Optional[uuid.UUID] = None
     official_url: Optional[str] = None
 
@@ -61,12 +62,14 @@ async def get_exam_ssot(
                 SELECT id, trigger_source, status, urls_inspected_json, documents_discovered_json,
                        dependencies_resolved, duration_ms, created_at
                 FROM exam_research_runs
-                WHERE exam_id = :eid
+                WHERE exam_id = :eid AND notice_id IS NOT DISTINCT FROM :nid
+                  AND (position_id IS NULL OR position_id = :pid)
                 ORDER BY created_at DESC
                 LIMIT 5
                 """
             ),
-            {"eid": exam_id},
+            {"eid": exam_id, "nid": uuid.UUID(ssot["notice_id"]) if ssot.get("notice_id") else None,
+             "pid": uuid.UUID(ssot["position_id"]) if ssot.get("position_id") else None},
         )
     ).mappings().all()
 
@@ -104,6 +107,7 @@ async def trigger_exam_investigation(
             exam_id,
             user_id=current_user.id,
             position_id=payload.position_id if payload else None,
+            notice_id=payload.notice_id if payload else None,
             trigger="user_requested",
             extra_urls=extra_urls,
         )

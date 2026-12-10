@@ -5,7 +5,7 @@ from sqlalchemy import func, DateTime, UniqueConstraint, Boolean, Enum, Float, F
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.database import Base
-from app.models.base import TimestampMixin, UUIDMixin
+from app.models.base import SSOTArtifactMixin, TimestampMixin, UUIDMixin
 
 
 class QuestionTypeEnum(str, enum.Enum):
@@ -15,7 +15,7 @@ class QuestionTypeEnum(str, enum.Enum):
     DISCURSIVA = "discursiva"
 
 
-class Question(Base, UUIDMixin, TimestampMixin):
+class Question(Base, UUIDMixin, TimestampMixin, SSOTArtifactMixin):
     __tablename__ = "questions"
 
     exam_id: Mapped[Optional[UUID]] = mapped_column(
@@ -91,7 +91,7 @@ class QuestionAttempt(Base, UUIDMixin, TimestampMixin):
     question: Mapped["Question"] = relationship("Question", back_populates="attempts")
 
 
-class SimulatedExam(Base, UUIDMixin, TimestampMixin):
+class SimulatedExam(Base, UUIDMixin, TimestampMixin, SSOTArtifactMixin):
     __tablename__ = "simulated_exams"
 
     user_id: Mapped[UUID] = mapped_column(
