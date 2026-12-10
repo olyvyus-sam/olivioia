@@ -95,3 +95,13 @@
 - Arquivos modificados neste bloco: `backend/app/services/catalog_pipeline.py`, `backend/app/services/evidence_validation.py`, `backend/app/services/ssot_engine.py`, `backend/tests/test_evidence_validation.py`, `backend/tests/test_ssot_phase01_integration.py`.
 - Estado: correção direcionada pronta para reexecução no CI PostgreSQL. Os testes de integração ainda não foram executados nesta sessão local, sem configuração de banco descartável; nenhuma nova execução remota está contabilizada ainda.
 - Próxima ação concreta: registrar este bloco na branch draft, aguardar CI e inspecionar cada resultado antes de avançar na matriz E02-T01..T32.
+
+## Continuidade — contexto de evidência entre páginas
+
+- CI do SHA `1ec80c2d3e81bbe80fce2f36a11df951f8b51804`, run `48665503264`: frontend **success**; SSOT **failure**, **88 aprovados e 4 reprovados**. Permanecem registradas as quatro falhas; a execução não foi aprovada.
+- Os três casos de pesquisa complementar e o PDF multipágina separavam em páginas sucessivas o cabeçalho, cargo, disciplina e tópico. O parser mantinha continuidade entre páginas, mas a validação verificava escopo apenas no trecho local do tópico. Isso era uma lacuna real de contexto multipágina.
+- Adicionado `EvidenceSource.context_text` e `find_document_context`, que recupera um contexto limitado às páginas do mesmo documento até a referência do fato, iniciando no cabeçalho programático/escopo mais próximo. O valor candidato permanece obrigatório na página citada; as páginas anteriores fornecem apenas hierarquia e escopo. A seleção reinicia ao encontrar cargo/cabeçalho novo, evitando misturar cargos.
+- O snapshot SSOT agora fornece esse contexto de continuidade e localiza a seção do fato entre as páginas processadas do mesmo documento. Sem mudança de schema ou migration.
+- Teste local direcionado: `pytest tests/test_evidence_validation.py tests/test_ssot_homologation.py -q --tb=short` — **41 aprovados, 0 falhas** (19 avisos de depreciação existentes). `py_compile` dos módulos alterados e `git diff --check` — código 0.
+- Arquivos adicionais neste bloco: `backend/app/services/evidence_validation.py`, `backend/app/services/ssot_engine.py`, `backend/tests/test_evidence_validation.py`.
+- Próxima ação concreta: rodar novamente o job PostgreSQL do CI para confirmar (ou identificar falhas restantes) nos três fluxos de pesquisa e no PDF multipágina.

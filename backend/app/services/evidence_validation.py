@@ -56,6 +56,7 @@ class EvidenceSource(BaseModel):
     page_text: str = Field(max_length=100_000)
     excerpt: str = Field(min_length=1, max_length=4000)
     section: Optional[str] = Field(default=None, max_length=255)
+    context_text: str = Field(default="", max_length=12_000)
     common_to_all_positions: bool = False
     document_version: int = Field(ge=1)
 
@@ -187,6 +188,43 @@ def find_syllabus_section(page_text: str, excerpt: str) -> Optional[str]:
     return None
 
 
+def find_document_context(
+    pages: Dict[int, str], page_number: int, *, max_pages: int = 8,
+) -> str:
+    """Return bounded same-document context from the nearest syllabus/scope heading.
+
+    Some official notices place a heading, cargo, discipline and topic on
+    separate PDF pages. The cited page remains the fact page; preceding pages
+    only supply hierarchy/continuity and can never supply the candidate value.
+    """
+    ordered = [(number, text) for number, text in sorted(pages.items()) if number <= page_number]
+    if not ordered:
+        return ""
+    ordered = ordered[-max_pages:]
+    boundary = re.compile(
+        r"^(?:cargo|funcao)\s*[:—-]|"
+        r"(?:conte[uú]do program[aá]tico|programa de prova)\s*[-—:]|"
+        r"(?:conte[uú]dos?|conhecimentos?)\s+(?:comuns?|b[aá]sicos|gerais|espec[ií]ficos)",
+        re.IGNORECASE,
+    )
+    start_page = 0
+    start_line = 0
+    for page_index in range(len(ordered) - 1, -1, -1):
+        lines = ordered[page_index][1].splitlines()
+        for line_index in range(len(lines) - 1, -1, -1):
+            if boundary.search(lines[line_index].strip()):
+                start_page, start_line = page_index, line_index
+                break
+        else:
+            continue
+        break
+    selected: List[str] = []
+    for index in range(start_page, len(ordered)):
+        page_lines = ordered[index][1].splitlines()
+        selected.extend(page_lines[start_line:] if index == start_page else page_lines)
+    return "\n".join(line.strip() for line in selected if line.strip())[-12_000:]
+
+
 def evaluate_evidence(
     candidate: EvidenceCandidate,
     source: EvidenceSource,
@@ -230,7 +268,7 @@ def evaluate_evidence(
     if source.position_id is not None and candidate.position_id != source.position_id:
         return result(EvidenceDecision.AMBIGUOUS_SCOPE, "O documento está vinculado a cargo diferente.", unsupported=candidate.value)
     if candidate.position_id is not None and source.position_id is None and not source.common_to_all_positions:
-        if not _explicit_scope(source.excerpt, candidate.position_title):
+        if not _explicit_scope("\n".join(filter(None, (source.context_text, source.excerpt))), candidate.position_title):
             return result(EvidenceDecision.AMBIGUOUS_SCOPE, "O trecho não comprova o escopo do cargo selecionado.", unsupported=candidate.value)
 
     # Negation and conditions are evaluated on the exact cited window, never on
@@ -243,7 +281,7 @@ def evaluate_evidence(
         return result(EvidenceDecision.PARTIALLY_SUPPORTED, "A afirmação aparece condicionada; falta confirmar se a condição se aplica.", supported=candidate.value, unsupported="aplicabilidade da condição")
 
     if candidate.field_name.casefold() in {"discipline", "discipline_name", "topic", "syllabus_item"}:
-        if not _syllabus_context(source.excerpt, source.section):
+        if not _syllabus_context("\n".join(filter(None, (source.context_text, source.excerpt))), source.section):
             return result(EvidenceDecision.INSUFFICIENT_EVIDENCE, "A ocorrência não está em contexto identificável de conteúdo programático.", unsupported=candidate.value)
 
     return result(EvidenceDecision.SUPPORTED, "Trecho literal, página, origem, versão e escopo conferem.", supported=candidate.value)

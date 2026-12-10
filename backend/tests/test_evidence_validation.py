@@ -13,6 +13,8 @@ from app.services.evidence_validation import (
     assess_semantics_with_model,
     evaluate_evidence,
     find_contextual_excerpt,
+    find_document_context,
+    find_syllabus_section,
 )
 
 
@@ -115,6 +117,39 @@ def test_e02_context_locator_skips_duty_occurrence_and_keeps_syllabus_scope():
     assert excerpt and "Cargo: Auditor" in excerpt
     assert "Atribuições" not in excerpt
     assert "Tópicos: Controle Interno" in excerpt
+
+
+def test_e02_multipage_scope_uses_same_document_continuity_without_mixing_cargos():
+    pages = {
+        1: "Conteúdo programático",
+        2: "Cargo: Analista",
+        3: "Disciplina: Administração Pública",
+        4: "Tópicos: Licitações",
+        5: "Cargo: Auditor",
+        6: "Disciplina: Contabilidade Pública",
+        7: "Tópicos: Receitas públicas",
+    }
+    context = find_document_context(pages, 7)
+    assert "Cargo: Auditor" in context
+    assert "Cargo: Analista" not in context
+    candidate_for_auditor = candidate(
+        position_id=uuid4(), position_title="Auditor", field_name="topic", entity_type="topic",
+        value="Receitas públicas",
+    )
+    source_for_auditor = source(
+        candidate_for_auditor,
+        page_number=7,
+        total_pages=7,
+        page_text=pages[7],
+        excerpt=pages[7],
+        section=find_syllabus_section("\n".join(pages.values()), "Receitas públicas"),
+        context_text=context,
+        common_to_all_positions=False,
+    )
+    assert evaluate_evidence(candidate_for_auditor, source_for_auditor).decision == EvidenceDecision.SUPPORTED
+
+    candidate_for_analyst = candidate_for_auditor.model_copy(update={"position_title": "Analista"})
+    assert evaluate_evidence(candidate_for_analyst, source_for_auditor).decision == EvidenceDecision.AMBIGUOUS_SCOPE
 
 
 def test_e02_invalid_page_hash_document_and_injection_fail_closed():

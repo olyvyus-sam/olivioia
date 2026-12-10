@@ -46,6 +46,7 @@ from app.services.evidence_validation import (
     EvidenceSource,
     evaluate_evidence,
     find_contextual_excerpt,
+    find_document_context,
     find_syllabus_section,
 )
 
@@ -636,7 +637,14 @@ async def validate_and_consolidate_ssot(
                             total_pages=int(topic_doc.total_pages),
                             page_text=page_text,
                             excerpt=excerpt,
-                            section=find_syllabus_section(page_text, topic.title),
+                            section=find_syllabus_section(
+                                "\n".join(
+                                    text for number, text in sorted(document_pages.get(topic_document, {}).items())
+                                    if number <= int(page)
+                                )[-12_000:],
+                                topic.title,
+                            ),
+                            context_text=find_document_context(document_pages.get(topic_document, {}), int(page)),
                             common_to_all_positions=link.scope_type == DisciplineScopeTypeEnum.COMMON_ALL.value,
                             document_version=doc_version,
                         )
@@ -713,7 +721,17 @@ async def validate_and_consolidate_ssot(
                         total_pages=int(evidence_doc.total_pages or 0),
                         page_text=page_text,
                         excerpt=excerpt,
-                            section=find_syllabus_section(page_text, excerpt),
+                        section=find_syllabus_section(
+                            "\n".join(
+                                text for number, text in sorted(
+                                    document_pages.get(link.evidence_document_id, {}).items()
+                                ) if number <= int(page)
+                            )[-12_000:],
+                            d.name,
+                        ),
+                        context_text=find_document_context(
+                            document_pages.get(link.evidence_document_id, {}), int(page),
+                        ),
                         common_to_all_positions=link.scope_type == DisciplineScopeTypeEnum.COMMON_ALL.value,
                         document_version=doc_version,
                     )
