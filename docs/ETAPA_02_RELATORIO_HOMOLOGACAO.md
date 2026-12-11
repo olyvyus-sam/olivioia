@@ -57,7 +57,7 @@ Legenda: **PASS-direcionado** significa que o critério determinístico teve tes
 | Cenário | Estado | Evidência observada |
 |---|---|---|
 | T01 fato na página correta | PASS-direcionado | `test_e02_deterministic_provenance_scope_and_semantics` |
-| T02 fato ausente | PASS-direcionado | mesmo teste; página sem o valor |
+| T02 fato ausente | PASS-direcionado; catálogo pendente de CI | mesmo teste; página sem o valor. Novo E2E verifica que a ausência de edital/cargo não gera banca, número de edital, escolaridade, vaga, remuneração ou plano sintético. |
 | T03 página incorreta | PASS-direcionado | teste determinístico e `test_e02_invalid_page_hash_document_and_injection_fail_closed` |
 | T04 outro documento | PASS-direcionado | `expected_document_id` incompatível |
 | T05 outro concurso | PASS-direcionado | `exam_id` incompatível |
@@ -104,6 +104,7 @@ Os 85 testes da Etapa 01 permanecem como baseline homologado (79 backend e 6 fro
 - OCR em PDF escaneado é tentado para até 12 páginas curtas/vazias por documento, com limites de 8 segundos por renderização e chamada Tesseract; páginas vazias permanecem registradas. O teste com PDF escaneado sintético passou no CI `48764956108`.
 - A assistência Gemini está isolada com schema/timeout, mas não integrada a decisões do pipeline; conservadoramente nenhum modelo pode promover fato.
 - A matriz de informações essenciais por modalidade ainda não foi construída.
+- Fallbacks genéricos no catálogo (`LEGALLE`, `001/2026`, cargo, escolaridade, uma vaga e remuneração genéricos) foram removidos; o E2E de ambas as listas aguarda CI. `/public-exams` agora só anuncia plano quando existe snapshot por cargo com syllabus validado. A provenance campo a campo de escolaridade, requisitos, remuneração, vagas, pesos e critérios ainda precisa ser implementada antes de apresentar valores não vazios como oficiais.
 - Falta corpus PDF de aceitação e execução de 32 cenários ponta a ponta.
 - Testes de banco exigem PostgreSQL de teste em loopback explicitamente configurado. Não se deve substituir por produção ou por container de finalidade desconhecida.
 - Há 19 avisos preexistentes de depreciação Pydantic/pytest nos testes direcionados; foram registrados, sem alterações cosméticas.

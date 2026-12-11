@@ -1944,6 +1944,67 @@ async def test_real_pdf_upload_uses_canonical_pipeline_and_preserves_positions(m
 
 
 @pytest.mark.asyncio
+async def test_catalog_does_not_invent_official_metadata_without_notice_or_position():
+    from app.api.v1.endpoints.catalog import list_catalog_exams, list_public_catalog_exams
+
+    exam_id = uuid.uuid4()
+    legacy_exam_id = uuid.uuid4()
+    suffix = uuid.uuid4().hex[:8]
+    try:
+        async with AsyncSessionLocal() as db:
+            owner = await db.get(User, _test_owner_id)
+            db.add(Exam(
+                id=exam_id, title=f"Universidade de Teste {suffix}",
+                organization="UNIVERSIDADE DE TESTE", year=2026, is_active=True,
+            ))
+            await db.commit()
+
+            internal = await list_catalog_exams(
+                current_user=owner, db=db, search=None, board=None,
+                organization=None, position=None, year=None, state=None,
+            )
+            internal_row = next(row for row in internal if row["id"] == str(exam_id))
+            assert internal_row["positions"] == []
+            assert internal_row["primary_position"] == "Não informado"
+            assert internal_row["education_level"] == "Não informado"
+            assert internal_row["board_name"] == "Não informado"
+            assert internal_row["notice_number"] == "Não informado"
+            assert internal_row["has_validated_syllabus"] is False
+            assert internal_row["has_study_plan"] is False
+
+            public = await list_public_catalog_exams(db=db, search=None)
+            public_row = next(row for row in public if row["id"] == str(exam_id))
+            assert public_row["primary_position"] == "Não informado"
+            assert public_row["board_name"] == "Não informado"
+            assert public_row["notice_number"] == "Não informado"
+            assert public_row["salary_raw"] is None
+            assert public_row["test_date"] is None
+            assert public_row["has_study_plan"] is False
+
+            legacy_exam = Exam(
+                id=legacy_exam_id, title=f"Concurso legado {suffix}",
+                organization="INSTITUIÇÃO DE TESTE", year=2025, is_active=True,
+            )
+            db.add(legacy_exam)
+            await db.flush()
+            legacy_notice = ExamNotice(
+                exam_id=legacy_exam_id, notice_number="045/2025", version_sequence=1,
+                original_file_path="/synthetic/legacy.pdf",
+            )
+            db.add(legacy_notice)
+            await db.flush()
+            db.add(Discipline(notice_id=legacy_notice.id, name="Matemática"))
+            await db.commit()
+            public_after_legacy = await list_public_catalog_exams(db=db, search=None)
+            legacy_row = next(row for row in public_after_legacy if row["id"] == str(legacy_exam_id))
+            assert legacy_row["disciplines_count"] == 1
+            assert legacy_row["has_study_plan"] is False
+    finally:
+        await _cleanup_exam(exam_id)
+        await _cleanup_exam(legacy_exam_id)
+
+
+@pytest.mark.asyncio
 async def test_real_multipage_pdf_review_links_topics_to_each_position(monkeypatch):
     """A reviewed primary edital can contribute shared and specific topics across PDF pages."""
     exam_id = uuid.uuid4()

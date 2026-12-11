@@ -9,7 +9,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from pydantic import BaseModel
-from sqlalchemy import delete, func, or_, select, update
+from sqlalchemy import delete, func, or_, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -242,13 +242,13 @@ async def list_catalog_exams(
         if not _is_exam_visible_to_user(ex, ex_docs, current_user):
             continue
 
-        b_name = ex.board.name if ex.board else "LEGALLE"
+        b_name = ex.board.name if ex.board else "Não informado"
         latest_notice = (
             sorted(ex.notices, key=lambda n: n.version_sequence, reverse=True)[0]
             if ex.notices
             else None
         )
-        notice_number = latest_notice.notice_number if latest_notice else "001/2026"
+        notice_number = latest_notice.notice_number if latest_notice else "Não informado"
         version_seq = latest_notice.version_sequence if latest_notice else 1
 
         positions_list: List[Dict[str, Any]] = []
@@ -282,19 +282,7 @@ async def list_catalog_exams(
                     }
                 )
 
-        if not positions_list:
-            positions_list.append(
-                {
-                    "id": None,
-                    "title": ex.title.split("—")[-1].strip() if "—" in ex.title else "Cargo do Edital",
-                    "education_level": "Superior",
-                    "vacancies_direct": 1,
-                    "salary_raw": "Conforme edital",
-                }
-            )
-            education_levels.add("Superior")
-
-        edu_label = " / ".join(sorted(education_levels)) if education_levels else "Superior"
+        edu_label = " / ".join(sorted(education_levels)) if education_levels else "Não informado"
         job_info = latest_job_by_exam.get(ex.id)
         proc_status = job_info.status if job_info else ProcessingJobStatusEnum.COMPLETED.value
 
@@ -319,7 +307,7 @@ async def list_catalog_exams(
                 continue
 
         if board:
-            if catalog_pipeline_service.normalize_text(board) not in catalog_pipeline_service.normalize_text(b_name):
+            if catalog_pipeline_service.normalize_text(board) not in catalog_pipeline_service.normalize_text(b_name or ""):
                 continue
 
         if organization:
@@ -352,7 +340,7 @@ async def list_catalog_exams(
                 "year": ex.year,
                 "state": ex.state or "BR",
                 "positions": positions_list,
-                "primary_position": positions_list[0]["title"] if positions_list else "Geral",
+                "primary_position": positions_list[0]["title"] if positions_list else "Não informado",
                 "education_level": edu_label,
                 "processing_status": proc_status,
                 "questions_count": q_counts.get(ex.id, 0),
@@ -1535,6 +1523,10 @@ async def list_public_catalog_exams(
         )
     ).all()
     q_counts = {row[0]: int(row[1]) for row in q_counts_rows if row[0]}
+    validated_ssot_exams = set((await db.execute(text(
+        "SELECT DISTINCT exam_id FROM exam_ssot_snapshots "
+        "WHERE has_validated_syllabus = TRUE AND position_id IS NOT NULL"
+    ))).scalars().all())
 
     all_docs = list((await db.execute(select(Document))).scalars().all())
     docs_by_exam: Dict[uuid.UUID, List[Document]] = {}
@@ -1548,13 +1540,13 @@ async def list_public_catalog_exams(
         if ex_docs and not any((d.metadata_payload or {}).get("is_shared_catalog", True) for d in ex_docs):
             continue
 
-        b_name = ex.board.name if ex.board else "LEGALLE"
+        b_name = ex.board.name if ex.board else "Não informado"
         latest_n = (
             sorted(ex.notices, key=lambda n: n.version_sequence, reverse=True)[0]
             if ex.notices
             else None
         )
-        notice_num = latest_n.notice_number if latest_n else "001/2026"
+        notice_num = latest_n.notice_number if latest_n else "Não informado"
         n_meta = (latest_n.parsed_metadata or {}) if latest_n else {}
         test_date_disp = n_meta.get("test_date") if n_meta.get("test_date") != "não informado" else None
 
@@ -1579,21 +1571,17 @@ async def list_public_catalog_exams(
                     }
                 )
 
-        primary_pos = (
-            positions[0]["title"]
-            if positions
-            else (ex.title.split("—")[-1].strip() if "—" in ex.title else "Cargo Oficial")
-        )
+        primary_pos = positions[0]["title"] if positions else "Não informado"
         salary_disp = (
             positions[0]["salary_raw"]
-            if positions and positions[0].get("salary_raw")
-            else n_meta.get("remuneracao")
+            if positions and positions[0].get("salary_raw") not in (None, "", "não informado")
+            else None
         )
 
         if search:
             q_norm = catalog_pipeline_service.normalize_text(search)
             haystack = catalog_pipeline_service.normalize_text(
-                f"{ex.title} {ex.organization} {b_name} {notice_num} {primary_pos}"
+                f"{ex.title} {ex.organization} {b_name or ''} {notice_num or ''} {primary_pos or ''}"
             )
             if q_norm not in haystack:
                 continue
@@ -1614,7 +1602,7 @@ async def list_public_catalog_exams(
                 "disciplines_count": len(disciplines),
                 "topics_count": sum(d["topics_count"] for d in disciplines),
                 "disciplines": disciplines,
-                "has_study_plan": len(disciplines) > 0,
+                "has_study_plan": ex.id in validated_ssot_exams,
             }
         )
 
