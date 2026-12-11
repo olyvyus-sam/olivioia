@@ -382,6 +382,16 @@ async def test_external_program_upload_research_ssot_and_generation_real_path(mo
                     "readiness": snapshot["readiness_matrix"]["summary"],
                     "complete_positions": external_doc.metadata_payload.get("complete_syllabus_positions"),
                 }
+                readiness = snapshot["readiness_matrix"]
+                validation = snapshot["validation_report"]
+                coverage = validation["evidence_coverage"]
+                assert readiness["summary"]["position_scoped"] is True
+                assert readiness["summary"]["syllabus_status"] == snapshot["official_facts"]["syllabus_status"]
+                assert validation["scope"] == "position"
+                assert validation["document_version"] == snapshot["document_version"]
+                assert coverage["known_candidate_facts"] >= coverage["validated_candidate_facts"] > 0
+                assert "não mede completude integral do edital" in coverage["universe"]
+                assert readiness["cronograma"]["allowed"] is True
                 evidence = {
                     topic["title"]: topic.get("evidence_document_id")
                     for discipline in snapshot["official_facts"]["validated_disciplines"]

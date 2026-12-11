@@ -28,11 +28,17 @@
 - Verificação após correção: `py_compile` dos dois arquivos e `git diff --check` passaram. SHA `14939cfc765289f0bb138dfdb9fd83455ee1aae7`, workflow [48795289861](https://github.com/olyvyus-sam/olivioia/actions/runs/48795289861): ambos os jobs success; SSOT/PostgreSQL **98 aprovados, 0 reprovados, 0 ignorados**, 19 avisos; frontend Vitest, TypeScript, lint e build success. T26 agora está aprovado somente para o cenário integrado exercitado, não como garantia geral de segurança contra prompt injection.
 - O resultado não conclui a Etapa 02. Próxima atividade: ampliar evidência pendente da matriz, prioritariamente T15 (tabela no pipeline real), T19/T22 (completude limitada ao universo conhecido) e T32 (relatório/prontidão consistente), além dos critérios gerais ainda não satisfeitos.
 
-## Bloco C — tabela documental no fluxo SSOT (aguardando CI)
+## Bloco C — tabela documental no fluxo SSOT (aprovado)
 
 - No E2E de pesquisa/geração já existente, a fixture PDF complementar foi alterada de linhas `Disciplina:`/`Tópicos:` para uma tabela com cabeçalho e linhas de Auditor, Analista e Todos os cargos.
 - As asserções mantêm isolamento dos tópicos específicos, exigem tópico comum nos dois cargos e verificam que o tópico injetado continua ausente. O parser existente `extract_scoped_syllabus` é exercitado via rotas canônicas; nenhuma implementação paralela foi criada.
-- `python -m py_compile backend/tests/test_ssot_phase01_integration.py` e `git diff --check` passaram. A suíte PostgreSQL ainda aguarda CI para a fixture tabular. Próxima ação: publicar e verificar o job SSOT.
+- `python -m py_compile backend/tests/test_ssot_phase01_integration.py` e `git diff --check` passaram. CI do SHA `e36d4c5532546bec00c79697a605237f006e706c`, run `48799549034`, aprovou a suíte PostgreSQL e o job frontend; ver resultado detalhado abaixo.
+
+## Bloco C — coerência do relatório de validação e readiness (aguardando CI)
+
+- Ampliado o E2E PDF→pesquisa→SSOT→geração para comparar `validation_report`, fatos oficiais e `readiness_matrix`: cargo escopado, versão igual à do snapshot, estado programático consistente, cobertura limitada a fatos candidatos com denominador e disclaimer explícitos, e autorização do cronograma no contexto validado.
+- Essas asserções não alegam completude universal nem verificam todos os módulos; T32 fica parcial até CI e cobertura das demais combinações de estado.
+- Próxima ação: executar `py_compile` e `git diff --check`, publicar a alteração e aguardar o job PostgreSQL. Não marcar Etapa 02 como homologada.
 - CI do SHA `e36d4c5532546bec00c79697a605237f006e706c`, run [48799549034](https://github.com/olyvyus-sam/olivioia/actions/runs/48799549034), passou nos dois jobs: SSOT/PostgreSQL **98 aprovados, 0 reprovados, 0 ignorados**, 19 avisos; Vitest, TypeScript, lint e build aprovados. T15 está coberto no pipeline PDF/SSOT para a tabela específica e comum.
 - A cobertura tabular foi registrada no relatório. Permanecem pendentes T19/T22/T32 (completude e relatório além do conjunto conhecido) e critérios globais descritos na matriz; T15/T26 não implicam homologação da Etapa 02.
 
