@@ -1270,7 +1270,7 @@ async def validate_and_consolidate_ssot(
                 )
             """), {
                 "id": uuid.uuid4(), "eid": exam_id, "nid": resolved_notice_id,
-                "pid": position.id, "ent_id": position.id, "val": position.title,
+                "pid": position.id, "ent_id": str(position.id), "val": position.title,
                 "doc_id": doc.id, "sha": doc.sha256_hash, "pg": int(ref["page"]),
                 "exc": ref["excerpt"], "method": ref.get("method") or "verified_position_evidence",
                 "ver": next_ver,

@@ -142,3 +142,9 @@
 - A prontidão agora separa cargos identificados, validados e pendentes e, em snapshot individual, considera apenas o cargo selecionado; Cargo A validado não libera Cargo B. Atualizados T08 e T09 para verificar esse comportamento.
 - `python -m py_compile` dos serviços e testes alterados — aprovado; `git diff --check` — aprovado. Tentativa de `pytest` falhou porque o executável não existe; `python -m pytest` confirmou `No module named pytest`. Nenhuma nova execução de teste PostgreSQL local é declarada.
 - Pendência imediata: validar os novos testes e o restante do diff no CI do PR draft #3. Em seguida, continuar a matriz E02-T01..T32, completar cenários e critérios ainda parciais e executar a regressão final. Esta mudança não conclui nem homologa a Etapa 02.
+
+### CI 48761534101 — falhas encontradas e correções
+
+- SHA `70ba31c4dbada2280af12ad55a73f9128e67149f`: frontend passou. PostgreSQL/SSOT: **94 aprovados, 2 reprovados, 0 ignorados**. Falhas: (1) PDF rasterizado ficou sem OCR no runner por ausência de Poppler; (2) inserção de provenance usou UUID em `exam_provenance_records.entity_id`, coluna `VARCHAR(80)`.
+- Corrigido `entity_id` com string UUID. CI agora instala `poppler-utils` além do Tesseract e do pacote português; o parser já exige esse utilitário para renderizar as páginas PDF.
+- A correção precisa de novo CI. As duas reprovações continuam reportadas como falhas daquele SHA e não foram ocultadas.

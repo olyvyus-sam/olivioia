@@ -1,9 +1,9 @@
 # Relatório de homologação — Etapa 02
 
-**Estado:** em desenvolvimento; não apto à homologação, sem PR criado.
+**Estado:** em desenvolvimento; não apto à homologação.
 **Branch:** `feat/phase02-evidence-validation`.
 **Base:** `2916f2b940730510efa0246f94c04e467bf4e2f5` (descendente documental do commit homologado `f196460ce809d1675b130640affefd1bf5cdd2ff`).
-**PR:** ainda não criado.
+**PR:** [#3, draft](https://github.com/olyvyus-sam/olivioia/pull/3), aberto contra `fix/phase01a-ssot-hardening`; sem merge.
 
 ## 1. Resumo executivo
 
@@ -147,3 +147,7 @@ O CI push do SHA `b94565fc7719cf28958d10035d0776e3a19b173d`, run `48668312678`, 
 - A revisão de origem do edital principal confirma o candidato no mesmo PDF cuja origem e hash foram validados, exige título/especialidade e excerto na página citada e armazena a proveniência no metadata documental já existente. A consolidação confere novamente documento selecionado, hash, página e conteúdo e grava os fatos validados em `exam_provenance_records`.
 - A SSOT reporta separadamente identificados, validados e pendentes; snapshots por cargo não herdam validação de outro cargo. Testes T08/T09 foram estendidos. O teste PostgreSQL ainda não foi executado para esta revisão local: `pytest` não está instalado no ambiente (`python -m pytest` resultou `No module named pytest`).
 - `python -m py_compile` dos módulos/testes alterados e `git diff --check`: código de saída 0. Resultado final do CI para esta revisão: pendente.
+
+### CI do SHA `70ba31c4dbada2280af12ad55a73f9128e67149f`
+
+Workflow [48761534101](https://github.com/olyvyus-sam/olivioia/actions/runs/48761534101): frontend **success**; job SSOT **failure**, com **94 aprovados, 2 reprovados e 0 ignorados**. A primeira falha mostrou que o runner não tinha Poppler para renderizar o PDF rasterizado (o OCR ficou vazio); o workflow passa a instalar `poppler-utils`. A segunda apontou UUID enviado ao campo SQL `VARCHAR(80)` da provenance; corrigido com serialização textual. Esta execução falhou e não conta como homologação. O próximo SHA/CI deverá validar as correções.
