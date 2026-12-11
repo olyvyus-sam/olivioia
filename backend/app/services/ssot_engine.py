@@ -160,6 +160,42 @@ def _norm(s: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", clean.lower()).strip()
 
 
+def _find_assessment_rule_evidence(
+    document_pages: Dict[uuid.UUID, Dict[int, str]],
+    official_doc_map: Dict[uuid.UUID, Document],
+    patterns: Tuple[str, ...],
+) -> Optional[Dict[str, Any]]:
+    """Find a positive, page-local assessment rule in selected official sources."""
+    pattern = re.compile(r"\b(?:" + "|".join(re.escape(_norm(value)) for value in patterns) + r")\b")
+    denied = re.compile(
+        r"\bnao\s+(?:havera|sera\s+(?:realizada|aplicada|exigida)|se\s+aplica|"
+        r"constara|contemplara|incluira)\b.{0,100}\b(?:prova|avaliacao)\b"
+    )
+    denied_after = re.compile(
+        r"\b(?:prova|avaliacao)\b.{0,70}\bnao\s+(?:havera|sera\s+(?:realizada|aplicada|exigida)|"
+        r"se\s+aplica|constara|contemplara|incluira)\b"
+    )
+    for document_id, pages in document_pages.items():
+        source = official_doc_map.get(document_id)
+        if source is None or not source.sha256_hash:
+            continue
+        for page_number, page_text in pages.items():
+            for line in page_text.splitlines():
+                normalized = _norm(line)
+                match = pattern.search(normalized)
+                if not match:
+                    continue
+                context = normalized[max(0, match.start() - 110):min(len(normalized), match.end() + 30)]
+                if denied.search(context) or denied_after.search(context):
+                    continue
+                return {
+                    "document_id": str(document_id), "document_sha256": source.sha256_hash,
+                    "page": int(page_number), "excerpt": line.strip()[:1200],
+                    "method": "deterministic_positive_assessment_rule",
+                }
+    return None
+
+
 def _semantic_snapshot_fingerprint(
     *, state: str, has_validated_positions: bool, has_validated_syllabus: bool,
     has_validated_exam_rules: bool, has_validated_test_date: bool,
@@ -890,14 +926,24 @@ async def validate_and_consolidate_ssot(
     verified_topics_count = sum(len(d["topics"]) for d in validated_disciplines)
     has_validated_syllabus = position_scoped and verified_topics_count > 0
 
-    # Layer 4: Modalidade da seleção
-    title_and_corpus = _norm(f"{exam_obj.title} {corpus_raw[:12000]}")
-    has_prova_objetiva = "prova objetiva" in title_and_corpus or "questoes objetivas" in title_and_corpus
-    has_prova_didatica = (
-        "prova didatica" in title_and_corpus
-        or "professor substituto" in title_and_corpus
-        or "magisterio superior" in title_and_corpus
-    )
+    # Layer 4: classify only modalities explicitly located in verified pages.
+    assessment_evidence = {
+        "has_prova_objetiva": _find_assessment_rule_evidence(
+            document_pages, official_doc_map, ("prova objetiva", "questões objetivas"),
+        ),
+        "has_prova_discursiva": _find_assessment_rule_evidence(
+            document_pages, official_doc_map, ("prova discursiva", "prova escrita"),
+        ),
+        "has_prova_didatica": _find_assessment_rule_evidence(
+            document_pages, official_doc_map,
+            ("prova didática", "prova de desempenho didático", "prova aula", "aula pública"),
+        ),
+        "has_prova_titulos": _find_assessment_rule_evidence(
+            document_pages, official_doc_map, ("prova de títulos", "avaliação de títulos"),
+        ),
+    }
+    has_prova_objetiva = assessment_evidence["has_prova_objetiva"] is not None
+    has_prova_didatica = assessment_evidence["has_prova_didatica"] is not None
     is_non_objective_selection = has_prova_didatica and not has_prova_objetiva
 
     test_date_ref = parsed_meta.get("test_date_evidence_candidate") or {}
@@ -926,20 +972,49 @@ async def validate_and_consolidate_ssot(
         verified_test_date_ref = None
     has_validated_test_date = verified_test_date_ref is not None
 
+    board_ref = parsed_meta.get("exam_board_evidence_candidate") or {}
+    verified_board_ref: Optional[Dict[str, Any]] = None
+    try:
+        board_doc_id = uuid.UUID(str(board_ref.get("document_id")))
+        board_page = int(board_ref.get("page"))
+        board_doc = official_doc_map.get(board_doc_id)
+        board_excerpt = str(board_ref.get("excerpt") or "").strip()
+        board_page_text = document_pages.get(board_doc_id, {}).get(board_page, "")
+        board_value = str(board_ref.get("value") or "").strip()
+        board_markers = (
+            "banca organizadora", "banca examinadora", "organizadora do concurso",
+            "organizadora do certame", "responsavel pela organizacao", "responsavel pela execucao",
+        )
+        if (
+            board_doc is not None and board_doc.sha256_hash
+            and board_doc.sha256_hash == board_ref.get("document_sha256")
+            and 1 <= board_page <= int(board_doc.total_pages or 0)
+            and board_excerpt and _norm(board_excerpt) in _norm(board_page_text)
+            and board_value and _norm(board_value) in _norm(board_excerpt)
+            and any(marker in _norm(board_excerpt) for marker in board_markers)
+            and exam_obj.board is not None
+            and _norm(board_value) == _norm(exam_obj.board.name)
+        ):
+            verified_board_ref = {
+                **board_ref, "document_id": str(board_doc_id), "page": board_page,
+                "value": board_value,
+            }
+    except (TypeError, ValueError):
+        verified_board_ref = None
+    verified_board_name = verified_board_ref["value"] if verified_board_ref else None
+
     exam_rules = {
         "has_prova_objetiva": has_prova_objetiva,
-        "has_prova_discursiva": "prova discursiva" in title_and_corpus or "prova escrita" in title_and_corpus,
+        "has_prova_discursiva": assessment_evidence["has_prova_discursiva"] is not None,
         "has_prova_didatica": has_prova_didatica,
-        "has_prova_titulos": "prova de titulos" in title_and_corpus,
+        "has_prova_titulos": assessment_evidence["has_prova_titulos"] is not None,
         "test_date": test_date_raw if has_validated_test_date else None,
-        "board_name": exam_obj.board.name if exam_obj.board else None,
+        "board_name": verified_board_name,
+        "assessment_evidence": assessment_evidence,
     }
     has_validated_exam_rules = any(
         [
-            exam_rules["has_prova_objetiva"],
-            exam_rules["has_prova_discursiva"],
-            exam_rules["has_prova_didatica"],
-            exam_rules["has_prova_titulos"],
+            value is not None for value in assessment_evidence.values()
         ]
     ) and has_validated_syllabus
 
@@ -1025,7 +1100,7 @@ async def validate_and_consolidate_ssot(
         "document_version": doc_version,
         "title": exam_obj.title,
         "organization": exam_obj.organization,
-        "board_name": exam_obj.board.name if exam_obj.board else None,
+        "board_name": verified_board_name,
         "year": exam_obj.year,
         "state": exam_obj.state,
         "notice_number": target_notice.notice_number if target_notice else None,
@@ -1045,6 +1120,8 @@ async def validate_and_consolidate_ssot(
         "validated_disciplines_count": len(validated_disciplines),
         "validated_topics_count": verified_topics_count,
         "test_date_evidence": verified_test_date_ref,
+        "exam_board_evidence": verified_board_ref,
+        "assessment_evidence": assessment_evidence,
         "syllabus_status": readiness_matrix["summary"]["syllabus_status"],
         "validated_disciplines": [
             {
@@ -1350,6 +1427,44 @@ async def validate_and_consolidate_ssot(
             "exc": verified_test_date_ref["excerpt"],
             "method": verified_test_date_ref.get("method") or "verified_date_evidence",
             "ver": next_ver,
+        })
+
+    if verified_board_ref:
+        board_doc = official_doc_map[uuid.UUID(verified_board_ref["document_id"])]
+        await db.execute(text("""
+            INSERT INTO exam_provenance_records (
+                id, exam_id, notice_id, position_id, entity_type, entity_id, field_name, field_value,
+                document_id, document_sha256, page_number, excerpt, extraction_method, validation_status, ssot_version
+            ) VALUES (
+                :id, :eid, :nid, :pid, 'exam_rule', NULL, 'exam_board', :val,
+                :doc_id, :sha, :pg, :exc, :method, 'VALIDATED', :ver
+            )
+        """), {
+            "id": uuid.uuid4(), "eid": exam_id, "nid": resolved_notice_id,
+            "pid": position_id, "val": verified_board_ref["value"],
+            "doc_id": board_doc.id, "sha": board_doc.sha256_hash,
+            "pg": verified_board_ref["page"], "exc": verified_board_ref["excerpt"],
+            "method": verified_board_ref.get("method") or "verified_board_evidence",
+            "ver": next_ver,
+        })
+
+    for field_name, reference in assessment_evidence.items():
+        if reference is None:
+            continue
+        rule_doc = official_doc_map[uuid.UUID(reference["document_id"])]
+        await db.execute(text("""
+            INSERT INTO exam_provenance_records (
+                id, exam_id, notice_id, position_id, entity_type, entity_id, field_name, field_value,
+                document_id, document_sha256, page_number, excerpt, extraction_method, validation_status, ssot_version
+            ) VALUES (
+                :id, :eid, :nid, :pid, 'exam_rule', NULL, :field, 'true',
+                :doc_id, :sha, :pg, :exc, :method, 'VALIDATED', :ver
+            )
+        """), {
+            "id": uuid.uuid4(), "eid": exam_id, "nid": resolved_notice_id,
+            "pid": position_id, "field": field_name, "doc_id": rule_doc.id,
+            "sha": rule_doc.sha256_hash, "pg": reference["page"],
+            "exc": reference["excerpt"], "method": reference["method"], "ver": next_ver,
         })
 
     await db.commit()

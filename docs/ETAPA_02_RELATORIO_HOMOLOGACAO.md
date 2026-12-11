@@ -165,3 +165,7 @@ A auditoria detectou que `has_validated_test_date` dependia apenas de valor em `
 Workflow [48767800287](https://github.com/olyvyus-sam/olivioia/actions/runs/48767800287): ambos os jobs **success**. Job PostgreSQL/SSOT: **97 aprovados, 0 reprovados, 0 ignorados**, 19 avisos; frontend com Vitest, TypeScript, lint e build aprovado. O novo teste de data comprova que a integridade de hash e o excerto/página são requisitos. T20 agora tem evidência direcionada da data importante ausente sem bloqueio do cronograma sem data.
 
 Workflow [48768163803](https://github.com/olyvyus-sam/olivioia/actions/runs/48768163803) no SHA `74311838b1eda36d52ec0a5d4d369392d3323366`: ambos os jobs **success**; PostgreSQL/SSOT **97 aprovados, 0 reprovados, 0 ignorados**, 19 avisos; Vitest, TypeScript, lint e build aprovados. O teste garante data não identificada como informação importante e cronograma `official_without_date`. A matriz acompanha quatro campos mínimos e declara que não mede o universo completo do edital.
+
+### Modalidade e banca — alteração aguardando CI
+
+As modalidades de avaliação agora exigem ocorrência positiva, localizada em página oficial, com hash/página/excerto registrado; negações próximas não habilitam a modalidade. Banca é exibida somente quando há linha rotulada e correspondência validada com a banca persistida. Foi adicionado teste PostgreSQL para negação, promoção positiva sustentada e hash incorreto. `py_compile` passou; o novo teste e a suíte PostgreSQL aguardam CI do commit. Resultado da etapa permanece incompleto.

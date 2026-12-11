@@ -169,3 +169,10 @@
 - A matriz agora expõe quatro campos acompanhados sem alegar completude universal: cargo e conteúdo como críticos; modalidade e data como importantes. Data não identificada não bloqueia cronograma em modo `official_without_date` quando os demais requisitos estão atendidos.
 - Referência: [workflow 48768163803](https://github.com/olyvyus-sam/olivioia/actions/runs/48768163803).
 - Próximo trabalho: revisar a rastreabilidade das regras/modo de avaliação, completar cenários ainda parciais do corpus de referência e executar o fluxo principal combinado dentro das 32 condições sem reduzir a SSOT homologada.
+
+## Bloco C — modalidade e banca com evidência por página (em validação)
+
+- A modalidade não é mais inferida da ocorrência de uma frase no corpus inteiro. `_find_assessment_rule_evidence` encontra texto positivo em página de documento oficial selecionado, descarta negação próxima e retorna hash, página e excerto. Objetiva, discursiva, didática e títulos passam a depender dessas referências; cada resultado é gravado em `exam_provenance_records`.
+- Banca só aparece como validada quando o parser encontrou a banca em linha explicitamente rotulada como banca organizadora/examinadora e a SSOT valida hash, página, excerto, rótulo e correspondência com o catálogo de banca. A proveniência é gravada na estrutura existente; sem evidência, `board_name` é `null` no snapshot.
+- Novo teste PostgreSQL cobre negação “não haverá prova objetiva”, evidência positiva de prova de títulos, provenance, e rejeição de banca após alteração do hash. Não há mudança de schema/migration.
+- `py_compile` de serviços e teste passou. CI para essa alteração aguarda commit. Não considerar as regras/modalidade homologadas até conclusão do workflow.

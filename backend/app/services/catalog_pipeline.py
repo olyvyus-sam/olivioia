@@ -1022,6 +1022,24 @@ class CatalogPipelineService:
                 and parsed_test_date in line
                 and re.search(r"(?i)(aplica[çc][ãa]o da[s]? prova[s]?|data da prova)", line)
             ), "")
+            parsed_board_name = str(parsed.exam_board or "").strip()
+            parsed_board_key = cls.normalize_text(parsed_board_name)
+            board_evidence_candidate = next((
+                {
+                    "value": parsed_board_name, "document_id": str(doc.id),
+                    "document_sha256": doc.sha256_hash, "page": int(page_number),
+                    "excerpt": line.strip()[:1200],
+                    "method": "deterministic_labeled_board_parser",
+                }
+                for page_number, page_text in pages
+                for line in page_text.splitlines()
+                if parsed_board_key and parsed_board_key in cls.normalize_text(line)
+                and any(marker in cls.normalize_text(line) for marker in (
+                    "banca organizadora", "banca examinadora", "organizadora do concurso",
+                    "organizadora do certame", "responsavel pela organizacao",
+                    "responsavel pela execucao",
+                ))
+            ), None)
 
             notice_obj = ExamNotice(
                 exam_id=exam_obj.id,
@@ -1055,6 +1073,7 @@ class CatalogPipelineService:
                         "excerpt": test_date_evidence_excerpt,
                         "method": "deterministic_date_label_parser",
                     } if parsed_test_date and test_date_evidence_excerpt else None),
+                    "exam_board_evidence_candidate": board_evidence_candidate,
                 },
             )
             db.add(notice_obj)

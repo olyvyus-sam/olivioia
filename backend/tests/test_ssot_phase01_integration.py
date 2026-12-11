@@ -1276,6 +1276,93 @@ async def test_e02_exam_date_requires_verified_page_hash_and_label():
 
 
 @pytest.mark.asyncio
+async def test_e02_assessment_modality_uses_positive_page_evidence_and_provenance():
+    exam_id = board_id = None
+    try:
+        async with AsyncSessionLocal() as db:
+            bundle = await _create_exam_bundle(db, "e02-assessment-rules")
+            exam, notice, board = bundle["exam"], bundle["notice"], bundle["board"]
+            exam_id, board_id = exam.id, board.id
+            board.name = "CEBRASPE"
+            corpus = (
+                "Banca organizadora: CEBRASPE. "
+                "Conteúdo programático. Cargo: Auditor. Disciplina: Auditoria Pública. "
+                "Tópicos: Controle Externo. Não haverá prova objetiva neste certame. "
+                "A seleção terá prova de títulos."
+            )
+            doc = await _create_official_doc(db, exam.id, "Edital de modalidade", corpus)
+            position = ExamPosition(
+                notice_id=notice.id, title="Auditor", validation_status="VALIDATED",
+            )
+            discipline = Discipline(
+                notice_id=notice.id, name="Auditoria Pública", validation_status="VALIDATED",
+                evidence_document_id=doc.id, evidence_page=1,
+                evidence_excerpt="Conteúdo programático. Cargo: Auditor. Disciplina: Auditoria Pública.",
+            )
+            db.add_all([position, discipline])
+            await db.flush()
+            notice.parsed_metadata = {
+                "exam_board_evidence_candidate": {
+                    "value": "CEBRASPE", "document_id": str(doc.id),
+                    "document_sha256": doc.sha256_hash, "page": 1,
+                    "excerpt": "Banca organizadora: CEBRASPE.",
+                    "method": "deterministic_labeled_board_parser",
+                },
+            }
+            await link_discipline_to_position(
+                db, exam_id=exam.id, notice_id=notice.id, position_id=position.id,
+                discipline_id=discipline.id, validation_status="VALIDATED",
+                evidence_document_id=doc.id, evidence_page=1,
+                evidence_excerpt=discipline.evidence_excerpt,
+            )
+            topic = Topic(
+                discipline_id=discipline.id, title="Controle Externo", validation_status="VALIDATED",
+                evidence_document_id=doc.id, evidence_page=1,
+                evidence_excerpt="Conteúdo programático. Cargo: Auditor. Disciplina: Auditoria Pública. Tópicos: Controle Externo.",
+            )
+            db.add(topic)
+            await db.commit()
+
+            snapshot = await validate_and_consolidate_ssot(
+                db, exam.id, notice_id=notice.id, position_id=position.id,
+            )
+            rules = snapshot["exam_rules"]
+            assert snapshot["has_validated_syllabus"] is True
+            assert rules["has_prova_objetiva"] is False
+            assert rules["has_prova_titulos"] is True
+            assert rules["board_name"] == "CEBRASPE"
+            assert rules["assessment_evidence"]["has_prova_objetiva"] is None
+            assert rules["assessment_evidence"]["has_prova_titulos"]["page"] == 1
+            assert await db.scalar(text("""
+                SELECT COUNT(*) FROM exam_provenance_records
+                WHERE exam_id = :exam AND field_name = 'has_prova_titulos'
+                  AND validation_status = 'VALIDATED' AND document_id = :doc
+            """), {"exam": exam.id, "doc": doc.id}) == 1
+            assert await db.scalar(text("""
+                SELECT COUNT(*) FROM exam_provenance_records
+                WHERE exam_id = :exam AND field_name = 'exam_board'
+                  AND validation_status = 'VALIDATED' AND document_id = :doc
+            """), {"exam": exam.id, "doc": doc.id}) == 1
+
+            notice.parsed_metadata = {
+                **notice.parsed_metadata,
+                "exam_board_evidence_candidate": {
+                    **notice.parsed_metadata["exam_board_evidence_candidate"],
+                    "document_sha256": "0" * 64,
+                },
+            }
+            await db.commit()
+            rejected = await validate_and_consolidate_ssot(
+                db, exam.id, notice_id=notice.id, position_id=position.id,
+            )
+            assert rejected["exam_rules"]["board_name"] is None
+            assert rejected["official_facts"]["exam_board_evidence"] is None
+    finally:
+        if exam_id:
+            await _cleanup_exam(exam_id, board_id)
+
+
+@pytest.mark.asyncio
 async def test_t11_private_material_never_promoted_to_official_ssot():
     """T11 — Material privado (MATERIAL_ESTUDO) não integra a SSOT oficial compartilhada."""
     exam_id = board_id = None
