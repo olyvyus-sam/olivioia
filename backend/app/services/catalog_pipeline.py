@@ -1011,6 +1011,17 @@ class CatalogPipelineService:
                 ).scalars().all()
             )
             next_version = (prev_notices[0].version_sequence + 1) if prev_notices else 1
+            parsed_test_date = str(parsed.test_date or "").strip()
+            parsed_test_date_page = int((parsed.source_references or {}).get("dates_source_page") or 0)
+            test_date_evidence_excerpt = next((
+                line.strip()[:1200]
+                for page_number, page_text in pages
+                if int(page_number) == parsed_test_date_page
+                for line in page_text.splitlines()
+                if parsed_test_date
+                and parsed_test_date in line
+                and re.search(r"(?i)(aplica[çc][ãa]o da[s]? prova[s]?|data da prova)", line)
+            ), "")
 
             notice_obj = ExamNotice(
                 exam_id=exam_obj.id,
@@ -1036,6 +1047,14 @@ class CatalogPipelineService:
                         for candidate in parsed.positions
                         if candidate.source_excerpt and candidate.source_page > 0
                     ],
+                    "test_date_evidence_candidate": ({
+                        "value": parsed_test_date,
+                        "document_id": str(doc.id),
+                        "document_sha256": doc.sha256_hash,
+                        "page": parsed_test_date_page,
+                        "excerpt": test_date_evidence_excerpt,
+                        "method": "deterministic_date_label_parser",
+                    } if parsed_test_date and test_date_evidence_excerpt else None),
                 },
             )
             db.add(notice_obj)

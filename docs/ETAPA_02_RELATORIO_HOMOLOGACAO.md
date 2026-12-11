@@ -61,11 +61,11 @@ Legenda: **PASS-direcionado** significa que o critério determinístico teve tes
 | T11 sobreposição lexical sem relação | PASS-direcionado | regressão em `test_ssot_homologation.py` via evidência contextual |
 | T12 negação | PASS-direcionado | trecho “não será cobrada” resulta contradito |
 | T13 condicional | PASS-direcionado | trecho condicional resulta parcialmente sustentado |
-| T14 várias páginas | PARCIAL | página errada é rejeitada; PDF multipágina bloqueado por DB ausente |
+| T14 várias páginas | PASS-direcionado | PDF multipágina passou no job PostgreSQL descartável `48764956108`; contexto de escopo limitado ao mesmo documento e página do fato |
 | T15 tabela | PARCIAL | contexto de seção testado; parser de tabela ainda requer cobertura ponta a ponta |
 | T16 especialidades | PASS-direcionado | cargo/documento específico incompatível rejeitado |
-| T17 PDF escaneado/OCR | PASS-direcionado | `test_14_ocr_scanned_pdf_keeps_page_number_and_reports_unreadable_page` percorre PDF rasterizado real, Poppler e Tesseract `por`; confirmação local passou. CI pendente para este novo teste. |
-| T18 página ilegível | PASS-direcionado | mesmo teste confirma segunda página vazia preservada como `(2, "")`; página sem texto não é tratada como inexistente. CI pendente para este novo teste. |
+| T17 PDF escaneado/OCR | PASS-direcionado | `test_14_ocr_scanned_pdf_keeps_page_number_and_reports_unreadable_page` percorre PDF rasterizado real, Poppler e Tesseract `por`; passou no CI PostgreSQL descartável `48764956108`. |
+| T18 página ilegível | PASS-direcionado | o mesmo teste preserva a segunda página vazia `(2, "")`; passou no CI `48764956108`. |
 | T19 informação crítica ausente | PARCIAL | readiness fail-closed existente; matriz de campos críticos por modalidade pendente |
 | T20 ausência importante sem bloqueio geral | PARCIAL | testes antigos de readiness por módulo; falta inventário de campos |
 | T21 conteúdo parcial | PASS-direcionado | decisão `PARTIALLY_SUPPORTED` para condição |
@@ -81,7 +81,7 @@ Legenda: **PASS-direcionado** significa que o critério determinístico teve tes
 | T31 reprocessamento idêntico | PARCIAL | fingerprint existente; integração depende de PostgreSQL descartável |
 | T32 relatório/prontidão | PARCIAL | readiness anterior e nova métrica existem; relatório completo ainda precisa E2E |
 
-**Critérios impeditivos não declarados aprovados:** PDF/OCR, geração pedagógica ponta a ponta, complementação externa consolidada, conflito automatizado, coverage/completude por modalidade e integração PostgreSQL continuam sem evidência executada nesta sessão.
+**Critérios impeditivos não declarados aprovados:** geração pedagógica ponta a ponta, conflito automatizado e cobertura/completude por modalidade permanecem sem evidência suficiente.
 
 ## 6. Corpus e métricas
 
@@ -150,4 +150,12 @@ O CI push do SHA `b94565fc7719cf28958d10035d0776e3a19b173d`, run `48668312678`, 
 
 ### CI do SHA `70ba31c4dbada2280af12ad55a73f9128e67149f`
 
-Workflow [48761534101](https://github.com/olyvyus-sam/olivioia/actions/runs/48761534101): frontend **success**; job SSOT **failure**, com **94 aprovados, 2 reprovados e 0 ignorados**. A primeira falha mostrou que o runner não tinha Poppler para renderizar o PDF rasterizado (o OCR ficou vazio); o workflow passa a instalar `poppler-utils`. A segunda apontou UUID enviado ao campo SQL `VARCHAR(80)` da provenance; corrigido com serialização textual. Esta execução falhou e não conta como homologação. O próximo SHA/CI deverá validar as correções.
+Workflow [48761534101](https://github.com/olyvyus-sam/olivioia/actions/runs/48761534101): frontend **success**; job SSOT **failure**, com **94 aprovados, 2 reprovados e 0 ignorados**. A primeira falha mostrou que o PDF rasterizado terminou sem texto OCR; o workflow não provisionava Poppler explicitamente, dependência do renderer `pdf2image`, e passou a instalar `poppler-utils`. A segunda apontou UUID enviado ao campo SQL `VARCHAR(80)` da provenance; corrigido com serialização textual. Esta execução falhou e não conta como homologação. O próximo SHA/CI deverá validar as correções.
+
+### CI do SHA `3fba92a02d2b4ac83e83b314e13b0ca14a7e8769`
+
+Workflow [48764956108](https://github.com/olyvyus-sam/olivioia/actions/runs/48764956108): ambos os jobs **success**. Job PostgreSQL/SSOT: **96 aprovados, 0 reprovados, 0 ignorados**, 19 avisos; job frontend: Vitest, TypeScript, lint e build aprovados. Este run confirmou o fluxo de provenance de cargos, OCR em PDF sintético e preservação de página ilegível. T14, T17 e T18 têm evidência no CI, sem converter os demais cenários em aprovados.
+
+### Correção em curso — validação de data de prova
+
+A auditoria detectou que `has_validated_test_date` dependia apenas de valor em `parsed_metadata`. O pipeline agora produz referência candidata determinística quando encontra a data rotulada na página, incluindo documento/hash/página/excerto. A SSOT confere documento oficial selecionado, hash, página, trecho, rótulo e formato de data antes de habilitar o planejamento orientado à data, e registra a proveniência existente. Foi adicionado teste PostgreSQL que aprova hash correto e rejeita hash alterado; aguarda CI.

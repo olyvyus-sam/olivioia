@@ -867,8 +867,31 @@ async def validate_and_consolidate_ssot(
     )
     is_non_objective_selection = has_prova_didatica and not has_prova_objetiva
 
-    test_date_raw = str(parsed_meta.get("test_date") or "").strip()
-    has_validated_test_date = bool(test_date_raw and _norm(test_date_raw) not in ("nao informado", "none", "null"))
+    test_date_ref = parsed_meta.get("test_date_evidence_candidate") or {}
+    test_date_raw = str(test_date_ref.get("value") or "").strip()
+    verified_test_date_ref: Optional[Dict[str, Any]] = None
+    try:
+        date_doc_id = uuid.UUID(str(test_date_ref.get("document_id")))
+        date_page = int(test_date_ref.get("page"))
+        date_doc = official_doc_map.get(date_doc_id)
+        date_excerpt = str(test_date_ref.get("excerpt") or "").strip()
+        date_page_text = document_pages.get(date_doc_id, {}).get(date_page, "")
+        datetime.strptime(test_date_raw, "%d/%m/%Y")
+        if (
+            date_doc is not None and date_doc.sha256_hash
+            and date_doc.sha256_hash == test_date_ref.get("document_sha256")
+            and 1 <= date_page <= int(date_doc.total_pages or 0)
+            and date_excerpt and _norm(date_excerpt) in _norm(date_page_text)
+            and _norm(test_date_raw) in _norm(date_excerpt)
+            and re.search(r"(?i)(aplica[çc][ãa]o da[s]? prova[s]?|data da prova)", date_excerpt)
+        ):
+            verified_test_date_ref = {
+                **test_date_ref, "document_id": str(date_doc_id), "page": date_page,
+                "value": test_date_raw,
+            }
+    except (TypeError, ValueError):
+        verified_test_date_ref = None
+    has_validated_test_date = verified_test_date_ref is not None
 
     exam_rules = {
         "has_prova_objetiva": has_prova_objetiva,
@@ -988,6 +1011,7 @@ async def validate_and_consolidate_ssot(
         ],
         "validated_disciplines_count": len(validated_disciplines),
         "validated_topics_count": verified_topics_count,
+        "test_date_evidence": verified_test_date_ref,
         "syllabus_status": readiness_matrix["summary"]["syllabus_status"],
         "validated_disciplines": [
             {
@@ -1275,6 +1299,25 @@ async def validate_and_consolidate_ssot(
                 "exc": ref["excerpt"], "method": ref.get("method") or "verified_position_evidence",
                 "ver": next_ver,
             })
+
+    if verified_test_date_ref:
+        date_doc = official_doc_map[uuid.UUID(verified_test_date_ref["document_id"])]
+        await db.execute(text("""
+            INSERT INTO exam_provenance_records (
+                id, exam_id, notice_id, position_id, entity_type, entity_id, field_name, field_value,
+                document_id, document_sha256, page_number, excerpt, extraction_method, validation_status, ssot_version
+            ) VALUES (
+                :id, :eid, :nid, NULL, 'exam_rule', NULL, 'test_date', :val,
+                :doc_id, :sha, :pg, :exc, :method, 'VALIDATED', :ver
+            )
+        """), {
+            "id": uuid.uuid4(), "eid": exam_id, "nid": resolved_notice_id,
+            "val": verified_test_date_ref["value"], "doc_id": date_doc.id,
+            "sha": date_doc.sha256_hash, "pg": verified_test_date_ref["page"],
+            "exc": verified_test_date_ref["excerpt"],
+            "method": verified_test_date_ref.get("method") or "verified_date_evidence",
+            "ver": next_ver,
+        })
 
     await db.commit()
 

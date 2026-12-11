@@ -1231,6 +1231,51 @@ async def test_validated_discipline_without_topics_and_critical_dependency_readi
 
 
 @pytest.mark.asyncio
+async def test_e02_exam_date_requires_verified_page_hash_and_label():
+    exam_id = board_id = None
+    try:
+        async with AsyncSessionLocal() as db:
+            bundle = await _create_exam_bundle(db, "e02-date-provenance")
+            exam, notice, board = bundle["exam"], bundle["notice"], bundle["board"]
+            exam_id, board_id = exam.id, board.id
+            page = "Cronograma do certame. Data da prova: 10/08/2026."
+            doc = await _create_official_doc(db, exam.id, "Edital com cronograma", page)
+            notice.parsed_metadata = {
+                "test_date": "10/08/2026",
+                "test_date_evidence_candidate": {
+                    "value": "10/08/2026", "document_id": str(doc.id),
+                    "document_sha256": doc.sha256_hash, "page": 1,
+                    "excerpt": "Data da prova: 10/08/2026.",
+                    "method": "deterministic_date_label_parser",
+                },
+            }
+            await db.commit()
+            accepted = await validate_and_consolidate_ssot(
+                db, exam.id, notice_id=notice.id, position_id=None,
+            )
+            assert accepted["has_validated_test_date"] is True
+            assert accepted["exam_rules"]["test_date"] == "10/08/2026"
+            assert accepted["official_facts"]["test_date_evidence"]["page"] == 1
+
+            notice.parsed_metadata = {
+                **notice.parsed_metadata,
+                "test_date_evidence_candidate": {
+                    **notice.parsed_metadata["test_date_evidence_candidate"],
+                    "document_sha256": "0" * 64,
+                },
+            }
+            await db.commit()
+            rejected = await validate_and_consolidate_ssot(
+                db, exam.id, notice_id=notice.id, position_id=None,
+            )
+            assert rejected["has_validated_test_date"] is False
+            assert rejected["exam_rules"]["test_date"] is None
+    finally:
+        if exam_id:
+            await _cleanup_exam(exam_id, board_id)
+
+
+@pytest.mark.asyncio
 async def test_t11_private_material_never_promoted_to_official_ssot():
     """T11 — Material privado (MATERIAL_ESTUDO) não integra a SSOT oficial compartilhada."""
     exam_id = board_id = None

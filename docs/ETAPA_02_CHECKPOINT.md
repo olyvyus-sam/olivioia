@@ -145,6 +145,13 @@
 
 ### CI 48761534101 — falhas encontradas e correções
 
-- SHA `70ba31c4dbada2280af12ad55a73f9128e67149f`: frontend passou. PostgreSQL/SSOT: **94 aprovados, 2 reprovados, 0 ignorados**. Falhas: (1) PDF rasterizado ficou sem OCR no runner por ausência de Poppler; (2) inserção de provenance usou UUID em `exam_provenance_records.entity_id`, coluna `VARCHAR(80)`.
-- Corrigido `entity_id` com string UUID. CI agora instala `poppler-utils` além do Tesseract e do pacote português; o parser já exige esse utilitário para renderizar as páginas PDF.
+- SHA `70ba31c4dbada2280af12ad55a73f9128e67149f`: frontend passou. PostgreSQL/SSOT: **94 aprovados, 2 reprovados, 0 ignorados**. Falhas: (1) PDF rasterizado terminou com página sem texto OCR; (2) inserção de provenance usou UUID em `exam_provenance_records.entity_id`, coluna `VARCHAR(80)`. O workflow não provisionava explicitamente Poppler, dependência usada por `pdf2image`.
+- Corrigido `entity_id` com string UUID. CI agora instala `poppler-utils` explicitamente além do Tesseract e do pacote português; o parser já exige esse utilitário para renderizar as páginas PDF.
 - A correção precisa de novo CI. As duas reprovações continuam reportadas como falhas daquele SHA e não foram ocultadas.
+
+### CI 48764956108 — proveniência de cargo e OCR
+
+- SHA `3fba92a02d2b4ac83e83b314e13b0ca14a7e8769`: os dois jobs passaram. SSOT/PostgreSQL descartável: **96 aprovados, 0 reprovados, 0 ignorados**, 19 avisos; frontend: testes, TypeScript, lint e build aprovados.
+- A suíte executou o PDF sintético escaneado com Poppler + OCR português e página em branco preservada, além do fluxo de edital multipágina que revisa origem e grava provenance de cargo. A inserção SQL não repetiu o erro de tipo.
+- Referência: [workflow 48764956108](https://github.com/olyvyus-sam/olivioia/actions/runs/48764956108). Isso é uma execução intermediária; a Etapa 02 e os cenários ainda parciais não estão homologados.
+- Continuidade em curso: a data da prova ainda era promovida por mera presença em `parsed_metadata`. Pipeline passa a gerar uma referência candidata determinística com rótulo, valor, página, documento e hash; SSOT deve validar a referência antes de habilitar a data. Novo teste PostgreSQL E02 cobre hash correto e hash alterado.
