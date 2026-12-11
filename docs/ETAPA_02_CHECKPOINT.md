@@ -19,7 +19,7 @@
 - Migration 011 introduz estado e evidência em posição/disciplina/tópico, vínculo cargo-disciplina e snapshots por concurso/cargo/edital/versão. Migrations 012–014 adicionam dependências, provenance, conflitos, readiness, fingerprint e integridade. Migration 015 é parte da Etapa 01 homologada.
 - `exam_provenance_records` já permite registrar tipo/ID do fato, campo/valor, concurso, edital, cargo, documento, hash, URL, página, excerto, método, modelo, estado e versão SSOT. `exam_conflicts` guarda duas fontes e estado. Evitar nova tabela até comprovar lacuna estrutural.
 - `ssot_engine.py` faz seleção de documentos oficiais por estado/origem/escopo; confere página e trecho, gera snapshot e readiness por módulo e bloqueia conflitos/dependências críticas.
-- `document_security.py` valida PDF, calcula hash, limita download, neutraliza padrões de prompt injection e delimita conteúdo como dado não confiável. `document_parser.py` preserva páginas e detecta imagens; parser genérico de PDF não executa OCR, embora sinalize páginas sem camada textual.
+- `document_security.py` valida PDF, calcula hash, limita download, neutraliza padrões de prompt injection e delimita conteúdo como dado não confiável. `document_parser.py` preserva páginas; inicialmente o caminho PDF não fazia OCR, lacuna posteriormente corrigida conforme o checkpoint abaixo.
 - `exam_notice_parser.py` resolve cabeçalhos de escopo e tabelas delimitadas por `|`; `catalog_pipeline.py` e `contest_dna_service.py` fazem extração estruturada. A extração por modelo não equivale a validação semântica independente.
 - `ollama_client.py` já oferece LiteLLM/Gemini/local. O roteamento deliberadamente exclui `task_type="edital_pdf"` de LiteLLM; uma chamada de validação semântica deve ter tipo próprio, orçamento/timeout e permanecer opcional/fail-closed.
 - Testes existentes: suítes SSOT (`test_ssot_homologation.py`, `test_ssot_phase01_integration.py`), parser, pipeline, RAG, question generation e regressões gerais. Corpus homologado da Etapa 01: 79 backend + 6 frontend.
@@ -96,6 +96,23 @@
 - Estado: correção direcionada pronta para reexecução no CI PostgreSQL. Os testes de integração ainda não foram executados nesta sessão local, sem configuração de banco descartável; nenhuma nova execução remota está contabilizada ainda.
 - Próxima ação concreta: registrar este bloco na branch draft, aguardar CI e inspecionar cada resultado antes de avançar na matriz E02-T01..T32.
 
+## Bloco C — não promoção por IA, corpus independente e OCR
+
+- Corrigido `assess_semantics_with_model`: resposta estruturada `SUPPORTED` é rebaixada a `INSUFFICIENT_EVIDENCE` quando a validação determinística deixou o fato pendente. O contexto de páginas é enviado como dado não confiável delimitado. Teste adversarial faz o modelo mockado alegar suporte sem escopo; ele não promove.
+- Criado corpus versionado `backend/tests/fixtures/evidence_reference_corpus.json` com **14 casos e oracle escrito no fixture**, incluindo página, documento, concurso, cargo, versão, conteúdo comum, tópico em atribuições, negação, condição, página ilegível, origem privada e prompt injection. Teste agrega decisões, precisão exata deste conjunto e falsas promoções.
+- Implementado OCR opcional e limitado para PDF rasterizado: até 12 páginas com menos de 24 caracteres, 144 DPI, um thread, timeout de 8 s para Poppler e Tesseract `por`. A página física é preservada mesmo se OCR não estiver disponível ou falhar; o fallback deixa a página vazia em vez de inserir texto fictício. OCR de imagem também possui timeout e página vazia explícita.
+- Adicionado teste com PDF rasterizado real e página 2 em branco. Execução local `pytest tests/test_ssot_homologation.py::test_14_ocr_scanned_pdf_keeps_page_number_and_reports_unreadable_page -q --tb=short` — **1 aprovado**. Regressão local combinada `pytest tests/test_evidence_validation.py tests/test_ssot_homologation.py -q --tb=short` — **44 aprovados, 0 falhas** (19 avisos de depreciação). Estes testes ocorreram após o último CI `48668312678`; integração remota destas mudanças ainda aguarda execução.
+- Limite: o teste do corpus executa 14 decisões determinísticas sintéticas e reporta 14/14, zero divergências e zero falsas promoções somente nesse corpus pequeno. Não representa precisão/recall em editais reais. Nenhuma chamada real ao Gemini foi feita; a resposta do modelo não promove status oficial.
+- Arquivos adicionados/alterados neste bloco: parser PDF, teste OCR, validador de evidências, teste do corpus, fixture JSON, relatório e checkpoint.
+- Contadores corrigidos na subseção seguinte; a matriz ainda tem cenários críticos em estado parcial/pendente.
+
+### Métricas do snapshot e verificação local
+
+- `official_pages_processed` agora conta páginas realmente presentes nos chunks extraídos; `official_pages_total` registra páginas declaradas pelos PDFs. `evidence_coverage.unprocessed_pages` usa a mesma contagem processada.
+- O denominador de `known_candidate_facts` agora inclui tópicos pendentes/legados dentro do vínculo do cargo, mesmo sem estado `VALIDATED`; somente fatos com evidência revisada entram no numerador. A regressão de fingerprint afirma denominador 3, numerador 2 e cobertura de 66,7% no fixture sintético.
+- `py_compile` dos seis módulos/testes alterados e `git diff --check` — código 0. Regressão local repetida `pytest tests/test_evidence_validation.py tests/test_ssot_homologation.py -q --tb=short` — **44 aprovados, 0 falhas** (19 avisos de depreciação). Não inclui a suíte de integração PostgreSQL; ela requer CI.
+- Próxima ação concreta: revisar diff, registrar as alterações na branch draft e verificar o job PostgreSQL e frontend do novo SHA antes de usar essas evidências na matriz.
+
 ## Continuidade — contexto de evidência entre páginas
 
 - CI do SHA `1ec80c2d3e81bbe80fce2f36a11df951f8b51804`, run `48665503264`: frontend **success**; SSOT **failure**, **88 aprovados e 4 reprovados**. Permanecem registradas as quatro falhas; a execução não foi aprovada.
@@ -105,3 +122,23 @@
 - Teste local direcionado: `pytest tests/test_evidence_validation.py tests/test_ssot_homologation.py -q --tb=short` — **41 aprovados, 0 falhas** (19 avisos de depreciação existentes). `py_compile` dos módulos alterados e `git diff --check` — código 0.
 - Arquivos adicionais neste bloco: `backend/app/services/evidence_validation.py`, `backend/app/services/ssot_engine.py`, `backend/tests/test_evidence_validation.py`.
 - Próxima ação concreta: rodar novamente o job PostgreSQL do CI para confirmar (ou identificar falhas restantes) nos três fluxos de pesquisa e no PDF multipágina.
+
+### CI do contexto multipágina
+
+- Commit: `b94565fc7719cf28958d10035d0776e3a19b173d`.
+- Workflow push: `48668312678` — [execução no GitHub](https://github.com/olyvyus-sam/olivioia/actions/runs/48668312678).
+- Job SSOT com PostgreSQL descartável: **success**, **93 aprovados, 0 reprovados, 0 ignorados**, 19 avisos de depreciação preexistentes.
+- Job frontend: **success**; testes Vitest, TypeScript, lint e build concluídos com sucesso.
+- Resultado: as quatro falhas do run `48665503264` (três ingestões complementares/monitoramento e o PDF multipágina) não se repetiram. O teste de integração do fluxo multipágina foi executado dentro do job SSOT real, além do novo teste unitário de escopo entre páginas.
+- Esta aprovação é somente de regressão dos cenários incluídos no workflow. A matriz de Etapa 02 ainda possui itens parciais/pendentes, corpus e métricas agregadas pendentes; portanto não representa homologação da etapa.
+- Próxima atividade: prosseguir no Bloco C pela cobertura de completude/conflitos e corpus independente, mapeando cada E02-T01..T32 a evidência efetivamente executada.
+
+## Retomada — proveniência e estado de cargos identificados
+
+- A retomada confirmou branch `feat/phase02-evidence-validation`, HEAD `b94565fc7719cf28958d10035d0776e3a19b173d`, nenhum processo de teste/push ativo e somente alterações locais já registradas neste checkpoint. O checkout raiz permanece intocado.
+- O parser determinístico agora mantém um excerto de origem de cada cargo identificado; a ingestão o grava como candidato de evidência, sem promover o cargo.
+- Na revisão de origem de edital principal, um cargo só recebe `VALIDATED` quando o parser determinístico volta a encontrar título e especialidade na página citada e o excerto aparece nessa página do PDF cuja integridade/origem foi verificada. O vínculo ao documento, hash, página, excerto e método fica em `ExamNotice.parsed_metadata` existente.
+- A SSOT revalida essas referências contra documento oficial selecionado, hash, faixa de páginas, texto da página e cargo. Quando referências explícitas estão presentes, referência inválida não valida o cargo. O snapshot registra proveniência do cargo em `exam_provenance_records`, sem migration.
+- A prontidão agora separa cargos identificados, validados e pendentes e, em snapshot individual, considera apenas o cargo selecionado; Cargo A validado não libera Cargo B. Atualizados T08 e T09 para verificar esse comportamento.
+- `python -m py_compile` dos serviços e testes alterados — aprovado; `git diff --check` — aprovado. Tentativa de `pytest` falhou porque o executável não existe; `python -m pytest` confirmou `No module named pytest`. Nenhuma nova execução de teste PostgreSQL local é declarada.
+- Pendência imediata: validar os novos testes e o restante do diff no CI do PR draft #3. Em seguida, continuar a matriz E02-T01..T32, completar cenários e critérios ainda parciais e executar a regressão final. Esta mudança não conclui nem homologa a Etapa 02.

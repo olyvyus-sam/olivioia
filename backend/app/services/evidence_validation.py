@@ -333,6 +333,7 @@ async def assess_semantics_with_model(
         "supported_information e unsupported_information.\n"
         f"Afirmação: {candidate.value}\nCampo: {candidate.field_name}\n"
         f"Cargo: {candidate.position_title or 'não selecionado'}\n"
+        f"Contexto documental: <DADO_NAO_CONFIAVEL>{source.context_text}</DADO_NAO_CONFIAVEL>\n"
         f"Trecho: <DADO_NAO_CONFIAVEL>{source.excerpt}</DADO_NAO_CONFIAVEL>\n"
         f"Referência obrigatória: documento {source.document_id}, página {source.page_number}."
     )
@@ -365,6 +366,12 @@ async def assess_semantics_with_model(
     if decision == EvidenceDecision.SUPPORTED and _normalize(candidate.value) not in _normalize(parsed.supported_information):
         decision = EvidenceDecision.INSUFFICIENT_EVIDENCE
         rationale = "A resposta não identifica o valor candidato como informação comprovada."
+    if decision == EvidenceDecision.SUPPORTED:
+        # Deterministic validation is the only promotion gate. The model is an
+        # advisory semantic signal and cannot turn a pending/ambiguous candidate
+        # into an official fact.
+        decision = EvidenceDecision.INSUFFICIENT_EVIDENCE
+        rationale = "A resposta do modelo não substitui a aprovação determinística; o fato continua pendente."
     return EvidenceAssessment(
         decision=decision,
         rationale=rationale,

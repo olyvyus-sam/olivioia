@@ -15,6 +15,7 @@ class NoticePositionItem:
     stages: List[str]
     source_page: int
     specialty: str = ""
+    source_excerpt: str = ""
 
 
 @dataclass
@@ -234,6 +235,22 @@ class ExamNoticeParserService:
             label = f"{title} — {specialty}" if specialty else title
             if any(cls.scope_key(p.title) == cls.scope_key(label) for p in positions):
                 return
+            page_text = next((text for number, text in pages if number == page_num), "")
+            lines = page_text.splitlines()
+            title_key = cls.scope_key(title)
+            evidence_lines: List[str] = []
+            for index, line in enumerate(lines):
+                line_key = cls.scope_key(line)
+                cargo_heading = bool(re.match(r"^\s*(?:cargo|fun[çc][ãa]o)\s*:", line, re.I))
+                table_row = "|" in line and title_key in line_key
+                if title_key and title_key in line_key and (cargo_heading or table_row):
+                    evidence_lines = [line.strip()]
+                    if specialty:
+                        evidence_lines.extend(
+                            following.strip() for following in lines[index + 1:index + 3]
+                            if following.strip()
+                        )
+                    break
             positions.append(NoticePositionItem(
                 title=label,
                 education_level="não informado",
@@ -244,6 +261,7 @@ class ExamNoticeParserService:
                 stages=[],
                 source_page=page_num,
                 specialty=specialty,
+                source_excerpt="\n".join(evidence_lines)[:1200],
             ))
 
         table_columns = None

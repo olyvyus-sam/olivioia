@@ -38,11 +38,11 @@ class DocumentParserService:
                 import pytesseract
                 from PIL import Image
                 img = Image.open(file_path)
-                txt = (pytesseract.image_to_string(img, lang="por") or "").strip()
-                return [(1, txt)] if txt else []
+                txt = (pytesseract.image_to_string(img, lang="por", timeout=8) or "").strip()
+                return [(1, txt)]
             except Exception as ocr_exc:
                 logger.warning(f"[DocumentParser] Falha OCR em imagem {file_path.name}: {ocr_exc}")
-                return []
+                return [(1, "")]
 
         if file_path.suffix.lower() == ".docx" or "wordprocessingml" in (file_type or "").lower():
             import zipfile
@@ -83,10 +83,34 @@ class DocumentParserService:
             try:
                 import pypdf
                 reader = pypdf.PdfReader(str(file_path))
+                ocr_attempts = 0
                 for page_num, page in enumerate(reader.pages, start=1):
                     extracted = page.extract_text() or ""
-                    if extracted.strip():
-                        pages.append((page_num, extracted.strip()))
+                    extracted = extracted.strip()
+                    if len(extracted) < 24 and ocr_attempts < 12:
+                        ocr_attempts += 1
+                        try:
+                            from pdf2image import convert_from_path
+                            import pytesseract
+
+                            images = convert_from_path(
+                                str(file_path), dpi=144, first_page=page_num, last_page=page_num,
+                                fmt="png", thread_count=1, timeout=8,
+                            )
+                            if images:
+                                ocr_text = (pytesseract.image_to_string(
+                                    images[0], lang="por", config="--psm 6", timeout=8,
+                                ) or "").strip()
+                                if len(ocr_text) > len(extracted):
+                                    extracted = ocr_text
+                        except Exception as ocr_exc:
+                            # Preserve the page boundary even if optional OCR
+                            # utilities are absent, fail or exceed the timeout.
+                            logger.info(
+                                "OCR indisponível para página %s (%s)",
+                                page_num, type(ocr_exc).__name__,
+                            )
+                    pages.append((page_num, extracted))
             except Exception:
                 # Fallback seguro para leitura básica
                 content = file_path.read_bytes().decode("latin1", errors="ignore")
@@ -96,7 +120,9 @@ class DocumentParserService:
                 if extracted_text:
                     pages.append((1, extracted_text))
                 else:
-                    pages.append((1, "Documento PDF indexado para processamento."))
+                    # An unreadable/truncated PDF is represented as an empty
+                    # page; placeholder prose must never resemble extracted evidence.
+                    pages.append((1, ""))
         else:
             # Fallback para outros tipos de texto (ex: docx, html)
             content = file_path.read_text(encoding="utf-8", errors="ignore")

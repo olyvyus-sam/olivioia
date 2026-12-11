@@ -64,8 +64,8 @@ Legenda: **PASS-direcionado** significa que o critério determinístico teve tes
 | T14 várias páginas | PARCIAL | página errada é rejeitada; PDF multipágina bloqueado por DB ausente |
 | T15 tabela | PARCIAL | contexto de seção testado; parser de tabela ainda requer cobertura ponta a ponta |
 | T16 especialidades | PASS-direcionado | cargo/documento específico incompatível rejeitado |
-| T17 PDF escaneado/OCR | PENDENTE | parser atual detecta página sem texto, mas OCR de PDF não demonstrado |
-| T18 página ilegível | PARCIAL | página vazia/índice inválido não autoriza fato; OCR real pendente |
+| T17 PDF escaneado/OCR | PASS-direcionado | `test_14_ocr_scanned_pdf_keeps_page_number_and_reports_unreadable_page` percorre PDF rasterizado real, Poppler e Tesseract `por`; confirmação local passou. CI pendente para este novo teste. |
+| T18 página ilegível | PASS-direcionado | mesmo teste confirma segunda página vazia preservada como `(2, "")`; página sem texto não é tratada como inexistente. CI pendente para este novo teste. |
 | T19 informação crítica ausente | PARCIAL | readiness fail-closed existente; matriz de campos críticos por modalidade pendente |
 | T20 ausência importante sem bloqueio geral | PARCIAL | testes antigos de readiness por módulo; falta inventário de campos |
 | T21 conteúdo parcial | PASS-direcionado | decisão `PARTIALLY_SUPPORTED` para condição |
@@ -85,7 +85,7 @@ Legenda: **PASS-direcionado** significa que o critério determinístico teve tes
 
 ## 6. Corpus e métricas
 
-Corpus unitário sintético está escrito como fixtures inline e suas expectativas são definidas no código de teste, independentemente do modelo. Não há ainda corpus versionado com PDFs reais/sintéticos multipágina e métricas agregadas de precisão/recall. Nenhuma métrica estatística é reportada. O novo percentual SSOT mede apenas candidatos estruturados vistos no snapshot, com denominador registrado; não é confiabilidade.
+O corpus determinístico versionado `backend/tests/fixtures/evidence_reference_corpus.json` contém 14 casos sintéticos com resultados esperados escritos independentemente do modelo. `test_e02_independent_synthetic_reference_corpus_has_no_false_promotions` executou 14/14 decisões localmente, sem divergências e com zero falsas promoções; esta métrica descreve somente esse corpus unitário pequeno, não generaliza para editais reais. PDFs sintéticos reais também são percorridos nas integrações SSOT, inclusive upload de edital e PDF multipágina. Não foi coletado edital real nem se reporta precisão/recall de população documental. O percentual SSOT mede apenas fatos candidatos estruturados vistos no snapshot, com denominador registrado; não é confiabilidade.
 
 ## 7. Regressão Etapa 01, frontend, CI e banco
 
@@ -93,7 +93,7 @@ Os 85 testes da Etapa 01 permanecem como referência homologada anterior; não f
 
 ## 8. Limitações e backlog
 
-- OCR em PDF escaneado não executado pelo parser do pipeline analisado.
+- OCR em PDF escaneado agora é tentado para até 12 páginas curtas/vazias por documento, com limites de 8 segundos por renderização e chamada Tesseract; páginas vazias permanecem registradas. Teste local real aprovado; CI desta alteração pendente.
 - A assistência Gemini está isolada com schema/timeout, mas não integrada a decisões do pipeline; conservadoramente nenhum modelo pode promover fato.
 - A matriz de informações essenciais por modalidade ainda não foi construída.
 - Falta corpus PDF de aceitação e execução de 32 cenários ponta a ponta.
@@ -113,7 +113,7 @@ Os 85 testes da Etapa 01 permanecem como referência homologada anterior; não f
 ## Limitações registradas
 
 - Nenhum corpus E02 versionado completo de 32 casos nem métricas agregadas foram entregues.
-- OCR de PDF escaneado não demonstrado no parser usado pela SSOT.
+- OCR de PDF escaneado demonstrado localmente em PDF sintético real; aguarda CI do commit atual.
 - Não houve chamada Gemini real nem custo externo; testes futuros devem simular apenas a fronteira externa.
 - O RAG atual deve ser revisado quanto a citação comprovável antes de alegar integração da evidência semântica.
 
@@ -130,3 +130,20 @@ O CI do SHA `ab0370a0904ceddf29fe4d6b9824ca62ae8fb01f` reportou job frontend apr
 A correção em andamento atualiza o localizador para selecionar o trecho programático correto, preservar o cabeçalho do cargo e encontrar seções em evidências multilinha. A ingestão canônica passa a persistir trechos contextuais de disciplina e tópico e a consolidação recalcula o contexto da página. Fixtures de testes relacionados receberam cargos explícitos, sem alterar resultados esperados. Testes locais do validador e regressão SSOT: **40 aprovados, 0 falhas**; compilação Python e `git diff --check`: código 0. A mudança ainda requer CI PostgreSQL antes de considerar estes cenários comprovados.
 
 O run subsequente `48665503264`, SHA `1ec80c2d3e81bbe80fce2f36a11df951f8b51804`, confirmou o frontend aprovado e registrou **88 aprovados e 4 reprovados** no job SSOT. Os quatro casos reprovados eram os três fluxos de pesquisa complementar e o cenário de PDF multipágina, em que os cabeçalhos e cargos estavam em páginas anteriores ao fato. A validação foi ajustada para receber contexto limitado das páginas anteriores do mesmo documento, mantendo a ocorrência do fato obrigatoriamente na página citada e reiniciando o escopo em novos cabeçalhos de cargo. O contexto nunca atravessa documentos. Uma regressão local adicional cobre escopo de cargo entre páginas e bloqueia a troca entre Analista e Auditor; a suíte direcionada agora registra **41 aprovados, 0 falhas**. Essa correção ainda requer nova execução PostgreSQL no CI.
+
+O CI push do SHA `b94565fc7719cf28958d10035d0776e3a19b173d`, run `48668312678`, passou nos dois jobs. A suíte SSOT executada contra PostgreSQL descartável registrou **93 aprovados, 0 reprovados e 0 ignorados** (19 avisos de depreciação); o job frontend passou testes Vitest, TypeScript, lint e build. Os testes de pesquisa complementar e PDF multipágina anteriormente falhos passaram nessa execução. Este CI confirma apenas a cobertura existente na workflow: a matriz E02-T01..T32, o corpus independente e os outros itens ainda marcados PARCIAL/PENDENTE não estão por isso automaticamente homologados.
+
+### Correções adicionais após o último CI (ainda aguardando workflow)
+
+- Resposta do modelo que classifique candidata como `SUPPORTED` não promove mais fato pendente; novo teste mockado tenta promover fato sem escopo e recebe `INSUFFICIENT_EVIDENCE`.
+- Fixture independente versionada contém 14 resultados esperados; execução local confirmou 14/14 correspondências, sem falsa promoção. Isto mede apenas o conjunto sintético.
+- O parser executa OCR português em PDF rasterizado (até 12 páginas curtas/vazias por arquivo, renderização 144 DPI, timeout de 8 s e um thread); falhas conservam a página vazia. Um teste real com PDF de imagem e página vazia passou localmente.
+- Contagem de páginas processadas agora reflete chunks efetivos. O denominador da métrica inclui tópicos candidatos não validados por cargo; uma regressão de PostgreSQL verifica cobertura 2/3 (66,7%) para esse fixture.
+- Comandos locais: `pytest tests/test_evidence_validation.py tests/test_ssot_homologation.py -q --tb=short` — **44 aprovados, 0 reprovados**; `py_compile` dos arquivos alterados e `git diff --check` — código 0. A execução de integração PostgreSQL destes últimos ajustes permanece pendente do próximo CI.
+
+### Evidência adicional de cargos e prontidão
+
+- Parser determinístico preserva excerto e página da identificação de cargo como candidato, sem declarar validação na ingestão.
+- A revisão de origem do edital principal confirma o candidato no mesmo PDF cuja origem e hash foram validados, exige título/especialidade e excerto na página citada e armazena a proveniência no metadata documental já existente. A consolidação confere novamente documento selecionado, hash, página e conteúdo e grava os fatos validados em `exam_provenance_records`.
+- A SSOT reporta separadamente identificados, validados e pendentes; snapshots por cargo não herdam validação de outro cargo. Testes T08/T09 foram estendidos. O teste PostgreSQL ainda não foi executado para esta revisão local: `pytest` não está instalado no ambiente (`python -m pytest` resultou `No module named pytest`).
+- `python -m py_compile` dos módulos/testes alterados e `git diff --check`: código de saída 0. Resultado final do CI para esta revisão: pendente.

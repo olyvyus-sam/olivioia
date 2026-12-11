@@ -1025,6 +1025,17 @@ class CatalogPipelineService:
                     "exam_board": board_str,
                     "test_date": test_date_str,
                     "ai_extracted": bool(ai_positions or ai_disciplines),
+                    "position_evidence_candidates": [
+                        {
+                            "title": candidate.title,
+                            "specialty": candidate.specialty or None,
+                            "page": candidate.source_page,
+                            "excerpt": candidate.source_excerpt,
+                            "method": "deterministic_notice_parser",
+                        }
+                        for candidate in parsed.positions
+                        if candidate.source_excerpt and candidate.source_page > 0
+                    ],
                 },
             )
             db.add(notice_obj)
@@ -1602,6 +1613,41 @@ class CatalogPipelineService:
         document.official_verified_at = datetime.now(timezone.utc)
         document.metadata_payload = {**metadata, "is_shared_catalog": True}
         await db.flush()
+        # Cargo candidates remain pending until their exact title is found in
+        # the verified notice page and the deterministic parser supplies a
+        # source excerpt. Keep this provenance in the existing notice metadata.
+        if metadata.get("doc_category") == "EDITAL_PRINCIPAL":
+            parsed_notice = ExamNoticeParserService.parse_notice_text(pages)
+            page_texts = {int(page): text for page, text in pages}
+            persisted_positions = (await db.scalars(
+                select(ExamPosition).where(ExamPosition.notice_id == notice.id)
+            )).all()
+            verified_refs = []
+            for position in persisted_positions:
+                candidate = next((
+                    item for item in parsed_notice.positions
+                    if cls.normalize_text(item.title) == cls.normalize_text(position.title)
+                    and cls.normalize_text(item.specialty or "") == cls.normalize_text(position.specialty or "")
+                    and item.source_excerpt
+                    and item.source_page in page_texts
+                    and cls.normalize_text(item.source_excerpt) in cls.normalize_text(page_texts[item.source_page])
+                    and cls.normalize_text(item.title) in cls.normalize_text(item.source_excerpt)
+                ), None)
+                if candidate is None:
+                    continue
+                position.validation_status = "VALIDATED"
+                verified_refs.append({
+                    "position_id": str(position.id), "title": position.title,
+                    "specialty": position.specialty, "document_id": str(document.id),
+                    "document_sha256": document.sha256_hash, "page": candidate.source_page,
+                    "excerpt": candidate.source_excerpt,
+                    "method": "verified_official_notice_deterministic_match",
+                })
+            notice.parsed_metadata = {
+                **(notice.parsed_metadata or {}),
+                "validated_position_evidence": verified_refs,
+            }
+            await db.flush()
         result = await cls._reanalyze_document_syllabus(db, notice, document, pages)
         return {"document_id": str(document.id), "verification_status": "verified", **result}
 

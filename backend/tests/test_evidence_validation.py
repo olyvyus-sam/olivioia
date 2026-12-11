@@ -1,5 +1,7 @@
 """Focused deterministic and fail-closed tests for Etapa 02 evidence decisions."""
 import asyncio
+import json
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
@@ -198,3 +200,43 @@ def test_e02_scope_mismatch_prevents_model_call():
     assessment = asyncio.run(assess_semantics_with_model(c, s, model_call=should_not_run))
     assert assessment.decision == EvidenceDecision.AMBIGUOUS_SCOPE
     assert called is False
+
+
+def test_e02_model_cannot_promote_candidate_without_deterministic_scope():
+    c = candidate(position_id=uuid4(), position_title="Auditor")
+    s = source(c, common_to_all_positions=False)
+
+    async def model_claims_supported(**kwargs):
+        return json.dumps({
+            "decision": "SUPPORTED",
+            "references": [{"document_id": str(s.document_id), "page_number": s.page_number}],
+            "rationale": "O texto parece pertinente.",
+            "supported_information": c.value,
+            "unsupported_information": "",
+        })
+
+    assessment = asyncio.run(assess_semantics_with_model(c, s, model_call=model_claims_supported))
+    assert assessment.decision == EvidenceDecision.INSUFFICIENT_EVIDENCE
+
+
+def test_e02_independent_synthetic_reference_corpus_has_no_false_promotions():
+    corpus_path = Path(__file__).parent / "fixtures" / "evidence_reference_corpus.json"
+    corpus = json.loads(corpus_path.read_text(encoding="utf-8"))
+    exam_id = "00000000-0000-0000-0000-000000000010"
+    notice_id = "00000000-0000-0000-0000-000000000011"
+    decisions = []
+    false_promotions = []
+    for case in corpus["cases"]:
+        c = candidate(**{"exam_id": exam_id, "notice_id": notice_id, **case.get("candidate", {})})
+        s = source(c, **{
+            "exam_id": exam_id, "notice_id": notice_id, "document_version": 1,
+            **case.get("source", {}),
+        })
+        actual = evaluate_evidence(c, s).decision.value
+        decisions.append((case["id"], case["expected"], actual))
+        if case["expected"] != EvidenceDecision.SUPPORTED.value and actual == EvidenceDecision.SUPPORTED.value:
+            false_promotions.append(case["id"])
+    mismatches = [entry for entry in decisions if entry[1] != entry[2]]
+    assert not false_promotions, f"False official promotions: {false_promotions}"
+    assert not mismatches, f"Reference-corpus mismatches: {mismatches}"
+    assert len(decisions) == len(corpus["cases"]) == 14

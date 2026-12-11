@@ -1060,11 +1060,13 @@ async def test_t08_general_snapshot_does_not_authorize_pending_position():
             # Compute general snapshot and Cargo A snapshot
             await validate_and_consolidate_ssot(db, exam.id, position_id=None, notice_id=notice.id)
             snap_a = await validate_and_consolidate_ssot(db, exam.id, position_id=pos_a.id, notice_id=notice.id)
+            assert snap_a["has_validated_positions"] is True
             assert snap_a["has_validated_syllabus"] is True
 
             # Cargo B has no validated links -> must NOT inherit general or Cargo A
             snap_b = await get_latest_ssot_snapshot(db, exam.id, position_id=pos_b.id, notice_id=notice.id, auto_compute=True)
             assert snap_b["position_id"] == str(pos_b.id)
+            assert snap_b["has_validated_positions"] is False
             assert snap_b["has_validated_syllabus"] is False
             assert snap_b["official_facts"]["validated_disciplines"] == []
 
@@ -1110,6 +1112,10 @@ async def test_t09_legacy_data_without_evidence_never_validated():
             await db.commit()
 
             snap = await validate_and_consolidate_ssot(db, exam.id, position_id=pos.id, notice_id=notice.id)
+            assert snap["has_validated_positions"] is False
+            assert snap["official_facts"]["positions_count"] == 1
+            assert snap["official_facts"]["validated_positions_count"] == 0
+            assert snap["official_facts"]["pending_positions_count"] == 1
             assert snap["has_validated_syllabus"] is False
             assert snap["official_facts"]["validated_disciplines"] == []
             assert snap["readiness_matrix"]["cronograma"]["allowed"] is False
@@ -1588,12 +1594,21 @@ async def test_snapshot_fingerprint_ignores_unverified_upload_and_tracks_officia
                 validation_status="VALIDATED", evidence_document_id=doc.id,
                 evidence_page=1, evidence_excerpt="Licitação Pública",
             )
-            db.add(first_topic)
+            pending_topic = Topic(
+                discipline_id=discipline.id, title="Tema ainda não validado",
+                validation_status="PENDING", evidence_document_id=doc.id,
+                evidence_page=1, evidence_excerpt="Tema ainda não validado",
+            )
+            db.add_all([first_topic, pending_topic])
             await db.commit()
             v1 = await validate_and_consolidate_ssot(
                 db, exam.id, position_id=position.id, notice_id=notice.id, trigger="initial",
             )
             assert v1["official_facts"]["validated_topics_count"] == 1
+            coverage = v1["validation_report"]["evidence_coverage"]
+            assert coverage["known_candidate_facts"] == 3
+            assert coverage["validated_candidate_facts"] == 2
+            assert coverage["percent"] == 66.7
 
             private = await _create_official_doc(
                 db, exam.id, "Material privado não verificado", "Conteúdo privado sem autorização.",

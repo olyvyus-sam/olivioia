@@ -563,12 +563,57 @@ async def validate_and_consolidate_ssot(
 
     total_pages = sum(int(d.total_pages or 0) for d in official_docs)
     total_chunks = sum(int(d.total_chunks or 0) for d in official_docs)
+    processed_pages = sum(len(pages) for pages in document_pages.values())
     extraction_ok = len(official_docs) > 0 and (len(corpus_raw) >= 120 or total_chunks > 0)
 
-    # Cargos reais da versão documental alvo
+    # Preserve every identified position for reporting, but readiness must only
+    # treat positions explicitly validated against an official source as facts.
     notice_positions = list(target_notice.positions or []) if target_notice else []
     real_positions = [p for p in notice_positions if "cargo geral" not in _norm(p.title)]
-    has_validated_positions = len(real_positions) > 0
+    parsed_meta = (target_notice.parsed_metadata if target_notice else None) or {}
+    candidate_validated_positions = [
+        p for p in real_positions
+        if p.validation_status == InfoValidationStatusEnum.VALIDATED.value
+    ]
+    if target_position is not None:
+        candidate_validated_positions = [
+            p for p in candidate_validated_positions if p.id == target_position.id
+        ]
+    position_refs = parsed_meta.get("validated_position_evidence") or []
+    verified_position_refs: List[Dict[str, Any]] = []
+    for ref in position_refs:
+        try:
+            ref_position_id = uuid.UUID(str(ref.get("position_id")))
+            ref_document_id = uuid.UUID(str(ref.get("document_id")))
+            ref_page = int(ref.get("page"))
+        except (TypeError, ValueError, AttributeError):
+            continue
+        position = next((p for p in candidate_validated_positions if p.id == ref_position_id), None)
+        source_doc = official_doc_map.get(ref_document_id)
+        page_text = document_pages.get(ref_document_id, {}).get(ref_page, "")
+        excerpt = str(ref.get("excerpt") or "").strip()
+        if (
+            position is None or source_doc is None
+            or not source_doc.sha256_hash
+            or source_doc.sha256_hash != ref.get("document_sha256")
+            or ref_page < 1 or ref_page > int(source_doc.total_pages or 0)
+            or not page_text or not excerpt
+            or _norm(excerpt) not in _norm(page_text)
+            or not all(token in _norm(excerpt) for token in _norm(position.title).split())
+            or _norm(position.title) != _norm(str(ref.get("title") or ""))
+            or _norm(position.specialty or "") != _norm(str(ref.get("specialty") or ""))
+        ):
+            continue
+        verified_position_refs.append({**ref, "position_id": str(position.id)})
+    # Existing VALIDATED rows created by the canonical verified syllabus linker
+    # remain supported; explicit references, when present, must pass this
+    # stronger document/page/hash check before a cargo is considered validated.
+    validated_position_ids = {ref["position_id"] for ref in verified_position_refs}
+    validated_positions = [
+        p for p in candidate_validated_positions
+        if not position_refs or str(p.id) in validated_position_ids
+    ]
+    has_validated_positions = len(validated_positions) > 0
 
     validated_disciplines: List[Dict[str, Any]] = []
     unverified_disciplines: List[Dict[str, Any]] = []
@@ -600,10 +645,11 @@ async def validate_and_consolidate_ssot(
                     not topic.title
                     or topic.title.startswith("Fundamentos de ")
                     or topic.scope_position_id not in (None, target_position.id)
-                    or topic.validation_status != InfoValidationStatusEnum.VALIDATED.value
                 ):
                     continue
                 candidate_topic_count += 1
+                if topic.validation_status != InfoValidationStatusEnum.VALIDATED.value:
+                    continue
                 topic_document = topic.evidence_document_id or link.evidence_document_id
                 topic_doc = official_doc_map.get(topic_document)
                 if not topic_doc or not topic_doc.total_pages:
@@ -821,7 +867,6 @@ async def validate_and_consolidate_ssot(
     )
     is_non_objective_selection = has_prova_didatica and not has_prova_objetiva
 
-    parsed_meta = (target_notice.parsed_metadata if target_notice else None) or {}
     test_date_raw = str(parsed_meta.get("test_date") or "").strip()
     has_validated_test_date = bool(test_date_raw and _norm(test_date_raw) not in ("nao informado", "none", "null"))
 
@@ -935,6 +980,12 @@ async def validate_and_consolidate_ssot(
         "position_specialty": target_position.specialty if target_position else None,
         "position_locality": target_position.locality if target_position else None,
         "positions_count": len(real_positions),
+        "validated_positions_count": len(validated_positions),
+        "pending_positions_count": len(real_positions) - len(validated_positions),
+        "validated_positions": [
+            {"id": str(position.id), "title": position.title, "specialty": position.specialty}
+            for position in validated_positions
+        ],
         "validated_disciplines_count": len(validated_disciplines),
         "validated_topics_count": verified_topics_count,
         "syllabus_status": readiness_matrix["summary"]["syllabus_status"],
@@ -954,7 +1005,8 @@ async def validate_and_consolidate_ssot(
         ],
         "unverified_disciplines_count": len(unverified_disciplines),
         "official_documents_count": len(official_docs),
-        "official_pages_processed": total_pages,
+        "official_pages_processed": processed_pages,
+        "official_pages_total": total_pages,
     }
 
     validation_report = {
@@ -964,6 +1016,11 @@ async def validate_and_consolidate_ssot(
         "document_version": doc_version,
         "layer_1_extraction_ok": extraction_ok,
         "layer_2_structured_positions": len(real_positions),
+        "layer_2_validated_positions": [
+            {"id": str(position.id), "title": position.title, "specialty": position.specialty}
+            for position in validated_positions
+        ],
+        "layer_2_pending_positions_count": len(real_positions) - len(validated_positions),
         "layer_3_validated_disciplines": validated_disciplines,
         "layer_3_rejected_or_unverified_disciplines": unverified_disciplines,
         "evidence_coverage": {
@@ -971,7 +1028,7 @@ async def validate_and_consolidate_ssot(
             "known_candidate_facts": known_candidate_facts,
             "percent": evidence_score,
             "universe": "fatos candidatos estruturados nesta execução; não mede completude integral do edital nem probabilidade de acerto",
-            "unprocessed_pages": max(0, total_pages - sum(len(pages) for pages in document_pages.values())),
+            "unprocessed_pages": max(0, total_pages - processed_pages),
         },
         "layer_4_is_non_objective_selection": is_non_objective_selection,
         "layer_5_deterministic_checks_passed": not has_open_conflicts,
@@ -1195,6 +1252,29 @@ async def validate_and_consolidate_ssot(
                     "ver": next_ver,
                 },
             )
+
+    if verified_position_refs:
+        position_map = {str(position.id): position for position in validated_positions}
+        for ref in verified_position_refs:
+            position = position_map.get(ref["position_id"])
+            if position is None:
+                continue
+            doc = official_doc_map[uuid.UUID(str(ref["document_id"]))]
+            await db.execute(text("""
+                INSERT INTO exam_provenance_records (
+                    id, exam_id, notice_id, position_id, entity_type, entity_id, field_name, field_value,
+                    document_id, document_sha256, page_number, excerpt, extraction_method, validation_status, ssot_version
+                ) VALUES (
+                    :id, :eid, :nid, :pid, 'position', :ent_id, 'title', :val,
+                    :doc_id, :sha, :pg, :exc, :method, 'VALIDATED', :ver
+                )
+            """), {
+                "id": uuid.uuid4(), "eid": exam_id, "nid": resolved_notice_id,
+                "pid": position.id, "ent_id": position.id, "val": position.title,
+                "doc_id": doc.id, "sha": doc.sha256_hash, "pg": int(ref["page"]),
+                "exc": ref["excerpt"], "method": ref.get("method") or "verified_position_evidence",
+                "ver": next_ver,
+            })
 
     await db.commit()
 
