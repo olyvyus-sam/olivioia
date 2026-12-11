@@ -72,12 +72,13 @@
 - `py_compile` e `git diff --check` passaram antes do CI; o workflow confirma esse cenário. A matriz E02-T19 agora registra aprovação focada e limitações globais.
 - CI do SHA `94c20a3db4c4d0a3a4bc5ad9bee49658d13d9135`, run [48818628934](https://github.com/olyvyus-sam/olivioia/actions/runs/48818628934), passou nos dois jobs: SSOT/PostgreSQL **99 aprovados, 0 reprovados, 0 ignorados**, 19 avisos; testes frontend, TypeScript, lint e build aprovados. T19 está aprovado no caso de ausência crítica/aguardando publicação; inventário por modalidade segue parcial.
 
-## Bloco C — remoção de fallbacks factuais do catálogo (aguardando CI)
+## Bloco C — remoção de fallbacks factuais do catálogo (aprovado nos cenários de lista)
 
 - Foram removidas respostas inventadas quando não há cargo ou edital: “LEGALLE”, “001/2026”, cargo extraído do título do concurso, “Cargo do Edital”, escolaridade “Superior”, uma vaga e remuneração “Conforme edital”. As listas agora indicam “Não informado”, lista vazia ou `null`, com readiness de syllabus desligada.
 - `/public-exams` deixou de usar contagem de disciplinas como autorização de plano; consulta snapshots SSOT por cargo com syllabus validado. Novo cenário de banco verifica que disciplinas legadas sem snapshot não anunciam plano.
 - Criado teste com banco PostgreSQL e funções reais de `/exams` e `/public-exams`, cobrindo concurso sintético sem edital, banca ou cargo. O teste verifica que ambos não fabricam metadados e não anunciam plano de estudos.
-- `py_compile` e `git diff --check` passaram. Próxima ação: commit/push e verificar CI. Limitação mais ampla permanece: valores não vazios de escolaridade, requisitos, remuneração, vagas, pesos e critérios precisam de provenance própria para serem autorizados.
+- `py_compile` e `git diff --check` passaram antes do CI. Limitação mais ampla permanece: valores não vazios de escolaridade, requisitos, remuneração, vagas, pesos e critérios precisam de provenance própria para serem autorizados.
+- CI do SHA `ff270303b8cb5aa0b1098dca9bd0dc4c3729f864`, run [48820727220](https://github.com/olyvyus-sam/olivioia/actions/runs/48820727220), aprovou os dois jobs: SSOT/PostgreSQL **100 aprovados, 0 reprovados, 0 ignorados**, 19 avisos; Vitest, TypeScript, lint e build aprovados. O teste dos endpoints confirmou ausência de metadados sintéticos e que disciplina legada sem snapshot validado não libera plano.
 - CI do SHA `e36d4c5532546bec00c79697a605237f006e706c`, run [48799549034](https://github.com/olyvyus-sam/olivioia/actions/runs/48799549034), passou nos dois jobs: SSOT/PostgreSQL **98 aprovados, 0 reprovados, 0 ignorados**, 19 avisos; Vitest, TypeScript, lint e build aprovados. T15 está coberto no pipeline PDF/SSOT para a tabela específica e comum.
 - A cobertura tabular foi registrada no relatório. Permanecem pendentes T19/T22/T32 (completude e relatório além do conjunto conhecido) e critérios globais descritos na matriz; T15/T26 não implicam homologação da Etapa 02.
 

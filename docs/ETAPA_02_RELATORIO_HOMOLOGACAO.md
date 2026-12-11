@@ -57,7 +57,7 @@ Legenda: **PASS-direcionado** significa que o critério determinístico teve tes
 | Cenário | Estado | Evidência observada |
 |---|---|---|
 | T01 fato na página correta | PASS-direcionado | `test_e02_deterministic_provenance_scope_and_semantics` |
-| T02 fato ausente | PASS-direcionado; catálogo pendente de CI | mesmo teste; página sem o valor. Novo E2E verifica que a ausência de edital/cargo não gera banca, número de edital, escolaridade, vaga, remuneração ou plano sintético. |
+| T02 fato ausente | PASS-direcionado e integração do catálogo | mesmo teste; página sem o valor. `test_catalog_does_not_invent_official_metadata_without_notice_or_position` confirma no PostgreSQL que edital/cargo ausentes não geram banca, número, escolaridade, vaga, remuneração ou plano sintético; CI `48820727220`. |
 | T03 página incorreta | PASS-direcionado | teste determinístico e `test_e02_invalid_page_hash_document_and_injection_fail_closed` |
 | T04 outro documento | PASS-direcionado | `expected_document_id` incompatível |
 | T05 outro concurso | PASS-direcionado | `exam_id` incompatível |
@@ -97,7 +97,7 @@ O corpus determinístico versionado `backend/tests/fixtures/evidence_reference_c
 
 ## 7. Regressão Etapa 01, frontend, CI e banco
 
-Os 85 testes da Etapa 01 permanecem como baseline homologado (79 backend e 6 frontend). No SHA `94c20a3db4c4d0a3a4bc5ad9bee49658d13d9135`, o workflow [48818628934](https://github.com/olyvyus-sam/olivioia/actions/runs/48818628934) aprovou ambos os jobs: SSOT/PostgreSQL **99 aprovados, 0 reprovados e 0 ignorados**, 19 avisos; Vitest, TypeScript, lint e build passaram. Essa execução inclui T19 focado. T10/T15 passaram em `48813376825`; T22 em `48812486995`; T32 focado em `48800977004`. A falha `48791614574` (97 aprovados e 1 reprovado) levou à correção do parser antes dos resultados verdes. PR #3 permanece draft, sem merge.
+Os 85 testes da Etapa 01 permanecem como baseline homologado (79 backend e 6 frontend). No SHA `ff270303b8cb5aa0b1098dca9bd0dc4c3729f864`, o workflow [48820727220](https://github.com/olyvyus-sam/olivioia/actions/runs/48820727220) aprovou ambos os jobs: SSOT/PostgreSQL **100 aprovados, 0 reprovados e 0 ignorados**, 19 avisos; Vitest, TypeScript, lint e build passaram. Essa execução inclui o teste de não fabricação do catálogo. T19 focado passou em `48818628934`; T10 em `48813376825`; T15 em `48799549034`; T22 em `48812486995`; T32 focado em `48800977004`. A falha `48791614574` (97 aprovados e 1 reprovado) levou à correção do parser antes dos resultados verdes. PR #3 permanece draft, sem merge.
 
 ## 8. Limitações e backlog
 
