@@ -259,6 +259,18 @@
 - Novo teste PostgreSQL cobre negação “não haverá prova objetiva”, evidência positiva de prova de títulos, provenance, e rejeição de banca após alteração do hash. Não há mudança de schema/migration.
 - `py_compile` de serviços e teste passou. CI para essa alteração aguarda commit. Não considerar as regras/modalidade homologadas até conclusão do workflow.
 
+## Continuidade — remoção de metadados não comprovados e bypass de contexto
+
+- Auditoria do serviço de DNA encontrou valores de cargo extraídos pelo modelo sendo persistidos como escolaridade, requisitos, remuneração, vagas e etapas; além disso, modalidade era presumida como “Prova Objetiva”. Esses campos não tinham provenance por campo.
+- Agora os candidatos desse caminho persistem placeholders neutros, sem vagas/etapas ou peso inventados. Organização, título e ano do concurso precisam ser localizáveis no texto extraído antes da criação; banca só é criada se aparecer em linha explicitamente rotulada; estado e número do edital não recebem defaults fictícios. Campos de data, inscrição, escopo, critérios e taxa extraídos por IA deixam de ser tratados como metadata oficial e ficam pendentes de validação.
+- Auditoria do endpoint de contexto encontrou leitura direta de `contest_dna.syllabus_tree_json` e fallback para disciplinas/tópicos brutos do edital, contornando snapshot/provenance. `/context/current` e `/context/select` agora só exibem disciplinas/tópicos de `official_facts.validated_disciplines` do snapshot exato de edital/cargo, com evidência verificada; sem snapshot, não mostram conteúdo oficial. O cargo ativo não é mais selecionado implicitamente a partir do primeiro registro.
+- Os endpoints de seleção/listagem usam somente cargos validados da versão mais recente, e o endpoint de contexto suprime metadados de cargo sem provenance por campo. Datas só aparecem se o snapshot correspondente indicar validação. Mensagens da seleção agora distinguem preparação disponível de validação documental pendente.
+- Testes acrescentados em `backend/tests/test_evidence_validation.py` para impedir persistência de metadados de cargo sugeridos pelo modelo, exigir que candidatos de cabeçalho possam ser localizados nas páginas e filtrar disciplinas do contexto por status/proveniência.
+- Verificações locais executadas: `python -m py_compile backend/app/services/contest_dna_service.py backend/app/api/v1/endpoints/context.py backend/tests/test_evidence_validation.py` — código 0; `git diff --check` — código 0. `python -m pytest tests/test_evidence_validation.py -q --tb=short` foi impedido: ambiente sem módulo `pytest`; nenhum teste novo é declarado aprovado localmente.
+- CI anterior ainda verde no SHA `ff270303b8cb5aa0b1098dca9bd0dc4c3729f864`, workflow `48820727220` (100 backend, 6 frontend e ferramentas do frontend aprovados). Ele não inclui as mudanças desta seção; esta revisão aguarda CI.
+- Arquivos funcionais modificados: `backend/app/services/contest_dna_service.py`, `backend/app/api/v1/endpoints/context.py`, `backend/tests/test_evidence_validation.py`.
+- Pendências: executar testes de endpoint/contexto, revisão de compatibilidade do fluxo de onboarding, CI PostgreSQL/frontend e continuar a matriz E02-T01..T32. Metadados de escolaridade, requisitos, remuneração, vagas, pesos e modalidades ainda necessitam extração determinística com provenance individual antes de poderem ser apresentados como oficiais.
+
 ### CI 48772010564 — correção de escopo da negação
 
 - SHA `682fca3d36902f43dd829a03a67fa80884bbef7f`: frontend passou; PostgreSQL/SSOT **97 aprovados, 1 reprovado, 0 ignorados**. O teste novo demonstrou que a negação de prova objetiva, quando na mesma linha, contaminava a evidência positiva de prova de títulos.

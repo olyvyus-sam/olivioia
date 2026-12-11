@@ -18,6 +18,8 @@ from app.services.evidence_validation import (
     find_document_context,
     find_syllabus_section,
 )
+from app.services.contest_dna_service import _candidate_appears_in_pages, _unverified_position_metadata
+from app.api.v1.endpoints.context import _validated_context_disciplines
 
 
 def candidate(**changes):
@@ -29,6 +31,51 @@ def candidate(**changes):
     )
     values.update(changes)
     return EvidenceCandidate(**values)
+
+
+def test_model_candidate_position_metadata_is_not_persisted_without_field_evidence():
+    raw_model_fields = {
+        "education_level": "Superior",
+        "requirements": "Graduação em Direito",
+        "salary_raw": "R$ 9.999,00",
+        "vacancies_direct": 20,
+        "vacancies_cr": True,
+        "test_stages": {"Prova Objetiva": True},
+    }
+    safe_fields = _unverified_position_metadata()
+    assert raw_model_fields != safe_fields
+    assert safe_fields == {
+        "education_level": "não informado",
+        "requirements": "não informado",
+        "salary_raw": "não informado",
+        "vacancies_direct": 0,
+        "vacancies_cr": False,
+        "test_stages": {},
+    }
+
+
+def test_ai_header_candidate_must_be_locatable_in_source_pages():
+    pages = [(1, "Edital nº 42/2026 do Instituto Federal de Exemplo")]
+    assert _candidate_appears_in_pages("Instituto Federal de Exemplo", pages)
+    assert _candidate_appears_in_pages("2026", pages)
+    assert not _candidate_appears_in_pages("Prefeitura Inventada", pages)
+
+
+def test_context_returns_only_snapshot_disciplines_with_verified_evidence():
+    discipline = {
+        "id": "d1", "name": "Direito Administrativo", "weight": 1.0,
+        "validation_status": "VALIDATED", "evidence_verified": True,
+        "topics": [{"title": "Licitações"}],
+    }
+    snapshot = {"position_id": "position-a", "official_facts": {"validated_disciplines": [
+        discipline,
+        {**discipline, "id": "d2", "name": "Conteúdo não verificado", "evidence_verified": False},
+    ]}}
+    assert _validated_context_disciplines(snapshot) == [{
+        "id": "d1", "name": "Direito Administrativo", "weight": 1.0,
+        "topics_count": 1, "topics": ["Licitações"],
+    }]
+    assert _validated_context_disciplines({"position_id": None, "official_facts": snapshot["official_facts"]}) == []
 
 
 def source(for_candidate, **changes):
