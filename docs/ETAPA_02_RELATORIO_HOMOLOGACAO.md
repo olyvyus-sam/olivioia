@@ -97,7 +97,7 @@ O corpus determinístico versionado `backend/tests/fixtures/evidence_reference_c
 
 ## 7. Regressão Etapa 01, frontend, CI e banco
 
-Os 85 testes da Etapa 01 permanecem como baseline homologado (79 backend e 6 frontend). No SHA `58d4a66e61141e9fe6132651919943c1f749f84f`, o workflow [48813376825](https://github.com/olyvyus-sam/olivioia/actions/runs/48813376825) aprovou ambos os jobs: SSOT/PostgreSQL **99 aprovados, 0 reprovados e 0 ignorados**, 19 avisos; Vitest, TypeScript, lint e build passaram. Esse SHA inclui os cenários T10 e T15; T22 foi aprovado no SHA `abcc1987f5d74f809307a06118acf289ce141370`, workflow `48812486995`, com 99 testes. T32 focado passou em `48800977004`. A falha `48791614574` (97 aprovados e 1 reprovado) levou à correção do parser antes dos resultados verdes. PR #3 permanece draft, sem merge.
+Os 85 testes da Etapa 01 permanecem como baseline homologado (79 backend e 6 frontend). No SHA `94c20a3db4c4d0a3a4bc5ad9bee49658d13d9135`, o workflow [48818628934](https://github.com/olyvyus-sam/olivioia/actions/runs/48818628934) aprovou ambos os jobs: SSOT/PostgreSQL **99 aprovados, 0 reprovados e 0 ignorados**, 19 avisos; Vitest, TypeScript, lint e build passaram. Essa execução inclui T19 focado. T10/T15 passaram em `48813376825`; T22 em `48812486995`; T32 focado em `48800977004`. A falha `48791614574` (97 aprovados e 1 reprovado) levou à correção do parser antes dos resultados verdes. PR #3 permanece draft, sem merge.
 
 ## 8. Limitações e backlog
 

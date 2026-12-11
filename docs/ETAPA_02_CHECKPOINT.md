@@ -65,11 +65,12 @@
 - `py_compile` e `git diff --check` passaram; o CI confirmou o cenário conforme resultado abaixo.
 - CI `48813376825` no SHA `58d4a66e61141e9fe6132651919943c1f749f84f` passou nos dois jobs: SSOT/PostgreSQL **99 aprovados, 0 reprovados, 0 ignorados**, 19 avisos; frontend, TypeScript, lint e build passaram. A asserção de não promoção de atribuição passou; T10 está aprovado nesse cenário integrado.
 
-## Bloco C — estados críticos e informações importantes (aguardando CI)
+## Bloco C — estados críticos e informações importantes (aprovado no cenário focado)
 
 - A matriz de prontidão agora distingue conteúdo crítico `AWAITING_PUBLICATION` de conteúdo simplesmente pendente, reporta banca/quantidade/pesos/critério como campos importantes ainda não identificados, e marca quantidade de questões `NOT_APPLICABLE` para seleção não objetiva.
 - Testes adicionados/estendidos: ausência crítica mantém módulos oficiais bloqueados; docente sem data mantém cronograma em `official_without_date` e campos de regras ausentes não são inventados. A matriz continua explicitamente incompleta por modalidade.
-- Próxima ação: validar sintaxe/diff, submeter no CI e atualizar a matriz E02-T19 conforme resultado. Não declarar completude global.
+- `py_compile` e `git diff --check` passaram antes do CI; o workflow confirma esse cenário. A matriz E02-T19 agora registra aprovação focada e limitações globais.
+- CI do SHA `94c20a3db4c4d0a3a4bc5ad9bee49658d13d9135`, run [48818628934](https://github.com/olyvyus-sam/olivioia/actions/runs/48818628934), passou nos dois jobs: SSOT/PostgreSQL **99 aprovados, 0 reprovados, 0 ignorados**, 19 avisos; testes frontend, TypeScript, lint e build aprovados. T19 está aprovado no caso de ausência crítica/aguardando publicação; inventário por modalidade segue parcial.
 - CI do SHA `e36d4c5532546bec00c79697a605237f006e706c`, run [48799549034](https://github.com/olyvyus-sam/olivioia/actions/runs/48799549034), passou nos dois jobs: SSOT/PostgreSQL **98 aprovados, 0 reprovados, 0 ignorados**, 19 avisos; Vitest, TypeScript, lint e build aprovados. T15 está coberto no pipeline PDF/SSOT para a tabela específica e comum.
 - A cobertura tabular foi registrada no relatório. Permanecem pendentes T19/T22/T32 (completude e relatório além do conjunto conhecido) e critérios globais descritos na matriz; T15/T26 não implicam homologação da Etapa 02.
 
