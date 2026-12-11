@@ -155,3 +155,10 @@
 - A suíte executou o PDF sintético escaneado com Poppler + OCR português e página em branco preservada, além do fluxo de edital multipágina que revisa origem e grava provenance de cargo. A inserção SQL não repetiu o erro de tipo.
 - Referência: [workflow 48764956108](https://github.com/olyvyus-sam/olivioia/actions/runs/48764956108). Isso é uma execução intermediária; a Etapa 02 e os cenários ainda parciais não estão homologados.
 - Continuidade em curso: a data da prova ainda era promovida por mera presença em `parsed_metadata`. Pipeline passa a gerar uma referência candidata determinística com rótulo, valor, página, documento e hash; SSOT deve validar a referência antes de habilitar a data. Novo teste PostgreSQL E02 cobre hash correto e hash alterado.
+
+### CI 48767800287 — verificação de data
+
+- SHA `279f27668d1d5b4087fffa128716c1e235ed8870`: ambos os jobs passaram. PostgreSQL/SSOT **97 aprovados, 0 reprovados, 0 ignorados**, 19 avisos; frontend com Vitest, TypeScript, lint e build aprovados.
+- `test_e02_exam_date_requires_verified_page_hash_and_label` aprovou data citada em página oficial e rejeitou hash alterado. Provenance da data foi escrita no mecanismo existente.
+- Referência: [workflow 48767800287](https://github.com/olyvyus-sam/olivioia/actions/runs/48767800287).
+- Alteração ainda local: `build_readiness_matrix` apresenta quatro campos mínimos (cargo/conteúdo críticos; modalidade/data importantes), com estados explícitos e limite de escopo. Teste parametrizado existente de seleção docente foi ampliado para demonstrar que ausência da data não bloqueia cronograma sem data. Reexecutar CI depois de commit.

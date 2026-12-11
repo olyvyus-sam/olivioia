@@ -339,6 +339,38 @@ def build_readiness_matrix(
         )
         blocked_mode = "blocked"
 
+    essential_information = {
+        "scope": "campos mínimos usados nesta matriz de prontidão; não representa o universo completo do edital",
+        "fields": [
+            {
+                "field": "cargo",
+                "criticality": "CRITICAL",
+                "status": "VALIDATED" if has_validated_positions else "PENDING",
+                "affects_tools": ["ferramentas contextuais por cargo"],
+            },
+            {
+                "field": "conteudo_programatico",
+                "criticality": "CRITICAL",
+                "status": (
+                    "COMPLETE" if complete else "PARTIAL" if has_validated_syllabus else "PENDING"
+                ),
+                "affects_tools": ["ferramentas pedagógicas oficiais"],
+            },
+            {
+                "field": "modalidade_avaliacao",
+                "criticality": "IMPORTANT",
+                "status": "IDENTIFIED" if (has_validated_exam_rules or is_non_objective_selection) else "NOT_IDENTIFIED",
+                "affects_tools": ["simulados_edital", "questoes_contextuais"],
+            },
+            {
+                "field": "data_prova",
+                "criticality": "IMPORTANT",
+                "status": "VALIDATED" if has_validated_test_date else "NOT_IDENTIFIED",
+                "affects_tools": ["planejamento orientado à data"],
+            },
+        ],
+    }
+
     return {
         "painel_geral": _entry(True, "confirmed_only"),
         "concursos_disponiveis": _entry(True, "catalog_status"),
@@ -396,6 +428,7 @@ def build_readiness_matrix(
             "is_non_objective_selection": is_non_objective_selection,
             "open_critical_dependencies": open_critical_deps,
             "has_open_conflicts": has_open_conflicts,
+            "essential_information": essential_information,
         },
     }
 

@@ -67,7 +67,7 @@ Legenda: **PASS-direcionado** significa que o critério determinístico teve tes
 | T17 PDF escaneado/OCR | PASS-direcionado | `test_14_ocr_scanned_pdf_keeps_page_number_and_reports_unreadable_page` percorre PDF rasterizado real, Poppler e Tesseract `por`; passou no CI PostgreSQL descartável `48764956108`. |
 | T18 página ilegível | PASS-direcionado | o mesmo teste preserva a segunda página vazia `(2, "")`; passou no CI `48764956108`. |
 | T19 informação crítica ausente | PARCIAL | readiness fail-closed existente; matriz de campos críticos por modalidade pendente |
-| T20 ausência importante sem bloqueio geral | PARCIAL | testes antigos de readiness por módulo; falta inventário de campos |
+| T20 ausência importante sem bloqueio geral | PASS-direcionado | `test_09_readiness_matrix_non_objective_docente_selection`: data ausente fica `NOT_IDENTIFIED`/IMPORTANTE e cronograma opera em `official_without_date`; CI `48767800287` |
 | T21 conteúdo parcial | PASS-direcionado | decisão `PARTIALLY_SUPPORTED` para condição |
 | T22 conteúdo completo | PARCIAL | candidato isolado sustentado; completude integral do edital não demonstrada |
 | T23 conflito de fontes oficiais | PARCIAL | readiness bloqueia conflito aberto; geração automática/retificação fora da evidência atual |
@@ -158,4 +158,10 @@ Workflow [48764956108](https://github.com/olyvyus-sam/olivioia/actions/runs/4876
 
 ### Correção em curso — validação de data de prova
 
-A auditoria detectou que `has_validated_test_date` dependia apenas de valor em `parsed_metadata`. O pipeline agora produz referência candidata determinística quando encontra a data rotulada na página, incluindo documento/hash/página/excerto. A SSOT confere documento oficial selecionado, hash, página, trecho, rótulo e formato de data antes de habilitar o planejamento orientado à data, e registra a proveniência existente. Foi adicionado teste PostgreSQL que aprova hash correto e rejeita hash alterado; aguarda CI.
+A auditoria detectou que `has_validated_test_date` dependia apenas de valor em `parsed_metadata`. O pipeline agora produz referência candidata determinística quando encontra a data rotulada na página, incluindo documento/hash/página/excerto. A SSOT confere documento oficial selecionado, hash, página, trecho, rótulo e formato de data antes de habilitar o planejamento orientado à data, e registra a proveniência existente. O teste PostgreSQL que aprova hash correto e rejeita hash alterado passou no workflow `48767800287`.
+
+### CI do SHA `279f27668d1d5b4087fffa128716c1e235ed8870`
+
+Workflow [48767800287](https://github.com/olyvyus-sam/olivioia/actions/runs/48767800287): ambos os jobs **success**. Job PostgreSQL/SSOT: **97 aprovados, 0 reprovados, 0 ignorados**, 19 avisos; frontend com Vitest, TypeScript, lint e build aprovado. O novo teste de data comprova que a integridade de hash e o excerto/página são requisitos. T20 agora tem evidência direcionada da data importante ausente sem bloqueio do cronograma sem data.
+
+O checkout contém uma alteração posterior ainda não submetida ao CI: a matriz de prontidão enumera quatro campos mínimos, diferencia CRITICAL de IMPORTANT e informa explicitamente que não mede o universo completo do edital. Um teste garante data não identificada e cronograma `official_without_date`; o CI deverá ser repetido no commit seguinte.

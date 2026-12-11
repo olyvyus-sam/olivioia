@@ -204,6 +204,10 @@ def test_09_readiness_matrix_non_objective_docente_selection():
     )
     assert m["cronograma"]["allowed"] is True
     assert m["cronograma"]["mode"] == "official_without_date"
+    fields = {item["field"]: item for item in m["summary"]["essential_information"]["fields"]}
+    assert fields["data_prova"]["criticality"] == "IMPORTANT"
+    assert fields["data_prova"]["status"] == "NOT_IDENTIFIED"
+    assert "não representa o universo completo" in m["summary"]["essential_information"]["scope"]
     assert m["simulados_edital"]["allowed"] is False
 
 
