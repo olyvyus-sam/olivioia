@@ -77,6 +77,28 @@ def test_scoped_syllabus_table_rejects_unknown_position_rows():
     assert blocks[0].topics == [("Arritmias", 1), ("ECG", 1)]
 
 
+def test_scoped_syllabus_table_completion_requires_explicit_positions_topics_and_end_marker():
+    complete_pages = [
+        (1, "Conteúdo programático\n"
+            "Cargo | Disciplina | Tópicos\n"
+            "Auditor | Auditoria Pública | Controle externo\n"
+            "Analista | Administração Pública | Gestão pública\n"
+            "Todos os cargos | Língua Portuguesa | Interpretação de texto\n"
+            "Fim do conteúdo programático"),
+    ]
+    blocks, complete = ExamNoticeParserService.extract_scoped_syllabus(
+        complete_pages, ["Auditor", "Analista"],
+    )
+    assert len(blocks) == 3
+    assert complete == {"Auditor", "Analista"}
+
+    incomplete_pages = [(1, complete_pages[0][1].removesuffix("Fim do conteúdo programático"))]
+    _, incomplete = ExamNoticeParserService.extract_scoped_syllabus(
+        incomplete_pages, ["Auditor", "Analista"],
+    )
+    assert incomplete == set()
+
+
 @pytest.mark.asyncio
 async def test_official_flashcard_generation_requires_current_ssot_topic_and_evidence():
     db = AsyncMock()

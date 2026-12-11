@@ -363,6 +363,9 @@ async def test_external_program_upload_research_ssot_and_generation_real_path(mo
             assert external_doc.official_verification_status == "verified"
             assert external_doc.official_source_url == source_url
             assert external_doc.user_id == _test_owner_id
+            assert set(external_doc.metadata_payload.get("complete_syllabus_positions", [])) == {
+                str(position.id) for position in by_title.values()
+            }
             external_chunks = (await db.scalars(select(DocumentChunk).where(
                 DocumentChunk.document_id == external_doc.id
             ))).all()
@@ -392,6 +395,8 @@ async def test_external_program_upload_research_ssot_and_generation_real_path(mo
                 assert coverage["known_candidate_facts"] >= coverage["validated_candidate_facts"] > 0
                 assert "não mede completude integral do edital" in coverage["universe"]
                 assert readiness["cronograma"]["allowed"] is True
+                assert readiness["summary"]["syllabus_status"] == "complete"
+                assert readiness["edital_verticalizado"]["mode"] == "official"
                 evidence = {
                     topic["title"]: topic.get("evidence_document_id")
                     for discipline in snapshot["official_facts"]["validated_disciplines"]

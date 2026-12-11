@@ -79,6 +79,7 @@ class ExamNoticeParserService:
         table_header: Optional[List[str]] = None
         completed: set[str] = set()
         explicit_scope_positions: set[str] = set()
+        section_specific_topic_positions: set[str] = set()
         full_name = ""
 
         def selected(value: str) -> tuple[str, ...]:
@@ -88,7 +89,10 @@ class ExamNoticeParserService:
 
         def add_topic(value: str, page: int) -> None:
             if current is not None:
-                current.topics.extend((item.strip(" ."), page) for item in value.split(";") if item.strip(" ."))
+                topics = [item.strip(" .") for item in value.split(";") if item.strip(" .")]
+                current.topics.extend((item, page) for item in topics)
+                if topics and not current.common_all:
+                    section_specific_topic_positions.update(current.positions)
 
         for page, content in sorted(pages):
             for raw in content.splitlines():
@@ -97,10 +101,13 @@ class ExamNoticeParserService:
                     continue
                 key = cls.scope_key(line)
                 if key in {"fim do conteudo programatico", "fim do programa de prova"}:
-                    # A common block does not prove that no cargo-specific
-                    # syllabus follows, so it can never mark every position complete.
+                    # A common block alone does not prove that each position's
+                    # full content was listed. Only explicitly scoped positions
+                    # with topics in this program section can be marked complete.
                     if active and not is_common and current is not None and current.topics:
                         completed.update(scope)
+                    completed.update(section_specific_topic_positions)
+                    section_specific_topic_positions.clear()
                     active, table_header, current = False, None, None
                     continue
 
@@ -109,6 +116,7 @@ class ExamNoticeParserService:
                     continue
                 if key in {"conteudo programatico", "programa de prova", "conteudo programatico do edital"}:
                     active, scope, is_common, current, table_header = True, (), False, None, None
+                    section_specific_topic_positions.clear()
                     continue
                 if re.fullmatch(r"(?:conteudo programatico |conteudos |conhecimentos )?comuns? a todos os cargos", key):
                     scope, active, is_common, current, table_header = all_positions, True, True, None, None

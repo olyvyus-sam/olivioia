@@ -34,11 +34,23 @@
 - As asserções mantêm isolamento dos tópicos específicos, exigem tópico comum nos dois cargos e verificam que o tópico injetado continua ausente. O parser existente `extract_scoped_syllabus` é exercitado via rotas canônicas; nenhuma implementação paralela foi criada.
 - `python -m py_compile backend/tests/test_ssot_phase01_integration.py` e `git diff --check` passaram. CI do SHA `e36d4c5532546bec00c79697a605237f006e706c`, run `48799549034`, aprovou a suíte PostgreSQL e o job frontend; ver resultado detalhado abaixo.
 
-## Bloco C — coerência do relatório de validação e readiness (aguardando CI)
+## Bloco C — coerência do relatório de validação e readiness (aprovado no caso exercitado)
 
 - Ampliado o E2E PDF→pesquisa→SSOT→geração para comparar `validation_report`, fatos oficiais e `readiness_matrix`: cargo escopado, versão igual à do snapshot, estado programático consistente, cobertura limitada a fatos candidatos com denominador e disclaimer explícitos, e autorização do cronograma no contexto validado.
 - Essas asserções não alegam completude universal nem verificam todos os módulos; T32 fica parcial até CI e cobertura das demais combinações de estado.
-- Próxima ação: executar `py_compile` e `git diff --check`, publicar a alteração e aguardar o job PostgreSQL. Não marcar Etapa 02 como homologada.
+- `python -m py_compile` e `git diff --check` passaram. O caso focado aprovou no CI `48800977004`; a atualização da tabela de completude e suas novas asserções permanecem pendentes de outro CI. Não marcar Etapa 02 como homologada.
+
+## Verificação de T32 focado
+
+- CI do SHA `1f89fc40db69f1a6d3a04ed5817ee06ad94dcb0c`, run [48800977004](https://github.com/olyvyus-sam/olivioia/actions/runs/48800977004), passou: **98 testes SSOT, 0 falhas, 0 ignorados**, 19 avisos; Vitest, TypeScript, lint e build também passaram.
+- As asserções de escopo, versão, denominador e correspondência entre readiness/fatos/relatório passaram no fluxo integrado. T32 é apenas focado nessa combinação; a matriz de todos os módulos/estados permanece parcial.
+
+## Bloco C — completude explícita do conteúdo tabular (aguardando CI)
+
+- Identificada lacuna em `extract_scoped_syllabus`: a tabela podia fornecer tópicos específicos válidos, mas o delimitador final só marcava o último bloco como completo. Linhas comuns não devem completar cargos sem conteúdo específico explicitado.
+- O parser acumula posições com tópicos específicos por seção e só as inclui em `completed` quando encontra `Fim do conteúdo programático`/`Fim do programa de prova`. Tabelas sem delimitador permanecem parciais; conteúdo comum isolado não marca cargos completos.
+- Teste unitário novo exige completude de Auditor e Analista para tabela encerrada e conjunto vazio sem delimitador. E2E verifica metadata de completude e modo `official` em ambos os snapshots.
+- Próxima ação: compilar módulos/testes, revisar diff e validar no CI PostgreSQL. T22 permanece pendente até esse resultado.
 - CI do SHA `e36d4c5532546bec00c79697a605237f006e706c`, run [48799549034](https://github.com/olyvyus-sam/olivioia/actions/runs/48799549034), passou nos dois jobs: SSOT/PostgreSQL **98 aprovados, 0 reprovados, 0 ignorados**, 19 avisos; Vitest, TypeScript, lint e build aprovados. T15 está coberto no pipeline PDF/SSOT para a tabela específica e comum.
 - A cobertura tabular foi registrada no relatório. Permanecem pendentes T19/T22/T32 (completude e relatório além do conjunto conhecido) e critérios globais descritos na matriz; T15/T26 não implicam homologação da Etapa 02.
 
