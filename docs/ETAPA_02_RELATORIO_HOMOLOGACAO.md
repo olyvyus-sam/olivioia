@@ -65,7 +65,7 @@ Legenda: **PASS-direcionado** significa que o critério determinístico teve tes
 | T07 outra versão | PASS-direcionado | `document_version` incompatível |
 | T08 disciplina comum | PASS-direcionado | fonte marcada comum e validada |
 | T09 específica atribuída globalmente | PASS-direcionado | escopo sem indicação comum retorna ambíguo |
-| T10 tópico só em atribuições | PARCIAL — E2E adicionado, aguardando CI | O edital principal do teste `test_external_program_upload_research_ssot_and_generation_real_path` agora menciona “supervisionar licitações e contratos” apenas como atribuição do Auditor, enquanto o programa complementar não o lista. As asserções exigem que o tópico não apareça nos fatos SSOT de nenhum cargo; espera-se confirmação PostgreSQL no próximo CI. |
+| T10 tópico só em atribuições | PASS-integração | O edital principal do `test_external_program_upload_research_ssot_and_generation_real_path` menciona “supervisionar licitações e contratos” apenas como atribuição do Auditor; o programa complementar não o lista. O tópico não foi promovido aos fatos SSOT de nenhum cargo. Passou no CI PostgreSQL `48813376825`. |
 | T11 sobreposição lexical sem relação | PASS-direcionado | regressão em `test_ssot_homologation.py` via evidência contextual |
 | T12 negação | PASS-direcionado | trecho “não será cobrada” resulta contradito |
 | T13 condicional | PASS-direcionado | trecho condicional resulta parcialmente sustentado |
@@ -97,7 +97,7 @@ O corpus determinístico versionado `backend/tests/fixtures/evidence_reference_c
 
 ## 7. Regressão Etapa 01, frontend, CI e banco
 
-Os 85 testes da Etapa 01 permanecem como baseline homologado (79 backend e 6 frontend). No SHA `abcc1987f5d74f809307a06118acf289ce141370`, o workflow [48812486995](https://github.com/olyvyus-sam/olivioia/actions/runs/48812486995) aprovou ambos os jobs: SSOT/PostgreSQL **99 aprovados, 0 reprovados e 0 ignorados**, 19 avisos; Vitest, TypeScript, lint e build passaram. Isso valida o delimitador explícito de completude em tabela e os snapshots/readiness de ambos os cargos. T32 focado foi executado no workflow `48800977004` (98 testes aprovados). A falha `48791614574` (97 aprovados e 1 reprovado) levou à correção do parser antes dos resultados verdes. PR #3 permanece draft, sem merge.
+Os 85 testes da Etapa 01 permanecem como baseline homologado (79 backend e 6 frontend). No SHA `58d4a66e61141e9fe6132651919943c1f749f84f`, o workflow [48813376825](https://github.com/olyvyus-sam/olivioia/actions/runs/48813376825) aprovou ambos os jobs: SSOT/PostgreSQL **99 aprovados, 0 reprovados e 0 ignorados**, 19 avisos; Vitest, TypeScript, lint e build passaram. Esse SHA inclui os cenários T10 e T15; T22 foi aprovado no SHA `abcc1987f5d74f809307a06118acf289ce141370`, workflow `48812486995`, com 99 testes. T32 focado passou em `48800977004`. A falha `48791614574` (97 aprovados e 1 reprovado) levou à correção do parser antes dos resultados verdes. PR #3 permanece draft, sem merge.
 
 ## 8. Limitações e backlog
 
