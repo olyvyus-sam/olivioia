@@ -57,6 +57,12 @@
 - SHA `abcc1987f5d74f809307a06118acf289ce141370`, workflow [48812486995](https://github.com/olyvyus-sam/olivioia/actions/runs/48812486995): ambos os jobs success; SSOT/PostgreSQL **99 aprovados, 0 reprovados, 0 ignorados**, 19 avisos; Vitest, TypeScript, lint e build success.
 - O teste unitário confirmou que conteúdo tabular de dois cargos só recebe `complete` após terminador explícito e com tópicos específicos para ambos; a mesma condição foi exercitada pelo E2E de upload/pesquisa/SSOT, que verificou os dois cargos na lista completa e prontidão `official`.
 - T22 está aprovado dentro desse contrato delimitado. O estado não significa completude universal de todos os campos/documentos do concurso. Pendências remanescentes incluem T19, T26 como cobertura de segurança limitada, e a matriz/relatório abrangentes.
+
+## Bloco C — distinção entre atribuições e programa (aguardando CI)
+
+- Acrescentada ao edital principal do E2E a frase de atribuições “supervisionar licitações e contratos”; o programa complementar tabular não contém esse item.
+- O teste exige que a frase não seja promovida como tópico oficial para Auditor nem Analista. O mesmo fluxo continua gerando plano/questão somente para tópicos presentes no programa validado.
+- Próxima ação: compilar e verificar `git diff --check`, publicar e aguardar job SSOT; T10 permanece parcial até esse resultado.
 - CI do SHA `e36d4c5532546bec00c79697a605237f006e706c`, run [48799549034](https://github.com/olyvyus-sam/olivioia/actions/runs/48799549034), passou nos dois jobs: SSOT/PostgreSQL **98 aprovados, 0 reprovados, 0 ignorados**, 19 avisos; Vitest, TypeScript, lint e build aprovados. T15 está coberto no pipeline PDF/SSOT para a tabela específica e comum.
 - A cobertura tabular foi registrada no relatório. Permanecem pendentes T19/T22/T32 (completude e relatório além do conjunto conhecido) e critérios globais descritos na matriz; T15/T26 não implicam homologação da Etapa 02.
 

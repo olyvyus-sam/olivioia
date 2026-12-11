@@ -286,6 +286,7 @@ async def test_external_program_upload_research_ssot_and_generation_real_path(mo
         "EDITAL Nº 181/2026",
         "Cargo: Auditor",
         "Cargo: Analista",
+        "Atribuições do cargo de Auditor: supervisionar licitações e contratos.",
         "O conteúdo programático será publicado em documento complementar no portal oficial.",
         f"Endereço: {source_url}",
     ])
@@ -419,6 +420,7 @@ async def test_external_program_upload_research_ssot_and_generation_real_path(mo
             assert "Interpretação de texto" in audit_topics & analyst_topics
             assert "Planejamento governamental" in analyst_topics
             assert "Planejamento governamental" not in audit_topics
+            assert "supervisionar licitações e contratos" not in audit_topics | analyst_topics
 
             selected_position = by_title["Auditor"]
             enrollment = await catalog_pipeline_service.link_exam_to_user(

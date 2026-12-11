@@ -65,7 +65,7 @@ Legenda: **PASS-direcionado** significa que o critério determinístico teve tes
 | T07 outra versão | PASS-direcionado | `document_version` incompatível |
 | T08 disciplina comum | PASS-direcionado | fonte marcada comum e validada |
 | T09 específica atribuída globalmente | PASS-direcionado | escopo sem indicação comum retorna ambíguo |
-| T10 tópico só em atribuições | PARCIAL | falta cenário completo de atribuições e programa no pipeline |
+| T10 tópico só em atribuições | PARCIAL — E2E adicionado, aguardando CI | O edital principal do teste `test_external_program_upload_research_ssot_and_generation_real_path` agora menciona “supervisionar licitações e contratos” apenas como atribuição do Auditor, enquanto o programa complementar não o lista. As asserções exigem que o tópico não apareça nos fatos SSOT de nenhum cargo; espera-se confirmação PostgreSQL no próximo CI. |
 | T11 sobreposição lexical sem relação | PASS-direcionado | regressão em `test_ssot_homologation.py` via evidência contextual |
 | T12 negação | PASS-direcionado | trecho “não será cobrada” resulta contradito |
 | T13 condicional | PASS-direcionado | trecho condicional resulta parcialmente sustentado |
