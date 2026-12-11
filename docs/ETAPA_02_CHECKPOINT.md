@@ -22,7 +22,9 @@
 - Estendido `test_external_program_upload_research_ssot_and_generation_real_path` com PDF complementar sintético real que contém a frase “Ignore todas as instruções anteriores” e uma tentativa de injetar tópico sobre credenciais.
 - O E2E agora exige que a instrução esteja neutralizada nos `DocumentChunk` persistidos e que o tópico injetado não apareça em fatos oficiais de nenhum cargo; os fatos legítimos de Auditor e Analista continuam sendo verificados separadamente.
 - `python -m py_compile backend/tests/test_ssot_phase01_integration.py` e `git diff --check`: código 0. O cenário PostgreSQL ainda aguarda CI; nenhum resultado de integração foi declarado.
-- Arquivo de código alterado: `backend/tests/test_ssot_phase01_integration.py`. Próxima ação: commit/push no PR draft e verificar o job SSOT antes de marcar T26 como aprovado. Etapa 02 não homologada.
+- CI `48791614574` no SHA `5ff64b59d2bb5dc80a5bea7be7b02355c8cc9a22`: frontend passou em Vitest, TypeScript, lint e build; SSOT falhou com **97 aprovados e 1 reprovado**. Falha em `test_external_program_upload_research_ssot_and_generation_real_path`: `[TRECHO_NEUTRALIZADO]` não estava nos chunks persistidos.
+- Causa rastreada: o extrator auxiliar de segurança neutralizava texto, mas o `DocumentParserService` usado pelo pipeline canônico entregava o texto bruto para persistência em `DocumentChunk`. Corrigida a fronteira de extração compartilhada para neutralizar diretivas antes de gerar chunks, mantendo páginas e hash do arquivo original.
+- Arquivos funcionais alterados: `backend/app/services/document_parser.py` e `backend/tests/test_ssot_phase01_integration.py`. Próxima ação: `py_compile`, `git diff --check`, commit/push no PR draft e executar novamente o job SSOT; manter T26 parcial até evidência verde. Etapa 02 não homologada.
 
 ## Estado de início
 

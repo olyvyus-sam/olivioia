@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Optional
 
+from app.services.document_security import sanitize_untrusted_text
+
 logger = logging.getLogger(__name__)
 
 
@@ -18,6 +20,20 @@ class ExtractedChunk:
 
 
 class DocumentParserService:
+    @staticmethod
+    def _sanitize_pages(pages: List[tuple[int, str]]) -> List[tuple[int, str]]:
+        """Neutralize embedded control instructions before extracted text is reused."""
+        sanitized_pages: List[tuple[int, str]] = []
+        for page_number, page_text in pages:
+            safe_text, suspicious = sanitize_untrusted_text(page_text)
+            if suspicious:
+                logger.warning(
+                    "Instrução embutida neutralizada na página %s do documento processado",
+                    page_number,
+                )
+            sanitized_pages.append((page_number, safe_text))
+        return sanitized_pages
+
     @staticmethod
     def calculate_sha256(file_bytes: bytes) -> str:
         """Calcula o hash SHA-256 do arquivo para deduplicação."""
@@ -39,7 +55,7 @@ class DocumentParserService:
                 from PIL import Image
                 img = Image.open(file_path)
                 txt = (pytesseract.image_to_string(img, lang="por", timeout=8) or "").strip()
-                return [(1, txt)]
+                return DocumentParserService._sanitize_pages([(1, txt)])
             except Exception as ocr_exc:
                 logger.warning(f"[DocumentParser] Falha OCR em imagem {file_path.name}: {ocr_exc}")
                 return [(1, "")]
@@ -62,10 +78,10 @@ class DocumentParserService:
                 return []
             # Segmenta em páginas virtuais de ~3800 chars preservando ordem
             chunk_size = 3800
-            return [
+            return DocumentParserService._sanitize_pages([
                 (idx + 1, full_docx[i : i + chunk_size])
                 for idx, i in enumerate(range(0, len(full_docx), chunk_size))
-            ]
+            ])
 
         if file_type in ["text/plain", "text/markdown"] or file_path.suffix in [".txt", ".md"]:
             content = file_path.read_text(encoding="utf-8", errors="ignore")
@@ -128,7 +144,7 @@ class DocumentParserService:
             content = file_path.read_text(encoding="utf-8", errors="ignore")
             pages.append((1, content.strip()))
 
-        return pages
+        return DocumentParserService._sanitize_pages(pages)
 
     @classmethod
     def semantic_chunking(
