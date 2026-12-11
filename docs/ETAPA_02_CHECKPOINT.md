@@ -33,6 +33,8 @@
 - No E2E de pesquisa/geração já existente, a fixture PDF complementar foi alterada de linhas `Disciplina:`/`Tópicos:` para uma tabela com cabeçalho e linhas de Auditor, Analista e Todos os cargos.
 - As asserções mantêm isolamento dos tópicos específicos, exigem tópico comum nos dois cargos e verificam que o tópico injetado continua ausente. O parser existente `extract_scoped_syllabus` é exercitado via rotas canônicas; nenhuma implementação paralela foi criada.
 - `python -m py_compile backend/tests/test_ssot_phase01_integration.py` e `git diff --check` passaram. A suíte PostgreSQL ainda aguarda CI para a fixture tabular. Próxima ação: publicar e verificar o job SSOT.
+- CI do SHA `e36d4c5532546bec00c79697a605237f006e706c`, run [48799549034](https://github.com/olyvyus-sam/olivioia/actions/runs/48799549034), passou nos dois jobs: SSOT/PostgreSQL **98 aprovados, 0 reprovados, 0 ignorados**, 19 avisos; Vitest, TypeScript, lint e build aprovados. T15 está coberto no pipeline PDF/SSOT para a tabela específica e comum.
+- A cobertura tabular foi registrada no relatório. Permanecem pendentes T19/T22/T32 (completude e relatório além do conjunto conhecido) e critérios globais descritos na matriz; T15/T26 não implicam homologação da Etapa 02.
 
 ## Estado de início
 

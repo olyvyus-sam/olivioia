@@ -70,7 +70,7 @@ Legenda: **PASS-direcionado** significa que o critério determinístico teve tes
 | T12 negação | PASS-direcionado | trecho “não será cobrada” resulta contradito |
 | T13 condicional | PASS-direcionado | trecho condicional resulta parcialmente sustentado |
 | T14 várias páginas | PASS-direcionado | PDF multipágina passou no job PostgreSQL descartável `48764956108`; contexto de escopo limitado ao mesmo documento e página do fato |
-| T15 tabela | PARCIAL — E2E adicionado, aguardando execução | O fluxo `test_external_program_upload_research_ssot_and_generation_real_path` agora ingere PDF sintético cujo programa usa linhas tabulares com cargo, disciplina e tópicos, incluindo linha comum a todos; asserts verificam conteúdo específico e comum sem cruzamento indevido. A mudança aguarda CI PostgreSQL. |
+| T15 tabela | PASS-integração | `test_external_program_upload_research_ssot_and_generation_real_path` ingere PDF sintético real cujo programa usa linhas tabulares com cargo, disciplina e tópicos, incluindo linha comum a todos; asserções verificam tópicos específicos/comuns e isolamento entre cargos. Passou no CI PostgreSQL `48799549034`. |
 | T16 especialidades | PASS-direcionado | cargo/documento específico incompatível rejeitado |
 | T17 PDF escaneado/OCR | PASS-direcionado | `test_14_ocr_scanned_pdf_keeps_page_number_and_reports_unreadable_page` percorre PDF rasterizado real, Poppler e Tesseract `por`; passou no CI PostgreSQL descartável `48764956108`. |
 | T18 página ilegível | PASS-direcionado | o mesmo teste preserva a segunda página vazia `(2, "")`; passou no CI `48764956108`. |
@@ -89,7 +89,7 @@ Legenda: **PASS-direcionado** significa que o critério determinístico teve tes
 | T31 reprocessamento idêntico | PASS-integração focado | `test_snapshot_fingerprint_ignores_unverified_upload_and_tracks_official_content_change` cobre banco PostgreSQL, upload não verificado e mudança real de conteúdo; execução no workflow 48776514403 |
 | T32 relatório/prontidão | PARCIAL | readiness anterior e nova métrica existem; relatório completo ainda precisa E2E |
 
-**Critérios impeditivos não declarados aprovados:** geração pedagógica ponta a ponta, conflito automatizado e cobertura/completude por modalidade permanecem sem evidência suficiente.
+**Critérios impeditivos ainda sem evidência suficiente:** completude abrangente por modalidade e universo documental (T19/T22/T32) e validação semântica da qualidade do texto final gerado, além da bateria integral de 32 cenários em corpus diversificado. T23 demonstra somente detecção/bloqueio de datas conflitantes; resolução automatizada de retificações permanece fora do escopo desta etapa.
 
 ## 6. Corpus e métricas
 
@@ -97,7 +97,7 @@ O corpus determinístico versionado `backend/tests/fixtures/evidence_reference_c
 
 ## 7. Regressão Etapa 01, frontend, CI e banco
 
-Os 85 testes da Etapa 01 permanecem como baseline homologado (79 backend e 6 frontend). No SHA `14939cfc765289f0bb138dfdb9fd83455ee1aae7`, o workflow [48795289861](https://github.com/olyvyus-sam/olivioia/actions/runs/48795289861) aprovou ambos os jobs: SSOT/PostgreSQL **98 aprovados, 0 reprovados e 0 ignorados**, 19 avisos; Vitest, TypeScript, lint e build passaram. Isso inclui o E2E com instrução hostil adicionada ao PDF complementar. A execução anterior `48791614574` permanece registrada como **97 aprovados e 1 reprovado**; a falha levou à correção do parser antes do resultado verde. PR #3 permanece draft, sem merge.
+Os 85 testes da Etapa 01 permanecem como baseline homologado (79 backend e 6 frontend). No SHA `e36d4c5532546bec00c79697a605237f006e706c`, o workflow [48799549034](https://github.com/olyvyus-sam/olivioia/actions/runs/48799549034) aprovou ambos os jobs: SSOT/PostgreSQL **98 aprovados, 0 reprovados e 0 ignorados**, 19 avisos; Vitest, TypeScript, lint e build passaram. Isso valida o fluxo PDF→pesquisa→parse tabular→SSOT→geração para os cargos selecionados, inclusive neutralização de injection. A execução anterior `48791614574` permanece registrada como **97 aprovados e 1 reprovado**; essa falha levou à correção do parser antes do resultado verde. PR #3 permanece draft, sem merge.
 
 ## 8. Limitações e backlog
 
