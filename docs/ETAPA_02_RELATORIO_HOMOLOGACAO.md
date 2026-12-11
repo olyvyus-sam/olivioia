@@ -78,15 +78,15 @@ Legenda: **PASS-direcionado** significa que o critério determinístico teve tes
 | T20 ausência importante sem bloqueio geral | PASS-direcionado | `test_09_readiness_matrix_non_objective_docente_selection`: data ausente fica `NOT_IDENTIFIED`/IMPORTANTE e cronograma opera em `official_without_date`; CI `48767800287` |
 | T21 conteúdo parcial | PASS-direcionado | decisão `PARTIALLY_SUPPORTED` para condição |
 | T22 conteúdo completo | PARCIAL | candidato isolado sustentado; completude integral do edital não demonstrada |
-| T23 conflito de fontes oficiais | PARCIAL | readiness bloqueia conflito aberto; geração automática/retificação fora da evidência atual |
-| T24 complemento não localizado | PARCIAL | teste anterior de detecção de dependência; pesquisa E2E bloqueada por DB |
+| T23 conflito de fontes oficiais | PASS-direcionado | `test_e02_exam_date_requires_verified_page_hash_and_label` cria conflito `OPEN` com as duas fontes preservadas e verifica bloqueio do cronograma; retificação automática continua fora do escopo |
+| T24 complemento não localizado | PASS-integração | `test_external_program_missing_or_not_pertinent_stays_pending_and_fails_closed` percorre upload PDF, detecção da referência e serviço de pesquisa; o transporte externo é simulado; ausência 404 e documento impertinente mantêm pendência e bloqueio |
 | T25 privado incorretamente oficial | PASS-direcionado | fonte não oficial retorna insuficiente |
 | T26 prompt injection | PARCIAL | injeção em texto não altera decisão literal; falta teste de ponta a ponta de ferramentas/SSOT |
 | T27 resposta Gemini inválida | PASS-direcionado | schema inválido falha fechado |
 | T28 timeout Gemini | PASS-direcionado | timeout fail-closed por mock da fronteira externa |
 | T29 promoção sem evidência | PASS-direcionado | escopo divergente impede chamada do modelo; fato insuficiente permanece pendente |
-| T30 geração pedagógica só com autorizados | PENDENTE | integração pedagógica completa não executada |
-| T31 reprocessamento idêntico | PARCIAL | fingerprint existente; integração depende de PostgreSQL descartável |
+| T30 geração pedagógica só com autorizados | PASS-integração focado | `test_external_program_upload_research_ssot_and_generation_real_path` e `test_real_multipage_pdf_review_links_topics_to_each_position` exercitam rotas reais de plano/questão após SSOT por cargo; fronteira Gemini/geração é substituída por resposta sintética, então a validade pedagógica do texto produzido permanece fora desta evidência |
+| T31 reprocessamento idêntico | PASS-integração focado | `test_snapshot_fingerprint_ignores_unverified_upload_and_tracks_official_content_change` cobre banco PostgreSQL, upload não verificado e mudança real de conteúdo; execução no workflow 48776514403 |
 | T32 relatório/prontidão | PARCIAL | readiness anterior e nova métrica existem; relatório completo ainda precisa E2E |
 
 **Critérios impeditivos não declarados aprovados:** geração pedagógica ponta a ponta, conflito automatizado e cobertura/completude por modalidade permanecem sem evidência suficiente.
@@ -97,11 +97,11 @@ O corpus determinístico versionado `backend/tests/fixtures/evidence_reference_c
 
 ## 7. Regressão Etapa 01, frontend, CI e banco
 
-Os 85 testes da Etapa 01 permanecem como referência homologada anterior; não foi possível reexecutar o workflow SSOT inteiro localmente por falta de configuração de PostgreSQL descartável. A suíte focada SSOT + validador passou 39 testes. As execuções remotas de PostgreSQL tiveram 77 aprovados e, respectivamente, 11 e 13 falhas; estas não são omitidas. O frontend passou localmente e no CI. PR #3 está aberto em rascunho, sem merge.
+Os 85 testes da Etapa 01 permanecem como baseline homologado (79 backend e 6 frontend). A suíte PostgreSQL/SSOT de Etapa 02 no SHA `6df5b97b596d3906e517befef26ac46a058c5a8a`, workflow `48776514403`, reportou **98 aprovados, 0 reprovados e 0 ignorados**, com 19 avisos; Vitest, TypeScript, lint e build passaram. O commit documental atual `433f06094d6fce1455e8bc5829ec60140c61f43f` também teve ambos os jobs aprovados no workflow `48781744900`; a suíte repetiu 98 aprovados, sem falhas ou ignorados, e o job frontend passou. Falhas de execuções anteriores continuam registradas no checkpoint e foram corrigidas antes destes resultados verdes. PR #3 permanece draft, sem merge.
 
 ## 8. Limitações e backlog
 
-- OCR em PDF escaneado agora é tentado para até 12 páginas curtas/vazias por documento, com limites de 8 segundos por renderização e chamada Tesseract; páginas vazias permanecem registradas. Teste local real aprovado; CI desta alteração pendente.
+- OCR em PDF escaneado é tentado para até 12 páginas curtas/vazias por documento, com limites de 8 segundos por renderização e chamada Tesseract; páginas vazias permanecem registradas. O teste com PDF escaneado sintético passou no CI `48764956108`.
 - A assistência Gemini está isolada com schema/timeout, mas não integrada a decisões do pipeline; conservadoramente nenhum modelo pode promover fato.
 - A matriz de informações essenciais por modalidade ainda não foi construída.
 - Falta corpus PDF de aceitação e execução de 32 cenários ponta a ponta.

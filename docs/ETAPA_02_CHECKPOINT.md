@@ -14,7 +14,8 @@
 - SSOT/PostgreSQL descartável: **98 aprovados, 0 reprovados, 0 ignorados**, 19 avisos. Frontend: Vitest, TypeScript, lint e build concluídos com sucesso.
 - O CI confirma a correção do escopo de negação por sentença na evidência de modalidade e a detecção de datas oficiais conflitantes sem seleção silenciosa de uma fonte vencedora. A resolução de conflito bloqueia o cronograma contextual que depende da data.
 - As mudanças desta rodada ainda estão em documentação local; o resultado acima corresponde ao SHA já publicado, não aos documentos alterados nesta rodada. `git diff --check` foi executado após o registro da decisão de homologação.
-- Estado da Etapa 02 permanece **em desenvolvimento e não homologada**. Próxima ação: registrar este resultado e o baseline da Etapa 01 em commit documental, publicar no branch draft autorizado e aguardar o CI correspondente. Sem merge, deploy ou avanço para Etapa 03.
+- O registro documental foi commitado em `433f06094d6fce1455e8bc5829ec60140c61f43f` e publicado na branch draft autorizada. Workflow [48781744900](https://github.com/olyvyus-sam/olivioia/actions/runs/48781744900): ambos os jobs aprovados; SSOT/PostgreSQL **98 aprovados, 0 reprovados, 0 ignorados**, 19 avisos; frontend Vitest, TypeScript, lint e build aprovados.
+- Estado da Etapa 02 permanece **em desenvolvimento e não homologada**. Próxima atividade registrada no relatório: ampliar evidência para T10/T15/T19/T22/T26/T32 e revisar o fluxo integrado de geração para assegurar o uso exclusivo de fatos autorizados. Sem merge, deploy ou avanço para Etapa 03.
 
 ## Estado de início
 
