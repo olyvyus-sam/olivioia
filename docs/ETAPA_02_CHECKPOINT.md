@@ -45,12 +45,18 @@
 - CI do SHA `1f89fc40db69f1a6d3a04ed5817ee06ad94dcb0c`, run [48800977004](https://github.com/olyvyus-sam/olivioia/actions/runs/48800977004), passou: **98 testes SSOT, 0 falhas, 0 ignorados**, 19 avisos; Vitest, TypeScript, lint e build também passaram.
 - As asserções de escopo, versão, denominador e correspondência entre readiness/fatos/relatório passaram no fluxo integrado. T32 é apenas focado nessa combinação; a matriz de todos os módulos/estados permanece parcial.
 
-## Bloco C — completude explícita do conteúdo tabular (aguardando CI)
+## Bloco C — completude explícita do conteúdo tabular (aprovado no escopo delimitado)
 
 - Identificada lacuna em `extract_scoped_syllabus`: a tabela podia fornecer tópicos específicos válidos, mas o delimitador final só marcava o último bloco como completo. Linhas comuns não devem completar cargos sem conteúdo específico explicitado.
 - O parser acumula posições com tópicos específicos por seção e só as inclui em `completed` quando encontra `Fim do conteúdo programático`/`Fim do programa de prova`. Tabelas sem delimitador permanecem parciais; conteúdo comum isolado não marca cargos completos.
 - Teste unitário novo exige completude de Auditor e Analista para tabela encerrada e conjunto vazio sem delimitador. E2E verifica metadata de completude e modo `official` em ambos os snapshots.
-- Próxima ação: compilar módulos/testes, revisar diff e validar no CI PostgreSQL. T22 permanece pendente até esse resultado.
+- `py_compile` dos módulos/testes e `git diff --check` passaram; o CI PostgreSQL confirmou o cenário conforme evidência abaixo.
+
+## Verificação de completude tabular
+
+- SHA `abcc1987f5d74f809307a06118acf289ce141370`, workflow [48812486995](https://github.com/olyvyus-sam/olivioia/actions/runs/48812486995): ambos os jobs success; SSOT/PostgreSQL **99 aprovados, 0 reprovados, 0 ignorados**, 19 avisos; Vitest, TypeScript, lint e build success.
+- O teste unitário confirmou que conteúdo tabular de dois cargos só recebe `complete` após terminador explícito e com tópicos específicos para ambos; a mesma condição foi exercitada pelo E2E de upload/pesquisa/SSOT, que verificou os dois cargos na lista completa e prontidão `official`.
+- T22 está aprovado dentro desse contrato delimitado. O estado não significa completude universal de todos os campos/documentos do concurso. Pendências remanescentes incluem T19, T26 como cobertura de segurança limitada, e a matriz/relatório abrangentes.
 - CI do SHA `e36d4c5532546bec00c79697a605237f006e706c`, run [48799549034](https://github.com/olyvyus-sam/olivioia/actions/runs/48799549034), passou nos dois jobs: SSOT/PostgreSQL **98 aprovados, 0 reprovados, 0 ignorados**, 19 avisos; Vitest, TypeScript, lint e build aprovados. T15 está coberto no pipeline PDF/SSOT para a tabela específica e comum.
 - A cobertura tabular foi registrada no relatório. Permanecem pendentes T19/T22/T32 (completude e relatório além do conjunto conhecido) e critérios globais descritos na matriz; T15/T26 não implicam homologação da Etapa 02.
 
