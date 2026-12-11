@@ -353,8 +353,11 @@ async def get_current_contest_dna(
                 if topic.get("validation_status") == "VALIDATED"
             ],
         }
+        # `validated_disciplines` is the SSOT's evidence-gated collection. The
+        # persisted public fact projection intentionally omits the internal
+        # validation_status field, so applying another status check here would
+        # silently hide every authorized discipline.
         for discipline in official_facts.get("validated_disciplines", [])
-        if discipline.get("validation_status") == "VALIDATED"
     ]
 
     validated_topic_count = sum(len(item["topics"]) for item in syllabus)
