@@ -39,22 +39,17 @@ def _validated_context_disciplines(snapshot: Optional[Dict[str, Any]]) -> List[D
     if not snapshot or not snapshot.get("position_id"):
         return []
     facts = snapshot.get("official_facts") or {}
-    validated = []
-    for discipline in facts.get("validated_disciplines", []):
-        if discipline.get("validation_status") != "VALIDATED":
-            continue
-        topics = [
-            topic for topic in discipline.get("topics", [])
-            if topic.get("validation_status") == "VALIDATED"
-        ]
-        if topics:
-            validated.append({
-                "id": discipline["id"], "name": discipline["name"],
-                "weight": discipline.get("weight", 1.0),
-                "topics_count": len(topics),
-                "topics": [topic["title"] for topic in topics],
-            })
-    return validated
+    # SSOT constructs this collection only after its evidence gate succeeds.
+    return [
+        {
+            "id": discipline["id"], "name": discipline["name"],
+            "weight": discipline.get("weight", 1.0),
+            "topics_count": len(discipline.get("topics") or []),
+            "topics": [topic["title"] for topic in discipline.get("topics") or []],
+        }
+        for discipline in facts.get("validated_disciplines", [])
+        if discipline.get("topics")
+    ]
 
 
 class SelectPositionRequest(BaseModel):

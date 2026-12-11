@@ -434,8 +434,18 @@ async def test_external_program_upload_research_ssot_and_generation_real_path(mo
             context_a_topics = {
                 topic for discipline in context_a_payload["disciplines"] for topic in discipline["topics"]
             }
-            assert "Auditoria governamental" in context_a_topics, {
-                "context": context_a_payload, "snapshot": snapshots["Auditor"],
+            context_snapshot_a = await get_latest_ssot_snapshot(
+                db, exam_id, position_id=selected_position.id, notice_id=notice_id, auto_compute=False,
+            )
+            assert context_a_topics == audit_topics, {
+                "actual_topics": sorted(context_a_topics),
+                "snapshot_topics": sorted(audit_topics),
+                "context_snapshot_id": context_snapshot_a.get("snapshot_id"),
+                "expected_snapshot_id": snapshots["Auditor"]["snapshot_id"],
+                "context_snapshot_fact_names": [
+                    discipline.get("name")
+                    for discipline in (context_snapshot_a.get("official_facts") or {}).get("validated_disciplines", [])
+                ],
             }
             assert "Planejamento governamental" not in context_a_topics
             dna_a = await api_client.get("/api/v1/journey/dna/current")

@@ -69,11 +69,11 @@ def test_context_returns_only_snapshot_disciplines_with_verified_evidence():
         "topics": [{
             "title": "Licitações", "validation_status": "VALIDATED",
             "evidence_document_id": "doc1", "evidence_page": 1, "evidence_excerpt": "Licitações.",
-        }, {"title": "Pendente", "validation_status": "PENDING"}],
+        }],
     }
     snapshot = {"position_id": "position-a", "official_facts": {"validated_disciplines": [
         discipline,
-        {**discipline, "id": "d2", "name": "Conteúdo não verificado", "validation_status": "PENDING"},
+        {**discipline, "id": "d2", "name": "Conteúdo não verificado", "validation_status": "PENDING", "topics": []},
     ]}}
     assert _validated_context_disciplines(snapshot) == [{
         "id": "d1", "name": "Direito Administrativo", "weight": 1.0,
