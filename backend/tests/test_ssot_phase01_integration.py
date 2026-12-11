@@ -448,6 +448,19 @@ async def test_external_program_upload_research_ssot_and_generation_real_path(mo
                 ],
             }
             assert "Planejamento governamental" not in context_a_topics
+            catalog_a = await api_client.get("/api/v1/catalog/exams", params={"search": "Universidade Autônoma Teste"})
+            assert catalog_a.status_code == 200, catalog_a.text
+            catalog_a_row = next(row for row in catalog_a.json() if row["id"] == str(exam_id))
+            catalog_a_topics = {
+                topic for discipline in catalog_a_row["disciplines"] for topic in discipline["topics"]
+            }
+            assert catalog_a_topics == audit_topics
+            public_catalog = await api_client.get("/api/v1/catalog/public-exams")
+            assert public_catalog.status_code == 200, public_catalog.text
+            public_row = next(row for row in public_catalog.json() if row["id"] == str(exam_id))
+            assert public_row["disciplines"] == []
+            assert public_row["disciplines_count"] == public_row["topics_count"] == 0
+            assert public_row["primary_position"] == "Selecione o cargo"
             dna_a = await api_client.get("/api/v1/journey/dna/current")
             assert dna_a.status_code == 200, dna_a.text
             dna_a_payload = dna_a.json()
@@ -496,6 +509,14 @@ async def test_external_program_upload_research_ssot_and_generation_real_path(mo
             }
             assert "Planejamento governamental" in context_b_topics
             assert "Auditoria governamental" not in context_b_topics
+            catalog_b = await api_client.get("/api/v1/catalog/exams", params={"search": "Universidade Autônoma Teste"})
+            assert catalog_b.status_code == 200, catalog_b.text
+            catalog_b_row = next(row for row in catalog_b.json() if row["id"] == str(exam_id))
+            catalog_b_topics = {
+                topic for discipline in catalog_b_row["disciplines"] for topic in discipline["topics"]
+            }
+            assert catalog_b_topics == analyst_topics
+            assert "Auditoria governamental" not in catalog_b_topics
             dna_b = await api_client.get("/api/v1/journey/dna/current")
             assert dna_b.status_code == 200, dna_b.text
             dna_b_payload = dna_b.json()
@@ -2038,7 +2059,9 @@ async def test_catalog_does_not_invent_official_metadata_without_notice_or_posit
             await db.commit()
             public_after_legacy = await list_public_catalog_exams(db=db, search=None)
             legacy_row = next(row for row in public_after_legacy if row["id"] == str(legacy_exam_id))
-            assert legacy_row["disciplines_count"] == 1
+            assert legacy_row["disciplines_count"] == 0
+            assert legacy_row["topics_count"] == 0
+            assert legacy_row["disciplines"] == []
             assert legacy_row["has_study_plan"] is False
     finally:
         await _cleanup_exam(exam_id)
