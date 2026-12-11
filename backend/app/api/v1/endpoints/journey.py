@@ -17,7 +17,7 @@ from sqlalchemy.orm import selectinload
 from app.api.deps import get_current_user
 from app.core.database import get_db
 from app.models.catalog import UserExam
-from app.models.exam import Exam, ExamNotice
+from app.models.exam import Exam, ExamNotice, ExamPosition
 from app.models.user import User, UserRoleEnum
 from app.services.access_control import access_control_service
 from app.services.contest_dna_service import (
@@ -34,6 +34,7 @@ from app.services.document_security import (
     run_safe_temp_cleanup,
     safe_fetch_pdf_from_url,
 )
+from app.services.ssot_engine import get_latest_ssot_snapshot
 
 router = APIRouter()
 
@@ -313,68 +314,76 @@ async def get_current_contest_dna(
     if not ue:
         return {"has_dna": False}
 
-    dna = None
-    if ue.position_id:
-        dna = (
-            await db.execute(
-                sa_text("""
-                    SELECT * FROM contest_dna
-                    WHERE exam_id = :eid AND position_id = :pid
-                    LIMIT 1
-                """),
-                {"eid": str(ue.exam_id), "pid": str(ue.position_id)},
-            )
-        ).mappings().first()
+    if not ue.position_id:
+        return {"has_dna": False, "status": "POSITION_SELECTION_REQUIRED", "syllabus_tree": []}
 
-    if not dna:
-        dna = (
-            await db.execute(
-                sa_text("SELECT * FROM contest_dna WHERE exam_id = :eid ORDER BY updated_at DESC LIMIT 1"),
-                {"eid": str(ue.exam_id)},
-            )
-        ).mappings().first()
-
-    if not dna:
-        return {"has_dna": False}
-
-    rectifications = (
+    position = await db.get(ExamPosition, ue.position_id)
+    if not position or position.validation_status != "VALIDATED":
+        return {"has_dna": False, "status": "POSITION_PENDING_VALIDATION", "syllabus_tree": []}
+    notice = await db.get(ExamNotice, position.notice_id)
+    if not notice or notice.exam_id != ue.exam_id:
+        return {"has_dna": False, "status": "NOTICE_SCOPE_MISMATCH", "syllabus_tree": []}
+    latest_notice = (
         await db.execute(
-            sa_text("""
-                SELECT id, previous_version, new_version, summary, detected_at
-                FROM contest_dna_rectifications
-                WHERE dna_id = :did
-                ORDER BY detected_at DESC
-                LIMIT 5
-            """),
-            {"did": str(dna["id"])},
+            select(ExamNotice).where(ExamNotice.exam_id == ue.exam_id)
+            .order_by(ExamNotice.version_sequence.desc()).limit(1)
         )
-    ).mappings().all()
+    ).scalars().first()
+    if not latest_notice or latest_notice.id != notice.id:
+        return {"has_dna": False, "status": "DOCUMENT_VERSION_PENDING", "syllabus_tree": []}
 
+    snapshot = await get_latest_ssot_snapshot(
+        db, ue.exam_id, position_id=position.id, notice_id=notice.id, auto_compute=False,
+    )
+    if not snapshot or snapshot.get("position_id") != str(position.id):
+        return {"has_dna": False, "status": "SYLLABUS_PENDING_VALIDATION", "syllabus_tree": []}
+
+    official_facts = snapshot.get("official_facts") or {}
+    syllabus = [
+        {
+            "discipline": discipline["name"],
+            "topics": [
+                {
+                    "topic": topic["title"],
+                    "evidence_document_id": topic.get("evidence_document_id"),
+                    "evidence_page": topic.get("evidence_page"),
+                    "evidence_excerpt": topic.get("evidence_excerpt"),
+                }
+                for topic in discipline.get("topics", [])
+                if topic.get("validation_status") == "VALIDATED"
+            ],
+        }
+        for discipline in official_facts.get("validated_disciplines", [])
+        if discipline.get("validation_status") == "VALIDATED"
+    ]
+
+    validated_topic_count = sum(len(item["topics"]) for item in syllabus)
+    # DNA analytics are not evidence. Preserve the response shape without
+    # publishing raw model trees, inferred metadata, or unverified materials.
     return {
-        "has_dna": True,
-        "id": str(dna["id"]),
-        "dna_version": dna["dna_version"],
-        "status": dna["status"],
-        "confidence_score": float(dna["confidence_score"] or 0.0),
-        "structured_notice": dna["structured_notice_json"] or {},
-        "position_profile": dna["position_profile_json"] or {},
-        "syllabus_tree": dna["syllabus_tree_json"] or [],
-        "board_xray": dna["board_xray_json"] or {},
-        "evidence_summary": dna["evidence_summary_json"] or {},
-        "curated_materials": dna["curated_materials_json"] or [],
-        "coverage_map": dna["coverage_map_json"] or [],
-        "priority_matrix": dna["priority_matrix_json"] or [],
-        "rectifications": [
-            {
-                "id": str(r["id"]),
-                "previous_version": r["previous_version"],
-                "new_version": r["new_version"],
-                "summary": r["summary"],
-                "detected_at": r["detected_at"].isoformat() if r["detected_at"] else None,
-            }
-            for r in rectifications
-        ],
-        "updated_at": dna["updated_at"].isoformat() if dna["updated_at"] else None,
+        "has_dna": bool(syllabus),
+        "id": snapshot.get("snapshot_id"),
+        "dna_version": snapshot.get("ssot_version"),
+        "status": snapshot.get("state"),
+        "confidence_score": None,
+        "structured_notice": {
+            "exam_id": str(ue.exam_id), "notice_id": str(notice.id),
+            "notice_number": notice.notice_number, "document_version": snapshot.get("document_version"),
+        },
+        "position_profile": {"title": position.title},
+        "syllabus_tree": syllabus,
+        "board_xray": {},
+        "evidence_summary": {
+            "status": snapshot.get("state"),
+            "validated_disciplines": len(syllabus),
+            "validated_topics": validated_topic_count,
+            "open_dependencies": len(snapshot.get("open_dependencies") or []),
+        },
+        "curated_materials": [],
+        "coverage_map": [],
+        "priority_matrix": [],
+        "rectifications": [],
+        "updated_at": snapshot.get("updated_at"),
     }
 
 

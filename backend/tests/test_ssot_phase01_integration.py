@@ -434,8 +434,16 @@ async def test_external_program_upload_research_ssot_and_generation_real_path(mo
             context_a_topics = {
                 topic for discipline in context_a_payload["disciplines"] for topic in discipline["topics"]
             }
-            assert "Auditoria governamental" in context_a_topics
+            assert "Auditoria governamental" in context_a_topics, {
+                "context": context_a_payload, "snapshot": snapshots["Auditor"],
+            }
             assert "Planejamento governamental" not in context_a_topics
+            dna_a = await api_client.get("/api/v1/journey/dna/current")
+            assert dna_a.status_code == 200, dna_a.text
+            dna_a_payload = dna_a.json()
+            assert "Auditoria governamental" in str(dna_a_payload["syllabus_tree"])
+            assert "Planejamento governamental" not in str(dna_a_payload["syllabus_tree"])
+            assert dna_a_payload["curated_materials"] == []
             monkeypatch.setattr(question_generator, "generate_calibrated_question", AsyncMock(return_value={
                 "statement": "Questão sintética derivada do conteúdo oficial identificado.",
                 "options": [{"letter": "A", "text": "Alternativa"}], "correct_option": "A",
@@ -478,6 +486,11 @@ async def test_external_program_upload_research_ssot_and_generation_real_path(mo
             }
             assert "Planejamento governamental" in context_b_topics
             assert "Auditoria governamental" not in context_b_topics
+            dna_b = await api_client.get("/api/v1/journey/dna/current")
+            assert dna_b.status_code == 200, dna_b.text
+            dna_b_payload = dna_b.json()
+            assert "Planejamento governamental" in str(dna_b_payload["syllabus_tree"])
+            assert "Auditoria governamental" not in str(dna_b_payload["syllabus_tree"])
             active_other = await api_client.get("/api/v1/study-plans/active", params={"exam_id": str(exam_id)})
             assert active_other.status_code == 200 and active_other.json() is None
             questions_other = await api_client.get("/api/v1/questions", params={"exam_id": str(exam_id)})
