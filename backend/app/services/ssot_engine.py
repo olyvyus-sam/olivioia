@@ -420,6 +420,8 @@ def build_readiness_matrix(
     open_critical_deps: int,
     position_scoped: bool = True,
     syllabus_complete: Optional[bool] = None,
+    syllabus_awaiting_publication: bool = False,
+    has_validated_exam_board: bool = False,
 ) -> Dict[str, Dict[str, Any]]:
     """
     Camada 7 — Matriz determinística de prontidão por módulo.
@@ -463,7 +465,9 @@ def build_readiness_matrix(
                 "field": "conteudo_programatico",
                 "criticality": "CRITICAL",
                 "status": (
-                    "COMPLETE" if complete else "PARTIAL" if has_validated_syllabus else "PENDING"
+                    "COMPLETE" if complete else
+                    "PARTIAL" if has_validated_syllabus else
+                    "AWAITING_PUBLICATION" if syllabus_awaiting_publication else "PENDING"
                 ),
                 "affects_tools": ["ferramentas pedagógicas oficiais"],
             },
@@ -478,6 +482,30 @@ def build_readiness_matrix(
                 "criticality": "IMPORTANT",
                 "status": "VALIDATED" if has_validated_test_date else "NOT_IDENTIFIED",
                 "affects_tools": ["planejamento orientado à data"],
+            },
+            {
+                "field": "banca_examinadora",
+                "criticality": "IMPORTANT",
+                "status": "VALIDATED" if has_validated_exam_board else "NOT_IDENTIFIED",
+                "affects_tools": ["formato fiel de questões e simulados"],
+            },
+            {
+                "field": "quantidade_questoes",
+                "criticality": "IMPORTANT",
+                "status": "NOT_APPLICABLE" if is_non_objective_selection else "NOT_IDENTIFIED",
+                "affects_tools": ["simulados_edital"],
+            },
+            {
+                "field": "pesos_das_disciplinas",
+                "criticality": "IMPORTANT",
+                "status": "NOT_IDENTIFIED",
+                "affects_tools": ["priorização de estudo e simulados"],
+            },
+            {
+                "field": "criterios_de_aprovacao_e_eliminacao",
+                "criticality": "IMPORTANT",
+                "status": "NOT_IDENTIFIED",
+                "affects_tools": ["estimativa de desempenho e orientação sobre o certame"],
             },
         ],
     }
@@ -1166,6 +1194,8 @@ async def validate_and_consolidate_ssot(
         open_critical_deps=open_critical_deps,
         position_scoped=position_scoped,
         syllabus_complete=syllabus_complete,
+        syllabus_awaiting_publication=awaiting_pub,
+        has_validated_exam_board=verified_board_name is not None,
     )
 
     known_candidate_facts = len(validated_disciplines) + len(unverified_disciplines) + candidate_topic_count

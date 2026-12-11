@@ -193,11 +193,15 @@ def test_07_readiness_matrix_fail_closed_pending():
         is_non_objective_selection=False,
         has_open_conflicts=False,
         open_critical_deps=1,
+        syllabus_awaiting_publication=True,
     )
     for blocked in ["edital_verticalizado", "cronograma", "questoes_contextuais", "simulados_edital", "flashcards_edital", "resumos_edital"]:
         assert m[blocked]["allowed"] is False
     assert m["documentos_concurso"]["allowed"] is True
     assert m["meus_materiais"]["allowed"] is True
+    fields = {item["field"]: item for item in m["summary"]["essential_information"]["fields"]}
+    assert fields["conteudo_programatico"]["criticality"] == "CRITICAL"
+    assert fields["conteudo_programatico"]["status"] == "AWAITING_PUBLICATION"
 
 
 def test_08_readiness_matrix_blocks_on_open_conflict():
@@ -229,6 +233,9 @@ def test_09_readiness_matrix_non_objective_docente_selection():
     fields = {item["field"]: item for item in m["summary"]["essential_information"]["fields"]}
     assert fields["data_prova"]["criticality"] == "IMPORTANT"
     assert fields["data_prova"]["status"] == "NOT_IDENTIFIED"
+    assert fields["quantidade_questoes"]["status"] == "NOT_APPLICABLE"
+    assert fields["banca_examinadora"]["status"] == "NOT_IDENTIFIED"
+    assert fields["pesos_das_disciplinas"]["status"] == "NOT_IDENTIFIED"
     assert "não representa o universo completo" in m["summary"]["essential_information"]["scope"]
     assert m["simulados_edital"]["allowed"] is False
 
