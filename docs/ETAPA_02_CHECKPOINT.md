@@ -28,6 +28,12 @@
 - Verificação após correção: `py_compile` dos dois arquivos e `git diff --check` passaram. SHA `14939cfc765289f0bb138dfdb9fd83455ee1aae7`, workflow [48795289861](https://github.com/olyvyus-sam/olivioia/actions/runs/48795289861): ambos os jobs success; SSOT/PostgreSQL **98 aprovados, 0 reprovados, 0 ignorados**, 19 avisos; frontend Vitest, TypeScript, lint e build success. T26 agora está aprovado somente para o cenário integrado exercitado, não como garantia geral de segurança contra prompt injection.
 - O resultado não conclui a Etapa 02. Próxima atividade: ampliar evidência pendente da matriz, prioritariamente T15 (tabela no pipeline real), T19/T22 (completude limitada ao universo conhecido) e T32 (relatório/prontidão consistente), além dos critérios gerais ainda não satisfeitos.
 
+## Bloco C — tabela documental no fluxo SSOT (aguardando CI)
+
+- No E2E de pesquisa/geração já existente, a fixture PDF complementar foi alterada de linhas `Disciplina:`/`Tópicos:` para uma tabela com cabeçalho e linhas de Auditor, Analista e Todos os cargos.
+- As asserções mantêm isolamento dos tópicos específicos, exigem tópico comum nos dois cargos e verificam que o tópico injetado continua ausente. O parser existente `extract_scoped_syllabus` é exercitado via rotas canônicas; nenhuma implementação paralela foi criada.
+- `python -m py_compile backend/tests/test_ssot_phase01_integration.py` e `git diff --check` passaram. A suíte PostgreSQL ainda aguarda CI para a fixture tabular. Próxima ação: publicar e verificar o job SSOT.
+
 ## Estado de início
 
 - Repositório: `olyvyus-sam/olivioia`.

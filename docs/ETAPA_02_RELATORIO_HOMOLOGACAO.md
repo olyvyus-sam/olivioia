@@ -70,7 +70,7 @@ Legenda: **PASS-direcionado** significa que o critério determinístico teve tes
 | T12 negação | PASS-direcionado | trecho “não será cobrada” resulta contradito |
 | T13 condicional | PASS-direcionado | trecho condicional resulta parcialmente sustentado |
 | T14 várias páginas | PASS-direcionado | PDF multipágina passou no job PostgreSQL descartável `48764956108`; contexto de escopo limitado ao mesmo documento e página do fato |
-| T15 tabela | PARCIAL | contexto de seção testado; parser de tabela ainda requer cobertura ponta a ponta |
+| T15 tabela | PARCIAL — E2E adicionado, aguardando execução | O fluxo `test_external_program_upload_research_ssot_and_generation_real_path` agora ingere PDF sintético cujo programa usa linhas tabulares com cargo, disciplina e tópicos, incluindo linha comum a todos; asserts verificam conteúdo específico e comum sem cruzamento indevido. A mudança aguarda CI PostgreSQL. |
 | T16 especialidades | PASS-direcionado | cargo/documento específico incompatível rejeitado |
 | T17 PDF escaneado/OCR | PASS-direcionado | `test_14_ocr_scanned_pdf_keeps_page_number_and_reports_unreadable_page` percorre PDF rasterizado real, Poppler e Tesseract `por`; passou no CI PostgreSQL descartável `48764956108`. |
 | T18 página ilegível | PASS-direcionado | o mesmo teste preserva a segunda página vazia `(2, "")`; passou no CI `48764956108`. |
