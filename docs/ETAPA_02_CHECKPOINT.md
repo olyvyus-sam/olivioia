@@ -24,7 +24,9 @@
 - `python -m py_compile backend/tests/test_ssot_phase01_integration.py` e `git diff --check`: código 0. O cenário PostgreSQL ainda aguarda CI; nenhum resultado de integração foi declarado.
 - CI `48791614574` no SHA `5ff64b59d2bb5dc80a5bea7be7b02355c8cc9a22`: frontend passou em Vitest, TypeScript, lint e build; SSOT falhou com **97 aprovados e 1 reprovado**. Falha em `test_external_program_upload_research_ssot_and_generation_real_path`: `[TRECHO_NEUTRALIZADO]` não estava nos chunks persistidos.
 - Causa rastreada: o extrator auxiliar de segurança neutralizava texto, mas o `DocumentParserService` usado pelo pipeline canônico entregava o texto bruto para persistência em `DocumentChunk`. Corrigida a fronteira de extração compartilhada para neutralizar diretivas antes de gerar chunks, mantendo páginas e hash do arquivo original.
-- Arquivos funcionais alterados: `backend/app/services/document_parser.py` e `backend/tests/test_ssot_phase01_integration.py`. Próxima ação: `py_compile`, `git diff --check`, commit/push no PR draft e executar novamente o job SSOT; manter T26 parcial até evidência verde. Etapa 02 não homologada.
+- Arquivos funcionais alterados: `backend/app/services/document_parser.py` e `backend/tests/test_ssot_phase01_integration.py`. Correção publicada no PR draft e aguardava nova execução SSOT; Etapa 02 não homologada.
+- Verificação após correção: `py_compile` dos dois arquivos e `git diff --check` passaram. SHA `14939cfc765289f0bb138dfdb9fd83455ee1aae7`, workflow [48795289861](https://github.com/olyvyus-sam/olivioia/actions/runs/48795289861): ambos os jobs success; SSOT/PostgreSQL **98 aprovados, 0 reprovados, 0 ignorados**, 19 avisos; frontend Vitest, TypeScript, lint e build success. T26 agora está aprovado somente para o cenário integrado exercitado, não como garantia geral de segurança contra prompt injection.
+- O resultado não conclui a Etapa 02. Próxima atividade: ampliar evidência pendente da matriz, prioritariamente T15 (tabela no pipeline real), T19/T22 (completude limitada ao universo conhecido) e T32 (relatório/prontidão consistente), além dos critérios gerais ainda não satisfeitos.
 
 ## Estado de início
 

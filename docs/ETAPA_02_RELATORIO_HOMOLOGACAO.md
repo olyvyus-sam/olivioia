@@ -81,7 +81,7 @@ Legenda: **PASS-direcionado** significa que o critério determinístico teve tes
 | T23 conflito de fontes oficiais | PASS-direcionado | `test_e02_exam_date_requires_verified_page_hash_and_label` cria conflito `OPEN` com as duas fontes preservadas e verifica bloqueio do cronograma; retificação automática continua fora do escopo |
 | T24 complemento não localizado | PASS-integração | `test_external_program_missing_or_not_pertinent_stays_pending_and_fails_closed` percorre upload PDF, detecção da referência e serviço de pesquisa; o transporte externo é simulado; ausência 404 e documento impertinente mantêm pendência e bloqueio |
 | T25 privado incorretamente oficial | PASS-direcionado | fonte não oficial retorna insuficiente |
-| T26 prompt injection | PARCIAL — correção em validação | O teste `test_external_program_upload_research_ssot_and_generation_real_path` envia PDF complementar sintético com instrução hostil e verifica neutralização persistida nos chunks e não promoção do tópico injetado. O primeiro CI reprovou porque o parser canônico persistia o texto bruto. `DocumentParserService` agora sanitiza texto extraído antes de formar chunks; a correção e o teste aguardam nova execução PostgreSQL. Não há execução de ferramentas baseada no texto documental. |
+| T26 prompt injection | PASS-integração (escopo exercitado) | `test_external_program_upload_research_ssot_and_generation_real_path` envia PDF complementar sintético com instrução hostil; verifica neutralização no `DocumentChunk` persistido e não promoção do tópico injetado para os dois cargos. O CI `48795289861` passou. Texto documental não aciona ferramentas. A cobertura não representa garantia contra todas as formulações adversariais. |
 | T27 resposta Gemini inválida | PASS-direcionado | schema inválido falha fechado |
 | T28 timeout Gemini | PASS-direcionado | timeout fail-closed por mock da fronteira externa |
 | T29 promoção sem evidência | PASS-direcionado | escopo divergente impede chamada do modelo; fato insuficiente permanece pendente |
@@ -97,7 +97,7 @@ O corpus determinístico versionado `backend/tests/fixtures/evidence_reference_c
 
 ## 7. Regressão Etapa 01, frontend, CI e banco
 
-Os 85 testes da Etapa 01 permanecem como baseline homologado (79 backend e 6 frontend). A suíte PostgreSQL/SSOT de Etapa 02 no SHA `6df5b97b596d3906e517befef26ac46a058c5a8a`, workflow `48776514403`, reportou **98 aprovados, 0 reprovados e 0 ignorados**, com 19 avisos; Vitest, TypeScript, lint e build passaram. O commit documental atual `433f06094d6fce1455e8bc5829ec60140c61f43f` também teve ambos os jobs aprovados no workflow `48781744900`; a suíte repetiu 98 aprovados, sem falhas ou ignorados, e o job frontend passou. Falhas de execuções anteriores continuam registradas no checkpoint e foram corrigidas antes destes resultados verdes. PR #3 permanece draft, sem merge.
+Os 85 testes da Etapa 01 permanecem como baseline homologado (79 backend e 6 frontend). No SHA `14939cfc765289f0bb138dfdb9fd83455ee1aae7`, o workflow [48795289861](https://github.com/olyvyus-sam/olivioia/actions/runs/48795289861) aprovou ambos os jobs: SSOT/PostgreSQL **98 aprovados, 0 reprovados e 0 ignorados**, 19 avisos; Vitest, TypeScript, lint e build passaram. Isso inclui o E2E com instrução hostil adicionada ao PDF complementar. A execução anterior `48791614574` permanece registrada como **97 aprovados e 1 reprovado**; a falha levou à correção do parser antes do resultado verde. PR #3 permanece draft, sem merge.
 
 ## 8. Limitações e backlog
 
