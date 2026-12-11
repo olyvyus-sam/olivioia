@@ -427,6 +427,15 @@ async def test_external_program_upload_research_ssot_and_generation_real_path(mo
                 db, _test_owner_id, exam_id, selected_position.id,
             )
             await db.commit()
+            context_a = await api_client.get("/api/v1/context/current")
+            assert context_a.status_code == 200, context_a.text
+            context_a_payload = context_a.json()
+            assert context_a_payload["position"]["title"] == "Auditor"
+            context_a_topics = {
+                topic for discipline in context_a_payload["disciplines"] for topic in discipline["topics"]
+            }
+            assert "Auditoria governamental" in context_a_topics
+            assert "Planejamento governamental" not in context_a_topics
             monkeypatch.setattr(question_generator, "generate_calibrated_question", AsyncMock(return_value={
                 "statement": "Questão sintética derivada do conteúdo oficial identificado.",
                 "options": [{"letter": "A", "text": "Alternativa"}], "correct_option": "A",
@@ -460,6 +469,15 @@ async def test_external_program_upload_research_ssot_and_generation_real_path(mo
 
             enrollment.position_id = by_title["Analista"].id
             await db.commit()
+            context_b = await api_client.get("/api/v1/context/current")
+            assert context_b.status_code == 200, context_b.text
+            context_b_payload = context_b.json()
+            assert context_b_payload["position"]["title"] == "Analista"
+            context_b_topics = {
+                topic for discipline in context_b_payload["disciplines"] for topic in discipline["topics"]
+            }
+            assert "Planejamento governamental" in context_b_topics
+            assert "Auditoria governamental" not in context_b_topics
             active_other = await api_client.get("/api/v1/study-plans/active", params={"exam_id": str(exam_id)})
             assert active_other.status_code == 200 and active_other.json() is None
             questions_other = await api_client.get("/api/v1/questions", params={"exam_id": str(exam_id)})
