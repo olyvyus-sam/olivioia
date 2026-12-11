@@ -2012,12 +2012,17 @@ async def test_catalog_does_not_invent_official_metadata_without_notice_or_posit
     exam_id = uuid.uuid4()
     legacy_exam_id = uuid.uuid4()
     suffix = uuid.uuid4().hex[:8]
+    board_id = uuid.uuid4()
     try:
         async with AsyncSessionLocal() as db:
             owner = await db.get(User, _test_owner_id)
+            board = ExamBoard(id=board_id, name=f"Banca não verificada {suffix}")
+            db.add(board)
+            await db.flush()
             db.add(Exam(
                 id=exam_id, title=f"Universidade de Teste {suffix}",
                 organization="UNIVERSIDADE DE TESTE", year=2026, is_active=True,
+                board_id=board_id,
             ))
             await db.commit()
 
@@ -2066,6 +2071,9 @@ async def test_catalog_does_not_invent_official_metadata_without_notice_or_posit
     finally:
         await _cleanup_exam(exam_id)
         await _cleanup_exam(legacy_exam_id)
+        async with AsyncSessionLocal() as db:
+            await db.execute(delete(ExamBoard).where(ExamBoard.id == board_id))
+            await db.commit()
 
 
 @pytest.mark.asyncio

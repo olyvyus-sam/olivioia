@@ -219,3 +219,8 @@ No commit corretivo `ca07d1d8919b2101d49f9304a949cc96c30777f7`, o workflow [4885
 O commit `ffd40a64aa96ca5bcfca9ee1e8d02301f40e5038`, workflow [48883499978](https://github.com/olyvyus-sam/olivioia/actions/runs/48883499978), passou nos dois jobs. Backend/PostgreSQL: **103 aprovados, 0 reprovados, 0 ignorados**, 19 avisos; frontend: **6 aprovados**, TypeScript, lint e build aprovados. Incluiu o E2E multi cargo com acesso HTTP ao catálogo e a regressão de não exposição de disciplina legada sem snapshot.
 
 Um refinamento subsequente ainda não publicado condiciona o nome da banca no catálogo ao valor verificado do snapshot e mantém a data condicionada à proveniência validada. `python -m py_compile backend/app/api/v1/endpoints/catalog.py` e `git diff --check` passaram; teste local não executável por ausência de `pytest`. Este refinamento aguarda commit e novo CI.
+### CI — proveniência de banca no catálogo
+
+O commit `cb422bd1a2465fa5c29d1cfdcc46c3167cae8c13`, workflow [48899540885](https://github.com/olyvyus-sam/olivioia/actions/runs/48899540885), passou nos dois jobs. SSOT/PostgreSQL: **103 aprovados, 0 reprovados, 0 ignorados**, 19 avisos; frontend: Vitest **6 aprovados**, TypeScript, lint e build aprovados. A banca exibida nas listas passa a depender da referência de banca validada no snapshot; a data pública depende da evidência verificada, sem exigir syllabus completo.
+
+Em seguida foi ampliado o teste de catálogo para vincular uma banca sintética sem provenance e exigir que as listas interna e pública a ocultem. Essa extensão ainda não está no CI; aguarda compilação e novo workflow.
