@@ -5,6 +5,14 @@
 **Base:** `2916f2b940730510efa0246f94c04e467bf4e2f5` (descendente documental do commit homologado `f196460ce809d1675b130640affefd1bf5cdd2ff`).
 **PR:** [#3, draft](https://github.com/olyvyus-sam/olivioia/pull/3), aberto contra `fix/phase01a-ssot-hardening`; sem merge.
 
+## Baseline homologado — Etapa 01
+
+A auditoria independente ChatGPT — O.SAM homologou a Etapa 01 no commit `f196460ce809d1675b130640affefd1bf5cdd2ff`, com CI `48630028768`: **85 testes aprovados** (79 backend e 6 frontend), zero falhas e zero testes ignorados nas suítes reportadas. Os dois jobs do CI, TypeScript, lint e build foram confirmados como aprovados. A decisão aceitou os dois impeditivos finais dentro do escopo auditado. Essa homologação não autoriza merge ou deploy e não se estende à Etapa 02, que continua em desenvolvimento. O registro técnico detalhado está em [`ETAPA_01_CHECKPOINT.md`](ETAPA_01_CHECKPOINT.md).
+
+## Verificação CI mais recente
+
+No SHA `6df5b97b596d3906e517befef26ac46a058c5a8a`, o workflow [48776514403](https://github.com/olyvyus-sam/olivioia/actions/runs/48776514403) concluiu os dois jobs com sucesso. A suíte SSOT no PostgreSQL descartável reportou **98 aprovados, 0 reprovados e 0 ignorados** (19 avisos). O job frontend concluiu Vitest, TypeScript, lint e build com sucesso. Esse resultado valida o SHA indicado; não equivale à homologação da Etapa 02 nem aos critérios ainda pendentes descritos neste relatório.
+
 ## 1. Resumo executivo
 
 O Bloco A confirmou que a Etapa 01 já possui SSOT por edital/cargo/versão, verificação documental, páginas/excertos, hashes, snapshots, dependências, conflitos, provenance e readiness por módulo. O Bloco B adicionou um gate determinístico de evidência e passou a aplicá-lo na promoção de disciplinas/tópicos à SSOT. A Etapa 02 ainda não está concluída: os testes ponta a ponta que exigem PostgreSQL descartável não puderam ser coletados, e a matriz de 32 cenários permanece parcialmente evidenciada.

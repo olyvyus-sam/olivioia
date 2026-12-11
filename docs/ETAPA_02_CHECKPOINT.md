@@ -1,5 +1,21 @@
 # Checkpoint — Etapa 02
 
+## Decisão independente — baseline homologado da Etapa 01
+
+- O auditor independente ChatGPT — O.SAM homologou a Etapa 01 após revisar o commit `f196460ce809d1675b130640affefd1bf5cdd2ff` e confirmar o CI `48630028768`.
+- Resultado confirmado: **85 testes aprovados** (79 backend e 6 frontend), sem falhas nem testes ignorados nas suítes reportadas; os dois jobs do CI, TypeScript, lint e build foram aprovados.
+- A decisão aceita os dois impeditivos finais no escopo de testes e requisitos estabelecidos. O histórico completo e as evidências permanecem no [`ETAPA_01_CHECKPOINT.md`](ETAPA_01_CHECKPOINT.md).
+- A homologação é de desenvolvimento e não autoriza merge ou implantação. A Etapa 02 permanece em desenvolvimento e não está homologada; nenhuma Etapa 03 está autorizada.
+- Registro efetuado sem alterar o checkout raiz nem as alterações locais independentes. Nenhum merge ou deploy foi realizado.
+
+## Bloco C — verificação após correção de evidência
+
+- SHA avaliado pelo CI: `6df5b97b596d3906e517befef26ac46a058c5a8a`; workflow [48776514403](https://github.com/olyvyus-sam/olivioia/actions/runs/48776514403) concluído com sucesso nos dois jobs.
+- SSOT/PostgreSQL descartável: **98 aprovados, 0 reprovados, 0 ignorados**, 19 avisos. Frontend: Vitest, TypeScript, lint e build concluídos com sucesso.
+- O CI confirma a correção do escopo de negação por sentença na evidência de modalidade e a detecção de datas oficiais conflitantes sem seleção silenciosa de uma fonte vencedora. A resolução de conflito bloqueia o cronograma contextual que depende da data.
+- As mudanças desta rodada ainda estão em documentação local; o resultado acima corresponde ao SHA já publicado, não aos documentos alterados nesta rodada. `git diff --check` foi executado após o registro da decisão de homologação.
+- Estado da Etapa 02 permanece **em desenvolvimento e não homologada**. Próxima ação: registrar este resultado e o baseline da Etapa 01 em commit documental, publicar no branch draft autorizado e aguardar o CI correspondente. Sem merge, deploy ou avanço para Etapa 03.
+
 ## Estado de início
 
 - Repositório: `olyvyus-sam/olivioia`.
