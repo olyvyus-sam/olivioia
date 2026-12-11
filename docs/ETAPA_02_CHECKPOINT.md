@@ -176,3 +176,9 @@
 - Banca só aparece como validada quando o parser encontrou a banca em linha explicitamente rotulada como banca organizadora/examinadora e a SSOT valida hash, página, excerto, rótulo e correspondência com o catálogo de banca. A proveniência é gravada na estrutura existente; sem evidência, `board_name` é `null` no snapshot.
 - Novo teste PostgreSQL cobre negação “não haverá prova objetiva”, evidência positiva de prova de títulos, provenance, e rejeição de banca após alteração do hash. Não há mudança de schema/migration.
 - `py_compile` de serviços e teste passou. CI para essa alteração aguarda commit. Não considerar as regras/modalidade homologadas até conclusão do workflow.
+
+### CI 48772010564 — correção de escopo da negação
+
+- SHA `682fca3d36902f43dd829a03a67fa80884bbef7f`: frontend passou; PostgreSQL/SSOT **97 aprovados, 1 reprovado, 0 ignorados**. O teste novo demonstrou que a negação de prova objetiva, quando na mesma linha, contaminava a evidência positiva de prova de títulos.
+- Corrigido o localizador para classificar modalidade somente na sentença que contém o termo, separada por pontuação. A reprovação do run continua registrada; o próximo CI deve executar a correção junto da detecção de divergências de datas que também está em andamento.
+- Em andamento: snapshots pesquisam datas rotuladas em todos os documentos oficiais do mesmo escopo/versão. Duas datas válidas divergentes criam um registro OPEN em `exam_conflicts`, com documento/hash/página/trecho/valor de cada fonte, sem escolher uma. Reprocessamento do mesmo par é idempotente; conflito resolvido para o mesmo par não é reaberto automaticamente. Teste PostgreSQL foi ampliado para confirmar o bloqueio do cronograma e a preservação das duas referências. Migração não necessária.

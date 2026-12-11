@@ -181,19 +181,94 @@ def _find_assessment_rule_evidence(
             continue
         for page_number, page_text in pages.items():
             for line in page_text.splitlines():
-                normalized = _norm(line)
-                match = pattern.search(normalized)
+                # Do not let a negated rule elsewhere on the same OCR/PDF line
+                # negate or validate this modality; scope the decision to its sentence.
+                for sentence in re.split(r"(?<=[.!?;])\s+", line):
+                    normalized = _norm(sentence)
+                    match = pattern.search(normalized)
+                    if not match:
+                        continue
+                    context = normalized[max(0, match.start() - 110):min(len(normalized), match.end() + 30)]
+                    if denied.search(context) or denied_after.search(context):
+                        continue
+                    return {
+                        "document_id": str(document_id), "document_sha256": source.sha256_hash,
+                        "page": int(page_number), "excerpt": sentence.strip()[:1200],
+                        "method": "deterministic_positive_assessment_rule",
+                    }
+    return None
+
+
+async def _record_conflicting_test_dates(
+    db: AsyncSession,
+    *,
+    exam_id: uuid.UUID,
+    notice_id: Optional[uuid.UUID],
+    position_id: Optional[uuid.UUID],
+    document_pages: Dict[uuid.UUID, Dict[int, str]],
+    official_doc_map: Dict[uuid.UUID, Document],
+) -> Optional[uuid.UUID]:
+    """Record two conflicting labeled dates without selecting or overwriting either."""
+    candidates: List[Dict[str, Any]] = []
+    date_pattern = re.compile(
+        r"(?i)(?:aplica[çc][ãa]o\s+da[s]?\s+prova[s]?|data\s+da\s+prova)[^\n.]{0,120}?"
+        r"(\d{2}/\d{2}/\d{4})"
+    )
+    for document_id, pages in document_pages.items():
+        document = official_doc_map.get(document_id)
+        if document is None or not document.sha256_hash:
+            continue
+        for page_number, page_text in pages.items():
+            for line in page_text.splitlines():
+                match = date_pattern.search(line)
                 if not match:
                     continue
-                context = normalized[max(0, match.start() - 110):min(len(normalized), match.end() + 30)]
-                if denied.search(context) or denied_after.search(context):
+                value = match.group(1)
+                try:
+                    datetime.strptime(value, "%d/%m/%Y")
+                except ValueError:
                     continue
-                return {
-                    "document_id": str(document_id), "document_sha256": source.sha256_hash,
-                    "page": int(page_number), "excerpt": line.strip()[:1200],
-                    "method": "deterministic_positive_assessment_rule",
-                }
-    return None
+                candidates.append({
+                    "value": value, "document_id": str(document_id),
+                    "document_sha256": document.sha256_hash, "page": int(page_number),
+                    "excerpt": line.strip()[:1200],
+                })
+    first_by_value: Dict[str, Dict[str, Any]] = {}
+    for candidate in candidates:
+        first_by_value.setdefault(candidate["value"], candidate)
+    if len(first_by_value) < 2:
+        return None
+    conflicting_values = list(first_by_value.values())[:2]
+    source_a, source_b = conflicting_values
+    source_key = lambda source: (
+        source["document_id"], source["document_sha256"], source["page"], source["value"],
+    )
+    pair = {source_key(source_a), source_key(source_b)}
+    existing = (await db.execute(text("""
+        SELECT id, source_a_json, source_b_json, status
+        FROM exam_conflicts
+        WHERE exam_id = :eid AND notice_id IS NOT DISTINCT FROM :nid
+          AND position_id IS NOT DISTINCT FROM :pid AND field_name = 'test_date'
+    """), {"eid": exam_id, "nid": notice_id, "pid": position_id})).mappings().all()
+    for row in existing:
+        old_a, old_b = row["source_a_json"] or {}, row["source_b_json"] or {}
+        if {source_key(old_a), source_key(old_b)} == pair:
+            return row["id"]
+    conflict_id = uuid.uuid4()
+    await db.execute(text("""
+        INSERT INTO exam_conflicts (
+            id, exam_id, notice_id, position_id, field_name,
+            source_a_json, source_b_json, status
+        ) VALUES (
+            :id, :eid, :nid, :pid, 'test_date',
+            CAST(:source_a AS jsonb), CAST(:source_b AS jsonb), 'OPEN'
+        )
+    """), {
+        "id": conflict_id, "eid": exam_id, "nid": notice_id, "pid": position_id,
+        "source_a": json.dumps(source_a, ensure_ascii=False),
+        "source_b": json.dumps(source_b, ensure_ascii=False),
+    })
+    return conflict_id
 
 
 def _semantic_snapshot_fingerprint(
@@ -1038,6 +1113,11 @@ async def validate_and_consolidate_ssot(
     open_deps = [d for d in deps_rows if d["resolution_status"] not in ("RESOLVED_AUTO", "RESOLVED_USER")]
     open_critical_deps = sum(1 for d in open_deps if d["criticality"] == "CRITICAL")
     awaiting_pub = any(d["resolution_status"] == "AWAITING_PUBLICATION" for d in open_deps)
+
+    await _record_conflicting_test_dates(
+        db, exam_id=exam_id, notice_id=resolved_notice_id, position_id=position_id,
+        document_pages=document_pages, official_doc_map=official_doc_map,
+    )
 
     conflicts_rows = (
         await db.execute(

@@ -1257,6 +1257,25 @@ async def test_e02_exam_date_requires_verified_page_hash_and_label():
             assert accepted["exam_rules"]["test_date"] == "10/08/2026"
             assert accepted["official_facts"]["test_date_evidence"]["page"] == 1
 
+            second_doc = await _create_official_doc(
+                db, exam.id, "Publicação oficial divergente",
+                "Cronograma do certame. Data da prova: 11/08/2026.",
+            )
+            await db.commit()
+            conflicted = await validate_and_consolidate_ssot(
+                db, exam.id, notice_id=notice.id, position_id=None,
+            )
+            assert conflicted["state"] == "CONFLICTING"
+            assert conflicted["readiness_matrix"]["cronograma"]["allowed"] is False
+            conflict = (await db.execute(text("""
+                SELECT source_a_json, source_b_json, status FROM exam_conflicts
+                WHERE exam_id = :exam AND notice_id = :notice AND field_name = 'test_date'
+            """), {"exam": exam.id, "notice": notice.id})).mappings().one()
+            assert conflict["status"] == "OPEN"
+            assert {conflict["source_a_json"]["value"], conflict["source_b_json"]["value"]} == {
+                "10/08/2026", "11/08/2026",
+            }
+
             notice.parsed_metadata = {
                 **notice.parsed_metadata,
                 "test_date_evidence_candidate": {

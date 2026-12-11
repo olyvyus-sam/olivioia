@@ -169,3 +169,7 @@ Workflow [48768163803](https://github.com/olyvyus-sam/olivioia/actions/runs/4876
 ### Modalidade e banca — alteração aguardando CI
 
 As modalidades de avaliação agora exigem ocorrência positiva, localizada em página oficial, com hash/página/excerto registrado; negações próximas não habilitam a modalidade. Banca é exibida somente quando há linha rotulada e correspondência validada com a banca persistida. Foi adicionado teste PostgreSQL para negação, promoção positiva sustentada e hash incorreto. `py_compile` passou; o novo teste e a suíte PostgreSQL aguardam CI do commit. Resultado da etapa permanece incompleto.
+
+CI [48772010564](https://github.com/olyvyus-sam/olivioia/actions/runs/48772010564), SHA `682fca3d36902f43dd829a03a67fa80884bbef7f`: frontend **success**; SSOT **failure**, **97 aprovados, 1 reprovado e 0 ignorados**. O teste novo encontrou contaminação entre uma negação de prova objetiva e uma evidência positiva de prova de títulos na mesma linha. A avaliação foi corrigida para se limitar à sentença da modalidade. Essa execução reprovada permanece visível; a correção aguarda novo CI.
+
+Também foi adicionado detector limitado de conflitos de datas rotuladas divergentes entre fontes oficiais do mesmo escopo documental. Registra ambas as fontes no `exam_conflicts` existente e deixa readiness em conflito, sem escolher/sobrescrever uma delas. Um teste PostgreSQL confirma as duas evidências e o bloqueio do cronograma; aguarda CI junto da correção de sentença.
