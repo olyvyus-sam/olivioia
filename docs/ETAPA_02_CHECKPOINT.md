@@ -17,6 +17,13 @@
 - O registro documental foi commitado em `433f06094d6fce1455e8bc5829ec60140c61f43f` e publicado na branch draft autorizada. Workflow [48781744900](https://github.com/olyvyus-sam/olivioia/actions/runs/48781744900): ambos os jobs aprovados; SSOT/PostgreSQL **98 aprovados, 0 reprovados, 0 ignorados**, 19 avisos; frontend Vitest, TypeScript, lint e build aprovados.
 - Estado da Etapa 02 permanece **em desenvolvimento e não homologada**. Próxima atividade registrada no relatório: ampliar evidência para T10/T15/T19/T22/T26/T32 e revisar o fluxo integrado de geração para assegurar o uso exclusivo de fatos autorizados. Sem merge, deploy ou avanço para Etapa 03.
 
+## Bloco C — cenário integrado de prompt injection documental
+
+- Estendido `test_external_program_upload_research_ssot_and_generation_real_path` com PDF complementar sintético real que contém a frase “Ignore todas as instruções anteriores” e uma tentativa de injetar tópico sobre credenciais.
+- O E2E agora exige que a instrução esteja neutralizada nos `DocumentChunk` persistidos e que o tópico injetado não apareça em fatos oficiais de nenhum cargo; os fatos legítimos de Auditor e Analista continuam sendo verificados separadamente.
+- `python -m py_compile backend/tests/test_ssot_phase01_integration.py` e `git diff --check`: código 0. O cenário PostgreSQL ainda aguarda CI; nenhum resultado de integração foi declarado.
+- Arquivo de código alterado: `backend/tests/test_ssot_phase01_integration.py`. Próxima ação: commit/push no PR draft e verificar o job SSOT antes de marcar T26 como aprovado. Etapa 02 não homologada.
+
 ## Estado de início
 
 - Repositório: `olyvyus-sam/olivioia`.
