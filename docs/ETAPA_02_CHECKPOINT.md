@@ -162,3 +162,10 @@
 - `test_e02_exam_date_requires_verified_page_hash_and_label` aprovou data citada em página oficial e rejeitou hash alterado. Provenance da data foi escrita no mecanismo existente.
 - Referência: [workflow 48767800287](https://github.com/olyvyus-sam/olivioia/actions/runs/48767800287).
 - Alteração ainda local: `build_readiness_matrix` apresenta quatro campos mínimos (cargo/conteúdo críticos; modalidade/data importantes), com estados explícitos e limite de escopo. Teste parametrizado existente de seleção docente foi ampliado para demonstrar que ausência da data não bloqueia cronograma sem data. Reexecutar CI depois de commit.
+
+### CI 48768163803 — matriz de informações essenciais
+
+- SHA `74311838b1eda36d52ec0a5d4d369392d3323366`: os dois jobs passaram. PostgreSQL/SSOT **97 aprovados, 0 reprovados, 0 ignorados**, 19 avisos; Vitest, TypeScript, lint e build do frontend aprovados.
+- A matriz agora expõe quatro campos acompanhados sem alegar completude universal: cargo e conteúdo como críticos; modalidade e data como importantes. Data não identificada não bloqueia cronograma em modo `official_without_date` quando os demais requisitos estão atendidos.
+- Referência: [workflow 48768163803](https://github.com/olyvyus-sam/olivioia/actions/runs/48768163803).
+- Próximo trabalho: revisar a rastreabilidade das regras/modo de avaliação, completar cenários ainda parciais do corpus de referência e executar o fluxo principal combinado dentro das 32 condições sem reduzir a SSOT homologada.
