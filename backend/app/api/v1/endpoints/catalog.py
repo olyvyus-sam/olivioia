@@ -246,7 +246,7 @@ async def list_catalog_exams(
         if not _is_exam_visible_to_user(ex, ex_docs, current_user):
             continue
 
-        b_name = ex.board.name if ex.board else "Não informado"
+        b_name = "Não informado"
         latest_notice = (
             sorted(ex.notices, key=lambda n: n.version_sequence, reverse=True)[0]
             if ex.notices
@@ -281,6 +281,8 @@ async def list_catalog_exams(
             if latest_notice and _user_pos_id else None
         )
         _validated_syllabus = bool(_scoped_snap and _scoped_snap["has_validated_syllabus"])
+        if _scoped_snap:
+            b_name = (_scoped_snap.get("official_facts") or {}).get("board_name") or b_name
         if _validated_syllabus:
             disciplines_list = [
                 {
@@ -1560,7 +1562,7 @@ async def list_public_catalog_exams(
         if ex_docs and not any((d.metadata_payload or {}).get("is_shared_catalog", True) for d in ex_docs):
             continue
 
-        b_name = ex.board.name if ex.board else "Não informado"
+        b_name = "Não informado"
         latest_n = (
             sorted(ex.notices, key=lambda n: n.version_sequence, reverse=True)[0]
             if ex.notices
@@ -1592,7 +1594,9 @@ async def list_public_catalog_exams(
             matching_position = validated_positions[0]
             snapshot = public_ssot_by_scope.get((ex.id, latest_n.id, matching_position.id))
             if snapshot:
-                test_date_disp = (snapshot.get("official_facts") or {}).get("test_date_evidence", {}).get("value")
+                verified_facts = snapshot.get("official_facts") or {}
+                b_name = verified_facts.get("board_name") or b_name
+                test_date_disp = (verified_facts.get("test_date_evidence") or {}).get("value")
             if snapshot and snapshot["has_validated_syllabus"]:
                 disciplines = [
                     {
@@ -1600,7 +1604,7 @@ async def list_public_catalog_exams(
                         "weight": discipline.get("weight", 1.0),
                         "topics_count": len(discipline.get("topics") or []),
                     }
-                    for discipline in (snapshot.get("official_facts") or {}).get("validated_disciplines", [])
+                    for discipline in (verified_facts.get("validated_disciplines") or [])
                     if discipline.get("topics")
                 ]
 
