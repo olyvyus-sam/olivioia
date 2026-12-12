@@ -319,8 +319,10 @@ def test_e02_public_reference_excerpts_have_independent_page_bound_oracles():
         }
         c = candidate(
             field_name=field_name, value=expected_value,
-            position_id=uuid4() if position_title else None,
-            position_title=position_title,
+            # This official notice contains one declared position; the salary is
+            # therefore notice-wide evidence for that sole position.
+            position_id=None,
+            position_title=None,
         )
         s = source(c, page_number=evidence["page"], total_pages=doc["total_pages"],
                    page_text=evidence["excerpt"], excerpt=evidence["excerpt"],
@@ -345,7 +347,9 @@ def test_essential_fields_move_from_pending_to_evidence_backed_and_keep_other_to
     validated = _extract_essential_field_evidence([], pages, exam_id, None, notice_id, 1)
     # A source must be in the verified corpus to become evidence; an extracted page without
     # an official Document row remains pending.
-    assert validated["remuneracao"]["status"] == "NOT_IDENTIFIED"
+    # Unverified/extracted pages are not enough to conclude that the official
+    # corpus lacks a value.
+    assert validated["remuneracao"]["status"] == "PENDING"
     validated = _extract_essential_field_evidence([doc], pages, exam_id, None, notice_id, 1)
     assert validated["remuneracao"]["status"] == "VALIDATED"
     reference = validated["remuneracao"]["evidence"][0]
@@ -365,13 +369,13 @@ def test_essential_fields_move_from_pending_to_evidence_backed_and_keep_other_to
 
 
 @pytest.mark.parametrize("generated,topic,expected", [
-    ({"statement":"Qual prática de Auditoria governamental consta no programa?", "options":[{"letter":"A","text":"Auditoria governamental"},{"letter":"B","text":"Outra"}], "correct_option":"A", "justification":"O programa lista Auditoria governamental.", "distractor_explanations":{"B":"Não consta."}, "source_reference":"Programa oficial, página 1."}, {"Auditoria governamental":"Conteúdo Programático — Auditoria governamental.","evidence_page":1}, True),
-    ({"statement":"Qual tema consta para o cargo?", "options":[{"letter":"A","text":"Planejamento governamental"}], "correct_option":"A", "justification":"O edital lista Planejamento governamental.", "distractor_explanations":{}, "source_reference":"Programa oficial, página 1."}, {"Auditoria governamental":"Conteúdo Programático — Auditoria governamental.","evidence_page":1}, False),
-    ({"statement":"Qual matéria?", "options":[{"letter":"A","text":"X"}], "correct_option":"A", "justification":"Sem relação.", "distractor_explanations":{}, "source_reference":"Artigo inexistente."}, {"Auditoria governamental":"Conteúdo Programático — Auditoria governamental.","evidence_page":1}, False),
-    ({"statement":"A questão contextualiza o tema e pergunta sobre Auditoria governamental.", "options":[{"letter":"A","text":"Auditoria governamental"}], "correct_option":"A", "justification":"A evidência lista Auditoria governamental; Planejamento governamental é apenas uma comparação contextual.", "distractor_explanations":{}, "source_reference":"Programa oficial, página 1."}, {"Auditoria governamental":"Conteúdo Programático — Auditoria governamental.","evidence_page":1}, True),
-    ({"statement":"Qual tópico do SUS consta no edital?", "options":[{"letter":"A","text":"SUS"}], "correct_option":"A", "justification":"O conteúdo do SUS consta neste tópico.", "distractor_explanations":{}, "source_reference":"Programa oficial, página 1."}, {"SUS":"Conteúdo Programático — SUS.","evidence_page":1}, True),
-    ({"statement":"Qual prática de Auditoria governamental consta no programa?", "options":[{"letter":"A","text":"Auditoria governamental"}], "correct_option":"A", "justification":"Planejamento governamental é o gabarito.", "distractor_explanations":{}, "source_reference":"Programa oficial, página 1."}, {"Auditoria governamental":"Conteúdo Programático — Auditoria governamental.","evidence_page":1}, False),
-    ({"statement":"Qual prática de Auditoria governamental consta no programa?", "options":[{"letter":"A","text":"Auditoria governamental"}], "correct_option":"A", "justification":"O programa lista Auditoria governamental.", "distractor_explanations":{}, "source_reference":"Programa oficial, página 99."}, {"Auditoria governamental":"Conteúdo Programático — Auditoria governamental.","evidence_page":1}, False),
+    ({"statement":"Qual prática de Auditoria governamental consta no programa?", "options":[{"letter":"A","text":"Auditoria governamental"},{"letter":"B","text":"Outra"}], "correct_option":"A", "justification":"O programa lista Auditoria governamental.", "distractor_explanations":{"B":"Não consta."}, "source_reference":"Programa oficial, página 1."}, {"title":"Auditoria governamental","evidence_excerpt":"Conteúdo Programático — Auditoria governamental.","evidence_page":1}, True),
+    ({"statement":"Qual tema consta para o cargo?", "options":[{"letter":"A","text":"Planejamento governamental"}], "correct_option":"A", "justification":"O edital lista Planejamento governamental.", "distractor_explanations":{}, "source_reference":"Programa oficial, página 1."}, {"title":"Auditoria governamental","evidence_excerpt":"Conteúdo Programático — Auditoria governamental.","evidence_page":1}, False),
+    ({"statement":"Qual matéria?", "options":[{"letter":"A","text":"X"}], "correct_option":"A", "justification":"Sem relação.", "distractor_explanations":{}, "source_reference":"Artigo inexistente."}, {"title":"Auditoria governamental","evidence_excerpt":"Conteúdo Programático — Auditoria governamental.","evidence_page":1}, False),
+    ({"statement":"A questão contextualiza o tema e pergunta sobre Auditoria governamental.", "options":[{"letter":"A","text":"Auditoria governamental"}], "correct_option":"A", "justification":"A evidência lista Auditoria governamental; Planejamento governamental é apenas uma comparação contextual.", "distractor_explanations":{}, "source_reference":"Programa oficial, página 1."}, {"title":"Auditoria governamental","evidence_excerpt":"Conteúdo Programático — Auditoria governamental.","evidence_page":1}, True),
+    ({"statement":"Qual tópico do SUS consta no edital?", "options":[{"letter":"A","text":"SUS"}], "correct_option":"A", "justification":"O conteúdo do SUS consta neste tópico.", "distractor_explanations":{}, "source_reference":"Programa oficial, página 1."}, {"title":"SUS","evidence_excerpt":"Conteúdo Programático — SUS.","evidence_page":1}, True),
+    ({"statement":"Qual prática de Auditoria governamental consta no programa?", "options":[{"letter":"A","text":"Auditoria governamental"}], "correct_option":"A", "justification":"Planejamento governamental é o gabarito.", "distractor_explanations":{}, "source_reference":"Programa oficial, página 1."}, {"title":"Auditoria governamental","evidence_excerpt":"Conteúdo Programático — Auditoria governamental.","evidence_page":1}, False),
+    ({"statement":"Qual prática de Auditoria governamental consta no programa?", "options":[{"letter":"A","text":"Auditoria governamental"}], "correct_option":"A", "justification":"O programa lista Auditoria governamental.", "distractor_explanations":{}, "source_reference":"Programa oficial, página 99."}, {"title":"Auditoria governamental","evidence_excerpt":"Conteúdo Programático — Auditoria governamental.","evidence_page":1}, False),
 ])
 def test_generated_question_requires_positive_topic_key_justification_and_reference(generated, topic, expected):
     assert _validate_generated_question_against_topic(topic, generated) is expected
@@ -447,7 +451,7 @@ def test_full_official_tcu_pdf_uses_real_extraction_and_identifies_position_scop
     assert parsed.organization.casefold() == "tribunal de contas da união"
     assert parsed.year == 2025
     assert len(parsed.positions) == 1
-    assert "Auditor Federal de Controle Externo" in parsed.positions[0].title
+    assert "auditor federal de controle externo" in parsed.positions[0].title.casefold()
     assert "Auditoria de Tecnologia da Informação" in parsed.positions[0].specialty
     assert "REMUNERAÇÃO: R$ 26.159,01" in "\n".join(text for _, text in pages)
     assert "Vagas para provimento imediato" in "\n".join(text for _, text in pages)

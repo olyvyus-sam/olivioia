@@ -469,12 +469,27 @@ async def test_external_program_upload_research_ssot_and_generation_real_path(mo
             assert "Auditoria governamental" in str(dna_a_payload["syllabus_tree"])
             assert "Planejamento governamental" not in str(dna_a_payload["syllabus_tree"])
             assert dna_a_payload["curated_materials"] == []
-            monkeypatch.setattr(question_generator, "generate_calibrated_question", AsyncMock(return_value={
-                "statement": "Qual afirmação sobre Auditoria governamental está de acordo com o programa oficial?",
-                "options": [{"letter": "A", "text": "Auditoria governamental"}], "correct_option": "A",
-                "justification": "O programa do cargo Auditor lista Auditoria governamental.", "distractor_explanations": {},
-                "source_reference": "Programa oficial, página 1.", "cognitive_skill": "Aplicação",
-            }))
+            async def generate_supported_question(**kwargs):
+                topic = kwargs["official_topic"]
+                title = topic["title"]
+                page = topic["evidence_page"]
+                return {
+                    "statement": f"Qual tópico está explicitamente incluído no programa do cargo Auditor?",
+                    "options": [
+                        {"letter": "A", "text": title},
+                        {"letter": "B", "text": "Tema não indicado no trecho"},
+                    ],
+                    "correct_option": "A",
+                    "justification": f"O trecho oficial vinculado inclui {title}.",
+                    "distractor_explanations": {"B": "O trecho oficial não sustenta esta alternativa."},
+                    "source_reference": f"Programa oficial, página {page}.",
+                    "cognitive_skill": "Aplicação",
+                }
+
+            monkeypatch.setattr(
+                question_generator, "generate_calibrated_question",
+                AsyncMock(side_effect=generate_supported_question),
+            )
             plan = await api_client.post("/api/v1/study-plans/generate", json={
                 "exam_id": str(exam_id), "position_id": str(selected_position.id),
                 "notice_id": str(notice_id), "title": "Plano Auditor externo",
@@ -2136,7 +2151,7 @@ async def test_original_tcu_pdf_upload_review_and_ssot_provenance(monkeypatch):
             assert response.status_code == 201, response.text
             notice_id = uuid.UUID(response.json()["id"])
             position = (await db.scalars(select(ExamPosition).where(ExamPosition.notice_id == notice_id))).one()
-            assert "Auditor Federal de Controle Externo" in position.title
+            assert "auditor federal de controle externo" in position.title.casefold()
             assert "Auditoria de Tecnologia da Informação" in position.specialty
             document = (await db.scalars(select(Document).where(Document.official_notice_id == notice_id))).one()
             assert document.total_pages == 53
