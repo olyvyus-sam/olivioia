@@ -482,7 +482,7 @@ async def test_external_program_upload_research_ssot_and_generation_real_path(mo
                     "correct_option": "A",
                     "justification": f"O trecho oficial vinculado inclui {title}.",
                     "distractor_explanations": {"B": "O trecho oficial não sustenta esta alternativa."},
-                    "source_reference": f"Programa oficial, página {page}.",
+                    "source_reference": f"{topic.get('evidence_document_title') or 'Programa oficial'}, página {page}.",
                     "cognitive_skill": "Aplicação",
                 }
 
