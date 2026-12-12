@@ -2109,6 +2109,9 @@ async def test_real_multipage_pdf_review_links_topics_to_each_position(monkeypat
         "Conteúdos comuns a todos os cargos",
         "Disciplina: Língua Portuguesa",
         "Tópicos: Interpretação de texto",
+        "Cargo: Analista Técnico",
+        "Disciplina: Administração Pública",
+        "Tópicos: Planejamento governamental",
         "Cargo: Auditor",
         "Disciplina: Língua Portuguesa",
         "Tópicos: Interpretação de texto; Auditoria governamental",
@@ -2186,7 +2189,7 @@ async def test_real_multipage_pdf_review_links_topics_to_each_position(monkeypat
                 topic["title"] for discipline in auditor["official_facts"]["validated_disciplines"]
                 for topic in discipline["topics"]
             }
-            assert analyst_topics == {"Interpretação de texto"}
+            assert analyst_topics == {"Interpretação de texto", "Planejamento governamental"}
             assert auditor_topics == {"Interpretação de texto", "Auditoria governamental"}
             assert document.official_verification_status == "verified"
 
