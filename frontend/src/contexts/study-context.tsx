@@ -53,7 +53,8 @@ export interface ActiveContextData {
   document_status?: {
     status: string;
     message: string;
-    pending_fields: Array<{ label: string; status: string; effects: string[] }>;
+    pending_fields: Array<{ label: string; status: string; effects: string[]; why?: string; action?: string }>;
+    pending_fields_total?: number;
     tools: Array<{ label: string; available: boolean }>;
   } | null;
   study_plan_id?: string | null;
@@ -114,6 +115,12 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     refreshContext();
+  }, [refreshContext]);
+
+  useEffect(() => {
+    const refreshAfterDocumentUpload = () => { void refreshContext(); };
+    window.addEventListener("olivio:refresh-study-context", refreshAfterDocumentUpload);
+    return () => window.removeEventListener("olivio:refresh-study-context", refreshAfterDocumentUpload);
   }, [refreshContext]);
 
   const selectExamAndPosition = async (examId: string, positionId?: string): Promise<ActiveContextData> => {

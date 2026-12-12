@@ -184,13 +184,13 @@ class ExamNoticeParserService:
 
         # 1. Identificação do Órgão e Concurso
         org_match = re.search(
-            r"(?i)(TRIBUNAL DE JUSTI[ÇC]A|RECEITA FEDERAL|POL[ÍI]CIA FEDERAL|POL[ÍI]CIA CIVIL|MINIST[ÉE]RIO P[ÚU]BLICO|PREFEITURA MUNICIPAL DE [^\n,]+|SECRETARIA DE [^\n,]+|CONSELHO NACIONAL [^\n,]+|UNIVERSIDADE [^\n,]+)",
+            r"(?i)(TRIBUNAL DE CONTAS DA UNI[ÃA]O|TRIBUNAL DE CONTAS DO ESTADO [^\n,]+|TRIBUNAL DE JUSTI[ÇC]A|RECEITA FEDERAL|POL[ÍI]CIA FEDERAL|POL[ÍI]CIA CIVIL|MINIST[ÉE]RIO P[ÚU]BLICO|PREFEITURA MUNICIPAL DE [^\n,]+|SECRETARIA DE [^\n,]+|CONSELHO NACIONAL [^\n,]+|UNIVERSIDADE [^\n,]+)",
             full_text,
         )
         organization = org_match.group(1).strip() if org_match else "não informado"
 
         # 2. Número e Ano do Edital
-        notice_num_match = re.search(r"(?i)EDITAL\s*(?:DE ABERTURA)?\s*(?:N[º°o.]?\s*)?(\d+[\d/\-A-Z]*\d+)", full_text)
+        notice_num_match = re.search(r"(?i)EDITAL\s*(?:DE ABERTURA)?\s*(?:N[º°o.]?\s*)?(\d+(?:[\d/\-A-Z]*\d+)?)", full_text)
         notice_number = notice_num_match.group(1).strip() if notice_num_match else "não informado"
 
         year_match = re.search(r"\b(202[3-9]|203[0-5])\b", notice_number) or re.search(r"\b(202[3-9]|203[0-5])\b", full_text[:1000])
@@ -234,6 +234,7 @@ class ExamNoticeParserService:
         pos_regex = re.compile(
             r"(?im)^\s*(?:cargo|fun[çc][ãa]o):\s*([^\n;]+)",
         )
+        formal_cargo_regex = re.compile(r"(?im)^\s*\d+(?:\.\d+)?\s+DO CARGO DE\s+([^\n;]+)")
 
         def add_position(title: str, specialty: str, page_num: int) -> None:
             title = title.strip()
@@ -249,7 +250,9 @@ class ExamNoticeParserService:
             evidence_lines: List[str] = []
             for index, line in enumerate(lines):
                 line_key = cls.scope_key(line)
-                cargo_heading = bool(re.match(r"^\s*(?:cargo|fun[çc][ãa]o)\s*:", line, re.I))
+                cargo_heading = bool(re.match(r"^\s*(?:cargo|fun[çc][ãa]o)\s*:", line, re.I)) or bool(
+                    re.match(r"^\s*\d+(?:\.\d+)?\s+DO CARGO DE\s+", line, re.I)
+                )
                 table_row = "|" in line and title_key in line_key
                 if title_key and title_key in line_key and (cargo_heading or table_row):
                     evidence_lines = [line.strip()]
@@ -274,6 +277,22 @@ class ExamNoticeParserService:
 
         table_columns = None
         for page_num, text in pages:
+            for match in formal_cargo_regex.finditer(text):
+                header = match.group(1).strip()
+                text_lines = text.splitlines()
+                line_index = next((idx for idx, line in enumerate(text_lines) if line.strip() == match.group(0).strip()), -1)
+                following_line = text_lines[line_index + 1].strip() if line_index >= 0 and line_index + 1 < len(text_lines) else ""
+                if re.match(r"ORIENTA[ÇC][ÃA]O\s*:", following_line, re.I):
+                    header = f"{header} {following_line}"
+                title = re.split(r"\s*[–—-]\s*(?:[ÁA]REA(?:\s+DE)?\s*:?|ESPECIALIDADE\s*:)", header, maxsplit=1, flags=re.I)[0].strip()
+                specialty_match = re.search(r"ESPECIALIDADE\s*:\s*([^–—;]+)", header, re.I)
+                orientation_match = re.search(r"ORIENTA[ÇC][ÃA]O\s*:\s*([^;]+)", header, re.I)
+                area_match = re.search(r"[ÁA]REA(?:\s+DE)?\s*:?\s*([^/–—;]+)", header, re.I)
+                specialty = " — ".join(part.strip(" .") for part in (
+                    specialty_match.group(1) if specialty_match else area_match.group(1) if area_match else "",
+                    orientation_match.group(1) if orientation_match else "",
+                ) if part.strip())
+                add_position(title, specialty, page_num)
             for match in pos_regex.finditer(text):
                 title = match.group(1).strip()
                 inline = re.split(r"\s*[-–—]\s*especialidade\s*:\s*", title, maxsplit=1, flags=re.I)

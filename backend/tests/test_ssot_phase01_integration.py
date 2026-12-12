@@ -470,9 +470,9 @@ async def test_external_program_upload_research_ssot_and_generation_real_path(mo
             assert "Planejamento governamental" not in str(dna_a_payload["syllabus_tree"])
             assert dna_a_payload["curated_materials"] == []
             monkeypatch.setattr(question_generator, "generate_calibrated_question", AsyncMock(return_value={
-                "statement": "Questão sintética derivada do conteúdo oficial identificado.",
-                "options": [{"letter": "A", "text": "Alternativa"}], "correct_option": "A",
-                "justification": "Evidência sintética.", "distractor_explanations": {},
+                "statement": "Qual afirmação sobre Auditoria governamental está de acordo com o programa oficial?",
+                "options": [{"letter": "A", "text": "Auditoria governamental"}], "correct_option": "A",
+                "justification": "O programa do cargo Auditor lista Auditoria governamental.", "distractor_explanations": {},
                 "source_reference": "Programa oficial, página 1.", "cognitive_skill": "Aplicação",
             }))
             plan = await api_client.post("/api/v1/study-plans/generate", json={
@@ -2092,6 +2092,75 @@ async def test_catalog_does_not_invent_official_metadata_without_notice_or_posit
         async with AsyncSessionLocal() as db:
             await db.execute(delete(ExamBoard).where(ExamBoard.id == board_id))
             await db.commit()
+
+
+@pytest.mark.asyncio
+async def test_original_tcu_pdf_upload_review_and_ssot_provenance(monkeypatch):
+    """Full, original Cebraspe PDF passes the subscriber upload, parser, review and SSOT path."""
+    from app.services import document_security
+    from app.services import contest_dna_service
+
+    pdf_path = Path(__file__).parent / "fixtures" / "reference_pdfs" / "tcu-aufc-edital-2025.pdf"
+    pdf_bytes = pdf_path.read_bytes()
+    source_url = "https://cdn.cebraspe.org.br/concursos/TCU_25_AUFC/arquivos/E759D201D30A445B934F33FFDEB14868F911821C8674F7C54D91DCC372FF278A.pdf"
+    exam_id, board_id = uuid.uuid4(), uuid.uuid4()
+    previous_overrides = dict(app.dependency_overrides)
+    monkeypatch.setattr(contest_dna_service, "_extract_header_metadata_with_gemini", AsyncMock(return_value=({}, 0)))
+    monkeypatch.setattr(contest_dna_service, "_extract_positions_and_syllabus_with_gemini", AsyncMock(return_value=([], [], 0)))
+    monkeypatch.setattr(qdrant_service, "ensure_collection_exists", AsyncMock())
+    monkeypatch.setattr(document_research_agent, "investigate_exam_official_sources", AsyncMock(return_value={"status": "not-needed-test-seam"}))
+    monkeypatch.setattr(document_security, "safe_fetch_pdf_from_url", AsyncMock(return_value=(pdf_bytes, source_url)))
+    try:
+        async with AsyncSessionLocal() as db:
+            owner = await db.get(User, _test_owner_id)
+            board = ExamBoard(id=board_id, name="CEBRASPE")
+            exam = Exam(
+                id=exam_id, title="Concurso TCU AUFC 2025",
+                organization="TRIBUNAL DE CONTAS DA UNIÃO", year=2025,
+                state="DF", board_id=board_id, is_active=True,
+            )
+            db.add_all([board, exam])
+            await db.commit()
+
+            async def db_override():
+                yield db
+
+            app.dependency_overrides[get_current_user] = lambda: owner
+            app.dependency_overrides[get_db] = db_override
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+                response = await client.post(
+                    f"/api/v1/exams/{exam_id}/notices/upload",
+                    data={"notice_number": "1", "is_rectification": "false"},
+                    files={"file": (pdf_path.name, pdf_bytes, "application/pdf")},
+                )
+            assert response.status_code == 201, response.text
+            notice_id = uuid.UUID(response.json()["id"])
+            position = (await db.scalars(select(ExamPosition).where(ExamPosition.notice_id == notice_id))).one()
+            assert "Auditor Federal de Controle Externo" in position.title
+            assert "Auditoria de Tecnologia da Informação" in position.specialty
+            document = (await db.scalars(select(Document).where(Document.official_notice_id == notice_id))).one()
+            assert document.total_pages == 53
+            assert document.official_verification_status == "pending"
+
+            reviewed = await catalog_pipeline_service.review_document_origin(
+                db, exam_id=exam_id, document_id=document.id, reviewer_id=_test_owner_id, source_url=source_url,
+            )
+            assert reviewed["verification_status"] == "verified"
+            snapshot = await validate_and_consolidate_ssot(db, exam_id, position_id=position.id, notice_id=notice_id)
+            facts = snapshot["official_facts"]["essential_information"]
+            salary = facts["remuneracao"]
+            assert salary["status"] == "VALIDATED"
+            assert salary["value"] == "R$ 26.159,01"
+            salary_evidence = salary["evidence"][0]
+            assert salary_evidence["page"] == 2
+            assert salary_evidence["document_sha256"] == document.sha256_hash
+            assert salary_evidence["position_id"] == str(position.id)
+            assert salary_evidence["ssot_version"] == snapshot["ssot_version"]
+            assert facts["pesos_das_disciplinas"]["status"] == "NOT_IDENTIFIED"
+    finally:
+        app.dependency_overrides.clear()
+        app.dependency_overrides.update(previous_overrides)
+        await _cleanup_exam(exam_id, board_id)
 
 
 @pytest.mark.asyncio

@@ -136,13 +136,15 @@ export function ActiveStudyContextBar() {
           {activeContext.document_status.pending_fields.length > 0 && (
             <details className="mt-1">
               <summary className="cursor-pointer">
-                Informações do edital ainda em confirmação
+                Informações do edital ainda em confirmação ({activeContext.document_status.pending_fields_total ?? activeContext.document_status.pending_fields.length})
               </summary>
-              <ul className="mb-1 mt-1 ps-3">
-                {activeContext.document_status.pending_fields.slice(0, 6).map((field) => (
-                  <li key={field.label}>
-                    <strong>{field.label}:</strong> {field.status}
-                    {field.effects.length > 0 ? ` — afeta ${field.effects.join(", ")}` : ""}
+              <ul className="mb-1 mt-1 ps-3 overflow-auto" style={{ maxHeight: "min(45vh, 22rem)" }}>
+                {activeContext.document_status.pending_fields.map((field) => (
+                  <li key={field.label} className="mb-2">
+                    <strong>{field.label}:</strong> {field.status}.
+                    <div>{field.why || "Precisamos confirmar esta informação em uma fonte oficial."}</div>
+                    {field.effects.length > 0 && <div>Usada por: {field.effects.join(", ")}.</div>}
+                    <div>{field.action || "Envie o documento oficial correspondente para análise."}</div>
                   </li>
                 ))}
               </ul>
@@ -154,7 +156,10 @@ export function ActiveStudyContextBar() {
             </div>
           )}
           {(activeContext.document_status.status === "absent" || activeContext.document_status.status === "pending") && (
-            <Link href="/concursos" className="d-inline-block mt-1 fw-semibold">
+            <Link
+              href={`/concursos?documento=${encodeURIComponent(exam.id)}${position?.id ? `&position_id=${encodeURIComponent(position.id)}` : ""}`}
+              className="d-inline-block mt-1 fw-semibold"
+            >
               Enviar documento complementar do concurso
             </Link>
           )}

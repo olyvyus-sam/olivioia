@@ -3,6 +3,7 @@ import asyncio
 import json
 from pathlib import Path
 from uuid import uuid4
+from unittest.mock import AsyncMock
 
 import pytest
 from pydantic import ValidationError
@@ -17,9 +18,18 @@ from app.services.evidence_validation import (
     find_contextual_excerpt,
     find_document_context,
     find_syllabus_section,
+    review_generated_question_semantics,
 )
 from app.services.contest_dna_service import _candidate_appears_in_pages, _unverified_position_metadata
 from app.api.v1.endpoints.context import _validated_context_disciplines
+from app.api.v1.endpoints.questions import (
+    _generated_question_has_foreign_position_topic,
+    _validate_generated_question_against_topic,
+)
+from app.services.ssot_engine import _extract_essential_field_evidence, build_readiness_matrix
+from app.services.document_parser import DocumentParserService
+from app.services.exam_notice_parser import ExamNoticeParserService
+from types import SimpleNamespace
 
 
 def candidate(**changes):
@@ -298,25 +308,159 @@ def test_e02_public_reference_excerpts_have_independent_page_bound_oracles():
     sources = {item["id"]: item for item in json.loads(corpus_path.read_text(encoding="utf-8"))["public_reference_documents"]}
     checks = [
         ("tcu-aufc-2025-edital-1", "R$ 26.159,01", "remuneration", "Auditor Federal de Controle Externo"),
-        ("tcu-aufc-2025-edital-1", "20", "number_of_vacancies", "Auditor Federal de Controle Externo"),
+        ("tcu-aufc-2025-edital-1", "20", "number_of_vacancies", None),
         ("seduc-sp-pefm-2027-edital-retificado-02", "Prova Prática de Simulação de Aula", "assessment_modality", None),
     ]
     results = []
     for source_id, expected_value, field_name, position_title in checks:
         doc = sources[source_id]
+        evidence = doc.get("page_evidence", {}).get(field_name) or {
+            "page": doc["page_number"], "excerpt": doc["excerpt"],
+        }
         c = candidate(
             field_name=field_name, value=expected_value,
             position_id=uuid4() if position_title else None,
             position_title=position_title,
         )
-        s = source(
-            c, page_number=doc["page_number"], total_pages=doc["page_number"],
-            page_text=doc["excerpt"], excerpt=doc["excerpt"],
-            section=doc["reference"], common_to_all_positions=not bool(position_title),
-        )
+        s = source(c, page_number=evidence["page"], total_pages=doc["total_pages"],
+                   page_text=evidence["excerpt"], excerpt=evidence["excerpt"],
+                   section=doc["reference"], common_to_all_positions=not bool(position_title))
         results.append((source_id, evaluate_evidence(c, s).decision.value))
     assert results == [
         ("tcu-aufc-2025-edital-1", "SUPPORTED"),
         ("tcu-aufc-2025-edital-1", "SUPPORTED"),
         ("seduc-sp-pefm-2027-edital-retificado-02", "SUPPORTED"),
     ]
+
+
+def test_essential_fields_move_from_pending_to_evidence_backed_and_keep_other_tools_available():
+    exam_id, notice_id = uuid4(), uuid4()
+    pending = _extract_essential_field_evidence([], {}, exam_id, None, notice_id, 1)
+    assert pending["remuneracao"]["status"] == "PENDING"
+    doc = SimpleNamespace(
+        id=uuid4(), sha256_hash="a" * 64, official_source_url="https://orgao.gov.br/edital.pdf",
+        official_verification_status="verified", total_pages=1, metadata_payload={},
+    )
+    pages = {doc.id: {1: "Cargo: Auditor Federal\nREMUNERAÇÃO: R$ 12.345,67.\nProva objetiva."}}
+    validated = _extract_essential_field_evidence([], pages, exam_id, None, notice_id, 1)
+    # A source must be in the verified corpus to become evidence; an extracted page without
+    # an official Document row remains pending.
+    assert validated["remuneracao"]["status"] == "NOT_IDENTIFIED"
+    validated = _extract_essential_field_evidence([doc], pages, exam_id, None, notice_id, 1)
+    assert validated["remuneracao"]["status"] == "VALIDATED"
+    reference = validated["remuneracao"]["evidence"][0]
+    assert reference["value"] == "R$ 12.345,67"
+    assert reference["original_value"].startswith("REMUNERAÇÃO")
+    assert reference["document_sha256"] == doc.sha256_hash
+    assert reference["page"] == 1 and "REMUNERAÇÃO" in reference["excerpt"]
+    matrix = build_readiness_matrix(
+        has_validated_positions=True, has_validated_syllabus=True,
+        has_validated_exam_rules=False, has_validated_test_date=False,
+        is_non_objective_selection=False, has_open_conflicts=False,
+        open_critical_deps=0, position_scoped=True, syllabus_complete=False,
+        essential_field_facts=validated,
+    )
+    assert matrix["painel_geral"]["allowed"] is True
+    assert matrix["questoes_contextuais"]["allowed"] is True
+
+
+@pytest.mark.parametrize("generated,expected", [
+    ({"statement":"Qual prática de Auditoria governamental consta no programa?", "options":[{"letter":"A","text":"Auditoria governamental"},{"letter":"B","text":"Outra"}], "correct_option":"A", "justification":"O programa lista Auditoria governamental.", "distractor_explanations":{"B":"Não consta."}, "source_reference":"Programa oficial, página 1."}, {"Auditoria governamental":"Conteúdo Programático — Auditoria governamental.","evidence_page":1}, True),
+    ({"statement":"Qual tema consta para o cargo?", "options":[{"letter":"A","text":"Planejamento governamental"}], "correct_option":"A", "justification":"O edital lista Planejamento governamental.", "distractor_explanations":{}, "source_reference":"Programa oficial, página 1."}, {"Auditoria governamental":"Conteúdo Programático — Auditoria governamental.","evidence_page":1}, False),
+    ({"statement":"Qual matéria?", "options":[{"letter":"A","text":"X"}], "correct_option":"A", "justification":"Sem relação.", "distractor_explanations":{}, "source_reference":"Artigo inexistente."}, {"Auditoria governamental":"Conteúdo Programático — Auditoria governamental.","evidence_page":1}, False),
+    ({"statement":"A questão contextualiza o tema e pergunta sobre Auditoria governamental.", "options":[{"letter":"A","text":"Auditoria governamental"}], "correct_option":"A", "justification":"A evidência lista Auditoria governamental; Planejamento governamental é apenas uma comparação contextual.", "distractor_explanations":{}, "source_reference":"Programa oficial, página 1."}, {"Auditoria governamental":"Conteúdo Programático — Auditoria governamental.","evidence_page":1}, True),
+    ({"statement":"Qual tópico do SUS consta no edital?", "options":[{"letter":"A","text":"SUS"}], "correct_option":"A", "justification":"O conteúdo do SUS consta neste tópico.", "distractor_explanations":{}, "source_reference":"Programa oficial, página 1."}, {"SUS":"Conteúdo Programático — SUS.","evidence_page":1}, True),
+    ({"statement":"Qual prática de Auditoria governamental consta no programa?", "options":[{"letter":"A","text":"Auditoria governamental"}], "correct_option":"A", "justification":"Planejamento governamental é o gabarito.", "distractor_explanations":{}, "source_reference":"Programa oficial, página 1."}, {"Auditoria governamental":"Conteúdo Programático — Auditoria governamental.","evidence_page":1}, False),
+    ({"statement":"Qual prática de Auditoria governamental consta no programa?", "options":[{"letter":"A","text":"Auditoria governamental"}], "correct_option":"A", "justification":"O programa lista Auditoria governamental.", "distractor_explanations":{}, "source_reference":"Programa oficial, página 99."}, {"Auditoria governamental":"Conteúdo Programático — Auditoria governamental.","evidence_page":1}, False),
+])
+def test_generated_question_requires_positive_topic_key_justification_and_reference(generated, topic, expected):
+    assert _validate_generated_question_against_topic(topic, generated) is expected
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("output,expected", [
+    ("A pergunta trata de Auditoria governamental; Planejamento governamental aparece só para comparar os temas.", False),
+    ("Qual conteúdo de Planejamento governamental consta para Auditor?", True),
+    ("A matéria de controle é objeto de comparação com Planejamento das políticas públicas governamentais.", False),
+])
+async def test_foreign_position_topic_filter_blocks_focus_and_paraphrase_but_allows_explicit_comparison(output, expected):
+    class Result:
+        def mappings(self): return self
+        def all(self):
+            return [{"position_id": "position-b", "official_facts_json": {
+                "validated_disciplines": [{"topics": [{"title": "Planejamento governamental"}]}],
+            }}]
+    class FakeDB:
+        async def execute(self, *args, **kwargs): return Result()
+    snapshot = {
+        "exam_id":"exam", "notice_id":"notice", "position_id":"position-a",
+        "official_facts":{"validated_disciplines":[{"topics":[{"title":"Auditoria governamental"}]}]},
+    }
+    generated = {"statement": output, "options": [], "justification":"", "distractor_explanations":{}, "source_reference":""}
+    assert await _generated_question_has_foreign_position_topic(FakeDB(), snapshot, generated) is expected
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("response,expected", [
+    ({"decision":"SUPPORTED","cited_page":3,"supported_claims":["A resposta corresponde à evidência"],"unsupported_claims":[],"rationale":"Escopo e gabarito conferem."}, True),
+    ({"decision":"SUPPORTED","cited_page":4,"supported_claims":["Suportada"],"unsupported_claims":[],"rationale":"Página divergente."}, False),
+    ({"decision":"SUPPORTED","cited_page":3,"supported_claims":["Suportada"],"unsupported_claims":["Afirmativa extra"],"rationale":"Há conteúdo adicional."}, False),
+])
+async def test_independent_question_semantic_review_is_schema_and_page_bound(monkeypatch, response, expected):
+    from app.services.ollama_client import ollama_service
+    provider = AsyncMock(return_value=json.dumps(response, ensure_ascii=False))
+    monkeypatch.setattr(ollama_service, "generate_chat_response", provider)
+    topic = {
+        "title":"Auditoria governamental", "evidence_excerpt":"Programa: Auditoria governamental",
+        "evidence_page":3, "evidence_document_id":str(uuid4()),
+    }
+    assert await review_generated_question_semantics(topic, {"statement":"Questão sintética"}) is expected
+    assert provider.await_args.kwargs["task_type"] == "evidence_validation"
+
+
+@pytest.mark.asyncio
+async def test_independent_question_semantic_review_fails_closed_on_provider_timeout(monkeypatch):
+    from app.services.ollama_client import ollama_service
+    monkeypatch.setattr(ollama_service, "generate_chat_response", AsyncMock(side_effect=TimeoutError()))
+    topic = {"title":"Auditoria governamental", "evidence_excerpt":"Auditoria governamental", "evidence_page":3, "evidence_document_id":str(uuid4())}
+    assert await review_generated_question_semantics(topic, {"statement":"paráfrase"}) is False
+
+
+def test_public_pdf_reference_artifacts_have_expected_sha256():
+    import hashlib
+    root = Path(__file__).parent / "fixtures" / "reference_pdfs"
+    expected = {
+        "tcu-aufc-edital-2025.pdf": "96a62df769b4be7f5d74c393526dd0ebd6f9a0c8872df6c328af6d3c71fb6e9b",
+        "seduc-sp-pefm-edital-retificado.pdf": "dc804c688be504be1be5dc60e12c102e34474866b188a8e9157c8b21d39c7500",
+    }
+    for filename, digest in expected.items():
+        payload = (root / filename).read_bytes()
+        assert payload.startswith(b"%PDF-")
+        assert hashlib.sha256(payload).hexdigest() == digest
+
+
+def test_full_official_tcu_pdf_uses_real_extraction_and_identifies_position_scope():
+    pdf_path = Path(__file__).parent / "fixtures" / "reference_pdfs" / "tcu-aufc-edital-2025.pdf"
+    pages = DocumentParserService.extract_text_from_file(pdf_path, "application/pdf")
+    assert len(pages) == 53
+    parsed = ExamNoticeParserService.parse_notice_text(pages)
+    assert parsed.organization.casefold() == "tribunal de contas da união"
+    assert parsed.year == 2025
+    assert len(parsed.positions) == 1
+    assert "Auditor Federal de Controle Externo" in parsed.positions[0].title
+    assert "Auditoria de Tecnologia da Informação" in parsed.positions[0].specialty
+    assert "REMUNERAÇÃO: R$ 26.159,01" in "\n".join(text for _, text in pages)
+    assert "Vagas para provimento imediato" in "\n".join(text for _, text in pages)
+
+
+def test_full_official_fgv_pdf_covers_teacher_selection_modality_and_topic_annex():
+    pdf_path = Path(__file__).parent / "fixtures" / "reference_pdfs" / "seduc-sp-pefm-edital-retificado.pdf"
+    pages = DocumentParserService.extract_text_from_file(pdf_path, "application/pdf")
+    text = "\n".join(content for _, content in pages)
+    assert len(pages) == 113
+    assert "Prova Prática de Simulação de Aula" in text
+    assert "Avaliação de Títulos e de Experiência Profissional" in text
+    assert "10 questões de gestão de sala de aula" in text
+    assert "20 questões de conhecimentos específicos" in text
+    assert "ANEXO VI – CONTEÚDO PROGRAMÁTICO" in text
+    assert "Resolução SEDUC nº 110" in text

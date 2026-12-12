@@ -342,6 +342,7 @@ async def list_catalog_exams(
                 "organization": ex.organization,
                 "board_name": b_name,
                 "notice_number": notice_number,
+                "notice_id": str(latest_notice.id) if latest_notice else None,
                 "notice_version": version_seq,
                 "year": ex.year,
                 "state": ex.state or "BR",

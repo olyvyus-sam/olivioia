@@ -422,6 +422,7 @@ def build_readiness_matrix(
     syllabus_complete: Optional[bool] = None,
     syllabus_awaiting_publication: bool = False,
     has_validated_exam_board: bool = False,
+    essential_field_facts: Optional[Dict[str, Dict[str, Any]]] = None,
 ) -> Dict[str, Dict[str, Any]]:
     """
     Camada 7 — Matriz determinística de prontidão por módulo.
@@ -451,6 +452,10 @@ def build_readiness_matrix(
             "Envie o documento complementar em 'Documentos do meu concurso' ou aguarde a investigação automática."
         )
         blocked_mode = "blocked"
+
+    field_facts = essential_field_facts or {}
+    def _field_status(name: str, default: str = "NOT_IDENTIFIED") -> str:
+        return str((field_facts.get(name) or {}).get("status") or default)
 
     essential_information = {
         "scope": "campos mínimos usados nesta matriz de prontidão; não representa o universo completo do edital",
@@ -492,43 +497,43 @@ def build_readiness_matrix(
             {
                 "field": "escolaridade_exigida",
                 "criticality": "IMPORTANT",
-                "status": "NOT_IDENTIFIED",
+                "status": _field_status("escolaridade_exigida"),
                 "affects_tools": ["orientação de requisitos do cargo"],
             },
             {
                 "field": "requisitos_do_cargo",
                 "criticality": "IMPORTANT",
-                "status": "NOT_IDENTIFIED",
+                "status": _field_status("requisitos_do_cargo"),
                 "affects_tools": ["orientação de requisitos do cargo"],
             },
             {
                 "field": "numero_de_vagas",
                 "criticality": "IMPORTANT",
-                "status": "NOT_IDENTIFIED",
+                "status": _field_status("numero_de_vagas"),
                 "affects_tools": ["informações do concurso"],
             },
             {
                 "field": "remuneracao",
                 "criticality": "IMPORTANT",
-                "status": "NOT_IDENTIFIED",
+                "status": _field_status("remuneracao"),
                 "affects_tools": ["informações do concurso"],
             },
             {
                 "field": "quantidade_questoes",
                 "criticality": "IMPORTANT",
-                "status": "NOT_APPLICABLE" if is_non_objective_selection else "NOT_IDENTIFIED",
+                "status": "NOT_APPLICABLE" if is_non_objective_selection else _field_status("quantidade_questoes"),
                 "affects_tools": ["simulados_edital"],
             },
             {
                 "field": "pesos_das_disciplinas",
                 "criticality": "IMPORTANT",
-                "status": "NOT_IDENTIFIED",
+                "status": _field_status("pesos_das_disciplinas"),
                 "affects_tools": ["priorização de estudo e simulados"],
             },
             {
                 "field": "criterios_de_aprovacao_e_eliminacao",
                 "criticality": "IMPORTANT",
-                "status": "NOT_IDENTIFIED",
+                "status": _field_status("criterios_de_aprovacao_e_eliminacao"),
                 "affects_tools": ["estimativa de desempenho e orientação sobre o certame"],
             },
         ],
@@ -690,6 +695,97 @@ def _verify_discipline_has_evidence(disc_name: str, corpus_norm: str) -> Tuple[b
     return False, f"Disciplina '{disc_name}' sem evidência textual verificável nos documentos oficiais."
 
 
+_ESSENTIAL_FIELD_PATTERNS = {
+    "escolaridade_exigida": re.compile(r"(?:escolaridade|requisito(?:s)?(?:\s+de\s+escolaridade)?|formação exigida)\s*[:—-]\s*(.{8,400})", re.I),
+    "requisitos_do_cargo": re.compile(r"(?:requisitos?\s+(?:do|para o)\s+cargo|requisitos?\s+de\s+investidura)\s*[:—-]\s*(.{8,500})", re.I),
+    "numero_de_vagas": re.compile(r"(?:total\s+de\s+vagas|vagas\s+totais|n[uú]mero\s+de\s+vagas)\s*[:—-]?\s*(\d{1,5})|\bTotal\s*\n\s*[\d\s]+\s+(\d{1,5})", re.I),
+    "remuneracao": re.compile(r"(?:remunera[cç][aã]o|subs[ií]dio|vencimento(?:\s+b[aá]sico)?)\s*[:—-]\s*((?:R\$\s*)?[\d.]+,\d{2}(?:\s*(?:mensais|por\s+m[eê]s))?)", re.I),
+    "quantidade_questoes": re.compile(r"(?:(?:total\s+de\s+quest[oõ]es|quantidade\s+de\s+quest[oõ]es)\s*[:—-]?\s*(\d{1,3})|(\d{1,3})\s+quest[oõ]es\s+(?:objetivas|de\s+m[uú]ltipla\s+escolha))", re.I),
+    "pesos_das_disciplinas": re.compile(r"(?:peso\s+(?:da\s+)?disciplina|disciplina.{0,50}peso)\s*[:—-]?\s*(.{1,120})", re.I),
+    "criterios_de_aprovacao_e_eliminacao": re.compile(r"(?:ser[aá]\s+eliminad[oa]|nota\s+m[ií]nima|crit[eé]rio\s+de\s+aprova[cç][aã]o)\b.{0,350}", re.I),
+}
+
+
+def _extract_essential_field_evidence(official_docs, document_pages, exam_id, position, notice_id, document_version):
+    """Extract only explicitly labelled, page-local official values; never infer absent values."""
+    fields: Dict[str, Dict[str, Any]] = {}
+    coverage_complete = bool(official_docs) and all(
+        len(document_pages.get(doc.id, {})) >= int(doc.total_pages or 0) for doc in official_docs
+    )
+    for field_name, pattern in _ESSENTIAL_FIELD_PATTERNS.items():
+        candidates = []
+        for doc in official_docs:
+            pages = document_pages.get(doc.id, {})
+            doc_position = (doc.metadata_payload or {}).get("position_id")
+            for page, page_text in pages.items():
+                for match in pattern.finditer(page_text):
+                    excerpt = find_contextual_excerpt(page_text, match.group(0), position_title=None)
+                    excerpt = excerpt or match.group(0)
+                    captured = next((group for group in match.groups() if group), None)
+                    normalized = " ".join(captured.split()) if captured else " ".join(match.group(0).split())
+                    scoped_text = find_document_context(pages, int(page))
+                    page_scope = _norm(page_text + " " + scoped_text)
+                    position_terms = [term for term in _norm(position.title).split() if len(term) > 2] if position else []
+                    position_explicit = bool(position_terms and all(term in page_scope.split() for term in position_terms))
+                    if position is not None and doc_position not in {None, str(position.id)} and not position_explicit:
+                        continue
+                    scoped_position = position is not None and (
+                        doc_position == str(position.id) or position_explicit
+                    )
+                    candidate_position_id = position.id if scoped_position else None
+                    try:
+                        deterministic = evaluate_evidence(
+                            EvidenceCandidate(
+                                exam_id=exam_id, notice_id=notice_id,
+                                position_id=candidate_position_id,
+                                position_title=position.title if scoped_position else None,
+                                document_version=int(document_version), entity_type="essential_information",
+                                field_name=field_name, value=normalized,
+                                expected_document_id=doc.id, expected_document_sha256=doc.sha256_hash,
+                            ),
+                            EvidenceSource(
+                                document_id=doc.id, sha256=doc.sha256_hash,
+                                exam_id=exam_id, notice_id=notice_id,
+                                position_id=uuid.UUID(str(doc_position)) if doc_position else candidate_position_id,
+                                official=True, verified=doc.official_verification_status == "verified",
+                                page_number=int(page), total_pages=max(1, int(doc.total_pages or page)),
+                                page_text=page_text, excerpt=excerpt,
+                                context_text=scoped_text,
+                                common_to_all_positions=not scoped_position,
+                                document_version=int(document_version),
+                            ),
+                        ).decision.value
+                    except (TypeError, ValueError):
+                        deterministic = EvidenceDecision.INSUFFICIENT_EVIDENCE.value
+                    candidates.append({
+                        "value": normalized, "original_value": match.group(0).strip(),
+                        "normalized_value": _norm(normalized),
+                        "validation_status": deterministic,
+                        "document_id": str(doc.id), "document_sha256": doc.sha256_hash,
+                        "source_url": doc.official_source_url, "page": int(page),
+                        "excerpt": excerpt, "position_id": str(candidate_position_id) if candidate_position_id else None,
+                        "position_title": position.title if scoped_position else None,
+                        "specialty": position.specialty if scoped_position else None,
+                        "exam_id": str(exam_id), "notice_id": str(notice_id),
+                        "document_version": int(document_version),
+                    })
+        # Multiple distinct values in scope are conflicts; preserve them but do not select arbitrarily.
+        distinct = {item["value"].casefold() for item in candidates}
+        supported = [item for item in candidates if item["validation_status"] == EvidenceDecision.SUPPORTED.value]
+        status_value = "VALIDATED" if len({item["value"].casefold() for item in supported}) == 1 and supported and len(supported) == len(candidates) else (
+            "PARTIAL" if field_name in {"pesos_das_disciplinas", "criterios_de_aprovacao_e_eliminacao", "requisitos_do_cargo"} and len(distinct) > 1 and len(supported) == len(candidates) else
+            "CONFLICTING" if len(distinct) > 1 or any(item["validation_status"] == EvidenceDecision.CONTRADICTED.value for item in candidates) else
+            "PARTIAL" if supported or any(item["validation_status"] == EvidenceDecision.PARTIALLY_SUPPORTED.value for item in candidates) else
+            "INCONCLUSIVE" if candidates or (official_docs and not coverage_complete) else
+            "NOT_IDENTIFIED" if coverage_complete else "PENDING"
+        )
+        fields[field_name] = {
+            "status": status_value,
+            "value": supported[0]["value"] if status_value == "VALIDATED" else None,
+            "evidence": candidates if candidates else [],
+        }
+    return fields
+
 async def validate_and_consolidate_ssot(
     db: AsyncSession,
     exam_id: uuid.UUID,
@@ -761,6 +857,9 @@ async def validate_and_consolidate_ssot(
     total_chunks = sum(int(d.total_chunks or 0) for d in official_docs)
     processed_pages = sum(len(pages) for pages in document_pages.values())
     extraction_ok = len(official_docs) > 0 and (len(corpus_raw) >= 120 or total_chunks > 0)
+    essential_field_facts = _extract_essential_field_evidence(
+        official_docs, document_pages, exam_obj.id, target_position, resolved_notice_id, doc_version,
+    )
 
     # Preserve every identified position for reporting, but readiness must only
     # treat positions explicitly validated against an official source as facts.
@@ -1072,6 +1171,10 @@ async def validate_and_consolidate_ssot(
     has_prova_objetiva = assessment_evidence["has_prova_objetiva"] is not None
     has_prova_didatica = assessment_evidence["has_prova_didatica"] is not None
     is_non_objective_selection = has_prova_didatica and not has_prova_objetiva
+    if is_non_objective_selection:
+        essential_field_facts["quantidade_questoes"] = {
+            "status": "NOT_APPLICABLE", "value": None, "evidence": [],
+        }
 
     test_date_ref = parsed_meta.get("test_date_evidence_candidate") or {}
     test_date_raw = str(test_date_ref.get("value") or "").strip()
@@ -1220,7 +1323,13 @@ async def validate_and_consolidate_ssot(
         syllabus_complete=syllabus_complete,
         syllabus_awaiting_publication=awaiting_pub,
         has_validated_exam_board=verified_board_name is not None,
+        essential_field_facts=essential_field_facts,
     )
+    for field_entry in readiness_matrix.get("summary", {}).get("essential_information", {}).get("fields", []):
+        field_fact = essential_field_facts.get(field_entry.get("field"))
+        if field_fact:
+            field_entry["value"] = field_fact.get("value")
+            field_entry["evidence"] = field_fact.get("evidence", [])
 
     known_candidate_facts = len(validated_disciplines) + len(unverified_disciplines) + candidate_topic_count
     validated_candidate_facts = len(validated_disciplines) + verified_topics_count
@@ -1256,6 +1365,7 @@ async def validate_and_consolidate_ssot(
         "test_date_evidence": verified_test_date_ref,
         "exam_board_evidence": verified_board_ref,
         "assessment_evidence": assessment_evidence,
+        "essential_information": essential_field_facts,
         "syllabus_status": readiness_matrix["summary"]["syllabus_status"],
         "validated_disciplines": [
             {
@@ -1422,6 +1532,9 @@ async def validate_and_consolidate_ssot(
         )
     ).scalar() or 0
     next_ver = int(prev_ver) + 1
+    for field_fact in essential_field_facts.values():
+        for evidence in field_fact.get("evidence", []):
+            evidence["ssot_version"] = next_ver
 
     snap_id = uuid.uuid4()
     await db.execute(
@@ -1600,6 +1713,33 @@ async def validate_and_consolidate_ssot(
             "sha": rule_doc.sha256_hash, "pg": reference["page"],
             "exc": reference["excerpt"], "method": reference["method"], "ver": next_ver,
         })
+
+    for field_name, field_fact in essential_field_facts.items():
+        for evidence in field_fact.get("evidence", []):
+            doc = official_doc_map.get(uuid.UUID(evidence["document_id"]))
+            if doc is None:
+                continue
+            await db.execute(text("""
+                INSERT INTO exam_provenance_records (
+                    id, exam_id, notice_id, position_id, entity_type, entity_id, field_name, field_value,
+                    document_id, document_sha256, source_url, page_number, excerpt, extraction_method, validation_status, ssot_version
+                ) VALUES (
+                    :id, :eid, :nid, :pid, 'essential_information', NULL, :field, :value,
+                    :doc_id, :sha, :url, :page, :excerpt, 'labelled_page_local_extraction', :status, :ver
+                )
+            """), {
+                "id": uuid.uuid4(), "eid": exam_id, "nid": resolved_notice_id,
+                "pid": evidence.get("position_id"), "field": field_name,
+                "value": evidence["original_value"], "doc_id": doc.id,
+                "sha": doc.sha256_hash, "url": evidence.get("source_url"), "page": evidence["page"],
+                "excerpt": evidence["excerpt"],
+                "status": {
+                    "SUPPORTED": "VALIDATED", "PARTIALLY_SUPPORTED": "INCONCLUSIVE",
+                    "CONTRADICTED": "CONFLICTING", "AMBIGUOUS_SCOPE": "PENDING",
+                    "INSUFFICIENT_EVIDENCE": "PENDING", "NOT_FOUND": "PENDING",
+                }.get(evidence["validation_status"], "PENDING"),
+                "ver": next_ver,
+            })
 
     await db.commit()
 

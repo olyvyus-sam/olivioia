@@ -37,6 +37,73 @@ def _normalize_scope_text(value: str) -> str:
     return " ".join(re.findall(r"[a-z0-9]+", plain))
 
 
+def _validate_generated_question_against_topic(topic: dict, generated: dict) -> bool:
+    """Deterministic positive gate: the assessed question, key and rationale must anchor to authorized evidence."""
+    title = str(topic.get("title") or "")
+    evidence = str(topic.get("evidence_excerpt") or "")
+    if not title or not evidence or _normalize_scope_text(title) not in _normalize_scope_text(evidence):
+        return False
+    options = generated.get("options")
+    if not isinstance(options, list) or not options:
+        return False
+    letters = {
+        (str(option.get("letter") or chr(65 + index)).upper() if isinstance(option, dict) else chr(65 + index))
+        for index, option in enumerate(options)
+    }
+    correct = str(generated.get("correct_option") or "").upper()
+    if not correct or correct not in letters:
+        return False
+    correct_text = next((
+        str(option.get("text", "")) if isinstance(option, dict) else str(option)
+        for index, option in enumerate(options)
+        if (str(option.get("letter") or chr(65 + index)).upper() if isinstance(option, dict) else chr(65 + index)) == correct
+    ), "")
+    statement = str(generated.get("statement") or "")
+    justification = str(generated.get("justification") or "")
+    reference = str(generated.get("source_reference") or "")
+    distractors = generated.get("distractor_explanations")
+    if not statement or not justification or not reference or not isinstance(distractors, dict):
+        return False
+    incorrect_letters = letters - {correct}
+    if set(str(key).upper() for key in distractors) - letters:
+        return False
+    if any(not str(distractors.get(letter) or "").strip() for letter in incorrect_letters):
+        return False
+    # Exact short topics (for example, SUS) are required; longer titles may be paraphrased
+    # only when at least two content-bearing title terms remain in the generated material.
+    title_terms = [term for term in _normalize_scope_text(title).split() if len(term) > 2]
+    output = _normalize_scope_text(" ".join((statement, correct_text, justification)))
+    if len(title_terms) < 2:
+        if f" {_normalize_scope_text(title)} " not in f" {output} ":
+            return False
+    elif sum(term in output.split() for term in title_terms) < min(2, len(title_terms)):
+        return False
+    # The key must be justified by the same option, avoiding an internally contradictory answer.
+    correct_terms = [term for term in _normalize_scope_text(correct_text).split() if len(term) > 2]
+    if not correct_terms:
+        correct_terms = [term for term in _normalize_scope_text(correct_text).split() if len(term) >= 2]
+    rationale_terms = set(_normalize_scope_text(justification).split())
+    if not correct_terms or not all(term in rationale_terms for term in correct_terms):
+        return False
+    evidence_terms = set(_normalize_scope_text(evidence).split())
+    if any(term not in evidence_terms for term in correct_terms):
+        return False
+    # Cite the official program/document or an exact reference included in its evidence.
+    reference_norm = _normalize_scope_text(reference)
+    evidence_norm = _normalize_scope_text(evidence)
+    if not any(word in reference_norm for word in ("programa", "edital", "documento", "pagina", "secao")) and reference_norm not in evidence_norm:
+        return False
+    if re.search(r"\b(art|artigo|lei|decreto|resolucao|sumula)\b", reference_norm) and not any(
+        token in evidence_norm for token in reference_norm.split() if token.isdigit() or token in {"art", "artigo", "lei", "decreto", "resolucao", "sumula"}
+    ):
+        return False
+    referenced_pages = re.findall(r"\bp[aá]gina\s+(\d+)\b", reference, re.I)
+    evidence_page = topic.get("evidence_page")
+    if referenced_pages and evidence_page is not None and any(int(page) != int(evidence_page) for page in referenced_pages):
+        return False
+    return True
+
+
 async def _generated_question_has_foreign_position_topic(
     db: AsyncSession, snapshot: dict, generated: dict,
 ) -> bool:
@@ -69,14 +136,29 @@ async def _generated_question_has_foreign_position_topic(
         for discipline in (row["official_facts_json"] or {}).get("validated_disciplines", []):
             for topic in discipline.get("topics", []):
                 normalized = _normalize_scope_text(topic.get("title", ""))
-                if len(normalized) >= 8 and normalized not in own_topics:
+                if normalized and normalized not in own_topics:
                     foreign_topics.add(normalized)
 
     output = " ".join(str(generated.get(key, "")) for key in (
         "statement", "options", "justification", "distractor_explanations", "source_reference",
     ))
     normalized_output = f" {_normalize_scope_text(output)} "
-    return any(f" {topic} " in normalized_output for topic in foreign_topics)
+    for topic in foreign_topics:
+        topic_tokens = [token for token in topic.split() if len(token) > 2]
+        output_tokens = set(normalized_output.split())
+        exact_match = f" {topic} " in normalized_output
+        lexical_paraphrase = len(topic_tokens) > 1 and sum(token in output_tokens for token in topic_tokens) >= 2
+        if not exact_match and not lexical_paraphrase:
+            continue
+        # A clearly marked comparison may mention a sibling topic without teaching it as the answer.
+        start = normalized_output.find(f" {topic} ") if exact_match else 0
+        context = normalized_output[max(0, start - 70): start + len(topic) + 70]
+        if any(marker in context for marker in (
+            "comparar", "compare", "comparacao", "diferenca entre", "em contraste", "ao contrario de",
+        )):
+            continue
+        return True
+    return False
 
 
 async def _assert_question_current_context(db: AsyncSession, user: User, question: Question) -> None:
@@ -277,14 +359,21 @@ async def generate_question(
         discipline_id=discipline_id,
         official_topic=official_topic,
     )
-    if snapshot is not None and await _generated_question_has_foreign_position_topic(db, snapshot, res):
-        raise HTTPException(
-            status_code=422,
-            detail={
-                "code": "SYLLABUS_PENDING_VALIDATION",
-                "message": "A questão gerada ultrapassou o conteúdo validado para o cargo selecionado e não foi disponibilizada.",
-            },
-        )
+    if snapshot is not None:
+        foreign_scope = await _generated_question_has_foreign_position_topic(db, snapshot, res)
+        positive_match = _validate_generated_question_against_topic(official_topic, res)
+        semantic_match = False
+        if not foreign_scope and not positive_match:
+            from app.services.evidence_validation import review_generated_question_semantics
+            semantic_match = await review_generated_question_semantics(official_topic, res)
+        if foreign_scope or not (positive_match or semantic_match):
+            raise HTTPException(
+                status_code=422,
+                detail={
+                    "code": "SYLLABUS_PENDING_VALIDATION",
+                    "message": "A questão gerada não pôde ser comprovada no conteúdo validado para o cargo selecionado e não foi disponibilizada.",
+                },
+            )
 
     board_id = None
     board_clean = board_name.upper().strip()

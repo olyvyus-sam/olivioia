@@ -91,6 +91,20 @@ def _student_document_status(snapshot: Optional[Dict[str, Any]]) -> Dict[str, An
         "VALIDATED": "Confirmado", "COMPLETE": "Confirmado", "PARTIAL": "Parcial",
         "PENDING": "Pendente de confirmação", "NOT_IDENTIFIED": "Pendente de confirmação",
         "AWAITING_PUBLICATION": "Aguardando publicação", "NOT_APPLICABLE": "Não se aplica",
+        "CONFLICTING": "Informações divergentes", "INCONCLUSIVE": "Não foi possível confirmar",
+    }
+    field_reasons = {
+        "escolaridade_exigida": "Ajuda a confirmar os requisitos de ingresso do cargo.",
+        "requisitos_do_cargo": "Evita orientar sobre requisitos que não constem no edital.",
+        "numero_de_vagas": "É uma informação oficial do certame; a ausência não bloqueia o estudo do conteúdo.",
+        "remuneracao": "É uma informação oficial do cargo; a ausência não bloqueia o estudo do conteúdo.",
+        "quantidade_questoes": "É necessária para montar simulados com a composição publicada.",
+        "pesos_das_disciplinas": "Só influencia a priorização quando os pesos estiverem expressamente publicados.",
+        "criterios_de_aprovacao_e_eliminacao": "Evita apresentar como oficial um critério que ainda não foi comprovado.",
+        "conteudo_programatico": "As ferramentas pedagógicas oficiais dependem dos tópicos validados para o cargo.",
+        "modalidade_avaliacao": "É necessária para disponibilizar simulados e preparação coerentes com a seleção.",
+        "data_prova": "Só o planejamento orientado à data depende desta informação.",
+        "banca_examinadora": "Só os formatos específicos da banca dependem desta informação.",
     }
     fields = (summary.get("essential_information") or {}).get("fields", [])
     pending_fields = [
@@ -98,6 +112,8 @@ def _student_document_status(snapshot: Optional[Dict[str, Any]]) -> Dict[str, An
             "label": labels.get(item.get("field"), "Informação do edital"),
             "status": state_labels.get(str(item.get("status", "PENDING")).upper(), "Pendente de confirmação"),
             "effects": item.get("affects_tools", []),
+            "why": field_reasons.get(item.get("field"), "Essa informação só pode ser usada depois de confirmada no documento oficial."),
+            "action": "Envie o edital ou documento complementar correspondente para análise.",
         }
         for item in fields
         if str(item.get("status", "PENDING")).upper() not in {"VALIDATED", "COMPLETE", "NOT_APPLICABLE"}
@@ -113,7 +129,7 @@ def _student_document_status(snapshot: Optional[Dict[str, Any]]) -> Dict[str, An
         for key, value in matrix.items()
         if key in tool_labels and isinstance(value, dict) and "allowed" in value
     ]
-    return {"status": status, "message": message, "pending_fields": pending_fields, "tools": tools}
+    return {"status": status, "message": message, "pending_fields": pending_fields, "pending_fields_total": len(pending_fields), "tools": tools}
 
 
 class SelectPositionRequest(BaseModel):
