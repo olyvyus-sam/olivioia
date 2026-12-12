@@ -291,3 +291,5 @@ Falhas dos três runs intermediários preservadas: `49009793029` (115 aprovados,
 | NC-04 / T32 | Lista completa, explicações, efeitos, CTA com concurso/cargo e atualização do contexto; checks frontend verdes. | Sem teste de viewport móvel e matriz completa de efeitos para todas as ferramentas/modalidades. |
 
 Dos 32 cenários, **29 permanecem integralmente demonstrados; T19, T30 e T32 estão parciais**. A Etapa 02 não é declarada pronta para homologação independente: existem limites nos quatro grupos, especialmente amostra Gemini real e validação móvel. PR #3 permanece em draft.
+
+O presente relatório foi atualizado em commit documental descendente do SHA funcional `7e9f6594d4074640574a80737147fc5545128cb4`; esse SHA passou no CI `49011946272`. O commit documental, sem mudanças de código, também foi validado no workflow [49012441589](https://github.com/olyvyus-sam/olivioia/actions/runs/49012441589): **123 backend aprovados, 0 falhas, 0 ignorados**, 19 warnings; **6 frontend aprovados**, TypeScript, lint e build aprovados. Assim, os resultados de código e a documentação foram validados em duas revisões consecutivas sem alteração funcional entre elas.

@@ -357,3 +357,7 @@
 - NC-03: PDF TCU integral passou por upload, revisão de origem, consolidação e proveniência. Complemento/pesquisa com PDFs sintéticos reais passou no fluxo anterior; não há edital público real com remissão externa demonstrado aqui. Parcial.
 - NC-04: pendências completas, CTA contextual e refresh passaram nos checks frontend; teste automatizado de viewport móvel ausente. Parcial.
 - Contagem mantida: **29/32 integralmente demonstrados**; T19, T30 e T32 permanecem parciais. Não declarar Etapa 02 homologada.
+
+### Confirmação documental subsequente
+
+O checkpoint e o relatório foram publicados em commit documental descendente do SHA funcional acima. CI [49012441589](https://github.com/olyvyus-sam/olivioia/actions/runs/49012441589) passou também no commit documental: backend/PostgreSQL **123 passed, 0 failed, 0 skipped** (19 warnings); frontend **6 passed**, TypeScript, lint e build aprovados. Nenhum código funcional mudou depois do CI `49011946272`. O PR #3 permanece draft.
