@@ -293,3 +293,44 @@ Falhas dos três runs intermediários preservadas: `49009793029` (115 aprovados,
 Dos 32 cenários, **29 permanecem integralmente demonstrados; T19, T30 e T32 estão parciais**. A Etapa 02 não é declarada pronta para homologação independente: existem limites nos quatro grupos, especialmente amostra Gemini real e validação móvel. PR #3 permanece em draft.
 
 O presente relatório foi atualizado em commit documental descendente do SHA funcional `7e9f6594d4074640574a80737147fc5545128cb4`; esse SHA passou no CI `49011946272`. O commit documental, sem mudanças de código, também foi validado no workflow [49012441589](https://github.com/olyvyus-sam/olivioia/actions/runs/49012441589): **123 backend aprovados, 0 falhas, 0 ignorados**, 19 warnings; **6 frontend aprovados**, TypeScript, lint e build aprovados. Assim, os resultados de código e a documentação foram validados em duas revisões consecutivas sem alteração funcional entre elas.
+
+## Aditivo final — correções direcionadas da auditoria O.SAM
+
+**Referência auditada:** `19672fba181575f81083c7ba1e5f9fa84f8e9872`. **SHA funcional publicado:** `e11c26131d21e64bd26870987e4b9131256a6c06`. PR #3 está aberto em draft, sem merge ou deploy.
+
+### Achados NC-01 a NC-07
+
+| Achado | Resultado desta rodada | Evidência e limite |
+|---|---|---|
+| NC-01 — Integração ingestão/SSOT | Parcial | Evidências anteriores permanecem; a rodada não refez fluxo oficial completo. Complemento UFRN real continua sem teste end-to-end. |
+| NC-02 — Conteúdo genérico | Parcial | Geradores de questão oficial e flashcard/conversão bloqueiam fallback e conteúdo não validado; testes no CI. A matriz completa de consumidores e cenários semânticos ainda não foi executada. |
+| NC-03 — Autonomia/documentos oficiais | Parcial | UFRN/COMPERVE foi localizado por fonte pública, mas o download local falhou na verificação TLS. Sem PDF baixado, hash, páginas verificadas ou processamento canônico; não se conta como ingestão integral. |
+| NC-04 — Experiência/viewport móvel | Parcial | Componente existente exibe lista completa de pendências e caminho contextual; nenhuma regressão de UI detectada. Não há Playwright/jsdom/happy-dom disponível para automação em viewport móvel. |
+| NC-05 — Geração oficial sem fallback | Corrigido no escopo alterado | Gate estrutural e revisão semântica compartilhável, status `validated`, filtros de reuso/listagem/simulado e respostas API diferenciadas. CI executou regressões; falta teste independente de todos os casos de lote misto e avaliação Gemini efetiva. |
+| NC-06 — Escopo de campos essenciais | Parcialmente corrigido | Associação usa escopo local do cargo/especialidade e não trata ausência de escopo como comum. Casos de edital de cargo único, posições na mesma página, OCR, retificação e todas as estruturas tabulares ainda não têm matriz completa. |
+| NC-07 — Escopo vs fundamentação pedagógica | Parcialmente corrigido | Prompt separa autoridade do programa e fundamentação; a decisão final é fail-closed, exige página/documento e revisão estruturada. Não há fonte pedagógica confiável rastreável nem amostra produzida pelo Gemini real no ambiente. |
+
+### T19, T30 e T32
+
+- **T19 — parcial:** escopo desconhecido não promove remuneração ou escolaridade a comum; evidência de cargo único e linha local de cargo foi coberta. A completude não foi demonstrada para todos os campos e modalidades suportadas, nem o efeito funcional de cada ausência para cada ferramenta.
+- **T30 — parcial:** teste integrado usa resposta de questão controlada no cliente do modelo e percorre os gates reais de contexto, citação e persistência. Teste semântico controlado avalia fórmula de juros compostos com oráculo fixo. Não foi realizada amostra de geração efetiva via Gemini; portanto não é prova de qualidade semântica do modelo em produção.
+- **T32 — parcial:** CI de frontend passa e o fluxo de pendências existente preserva os IDs de concurso/cargo; não houve teste automatizado em viewport móvel nem ciclo completo de envio pelo assinante com documento UFRN público.
+
+### Evidências desta rodada
+
+- [CI 49031881590](https://github.com/olyvyus-sam/olivioia/actions/runs/49031881590), SHA funcional acima: dois jobs aprovados. PostgreSQL/SSOT **135 passados, 0 falhas e 0 ignorados**, 19 avisos. Frontend **6 aprovados**, TypeScript, lint e build aprovados.
+- Registros de CI não mascarados: `49026963046` terminou com quatro falhas de fixtures/escopo; `49031110027` terminou com uma falha de referência incompleta. As correções foram submetidas e a rodada do SHA final passou.
+- Local: `py_compile` e `git diff --check` passaram. Pytest local bloqueado por ausência do módulo (`No module named pytest`). Frontend local: Vitest 6/6, TypeScript, lint e build passaram; warnings de lint e build registrados, sem correções cosméticas.
+- Verificação Gemini: nenhuma configuração autorizada detectada entre os nomes de variáveis consultados; valores não foram lidos. Não houve chamada real ao provedor.
+- Documentos UFRN/COMPERVE: [página oficial de programas](https://www.comperve.ufrn.br/conteudo/concursos/ufrn_2025_22_23/programas.php) e [página oficial do edital](https://www.comperve.ufrn.br/conteudo/concursos/ufrn_2025_22_23/edital.php). Referências foram identificadas por busca; o conteúdo integral dos PDFs não foi baixado nem usado em teste. O acesso Python ao domínio falhou por `CERTIFICATE_VERIFY_FAILED`; nenhuma verificação TLS foi contornada.
+- Viewport móvel: dependências de browser/DOM de teste não estão instaladas; não foi simulado um viewport por CSS estático e isso não é contado como teste executado.
+
+### Estado dos cenários de aceitação
+
+A matriz anterior permanece: **29/32 integralmente demonstrados**. T19, T30 e T32 continuam parciais. Os testes desta rodada aumentam evidência de fail-closed e escopo de campo, mas não convertem esses cenários em completos, nem comprovam a matriz integral dos 32 casos. A Etapa 02 não está pronta para homologação independente.
+
+### Comandos efetivamente executados nesta rodada
+
+`git status --short`; `git rev-parse HEAD`; `git branch --show-current`; `git ls-remote origin refs/heads/feat/phase02-evidence-validation`; `python3 -m py_compile` nos módulos e testes alterados; `python3 -m pytest backend/tests/test_evidence_validation.py -q` (impedido por ausência de pytest); `git diff --check`; `npm test -- --reporter=dot`; `npx tsc --noEmit`; `CI=1 npm run lint`; `NEXT_TELEMETRY_DISABLED=1 CI=1 npm run build`; `pdftotext -f 2 -l 2 -layout backend/tests/fixtures/reference_pdfs/tcu-aufc-edital-2025.pdf -`; tentativas de acesso HTTPS à página oficial UFRN com validação de certificado mantida; `git add` dos dez arquivos da correção e `git commit`/`git push` fast-forward para a branch do PR.
+
+**Pendências exatas:** obter acesso TLS válido à publicação oficial UFRN/COMPERVE e executar seu PDF no pipeline integral; disponibilizar browser/DOM de teste para viewport móvel; habilitar/configurar Gemini autorizado no ambiente isolado para amostra efetiva e independente; expandir testes de completude dinâmica por modalidade e a bateria de lote misto/artefatos em todas as rotas oficiais. PR #3 permanece em draft. Não fazer merge, deploy ou avançar para Etapa 03.
