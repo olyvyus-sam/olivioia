@@ -707,7 +707,7 @@ _ESSENTIAL_FIELD_PATTERNS = {
 }
 
 
-def _extract_essential_field_evidence(official_docs, document_pages, exam_id, position, notice_id, document_version):
+def _extract_essential_field_evidence(official_docs, document_pages, exam_id, position, notice_id, document_version, all_positions=None):
     """Extract only explicitly labelled, page-local official values; never infer absent values."""
     fields: Dict[str, Dict[str, Any]] = {}
     coverage_complete = bool(official_docs) and all(
@@ -738,7 +738,13 @@ def _extract_essential_field_evidence(official_docs, document_pages, exam_id, po
                     # Cargo attribution must be local to the fact/row. A mention
                     # elsewhere on the page or in the broad document context is
                     # not evidence that a salary/requirement belongs to it.
-                    position_explicit = bool(position and scope_label and explicit_position_scope(excerpt, scope_label))
+                    single_position_notice = bool(
+                        position and all_positions is not None and len(all_positions) == 1
+                        and all_positions[0].id == position.id
+                    )
+                    position_explicit = bool(
+                        position and scope_label and explicit_position_scope(excerpt, scope_label)
+                    ) or single_position_notice
                     if position is not None and doc_position is not None and doc_position != str(position.id):
                         continue
                     common_explicit = bool(re.search(
@@ -875,6 +881,7 @@ async def validate_and_consolidate_ssot(
     extraction_ok = len(official_docs) > 0 and (len(corpus_raw) >= 120 or total_chunks > 0)
     essential_field_facts = _extract_essential_field_evidence(
         official_docs, document_pages, exam_obj.id, target_position, resolved_notice_id, doc_version,
+        all_positions=list(target_notice.positions or []) if target_notice else [],
     )
 
     # Preserve every identified position for reporting, but readiness must only

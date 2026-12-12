@@ -486,6 +486,15 @@ async def test_external_program_upload_research_ssot_and_generation_real_path(mo
                     "cognitive_skill": "Aplicação",
                 }
 
+            auditor_topic = next(
+                topic for discipline in snapshots["Auditor"]["official_facts"]["validated_disciplines"]
+                for topic in discipline["topics"] if topic["title"] == "Auditoria governamental"
+            )
+            monkeypatch.setattr(ollama_service, "generate_chat_response", AsyncMock(return_value=json.dumps({
+                "decision": "SUPPORTED", "cited_page": auditor_topic["evidence_page"],
+                "supported_claims": ["O tópico e a resposta estão sustentados pela evidência."],
+                "unsupported_claims": [], "rationale": "Resposta controlada para validar o contrato do revisor.",
+            }, ensure_ascii=False)))
             monkeypatch.setattr(
                 question_generator, "generate_calibrated_question",
                 AsyncMock(side_effect=generate_supported_question),

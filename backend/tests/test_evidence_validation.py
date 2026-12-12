@@ -432,7 +432,7 @@ async def test_semantic_question_review_separates_program_scope_from_pedagogical
     }
     generated = {
         "statement": "Em uma operação de juros compostos, calcule o montante após dois períodos.",
-        "options": [{"letter": "A", "text": "M = C(1+i)^n"}], "correct_option": "A",
+        "options": [{"letter": "A", "text": "M = C(1+i)^n"}, {"letter": "B", "text": "M = C+i+n"}], "correct_option": "A",
         "justification": "A capitalização ocorre sobre o montante acumulado a cada período.",
         "distractor_explanations": {"B": "Não representa capitalização composta."},
         "source_reference": "Manual didático de Matemática Financeira, página 2.",
