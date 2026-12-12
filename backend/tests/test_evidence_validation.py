@@ -364,7 +364,7 @@ def test_essential_fields_move_from_pending_to_evidence_backed_and_keep_other_to
     assert matrix["questoes_contextuais"]["allowed"] is True
 
 
-@pytest.mark.parametrize("generated,expected", [
+@pytest.mark.parametrize("generated,topic,expected", [
     ({"statement":"Qual prática de Auditoria governamental consta no programa?", "options":[{"letter":"A","text":"Auditoria governamental"},{"letter":"B","text":"Outra"}], "correct_option":"A", "justification":"O programa lista Auditoria governamental.", "distractor_explanations":{"B":"Não consta."}, "source_reference":"Programa oficial, página 1."}, {"Auditoria governamental":"Conteúdo Programático — Auditoria governamental.","evidence_page":1}, True),
     ({"statement":"Qual tema consta para o cargo?", "options":[{"letter":"A","text":"Planejamento governamental"}], "correct_option":"A", "justification":"O edital lista Planejamento governamental.", "distractor_explanations":{}, "source_reference":"Programa oficial, página 1."}, {"Auditoria governamental":"Conteúdo Programático — Auditoria governamental.","evidence_page":1}, False),
     ({"statement":"Qual matéria?", "options":[{"letter":"A","text":"X"}], "correct_option":"A", "justification":"Sem relação.", "distractor_explanations":{}, "source_reference":"Artigo inexistente."}, {"Auditoria governamental":"Conteúdo Programático — Auditoria governamental.","evidence_page":1}, False),
