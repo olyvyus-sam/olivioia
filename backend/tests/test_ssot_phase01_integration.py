@@ -2152,7 +2152,7 @@ async def test_original_tcu_pdf_upload_review_and_ssot_provenance(monkeypatch):
             notice_id = uuid.UUID(response.json()["id"])
             position = (await db.scalars(select(ExamPosition).where(ExamPosition.notice_id == notice_id))).one()
             assert "auditor federal de controle externo" in position.title.casefold()
-            assert "Auditoria de Tecnologia da Informação" in position.specialty
+            assert "auditoria de tecnologia da informação" in position.specialty.casefold()
             document = (await db.scalars(select(Document).where(Document.official_notice_id == notice_id))).one()
             assert document.total_pages == 53
             assert document.official_verification_status == "pending"

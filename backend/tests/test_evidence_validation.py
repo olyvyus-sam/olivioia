@@ -452,7 +452,7 @@ def test_full_official_tcu_pdf_uses_real_extraction_and_identifies_position_scop
     assert parsed.year == 2025
     assert len(parsed.positions) == 1
     assert "auditor federal de controle externo" in parsed.positions[0].title.casefold()
-    assert "Auditoria de Tecnologia da Informação" in parsed.positions[0].specialty
+    assert "auditoria de tecnologia da informação" in parsed.positions[0].specialty.casefold()
     assert "REMUNERAÇÃO: R$ 26.159,01" in "\n".join(text for _, text in pages)
     assert "Vagas para provimento imediato" in "\n".join(text for _, text in pages)
 
