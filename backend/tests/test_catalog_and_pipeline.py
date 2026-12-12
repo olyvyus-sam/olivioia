@@ -7,9 +7,11 @@ Isolamento Multi-Usuário e Bloqueio Pós-Trial de 7 Dias.
 import asyncio
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from types import SimpleNamespace
 import uuid
 
 from fastapi import HTTPException
+import pytest
 from sqlalchemy import delete, func, select
 
 from app.core.database import AsyncSessionLocal
@@ -343,59 +345,22 @@ async def run_all_25_tests():
         results.append(("07. Concurso de mesmo nome em anos diferentes mantidos distintos", "PASS"))
 
         # ------------------------------------------------------------------
-        # Questões vinculadas a concurso exigem snapshot SSOT validado.
+        # Questões vinculadas ao concurso exigem snapshot SSOT validado. A fixture
+        # de upload acima não verifica origem oficial e, portanto, não é um contexto
+        # válido para qualquer teste positivo de geração ou reaproveitamento.
         try:
             await catalog_pipeline_service.get_or_generate_permanent_questions(
                 db=db, exam_id=exam_1_id, discipline_id=None, board_name="LEGALLE",
-                difficulty_level=3, quantity=12, user_id=user_a.id,
+                difficulty_level=3, quantity=20, user_id=user_a.id,
             )
-            raise AssertionError("questões oficiais foram geradas sem snapshot validado")
+            raise AssertionError("lote oficial foi entregue sem snapshot SSOT validado")
         except HTTPException as error:
             assert error.status_code == 422
             assert error.detail["code"] == "SYLLABUS_PENDING_VALIDATION"
-        results.append(("08/09. Geração oficial bloqueada sem snapshot SSOT validado", "PASS"))
-
-        # ------------------------------------------------------------------
-        try:
-            await catalog_pipeline_service.get_or_generate_permanent_questions(
-                db=db, exam_id=exam_1_id, discipline_id=None, board_name="LEGALLE",
-                difficulty_level=3, quantity=12, user_id=user_a.id,
-            )
-            raise AssertionError("questões oficiais foram geradas sem snapshot validado")
-        except HTTPException as error:
-            assert error.status_code == 422
-            assert error.detail["code"] == "SYLLABUS_PENDING_VALIDATION"
-        results.append(("08. Geração oficial bloqueada sem snapshot SSOT validado", "PASS"))
-
-        # Agora solicita 20 questões: existem 12 no banco -> deve reutilizar 12 e gerar SOMENTE 8!
-        batch_20_gap = await catalog_pipeline_service.get_or_generate_permanent_questions(
-            db=db,
-            exam_id=exam_1_id,
-            discipline_id=None,
-            board_name="LEGALLE",
-            difficulty_level=3,
-            quantity=20,
-            user_id=user_a.id,
+        unvalidated_question_count = await db.scalar(
+            select(func.count(Question.id)).where(Question.exam_id == exam_1_id)
         )
-        assert batch_20_gap["total_questions"] == 20
-        assert batch_20_gap["reused_questions_count"] == 12
-        assert batch_20_gap["newly_generated_count"] == 8
-        results.append(("09. Geração apenas das questões faltantes (12 existentes -> gera só 8)", "PASS"))
-
-        # Agora solicita 20 questões novamente: já existem 20 -> reutiliza 20 e gera 0!
-        batch_20_reuse = await catalog_pipeline_service.get_or_generate_permanent_questions(
-            db=db,
-            exam_id=exam_1_id,
-            discipline_id=None,
-            board_name="LEGALLE",
-            difficulty_level=3,
-            quantity=20,
-            user_id=user_b.id,
-        )
-        assert batch_20_reuse["total_questions"] == 20
-        assert batch_20_reuse["reused_questions_count"] == 20
-        assert batch_20_reuse["newly_generated_count"] == 0
-        results.append(("08. Reutilização integral de questões existentes na Base Permanente", "PASS"))
+        results.append(("08/09. Geração e reuso oficiais bloqueados sem snapshot válido", "PASS"))
 
         # ------------------------------------------------------------------
         # CENÁRIO 10 & 11: Detecção de questão quase duplicada vs Manutenção de questão distinta no mesmo assunto
@@ -493,7 +458,9 @@ async def run_all_25_tests():
         preserved_q_count = (
             await db.execute(select(func.count(Question.id)).where(Question.exam_id == exam_1_id))
         ).scalar() or 0
-        assert preserved_q_count == 20, f"Esperava 20 questões preservadas, obteve {preserved_q_count}"
+        assert preserved_q_count == unvalidated_question_count, (
+            "A desvinculação do aluno não pode remover questões existentes do catálogo."
+        )
         results.append(("12. Preservação permanente das questões após exclusão de plano do aluno", "PASS"))
 
         # ------------------------------------------------------------------
@@ -684,3 +651,25 @@ async def run_all_25_tests():
 
 if __name__ == "__main__":
     asyncio.run(run_all_25_tests())
+
+
+@pytest.mark.asyncio
+async def test_catalog_batch_does_not_reuse_or_claim_questions_without_valid_snapshot():
+    exam_id = uuid.uuid4()
+    fake_exam = SimpleNamespace(id=exam_id, title="Concurso sintético", board=None, notices=[])
+
+    class FakeResult:
+        def scalar_one_or_none(self):
+            return fake_exam
+
+    class FakeDB:
+        async def execute(self, *args, **kwargs):
+            return FakeResult()
+
+    with pytest.raises(HTTPException) as error:
+        await catalog_pipeline_service.get_or_generate_permanent_questions(
+            db=FakeDB(), exam_id=exam_id, discipline_id=None, board_name="Banca sintética",
+            difficulty_level=3, quantity=20, user_id=uuid.uuid4(), ssot_snapshot=None,
+        )
+    assert error.value.status_code == 422
+    assert error.value.detail["code"] == "SYLLABUS_PENDING_VALIDATION"

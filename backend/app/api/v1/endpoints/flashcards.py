@@ -170,10 +170,17 @@ async def _generate_batch_cards_from_chunks(
                             "distractor_explanations": {},
                             "source_reference": s_ref,
                         }
-                        from app.services.evidence_validation import evidence_reference_matches_topic, review_generated_question_semantics
+                        from app.services.evidence_validation import (
+                            OfficialQuestionValidationStatus,
+                            evidence_reference_matches_topic,
+                            review_generated_question_semantics_result,
+                            raise_for_question_validation_result,
+                        )
                         if not evidence_reference_matches_topic(s_ref, official_topic):
                             continue
-                        if not await review_generated_question_semantics(official_topic, review_card):
+                        review = await review_generated_question_semantics_result(official_topic, review_card)
+                        if review.status != OfficialQuestionValidationStatus.VALIDATED:
+                            raise_for_question_validation_result(review)
                             continue
                     elif not s_ref:
                         s_ref = default_ref
@@ -192,6 +199,9 @@ async def _generate_batch_cards_from_chunks(
     except Exception as fc_err:
         if exam_id:
             logger.warning("[flashcards] geração oficial indisponível; nenhuma questão foi criada")
+            from app.services.evidence_validation import QuestionReviewInternalError
+            if isinstance(fc_err, QuestionReviewInternalError):
+                raise HTTPException(status_code=500, detail={"code": "QUESTION_REVIEW_INTERNAL_ERROR", "message": "Não foi possível validar este material agora."}) from fc_err
             raise HTTPException(status_code=503, detail={"code": "QUESTION_PROVIDER_UNAVAILABLE", "message": "O serviço de validação do material está temporariamente indisponível."}) from fc_err
         logger.warning(f"[flashcards] Falha na geração via IA, usando extração dos chunks: {fc_err}")
 
@@ -662,14 +672,24 @@ async def convert_flashcard_to_question(
         correct_opt = correct_opt if correct_opt in {"A", "B", "C", "D", "E"} else "A"
 
     if card.exam_id:
-        from app.services.evidence_validation import evidence_reference_matches_topic, review_generated_question_semantics
+        from app.services.evidence_validation import (
+            OfficialQuestionValidationStatus,
+            raise_for_question_validation_result,
+            validate_official_generated_question,
+        )
         candidate = {
             "statement": parsed.get("statement"), "options": parsed.get("options"),
             "correct_option": correct_opt, "justification": parsed.get("justification"),
             "distractor_explanations": parsed.get("distractor_explanations"),
             "source_reference": card.source_reference,
         }
-        if not evidence_reference_matches_topic(card.source_reference or "", official_topic) or not await review_generated_question_semantics(official_topic, candidate):
+        review = await validate_official_generated_question(db, current_ssot, official_topic, candidate)
+        if review.status != OfficialQuestionValidationStatus.VALIDATED:
+            if review.status in (OfficialQuestionValidationStatus.TIMEOUT, OfficialQuestionValidationStatus.PROVIDER_UNAVAILABLE):
+                raise HTTPException(status_code=503, detail={"code": "QUESTION_PROVIDER_UNAVAILABLE", "message": "Não foi possível validar esta questão agora. Tente novamente em alguns instantes."})
+            if review.status == OfficialQuestionValidationStatus.INTERNAL_ERROR:
+                raise HTTPException(status_code=500, detail={"code": "QUESTION_REVIEW_INTERNAL_ERROR", "message": "Não foi possível validar esta questão agora."})
+            raise_for_question_validation_result(review)
             raise HTTPException(status_code=422, detail={"code": "QUESTION_VALIDATION_FAILED", "message": "A questão não comprovou aderência ao conteúdo e à evidência do cargo."})
 
     q = Question(

@@ -10,6 +10,7 @@ import asyncio
 import json
 import re
 import unicodedata
+from dataclasses import dataclass
 from enum import Enum
 from typing import Awaitable, Callable, Dict, List, Optional
 from uuid import UUID
@@ -114,15 +115,120 @@ class GeneratedQuestionSemanticReview(BaseModel):
     rationale: str = Field(min_length=1, max_length=600)
 
 
-async def review_generated_question_semantics(topic: Dict[str, object], generated: Dict[str, object]) -> bool:
-    """Independent, schema-checked reviewer for paraphrase/semantic ambiguity; fail closed."""
+class OfficialQuestionValidationStatus(str, Enum):
+    VALIDATED = "VALIDATED"
+    OUT_OF_SCOPE = "OUT_OF_SCOPE"
+    INSUFFICIENT_EVIDENCE = "INSUFFICIENT_EVIDENCE"
+    INCONSISTENT_ANSWER = "INCONSISTENT_ANSWER"
+    INVALID_PROVIDER_RESPONSE = "INVALID_PROVIDER_RESPONSE"
+    TIMEOUT = "TIMEOUT"
+    PROVIDER_UNAVAILABLE = "PROVIDER_UNAVAILABLE"
+    INTERNAL_ERROR = "INTERNAL_ERROR"
+
+
+@dataclass(frozen=True)
+class OfficialQuestionValidationResult:
+    status: OfficialQuestionValidationStatus
+    reason: str
+
+
+def _positive_question_scope_gate(topic: Dict[str, object], generated: Dict[str, object]) -> bool:
+    """Deterministic gate shared by every official question-generation path."""
+    title = str(topic.get("title") or "")
+    evidence = str(topic.get("evidence_excerpt") or "")
+    normalized_title = _normalize(title)
+    normalized_evidence = _normalize(evidence)
+    if not normalized_title or normalized_title not in normalized_evidence:
+        return False
+    options = generated.get("options")
+    if not isinstance(options, list) or not options:
+        return False
+    letters = {
+        (str(option.get("letter") or chr(65 + index)).upper() if isinstance(option, dict) else chr(65 + index))
+        for index, option in enumerate(options)
+    }
+    correct = str(generated.get("correct_option") or "").upper()
+    if not correct or correct not in letters:
+        return False
+    correct_text = next((
+        str(option.get("text", "")) if isinstance(option, dict) else str(option)
+        for index, option in enumerate(options)
+        if (str(option.get("letter") or chr(65 + index)).upper() if isinstance(option, dict) else chr(65 + index)) == correct
+    ), "")
+    statement = str(generated.get("statement") or "")
+    justification = str(generated.get("justification") or "")
+    title_terms = [term for term in normalized_title.split() if len(term) > 2]
+    output = _normalize(" ".join((statement, correct_text, justification)))
+    if len(title_terms) < 2:
+        if f" {normalized_title} " not in f" {output} ":
+            return False
+    elif sum(term in output.split() for term in title_terms) < min(2, len(title_terms)):
+        return False
+    correct_terms = [term for term in _normalize(correct_text).split() if len(term) > 2]
+    if not correct_terms:
+        correct_terms = [term for term in _normalize(correct_text).split() if len(term) >= 2]
+    rationale_terms = set(_normalize(justification).split())
+    return bool(correct_terms and all(term in rationale_terms for term in correct_terms))
+
+
+async def _generated_question_has_foreign_position_topic(
+    db, snapshot: Dict[str, object], generated: Dict[str, object],
+) -> bool:
+    """Reject a question focused on a sibling cargo's validated topic; allow explicit comparison."""
+    exam_id, notice_id, position_id = snapshot.get("exam_id"), snapshot.get("notice_id"), snapshot.get("position_id")
+    if not exam_id or not notice_id or not position_id:
+        return True
+    own_topics = {
+        _normalize(str(topic.get("title") or ""))
+        for discipline in (snapshot.get("official_facts") or {}).get("validated_disciplines", [])
+        for topic in discipline.get("topics", []) if topic.get("title")
+    }
+    from sqlalchemy import text
+    rows = (await db.execute(text("""
+        SELECT DISTINCT ON (position_id) position_id, official_facts_json
+        FROM exam_ssot_snapshots
+        WHERE exam_id = CAST(:exam_id AS UUID) AND notice_id = CAST(:notice_id AS UUID)
+          AND position_id IS NOT NULL AND has_validated_syllabus IS TRUE
+        ORDER BY position_id, ssot_version DESC, created_at DESC
+    """), {"exam_id": exam_id, "notice_id": notice_id})).mappings().all()
+    foreign_topics = set()
+    for row in rows:
+        if str(row["position_id"]) == str(position_id):
+            continue
+        for discipline in (row["official_facts_json"] or {}).get("validated_disciplines", []):
+            for topic in discipline.get("topics", []):
+                normalized = _normalize(str(topic.get("title") or ""))
+                if normalized and normalized not in own_topics:
+                    foreign_topics.add(normalized)
+    output = _normalize(json.dumps(generated, ensure_ascii=False))
+    for foreign in foreign_topics:
+        tokens = [term for term in foreign.split() if len(term) > 2]
+        exact = f" {foreign} " in f" {output} "
+        paraphrase = len(tokens) > 1 and sum(term in set(output.split()) for term in tokens) >= 2
+        if exact or paraphrase:
+            start = output.find(foreign) if exact else 0
+            nearby = output[max(0, start - 70):start + len(foreign) + 70]
+            if not any(marker in nearby for marker in (
+                "comparar", "compare", "comparacao", "diferenca entre", "em contraste", "ao contrario de",
+            )):
+                return True
+    return False
+
+
+async def review_generated_question_semantics_result(
+    topic: Dict[str, object], generated: Dict[str, object],
+) -> OfficialQuestionValidationResult:
+    """Return a typed result so technical reviewer failures are not misreported as pedagogical rejection."""
     title = str(topic.get("title") or "").strip()
     excerpt = str(topic.get("evidence_excerpt") or "").strip()
     try:
         page = int(topic.get("evidence_page") or 0)
-        document_id = str(topic.get("evidence_document_id") or "")
-        if not title or not excerpt or page < 1 or not document_id:
-            return False
+    except (TypeError, ValueError):
+        page = 0
+    document_id = str(topic.get("evidence_document_id") or "")
+    if not title or not excerpt or page < 1 or not document_id:
+        return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.INSUFFICIENT_EVIDENCE, "evidence_missing")
+    try:
         from app.services.document_security import wrap_untrusted_document_block
         from app.services.ollama_client import ollama_service
 
@@ -144,16 +250,81 @@ async def review_generated_question_semantics(topic: Dict[str, object], generate
             task_type="evidence_validation", format_json=True, temperature=0.0,
             num_predict=500, timeout=15.0,
         )
+        if not raw or raw.startswith("Os motores de IA estão temporariamente ocupados"):
+            return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.PROVIDER_UNAVAILABLE, "reviewer_unavailable")
         parsed = json.loads(raw)
         review = GeneratedQuestionSemanticReview.model_validate(parsed)
-        return (
+        accepted = (
             review.decision == GeneratedQuestionReviewDecision.SUPPORTED
             and review.cited_page == page
             and bool(review.supported_claims)
             and not review.unsupported_claims
         )
+        if accepted:
+            return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.VALIDATED, "supported")
+        status = OfficialQuestionValidationStatus.INCONSISTENT_ANSWER if review.decision == GeneratedQuestionReviewDecision.CONTRADICTED else OfficialQuestionValidationStatus.INSUFFICIENT_EVIDENCE
+        return OfficialQuestionValidationResult(status, "semantic_review_rejected")
+    except (asyncio.TimeoutError, TimeoutError):
+        return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.TIMEOUT, "reviewer_timeout")
+    except (json.JSONDecodeError, ValueError):
+        return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.INVALID_PROVIDER_RESPONSE, "reviewer_invalid_response")
     except Exception:
-        return False
+        return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.INTERNAL_ERROR, "reviewer_internal_error")
+
+
+async def review_generated_question_semantics(topic: Dict[str, object], generated: Dict[str, object]) -> bool:
+    """Backward-compatible boolean contract; generation endpoints use the typed result."""
+    result = await review_generated_question_semantics_result(topic, generated)
+    return result.status == OfficialQuestionValidationStatus.VALIDATED
+
+
+async def validate_official_generated_question(
+    db, snapshot: Dict[str, object], topic: Dict[str, object], generated: Dict[str, object],
+) -> OfficialQuestionValidationResult:
+    """Canonical pre-persistence validation shared by individual and batch generation."""
+    facts = (snapshot.get("official_facts") or {}).get("validated_disciplines", [])
+    topic_id = str(topic.get("id") or "")
+    snapshot_topics = {
+        str(candidate.get("id")): candidate
+        for discipline in facts for candidate in discipline.get("topics", [])
+        if candidate.get("validation_status") == "VALIDATED"
+    }
+    if not topic_id or topic_id not in snapshot_topics:
+        return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.OUT_OF_SCOPE, "topic_not_in_snapshot")
+    snapshot_topic = snapshot_topics[topic_id]
+    if any(snapshot_topic.get(key) != topic.get(key) for key in (
+        "evidence_document_id", "evidence_page", "evidence_document_sha256", "evidence_excerpt",
+    )):
+        return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.OUT_OF_SCOPE, "topic_evidence_mismatch")
+    if not generated_question_has_required_fields(generated, topic):
+        return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.INVALID_PROVIDER_RESPONSE, "question_structure_invalid")
+    if not _positive_question_scope_gate(topic, generated):
+        return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.INSUFFICIENT_EVIDENCE, "positive_topic_gate_failed")
+    if await _generated_question_has_foreign_position_topic(db, snapshot, generated):
+        return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.OUT_OF_SCOPE, "foreign_position_topic")
+    return await review_generated_question_semantics_result(topic, generated)
+
+
+def raise_for_question_validation_result(result: OfficialQuestionValidationResult) -> None:
+    """Map internal outcomes to stable service exceptions without leaking provider details."""
+    if result.status == OfficialQuestionValidationStatus.TIMEOUT:
+        raise QuestionReviewTimeout("A revisão semântica excedeu o tempo limite.")
+    if result.status == OfficialQuestionValidationStatus.PROVIDER_UNAVAILABLE:
+        raise QuestionReviewUnavailable("O provedor de revisão está indisponível.")
+    if result.status == OfficialQuestionValidationStatus.INTERNAL_ERROR:
+        raise QuestionReviewInternalError("Falha interna na revisão semântica.")
+
+
+class QuestionReviewTimeout(RuntimeError):
+    pass
+
+
+class QuestionReviewUnavailable(RuntimeError):
+    pass
+
+
+class QuestionReviewInternalError(RuntimeError):
+    pass
 
 
 def _normalize(value: str) -> str:

@@ -56,7 +56,7 @@ jobs:
           DATABASE_URL: "postgresql+asyncpg://olivio_ci:ci-${{ github.run_id }}-${{ github.run_attempt }}@127.0.0.1:5432/olivio_ci"
         run: |
           export SSOT_TEST_DATABASE_URL="$DATABASE_URL"
-          python -m pytest tests/test_evidence_validation.py tests/test_ssot_homologation.py tests/test_ssot_phase01_integration.py -q --tb=short
+          python -m pytest tests/test_evidence_validation.py tests/test_catalog_and_pipeline.py tests/test_ssot_homologation.py tests/test_ssot_phase01_integration.py -q --tb=short
 
   frontend-checks:
     name: Frontend — tipos, lint, testes e build

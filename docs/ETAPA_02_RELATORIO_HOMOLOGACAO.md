@@ -334,3 +334,29 @@ A matriz anterior permanece: **29/32 integralmente demonstrados**. T19, T30 e T3
 `git status --short`; `git rev-parse HEAD`; `git branch --show-current`; `git ls-remote origin refs/heads/feat/phase02-evidence-validation`; `python3 -m py_compile` nos módulos e testes alterados; `python3 -m pytest backend/tests/test_evidence_validation.py -q` (impedido por ausência de pytest); `git diff --check`; `npm test -- --reporter=dot`; `npx tsc --noEmit`; `CI=1 npm run lint`; `NEXT_TELEMETRY_DISABLED=1 CI=1 npm run build`; `pdftotext -f 2 -l 2 -layout backend/tests/fixtures/reference_pdfs/tcu-aufc-edital-2025.pdf -`; tentativas de acesso HTTPS à página oficial UFRN com validação de certificado mantida; `git add` dos dez arquivos da correção e `git commit`/`git push` fast-forward para a branch do PR.
 
 **Pendências exatas:** obter acesso TLS válido à publicação oficial UFRN/COMPERVE e executar seu PDF no pipeline integral; disponibilizar browser/DOM de teste para viewport móvel; habilitar/configurar Gemini autorizado no ambiente isolado para amostra efetiva e independente; expandir testes de completude dinâmica por modalidade e a bateria de lote misto/artefatos em todas as rotas oficiais. PR #3 permanece em draft. Não fazer merge, deploy ou avançar para Etapa 03.
+
+## Aditivo — achados O.SAM NC-08 a NC-11
+
+Referência: HEAD anterior 1d4c91648c003bf5e8259e33ba7bc9b5c66a54d5; branch feat/phase02-evidence-validation. As alterações foram feitas no checkout isolado; as alterações do checkout raiz foram preservadas. CI da nova revisão ainda pendente.
+
+| Achado | Resultado implementado | Evidência/teste adicionado | Estado conservador |
+|---|---|---|---|
+| NC-08 — validador único | Validação compartilhada confere tópico VALIDATED no snapshot, identidade da evidência, estrutura/citação, gate positivo, tópico de cargo irmão e revisão semântica. Geração individual, lote do catálogo, Tutor Virtual e conversão flashcard→questão usam o gate antes de persistir. Lotes só adicionam entidades após as rodadas e retornam quantidade solicitada e shortfall. Simulado livre exclui questão vinculada a concurso/snapshot/tópico. | Testes de resultado comum individual/lote, cargo irmão, resultados do revisor e escopo SQL do simulado livre; teste de catálogo sem snapshot incluído no workflow. | Código/testes escritos; CI ainda deve confirmar. Testes de concorrência e falha parcial ainda não cobrem todos os fluxos. |
+| NC-09 — fonte pedagógica independente | O escopo programático continua sendo autorização e texto gerado não é aceito como evidência por si só. | Respostas controladas verificam decisão, página e claims. O pipeline não fornece corpus pedagógico confiável com provenance ao revisor. | Pendente: fórmulas, justificativas e referências não são verificadas contra fonte pedagógica independente no fluxo. |
+| NC-10 — coleta real pelo CI | Workflow passou a incluir test_catalog_and_pipeline.py. Foi adicionado teste pytest descobrível para bloqueio sem snapshot. run_all_25_tests foi corrigido para confirmar bloqueio em vez de esperar sucesso sem snapshot. | CI desta revisão pendente; pytest local indisponível. | Parcial: run_all_25_tests continua manual e seus 25 casos não são executados pelo pytest; lifecycle de banco próprio não está isolado no workflow. |
+| NC-11 — falhas do revisor | Resultado tipado separa aprovação, escopo, insuficiência, contradição, resposta inválida, timeout, provedor indisponível e falha interna. Rotas mapeiam conteúdo a 422, provedor a 503 e erro interno a 500 sanitizado. | Teste parametrizado adicionado para os resultados, aguardando CI. | Código implementado; evidência dinâmica pendente. |
+| NC-01/T19 | Matriz de prontidão indica aplicabilidade para provas objetivas, discursivas, didáticas e títulos; quantidade/pesos podem ser aplicáveis, não aplicáveis ou desconhecidos. Extração de vagas, carga horária e cadastro reserva ampliada. | Testes de modalidade/ferramenta independente e extração de carga horária/vagas adicionados. | Parcial até CI e cobertura das modalidades/documentos restantes. |
+| NC-06 | Escopo anterior por cargo/especialidade preservado. | Regressões prévias mantidas. | CI novo pendente; OCR/retificação não têm matriz completa. |
+| NC-03 | Fixtures TCU/FGV e pipeline previamente reportados preservados. Nenhum PDF novo baixado nesta rodada. | Sem nova URL/hash/página. | Parcial: falta certame público real com remissão externa no fluxo completo. |
+| NC-04 | Interface anterior preservada. | Sem browser móvel nesta rodada. | Parcial até teste de viewport móvel. |
+
+### Arquivos alterados
+
+backend/app/services/evidence_validation.py; backend/app/services/catalog_pipeline.py; backend/app/services/agent_orchestrator.py; backend/app/services/ssot_engine.py; endpoints questions.py, agents.py, flashcards.py e simulated_exams.py; backend/app/schemas/question.py; backend/tests/test_evidence_validation.py; backend/tests/test_catalog_and_pipeline.py; .github/workflows/ssot-homologation.yml.
+
+### Verificações
+
+- python3 -m py_compile nos módulos/testes alterados: código 0.
+- git diff --check: código 0.
+- python3 -m pytest backend/tests/test_evidence_validation.py backend/tests/test_catalog_and_pipeline.py -q --tb=short: impedido antes da coleta por No module named pytest; não conta como aprovação.
+- Sem execução Gemini, browser móvel, migração ou nova ingestão documental real. Contagem permanece 29/32 até revisar CI e critérios individuais. T19/T30/T32 permanecem parciais; NC-09 e parte de NC-10 não estão resolvidos. Etapa 02 não está pronta para auditoria independente.

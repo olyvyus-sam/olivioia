@@ -376,20 +376,28 @@ class CatalogPipelineService:
                     official_context=True,
                 )
 
-                from app.services.evidence_validation import generated_question_has_required_fields, review_generated_question_semantics
                 for q_data in ai_batch:
                     if len(new_entities) >= missing_count:
                         break
+                    if not isinstance(q_data, dict):
+                        continue
                     stmt_text = str(q_data.get("statement", "")).strip()
                     if not stmt_text or len(stmt_text) < 25:
                         continue
                     if scoped_topics is not None:
                         topic_evidence = scoped_topics.get(top_obj.id) if top_obj else None
-                        if (
-                            topic_evidence is None
-                            or not generated_question_has_required_fields(q_data, topic_evidence)
-                            or not await review_generated_question_semantics(topic_evidence, q_data)
-                        ):
+                        from app.services.evidence_validation import (
+                            OfficialQuestionValidationStatus,
+                            raise_for_question_validation_result,
+                            validate_official_generated_question,
+                        )
+                        if topic_evidence is None:
+                            continue
+                        review = await validate_official_generated_question(
+                            db, ssot_snapshot, topic_evidence, q_data,
+                        )
+                        if review.status != OfficialQuestionValidationStatus.VALIDATED:
+                            raise_for_question_validation_result(review)
                             continue
                     sig = canonical_statement_signature(stmt_text)
                     if sig in all_known_sigs:
@@ -416,16 +424,19 @@ class CatalogPipelineService:
                         content_hash=sig,
                         review_status="validated" if scoped_topics is not None else "approved",
                     )
-                    db.add(q_entity)
-                    await db.flush()
-                    if top_obj:
-                        db.add(QuestionTopicLink(question_id=q_entity.id, topic_id=top_obj.id))
                     new_entities.append(q_entity)
 
             if missing_count > 0 and not new_entities:
                 from app.services.question_generator import QuestionGenerationInvalid
                 raise QuestionGenerationInvalid("Nenhuma questão gerada passou pela validação do cargo e do snapshot atuais.")
             if new_entities:
+                # Keep validation atomic: no candidate reaches the session until
+                # the bounded generation rounds have completed successfully.
+                db.add_all(new_entities)
+                await db.flush()
+                for q_entity in new_entities:
+                    if q_entity.topic_id:
+                        db.add(QuestionTopicLink(question_id=q_entity.id, topic_id=q_entity.topic_id))
                 await db.commit()
                 newly_generated_count = len(new_entities)
                 selected_questions.extend(new_entities)
@@ -460,6 +471,8 @@ class CatalogPipelineService:
             "discipline_name": discipline_label,
             "board_name": b_name,
             "total_questions": len(questions_read),
+            "requested_quantity": quantity,
+            "shortfall": max(0, quantity - len(questions_read)),
             "reused_questions_count": reused_count,
             "newly_generated_count": newly_generated_count,
             "questions": questions_read,

@@ -20,6 +20,10 @@ from app.services.evidence_validation import (
     find_syllabus_section,
     generated_question_has_required_fields,
     review_generated_question_semantics,
+    review_generated_question_semantics_result,
+    validate_official_generated_question,
+    OfficialQuestionValidationResult,
+    OfficialQuestionValidationStatus,
 )
 from app.services.contest_dna_service import _candidate_appears_in_pages, _unverified_position_metadata
 from app.api.v1.endpoints.context import _validated_context_disciplines
@@ -27,6 +31,7 @@ from app.api.v1.endpoints.questions import (
     _generated_question_has_foreign_position_topic,
     _validate_generated_question_against_topic,
 )
+from app.api.v1.endpoints.simulated_exams import _base_simulator_question_query
 from app.services.ssot_engine import _extract_essential_field_evidence, build_readiness_matrix
 from app.services.document_parser import DocumentParserService
 from app.services.exam_notice_parser import ExamNoticeParserService
@@ -390,6 +395,50 @@ def test_essential_fields_keep_unknown_position_scope_pending_and_isolate_same_p
     assert auditor_facts["escolaridade_exigida"]["value"] == "superior completo"
 
 
+def test_essential_field_matrix_marks_modality_applicability_without_blocking_independent_tools():
+    base = dict(
+        has_validated_positions=True, has_validated_syllabus=True,
+        has_validated_exam_rules=True, has_validated_test_date=False,
+        has_open_conflicts=False, open_critical_deps=0, position_scoped=True,
+        syllabus_complete=False,
+    )
+    objective = build_readiness_matrix(
+        **base, is_non_objective_selection=False,
+        assessment_modalities={"has_prova_objetiva": {"page": 1}, "has_prova_discursiva": None,
+                               "has_prova_didatica": None, "has_prova_titulos": None},
+    )
+    obj = objective["summary"]["modality_requirements"]["prova_objetiva"]
+    assert obj["status"] == "IDENTIFIED"
+    qfield = next(f for f in objective["summary"]["essential_information"]["fields"] if f["field"] == "quantidade_questoes")
+    assert qfield["applicability"] == "APPLICABLE"
+    assert objective["painel_geral"]["allowed"] is True
+
+    teacher = build_readiness_matrix(
+        **base, is_non_objective_selection=True,
+        assessment_modalities={"has_prova_objetiva": None, "has_prova_discursiva": None,
+                               "has_prova_didatica": {"page": 2}, "has_prova_titulos": {"page": 3}},
+    )
+    qfield_teacher = next(f for f in teacher["summary"]["essential_information"]["fields"] if f["field"] == "quantidade_questoes")
+    assert qfield_teacher["status"] == "NOT_APPLICABLE"
+    assert qfield_teacher["applicability"] == "NOT_APPLICABLE"
+    assert teacher["summary"]["modality_requirements"]["prova_didatica"]["status"] == "IDENTIFIED"
+    assert teacher["painel_geral"]["allowed"] is True
+
+
+def test_essential_fields_extract_workload_and_vacancies_only_with_position_evidence():
+    exam_id, notice_id = uuid4(), uuid4()
+    position = SimpleNamespace(id=uuid4(), title="Técnico Administrativo", specialty=None)
+    doc = SimpleNamespace(
+        id=uuid4(), sha256_hash="c" * 64, official_source_url="https://orgao.gov.br/edital.pdf",
+        official_verification_status="verified", total_pages=1, metadata_payload={},
+    )
+    pages = {doc.id: {1: "Cargo: Técnico Administrativo\nVagas: 4 + CR\nCarga horária: 40 horas semanais"}}
+    facts = _extract_essential_field_evidence([doc], pages, exam_id, position, notice_id, 2)
+    assert facts["numero_de_vagas"]["status"] == "VALIDATED"
+    assert facts["carga_horaria"]["status"] == "VALIDATED"
+    assert facts["numero_de_vagas"]["evidence"][0]["document_version"] == 2
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize("model_response", [
     "not-json",
@@ -480,6 +529,13 @@ def test_generated_question_requires_positive_topic_key_justification_and_refere
     assert _validate_generated_question_against_topic(topic, generated) is expected
 
 
+def test_free_simulator_pool_excludes_exam_bound_or_snapshot_bound_questions():
+    statement = str(_base_simulator_question_query(None).compile(compile_kwargs={"literal_binds": True}))
+    assert "questions.exam_id IS NULL" in statement
+    assert "questions.ssot_snapshot_id IS NULL" in statement
+    assert "questions.topic_id IS NULL" in statement
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize("output,expected", [
     ("A pergunta trata de Auditoria governamental; Planejamento governamental aparece só para comparar os temas.", False),
@@ -527,6 +583,68 @@ async def test_independent_question_semantic_review_fails_closed_on_provider_tim
     monkeypatch.setattr(ollama_service, "generate_chat_response", AsyncMock(side_effect=TimeoutError()))
     topic = {"title":"Auditoria governamental", "evidence_excerpt":"Auditoria governamental", "evidence_page":3, "evidence_document_id":str(uuid4())}
     assert await review_generated_question_semantics(topic, {"statement":"paráfrase"}) is False
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("response", "expected_status"), [
+    ({"decision":"SUPPORTED","cited_page":2,"supported_claims":["Cálculo confirmado"],"unsupported_claims":[],"rationale":"A fundamentação confere."}, OfficialQuestionValidationStatus.VALIDATED),
+    ({"decision":"CONTRADICTED","cited_page":2,"supported_claims":[],"unsupported_claims":["Gabarito incorreto"],"rationale":"O resultado contradiz a referência."}, OfficialQuestionValidationStatus.INCONSISTENT_ANSWER),
+    ("não é json", OfficialQuestionValidationStatus.INVALID_PROVIDER_RESPONSE),
+    (TimeoutError(), OfficialQuestionValidationStatus.TIMEOUT),
+    (RuntimeError("synthetic internal reviewer failure"), OfficialQuestionValidationStatus.INTERNAL_ERROR),
+    ("Os motores de IA estão temporariamente ocupados. Tente novamente em alguns segundos.", OfficialQuestionValidationStatus.PROVIDER_UNAVAILABLE),
+    ("{}", OfficialQuestionValidationStatus.INVALID_PROVIDER_RESPONSE),
+])
+async def test_semantic_review_returns_structured_content_and_provider_outcomes(monkeypatch, response, expected_status):
+    if isinstance(response, Exception):
+        provider = AsyncMock(side_effect=response)
+    else:
+        provider = AsyncMock(return_value=response if isinstance(response, str) else json.dumps(response))
+    monkeypatch.setattr(ollama_service, "generate_chat_response", provider)
+    topic = {"title":"Juros compostos", "evidence_excerpt":"Programa: Juros compostos", "evidence_page":2, "evidence_document_id":str(uuid4())}
+    result = await review_generated_question_semantics_result(topic, {"statement":"Cálculo demonstrativo"})
+    assert result.status == expected_status
+
+
+@pytest.mark.asyncio
+async def test_canonical_official_question_validator_is_shared_and_blocks_sibling_cargo(monkeypatch):
+    from app.services import evidence_validation as ev
+
+    topic = {
+        "id":str(uuid4()), "validation_status":"VALIDATED", "title":"Juros compostos",
+        "evidence_excerpt":"Programa: Juros compostos", "evidence_page":2,
+        "evidence_document_id":str(uuid4()), "evidence_document_sha256":"a" * 64,
+    }
+    snapshot = {"exam_id":"exam-a", "notice_id":"notice-a", "position_id":"cargo-a", "snapshot_id":"snap-a",
+        "official_facts":{"validated_disciplines":[{"topics":[dict(topic)]}]}}
+    question = {
+        "statement":"Em juros compostos, calcule o montante após dois períodos.",
+        "options":[{"letter":"A","text":"Montante acumulado"},{"letter":"B","text":"Juros simples"}],
+        "correct_option":"A", "justification":"O montante acumulado decorre da capitalização em juros compostos.",
+        "distractor_explanations":{"B":"Juros simples não capitalizam o saldo."},
+        "source_reference":"Programa oficial, página 2.",
+    }
+    class Rows:
+        def mappings(self): return self
+        def all(self): return []
+    class FakeDB:
+        async def execute(self, *args, **kwargs): return Rows()
+    reviewer = AsyncMock(return_value=OfficialQuestionValidationResult(OfficialQuestionValidationStatus.VALIDATED, "oracle"))
+    monkeypatch.setattr(ev, "review_generated_question_semantics_result", reviewer)
+    individual_result = await validate_official_generated_question(FakeDB(), snapshot, topic, question)
+    batch_result = await validate_official_generated_question(FakeDB(), snapshot, topic, question)
+    assert individual_result == batch_result
+    assert individual_result.status == OfficialQuestionValidationStatus.VALIDATED
+
+    class SiblingRows(Rows):
+        def all(self):
+            return [{"position_id":"cargo-b", "official_facts_json":{"validated_disciplines":[{"topics":[{"title":"Direito Administrativo Sancionador"}]}]}}]
+    class SiblingDB(FakeDB):
+        async def execute(self, *args, **kwargs): return SiblingRows()
+    foreign_question = {**question, "statement":"Juros compostos e Direito Administrativo Sancionador: assinale a regra."}
+    rejected = await validate_official_generated_question(SiblingDB(), snapshot, topic, foreign_question)
+    assert rejected.status == OfficialQuestionValidationStatus.OUT_OF_SCOPE
+    assert reviewer.await_count == 2
 
 
 def test_public_pdf_reference_artifacts_have_expected_sha256():

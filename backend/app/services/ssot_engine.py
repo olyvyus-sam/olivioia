@@ -424,6 +424,7 @@ def build_readiness_matrix(
     syllabus_awaiting_publication: bool = False,
     has_validated_exam_board: bool = False,
     essential_field_facts: Optional[Dict[str, Dict[str, Any]]] = None,
+    assessment_modalities: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Dict[str, Any]]:
     """
     Camada 7 — Matriz determinística de prontidão por módulo.
@@ -455,6 +456,12 @@ def build_readiness_matrix(
         blocked_mode = "blocked"
 
     field_facts = essential_field_facts or {}
+    modalities = assessment_modalities or {}
+    objective_identified = bool(modalities.get("has_prova_objetiva"))
+    other_mode_identified = any(bool(modalities.get(key)) for key in (
+        "has_prova_discursiva", "has_prova_didatica", "has_prova_titulos",
+    ))
+    has_any_assessment = objective_identified or other_mode_identified
     def _field_status(name: str, default: str = "NOT_IDENTIFIED") -> str:
         return str((field_facts.get(name) or {}).get("status") or default)
 
@@ -522,13 +529,15 @@ def build_readiness_matrix(
             {
                 "field": "quantidade_questoes",
                 "criticality": "IMPORTANT",
-                "status": "NOT_APPLICABLE" if is_non_objective_selection else _field_status("quantidade_questoes"),
+                "status": "NOT_APPLICABLE" if (other_mode_identified and not objective_identified) else _field_status("quantidade_questoes"),
+                "applicability": "APPLICABLE" if objective_identified else "NOT_APPLICABLE" if (other_mode_identified and not objective_identified) else "UNKNOWN",
                 "affects_tools": ["simulados_edital"],
             },
             {
                 "field": "pesos_das_disciplinas",
                 "criticality": "IMPORTANT",
                 "status": _field_status("pesos_das_disciplinas"),
+                "applicability": "APPLICABLE" if objective_identified else "NOT_APPLICABLE" if (other_mode_identified and not objective_identified) else "UNKNOWN",
                 "affects_tools": ["priorização de estudo e simulados"],
             },
             {
@@ -598,6 +607,30 @@ def build_readiness_matrix(
             "open_critical_dependencies": open_critical_deps,
             "has_open_conflicts": has_open_conflicts,
             "essential_information": essential_information,
+            "modality_requirements": {
+                "prova_objetiva": {
+                    "status": "IDENTIFIED" if objective_identified else "NOT_IDENTIFIED",
+                    "critical_fields": ["cargo", "conteudo_programatico", "quantidade_questoes", "criterios_de_aprovacao_e_eliminacao"],
+                    "important_fields": ["pesos_das_disciplinas", "banca_examinadora"],
+                },
+                "prova_discursiva": {
+                    "status": "IDENTIFIED" if modalities.get("has_prova_discursiva") else "NOT_IDENTIFIED",
+                    "critical_fields": ["cargo", "criterios_de_aprovacao_e_eliminacao"],
+                    "important_fields": ["conteudo_programatico", "data_prova"],
+                },
+                "prova_didatica": {
+                    "status": "IDENTIFIED" if modalities.get("has_prova_didatica") else "NOT_IDENTIFIED",
+                    "critical_fields": ["cargo", "conteudo_programatico", "criterios_de_aprovacao_e_eliminacao"],
+                    "important_fields": ["escolaridade_exigida", "data_prova"],
+                },
+                "avaliacao_de_titulos": {
+                    "status": "IDENTIFIED" if modalities.get("has_prova_titulos") else "NOT_IDENTIFIED",
+                    "critical_fields": ["cargo", "criterios_de_aprovacao_e_eliminacao"],
+                    "important_fields": ["escolaridade_exigida", "requisitos_do_cargo"],
+                },
+                "assessment_identified": has_any_assessment,
+                "scope_note": "Matriz limitada às modalidades explicitamente localizadas; ausência de evidência não prova modalidade inexistente.",
+            },
         },
     }
 
@@ -699,8 +732,10 @@ def _verify_discipline_has_evidence(disc_name: str, corpus_norm: str) -> Tuple[b
 _ESSENTIAL_FIELD_PATTERNS = {
     "escolaridade_exigida": re.compile(r"(?:escolaridade|requisito(?:s)?(?:\s+de\s+escolaridade)?|formação exigida)\s*[:—-]\s*(.{8,400})", re.I),
     "requisitos_do_cargo": re.compile(r"(?:requisitos?\s+(?:do|para o)\s+cargo|requisitos?\s+de\s+investidura)\s*[:—-]\s*(.{8,500})", re.I),
-    "numero_de_vagas": re.compile(r"(?:total\s+de\s+vagas|vagas\s+totais|n[uú]mero\s+de\s+vagas)\s*[:—-]?\s*(\d{1,5})|\bTotal\s*\n\s*[\d\s]+\s+(\d{1,5})", re.I),
+    "numero_de_vagas": re.compile(r"(?:total\s+de\s+vagas|vagas\s+totais|n[uú]mero\s+de\s+vagas|vagas)\s*[:—-]?\s*(\d{1,5})|\bTotal\s*\n\s*[\d\s]+\s+(\d{1,5})", re.I),
+    "cadastro_reserva": re.compile(r"(?:cadastro\s+de\s+reserva|cadastro\s+reserva|\bCR\b)\s*[:—-]?\s*(sim|n[aã]o|previsto|formado|\d{1,5})?", re.I),
     "remuneracao": re.compile(r"(?:remunera[cç][aã]o|subs[ií]dio|vencimento(?:\s+b[aá]sico)?)\s*[:—-]\s*((?:R\$\s*)?[\d.]+,\d{2}(?:\s*(?:mensais|por\s+m[eê]s))?)", re.I),
+    "carga_horaria": re.compile(r"(?:carga\s+hor[aá]ria|jornada\s+(?:de\s+)?trabalho)\s*[:—-]\s*(.{2,100})", re.I),
     "quantidade_questoes": re.compile(r"(?:(?:total\s+de\s+quest[oõ]es|quantidade\s+de\s+quest[oõ]es)\s*[:—-]?\s*(\d{1,3})|(\d{1,3})\s+quest[oõ]es\s+(?:objetivas|de\s+m[uú]ltipla\s+escolha))", re.I),
     "pesos_das_disciplinas": re.compile(r"(?:peso\s+(?:da\s+)?disciplina|disciplina.{0,50}peso)\s*[:—-]?\s*(.{1,120})", re.I),
     "criterios_de_aprovacao_e_eliminacao": re.compile(r"(?:ser[aá]\s+eliminad[oa]|nota\s+m[ií]nima|crit[eé]rio\s+de\s+aprova[cç][aã]o)\b.{0,350}", re.I),
@@ -1193,7 +1228,10 @@ async def validate_and_consolidate_ssot(
     }
     has_prova_objetiva = assessment_evidence["has_prova_objetiva"] is not None
     has_prova_didatica = assessment_evidence["has_prova_didatica"] is not None
-    is_non_objective_selection = has_prova_didatica and not has_prova_objetiva
+    has_non_objective_modality = any(assessment_evidence[key] is not None for key in (
+        "has_prova_discursiva", "has_prova_didatica", "has_prova_titulos",
+    ))
+    is_non_objective_selection = has_non_objective_modality and not has_prova_objetiva
     if is_non_objective_selection:
         essential_field_facts["quantidade_questoes"] = {
             "status": "NOT_APPLICABLE", "value": None, "evidence": [],
@@ -1347,6 +1385,7 @@ async def validate_and_consolidate_ssot(
         syllabus_awaiting_publication=awaiting_pub,
         has_validated_exam_board=verified_board_name is not None,
         essential_field_facts=essential_field_facts,
+        assessment_modalities=assessment_evidence,
     )
     for field_entry in readiness_matrix.get("summary", {}).get("essential_information", {}).get("fields", []):
         field_fact = essential_field_facts.get(field_entry.get("field"))

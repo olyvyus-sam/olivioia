@@ -20,6 +20,23 @@ from app.schemas.question import (
 router = APIRouter()
 
 
+def _base_simulator_question_query(exam_id, snapshot_id=None, scoped_topic_ids=None):
+    """Build a pool that cannot mix contest artifacts into free-study simulations."""
+    stmt = select(Question.id, Question.discipline_id, Question.statement).where(Question.is_annulled == False)  # noqa: E712
+    if exam_id is not None:
+        return stmt.where(
+            Question.exam_id == exam_id,
+            Question.topic_id.in_(scoped_topic_ids or []),
+            Question.ssot_snapshot_id == snapshot_id,
+            Question.review_status == "validated",
+        )
+    return stmt.where(
+        Question.exam_id.is_(None),
+        Question.ssot_snapshot_id.is_(None),
+        Question.topic_id.is_(None),
+    )
+
+
 async def _simulated_exam_context_status(db: AsyncSession, user: User, sim: SimulatedExam) -> str:
     if sim.exam_id is None:
         return "free_study"
@@ -106,14 +123,7 @@ async def create_simulated_exam(
 
     excluded_ids, excluded_sigs = await get_user_excluded_ids_and_signatures(db, current_user.id)
 
-    base_stmt = select(Question.id, Question.discipline_id, Question.statement).where(Question.is_annulled == False)  # noqa: E712
-    if exam_in.exam_id:
-        base_stmt = base_stmt.where(
-            Question.exam_id == exam_in.exam_id,
-            Question.topic_id.in_(scoped_topic_ids),
-            Question.ssot_snapshot_id == snapshot_id,
-            Question.review_status == "validated",
-        )
+    base_stmt = _base_simulator_question_query(exam_in.exam_id, snapshot_id, scoped_topic_ids)
     if exam_in.discipline_id:
         base_stmt = base_stmt.where(Question.discipline_id == exam_in.discipline_id)
     if exam_in.difficulty_level:
@@ -124,8 +134,7 @@ async def create_simulated_exam(
         # Fallback para o banco geral caso o filtro específico não tenha questões suficientes
         candidates = (
             await db.execute(
-                select(Question.id, Question.discipline_id, Question.statement)
-                .where(Question.is_annulled == False)  # noqa: E712
+                _base_simulator_question_query(None)
                 .order_by(func.random())
                 .limit(300)
             )
