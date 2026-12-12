@@ -267,3 +267,27 @@ O corpus agora fixa os PDFs oficiais completos: Cebraspe/TCU Edital 1 (53 págin
 ### Regressão detectada — limpeza da fixture de banca
 
 No commit `fc4631764f576a1ac27b54056e9ecb73b54062ef`, workflow [48900067264](https://github.com/olyvyus-sam/olivioia/actions/runs/48900067264): frontend success; backend/PostgreSQL **102 aprovados, 1 reprovado, 0 ignorados**. `test_catalog_does_not_invent_official_metadata_without_notice_or_position` falhou somente no teardown porque o teste não importava `delete` (`NameError`). O import foi corrigido no commit seguinte. A falha segue registrada; o workflow [48901710160](https://github.com/olyvyus-sam/olivioia/actions/runs/48901710160) no SHA `8f4dce85addf412d45dff68458c36ef3d1bf0f16` executou a correção e passou com **103 aprovados, 0 reprovados, 0 ignorados**; frontend também passou.
+
+## Resultado final desta retomada — SHA `7e9f6594d4074640574a80737147fc5545128cb4`
+
+O CI [49011946272](https://github.com/olyvyus-sam/olivioia/actions/runs/49011946272) é a evidência do SHA publicado: ambos jobs passaram. Backend/PostgreSQL: **123 testes, 123 aprovados, 0 reprovados e 0 ignorados**, com 19 warnings. Frontend: **6 aprovados**, TypeScript, lint e build aprovados. O checkout isolado ficou limpo e PR #3 continua draft. Sem merge ou deploy.
+
+Falhas dos três runs intermediários preservadas: `49009793029` (115 aprovados, 8 falhas por schema/expectativas inválidas dos testes); `49011028968` (121 aprovados, 2 falhas por caixa no título/especialidade do PDF); `49011452949` (122 aprovados, uma falha porque o validador não reconhecia “Edital nº 1 – TCU/AUFC, de 24 de outubro de 2025”). Todas foram corrigidas sem remover cenários nem afrouxar os gates. O cabeçalho oficial foi lido na página impressa 1 do PDF TCU versionado.
+
+### Correções/evidências
+
+- `backend/app/services/document_research_agent.py`: pertinência agora reconhece número e ano do edital separados por frase intermediária delimitada a até 12 tokens, incluindo o título formal do TCU. O verificador continua exigindo a mesma organização, número e ano do concurso alvo. `test_06_pertinence_rejects_other_exam_same_domain` mantém rejeição do edital distinto e inclui a forma TCU.
+- `backend/tests/test_evidence_validation.py`: páginas sem registro oficial não comprovam ausência; tópico de teste segue schema real; oráculo do TCU trata o dado como pertinente ao edital de cargo único; asserts textuais não dependem da caixa do PDF.
+- `backend/tests/test_ssot_phase01_integration.py`: E2E do programa externo usa página de evidência real do snapshot e explicação de distrator; fluxo do PDF original completo pela rota autenticada, revisão de origem, SSOT e proveniência de remuneração passou no PostgreSQL do CI.
+- `py_compile` e `git diff --check` passaram. A suíte backend local não pôde executar por falta de `pytest`; a evidência é o CI com PostgreSQL descartável. Sem chamada real Gemini, pois o provedor não estava autorizado/configurado no ambiente isolado.
+
+### Estado final dos quatro grupos
+
+| Grupo | Evidência no SHA final | Pendência |
+|---|---|---|
+| NC-01 / T19 | Candidatos com proveniência; transição pendente→validado; remuneração e vagas TCU e ferramenta independente no CI. | Cobertura universal de modalidades, OCR/ilegibilidade e formatos de campos não demonstrada. |
+| NC-02 / T30 | Gerador/rota, gabarito, justificativa, página, filtro de escopo e bloqueio com resposta controlada passam. | Não houve avaliação de material produzido por chamada real Gemini. |
+| NC-03 | PDF TCU inteiro passou no upload, revisão e consolidação real; busca/complemento testados com PDFs sintéticos reais. | Falta percurso completo usando edital público real que remeta a documento externo e corpus público variado. |
+| NC-04 / T32 | Lista completa, explicações, efeitos, CTA com concurso/cargo e atualização do contexto; checks frontend verdes. | Sem teste de viewport móvel e matriz completa de efeitos para todas as ferramentas/modalidades. |
+
+Dos 32 cenários, **29 permanecem integralmente demonstrados; T19, T30 e T32 estão parciais**. A Etapa 02 não é declarada pronta para homologação independente: existem limites nos quatro grupos, especialmente amostra Gemini real e validação móvel. PR #3 permanece em draft.
