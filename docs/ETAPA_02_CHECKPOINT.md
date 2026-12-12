@@ -386,3 +386,10 @@ O checkpoint e o relatório foram publicados em commit documental descendente do
 - Falhas de CI não ocultadas: `49026963046` teve 4 falhas de fixtures/escopo; `49031110027` teve 1 falha de citação no teste externo. Corrigidas no SHA subsequente e reexecutadas com sucesso em `49031881590`.
 - Matriz 32 cenários: **29/32 integralmente demonstrados** conforme matriz anterior; T19, T30 e T32 permanecem parciais. NC-01/02 mantêm evidências anteriores; NC-05 e NC-06 melhoraram com os gates e testes desta rodada. NC-07 permanece parcial sem material real avaliado pelo Gemini. Nenhuma homologação declarada.
 - Limitações para a próxima sessão: executar E2E com PDF público UFRN e complemento sob TLS válido; adicionar teste de viewport móvel com browser/DOM de teste disponível; avaliar amostra pedagógica Gemini autorizada com referência independente; expandir escopo das regras de campos por modalidade e asserções de lote.
+
+### Verificação final da missão NC-08 a NC-11
+
+- SHA funcional final: ae8c4dcc24d3e0570bc2fce4902fa8bf287ae948. CI [49041380780](https://github.com/olyvyus-sam/olivioia/actions/runs/49041380780): backend/PostgreSQL 147 aprovados, 0 falhas, 0 ignorados, 19 warnings; frontend 6 aprovados; TypeScript, lint e build aprovados.
+- Os workflows 49039404109 e 49039915336 falharam com regressões reais dos novos testes; os resultados foram investigados e corrigidos nos commits d1fa123fd3abef117de4ebf63b39f8c2bc2a9b57 e ae8c4dcc24d3e0570bc2fce4902fa8bf287ae948. O CI final passou no SHA informado. O worktree ficou limpo após o commit de código.
+- PR #3 segue open/draft; atualizar descrição com SHA funcional e CI. Relatório de homologação deve receber os mesmos resultados na próxima alteração documental. Não fazer merge/deploy nem iniciar Etapa 03.
+- Situação: 29/32 cenários integralmente demonstrados; T19/T30/T32 parciais. NC-09 permanece impeditivo por ausência de corpus pedagógico independente com provenance; NC-10 é parcial porque run_all_25_tests permanece manual; NC-03/04 e avaliação Gemini real também dependem de evidências externas. Não declarar pronta para auditoria.

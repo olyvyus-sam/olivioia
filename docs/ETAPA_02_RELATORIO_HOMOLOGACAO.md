@@ -360,3 +360,15 @@ backend/app/services/evidence_validation.py; backend/app/services/catalog_pipeli
 - git diff --check: código 0.
 - python3 -m pytest backend/tests/test_evidence_validation.py backend/tests/test_catalog_and_pipeline.py -q --tb=short: impedido antes da coleta por No module named pytest; não conta como aprovação.
 - Sem execução Gemini, browser móvel, migração ou nova ingestão documental real. Contagem permanece 29/32 até revisar CI e critérios individuais. T19/T30/T32 permanecem parciais; NC-09 e parte de NC-10 não estão resolvidos. Etapa 02 não está pronta para auditoria independente.
+
+### Evidência final de CI da correção direcionada
+
+O commit funcional ae8c4dcc24d3e0570bc2fce4902fa8bf287ae948 passou no workflow [49041380780](https://github.com/olyvyus-sam/olivioia/actions/runs/49041380780). Os dois jobs tiveram sucesso. PostgreSQL/SSOT: 147 aprovados, 0 reprovados, 0 ignorados e 19 warnings. Frontend: 6 aprovados; TypeScript, lint e build aprovados.
+
+Os runs intermediários 49039404109 e 49039915336 foram falhos e não são omitidos. No segundo, o backend teve 145 aprovados e 2 reprovados: (1) o adaptador de escopo positivo não manteve a checagem de página e (2) a matriz direta sem modalidades explícitas não respeitou o argumento de seleção não objetiva. Correções correspondentes publicadas nos commits d1fa123fd3abef117de4ebf63b39f8c2bc2a9b57 e ae8c4dcc24d3e0570bc2fce4902fa8bf287ae948; o CI final acima confirmou a regressão.
+
+Resultado NC-08: os fluxos de questão individual, catálogo em lote, Tutor Virtual e conversão flashcard→questão chamam a validação central. A preparação dos lotes só persiste após validar candidatos; a resposta informa quantidade solicitada e shortfall. Simulado livre filtra questões ligadas a edital/snapshot/tópico. A suíte passa, mas falta cobertura específica para concorrência e falha no meio de lote em todos os consumidores.
+
+NC-09 permanece pendente: o revisor ainda não recebe nem verifica um corpus pedagógico externo autorizado com provenance; uma avaliação do modelo por si só não prova fórmula, justificativa ou referência. NC-10 está parcial: o CI agora coleta test_catalog_and_pipeline.py e executa o teste pytest de bloqueio sem snapshot; run_all_25_tests() permanece runner manual e os seus 25 cenários não são contados como executados. NC-11 passou na suíte adicionada para saída inválida, contradição, timeout, indisponibilidade e falha interna, com mapeamento sanitizado de 422/503/500.
+
+NC-01/T19 e NC-06: os testes da matriz por modalidade, applicability e escopo passaram no CI; não cobrem todas as formas de OCR, retificação e tabelas. NC-03 permanece parcial (sem certame público com programa externo no fluxo integral); NC-04/T32 permanece parcial (sem viewport móvel automatizado). T30 ainda não tem geração real via Gemini e oracle independente. Contagem conservadora: 29/32 integralmente demonstrados; T19/T30/T32 parciais. Não está pronta para auditoria independente.
