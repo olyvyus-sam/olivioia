@@ -309,15 +309,19 @@ def verify_document_pertinence(
     )
 
     num_digits = re.findall(r"\d+", notice_number or "")
-    notice_id_match = re.search(
-        r"\bedital\s+(?:(?:n|no|numero)\s+)?(\d+)\s+(\d{4})\b",
+    # Public notices use more than the compact ``Edital 151/2026`` form. Some
+    # official headers identify the instrument as ``Edital nº 1 – TCU/AUFC,
+    # de 24 de outubro de 2025``. Match the number and year in the same edital
+    # reference while allowing a bounded issuer/date phrase between them.
+    notice_references = re.finditer(
+        r"\bedital\s+(?:(?:n|no|numero)\s+)?(\d+)"
+        r"(?:\s+[\w-]+){0,12}\s+(20\d{2})\b",
         cand_norm,
     )
-    notice_match = bool(
-        len(num_digits) >= 1 and notice_id_match
-        and int(notice_id_match.group(1)) == int(num_digits[0])
-        and int(notice_id_match.group(2)) == year
-    )
+    notice_match = bool(len(num_digits) >= 1 and any(
+        int(match.group(1)) == int(num_digits[0]) and int(match.group(2)) == year
+        for match in notice_references
+    ))
 
     if org_match and notice_match:
         return True, "Pertinência confirmada pelo órgão e pelo número e ano do edital."

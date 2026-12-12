@@ -15,6 +15,7 @@ class NoticePositionItem:
     stages: List[str]
     source_page: int
     specialty: str = ""
+    source_excerpt: str = ""
 
 
 @dataclass
@@ -78,6 +79,7 @@ class ExamNoticeParserService:
         table_header: Optional[List[str]] = None
         completed: set[str] = set()
         explicit_scope_positions: set[str] = set()
+        section_specific_topic_positions: set[str] = set()
         full_name = ""
 
         def selected(value: str) -> tuple[str, ...]:
@@ -87,7 +89,10 @@ class ExamNoticeParserService:
 
         def add_topic(value: str, page: int) -> None:
             if current is not None:
-                current.topics.extend((item.strip(" ."), page) for item in value.split(";") if item.strip(" ."))
+                topics = [item.strip(" .") for item in value.split(";") if item.strip(" .")]
+                current.topics.extend((item, page) for item in topics)
+                if topics and not current.common_all:
+                    section_specific_topic_positions.update(current.positions)
 
         for page, content in sorted(pages):
             for raw in content.splitlines():
@@ -96,10 +101,13 @@ class ExamNoticeParserService:
                     continue
                 key = cls.scope_key(line)
                 if key in {"fim do conteudo programatico", "fim do programa de prova"}:
-                    # A common block does not prove that no cargo-specific
-                    # syllabus follows, so it can never mark every position complete.
+                    # A common block alone does not prove that each position's
+                    # full content was listed. Only explicitly scoped positions
+                    # with topics in this program section can be marked complete.
                     if active and not is_common and current is not None and current.topics:
                         completed.update(scope)
+                    completed.update(section_specific_topic_positions)
+                    section_specific_topic_positions.clear()
                     active, table_header, current = False, None, None
                     continue
 
@@ -108,6 +116,7 @@ class ExamNoticeParserService:
                     continue
                 if key in {"conteudo programatico", "programa de prova", "conteudo programatico do edital"}:
                     active, scope, is_common, current, table_header = True, (), False, None, None
+                    section_specific_topic_positions.clear()
                     continue
                 if re.fullmatch(r"(?:conteudo programatico |conteudos |conhecimentos )?comuns? a todos os cargos", key):
                     scope, active, is_common, current, table_header = all_positions, True, True, None, None
@@ -175,13 +184,13 @@ class ExamNoticeParserService:
 
         # 1. Identificação do Órgão e Concurso
         org_match = re.search(
-            r"(?i)(TRIBUNAL DE JUSTI[ÇC]A|RECEITA FEDERAL|POL[ÍI]CIA FEDERAL|POL[ÍI]CIA CIVIL|MINIST[ÉE]RIO P[ÚU]BLICO|PREFEITURA MUNICIPAL DE [^\n,]+|SECRETARIA DE [^\n,]+|CONSELHO NACIONAL [^\n,]+|UNIVERSIDADE [^\n,]+)",
+            r"(?i)(TRIBUNAL DE CONTAS DA UNI[ÃA]O|TRIBUNAL DE CONTAS DO ESTADO [^\n,]+|TRIBUNAL DE JUSTI[ÇC]A|RECEITA FEDERAL|POL[ÍI]CIA FEDERAL|POL[ÍI]CIA CIVIL|MINIST[ÉE]RIO P[ÚU]BLICO|PREFEITURA MUNICIPAL DE [^\n,]+|SECRETARIA DE [^\n,]+|CONSELHO NACIONAL [^\n,]+|UNIVERSIDADE [^\n,]+)",
             full_text,
         )
         organization = org_match.group(1).strip() if org_match else "não informado"
 
         # 2. Número e Ano do Edital
-        notice_num_match = re.search(r"(?i)EDITAL\s*(?:DE ABERTURA)?\s*(?:N[º°o.]?\s*)?(\d+[\d/\-A-Z]*\d+)", full_text)
+        notice_num_match = re.search(r"(?i)EDITAL\s*(?:DE ABERTURA)?\s*(?:N[º°o.]?\s*)?(\d+(?:[\d/\-A-Z]*\d+)?)", full_text)
         notice_number = notice_num_match.group(1).strip() if notice_num_match else "não informado"
 
         year_match = re.search(r"\b(202[3-9]|203[0-5])\b", notice_number) or re.search(r"\b(202[3-9]|203[0-5])\b", full_text[:1000])
@@ -225,6 +234,7 @@ class ExamNoticeParserService:
         pos_regex = re.compile(
             r"(?im)^\s*(?:cargo|fun[çc][ãa]o):\s*([^\n;]+)",
         )
+        formal_cargo_regex = re.compile(r"(?im)^\s*\d+(?:\.\d+)?\s+DO CARGO DE\s+([^\n;]+)")
 
         def add_position(title: str, specialty: str, page_num: int) -> None:
             title = title.strip()
@@ -234,6 +244,24 @@ class ExamNoticeParserService:
             label = f"{title} — {specialty}" if specialty else title
             if any(cls.scope_key(p.title) == cls.scope_key(label) for p in positions):
                 return
+            page_text = next((text for number, text in pages if number == page_num), "")
+            lines = page_text.splitlines()
+            title_key = cls.scope_key(title)
+            evidence_lines: List[str] = []
+            for index, line in enumerate(lines):
+                line_key = cls.scope_key(line)
+                cargo_heading = bool(re.match(r"^\s*(?:cargo|fun[çc][ãa]o)\s*:", line, re.I)) or bool(
+                    re.match(r"^\s*\d+(?:\.\d+)?\s+DO CARGO DE\s+", line, re.I)
+                )
+                table_row = "|" in line and title_key in line_key
+                if title_key and title_key in line_key and (cargo_heading or table_row):
+                    evidence_lines = [line.strip()]
+                    if specialty:
+                        evidence_lines.extend(
+                            following.strip() for following in lines[index + 1:index + 3]
+                            if following.strip()
+                        )
+                    break
             positions.append(NoticePositionItem(
                 title=label,
                 education_level="não informado",
@@ -244,10 +272,27 @@ class ExamNoticeParserService:
                 stages=[],
                 source_page=page_num,
                 specialty=specialty,
+                source_excerpt="\n".join(evidence_lines)[:1200],
             ))
 
         table_columns = None
         for page_num, text in pages:
+            for match in formal_cargo_regex.finditer(text):
+                header = match.group(1).strip()
+                text_lines = text.splitlines()
+                line_index = next((idx for idx, line in enumerate(text_lines) if line.strip() == match.group(0).strip()), -1)
+                following_line = text_lines[line_index + 1].strip() if line_index >= 0 and line_index + 1 < len(text_lines) else ""
+                if re.match(r"ORIENTA[ÇC][ÃA]O\s*:", following_line, re.I):
+                    header = f"{header} {following_line}"
+                title = re.split(r"\s*[–—-]\s*(?:[ÁA]REA(?:\s+DE)?\s*:?|ESPECIALIDADE\s*:)", header, maxsplit=1, flags=re.I)[0].strip()
+                specialty_match = re.search(r"ESPECIALIDADE\s*:\s*([^–—;]+)", header, re.I)
+                orientation_match = re.search(r"ORIENTA[ÇC][ÃA]O\s*:\s*([^;]+)", header, re.I)
+                area_match = re.search(r"[ÁA]REA(?:\s+DE)?\s*:?\s*([^/–—;]+)", header, re.I)
+                specialty = " — ".join(part.strip(" .") for part in (
+                    specialty_match.group(1) if specialty_match else area_match.group(1) if area_match else "",
+                    orientation_match.group(1) if orientation_match else "",
+                ) if part.strip())
+                add_position(title, specialty, page_num)
             for match in pos_regex.finditer(text):
                 title = match.group(1).strip()
                 inline = re.split(r"\s*[-–—]\s*especialidade\s*:\s*", title, maxsplit=1, flags=re.I)

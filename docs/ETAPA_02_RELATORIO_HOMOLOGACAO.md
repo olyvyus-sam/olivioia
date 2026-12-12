@@ -1,0 +1,295 @@
+# Relatório de homologação — Etapa 02
+
+**Estado:** em desenvolvimento; não apto à homologação.
+**Branch:** `feat/phase02-evidence-validation`.
+**Base:** `2916f2b940730510efa0246f94c04e467bf4e2f5` (descendente documental do commit homologado `f196460ce809d1675b130640affefd1bf5cdd2ff`).
+**PR:** [#3, draft](https://github.com/olyvyus-sam/olivioia/pull/3), aberto contra `fix/phase01a-ssot-hardening`; sem merge.
+
+## Baseline homologado — Etapa 01
+
+A auditoria independente ChatGPT — O.SAM homologou a Etapa 01 no commit `f196460ce809d1675b130640affefd1bf5cdd2ff`, com CI `48630028768`: **85 testes aprovados** (79 backend e 6 frontend), zero falhas e zero testes ignorados nas suítes reportadas. Os dois jobs do CI, TypeScript, lint e build foram confirmados como aprovados. A decisão aceitou os dois impeditivos finais dentro do escopo auditado. Essa homologação não autoriza merge ou deploy e não se estende à Etapa 02, que continua em desenvolvimento. O registro técnico detalhado está em [`ETAPA_01_CHECKPOINT.md`](ETAPA_01_CHECKPOINT.md).
+
+## Verificação CI mais recente
+
+No SHA `df8c745a9c98340da3f6cda6ddd97eee5a3b4959`, o workflow [48902622568](https://github.com/olyvyus-sam/olivioia/actions/runs/48902622568) concluiu os dois jobs com sucesso. Backend/PostgreSQL: **103 aprovados, 0 reprovados e 0 ignorados** (19 avisos); frontend: **6 aprovados**, TypeScript, lint e build aprovados. O job PostgreSQL executou `test_evidence_validation.py`, `test_ssot_homologation.py` e `test_ssot_phase01_integration.py`. Esta execução também valida os ajustes documentais e o teste focado T25 descrito abaixo; não fecha as lacunas de homologação registradas neste relatório.
+
+No SHA `6df5b97b596d3906e517befef26ac46a058c5a8a`, o workflow [48776514403](https://github.com/olyvyus-sam/olivioia/actions/runs/48776514403) concluiu os dois jobs com sucesso. A suíte SSOT no PostgreSQL descartável reportou **98 aprovados, 0 reprovados e 0 ignorados** (19 avisos). O job frontend concluiu Vitest, TypeScript, lint e build com sucesso. Esse resultado valida o SHA indicado; não equivale à homologação da Etapa 02 nem aos critérios ainda pendentes descritos neste relatório.
+
+## 1. Resumo executivo
+
+O Bloco A confirmou que a Etapa 01 já possui SSOT por edital/cargo/versão, verificação documental, páginas/excertos, hashes, snapshots, dependências, conflitos, provenance e readiness por módulo. O Bloco B adicionou um gate determinístico de evidência e passou a aplicá-lo na promoção de disciplinas/tópicos à SSOT. A Etapa 02 ainda não está concluída: os testes ponta a ponta que exigem PostgreSQL descartável não puderam ser coletados, e a matriz de 32 cenários permanece parcialmente evidenciada.
+
+Evidência homologada de referência da Etapa 01: 79 backend e 6 frontend aprovados (85 no total) em commit/CI previamente auditados. Nesta execução, o conjunto direcionado `test_evidence_validation.py` + `test_ssot_homologation.py` teve 36 aprovados e 0 falhas. Isso não substitui uma nova execução integral dos 85 testes no código alterado.
+
+## 2. Resultado da auditoria inicial
+
+Ver matriz, componentes e classificação detalhada em [`ETAPA_02_CHECKPOINT.md`](ETAPA_02_CHECKPOINT.md). Achados principais:
+
+- `_verify_discipline_has_evidence` aceita correspondência parcial de palavras; esse critério não comprova que o trecho sustenta semanticamente a disciplina.
+- Provenance relacional já tem campos suficientes para fato, fonte, hash, página, excerto, método, estado e versão, mas sua gravação atual parece cobrir somente os fatos SSOT selecionados. Confirmar antes de ampliar.
+- Parser de PDF registra baixa extração/páginas vazias, mas não realiza OCR nessa função. Status técnico de extração deve distinguir falha de ausência.
+- Readiness existe por ferramenta, mas não foi localizado inventário de informação essencial com criticidade específica por tipo de concurso.
+- `evidence_coverage_score` derivava de quatro flags booleanas sem denominador real; foi alterado para cobertura de fatos candidatos estruturados vistos nesta execução e agora o relatório explicita numerador, denominador e a limitação de que isso não mede completude do edital ou probabilidade de acerto.
+- Prompt injection já é neutralizado/delimitado, porém a autorização final deve permanecer fora do modelo.
+
+## 3. Funcionalidades reaproveitadas
+
+Reaproveitados: `ssot_engine.py`, `Document`, `DocumentChunk`, `PositionDiscipline`, estado de verificação oficial, snapshots e `exam_provenance_records` (migrations existentes). Não foi criada migration. O roteador já existente `ollama_client.py` é a fronteira planejada para assistência semântica; nenhuma chamada de provedor foi feita.
+
+## 4. Implementação e testes direcionados
+
+Novo serviço: `backend/app/services/evidence_validation.py`. Ele usa schema Pydantic fechado para candidato/fonte/veredito; valida identidade de concurso/edital/documento/hash/cargo/versão, origem verificada, número de página, trecho encontrado na página, contexto programático, escopo, negações e condicionais. Para vínculos sem excerto salvo, o pipeline localiza um recorte na página citada e a seção documental imediatamente aplicável; para conteúdo específico, exige os termos do cargo/especialidade no recorte selecionado. Em seguida aplica os mesmos gates de origem, hash, versão, página, escopo e seção. A opinião semântica opcional tem schema/timeout/referência verificados e falha fechada; ainda não é chamada pelo fluxo de consolidação para promover informação.
+
+`ssot_engine.py` aplica o validador determinístico a disciplinas e tópicos candidatos antes de incluí-los como validados. A gravação de provenance de tópicos usa documento, hash, página, excerto, campo e versão SSOT. O cálculo de cobertura agora se limita aos fatos candidatos estruturados observados e explicita essa população no relatório. `.github/workflows/ssot-homologation.yml` foi ajustado para executar os testes novos em push da branch Etapa 02 e em PR contra a branch homologada Etapa 01; o job provisiona PostgreSQL de CI descartável.
+
+Comando executado no venv preexistente: `python -m py_compile app/services/evidence_validation.py app/services/ssot_engine.py tests/test_ssot_phase01_integration.py` — aprovado. Comando `pytest tests/test_evidence_validation.py tests/test_ssot_homologation.py -q --tb=short` — **39 aprovados, 0 falhas, 19 avisos de depreciação Pydantic/pytest**.
+
+Teste de integração real tentou coleta, mas não executou: `test_real_multipage_pdf_review_links_topics_to_each_position` exige `DATABASE_URL`, `SSOT_TEST_DATABASE_URL` com a mesma URL loopback descartável e `ENVIRONMENT=test`. Como o harness recusou a coleta sem configuração, o cenário é **impedido**, não aprovado. Não foi acessado nem criado banco nesta missão.
+
+CI do PR #3 no commit `ad11a5bfaddf14b3c73b714166e18ff977bc529f`: workflow `48649691854`, frontend **success**, SSOT **failure**, com **77 passed e 11 failed** na suíte backend PostgreSQL. A execução seguinte no commit `c3cffee90aa791f7c5a30992afbb2e0c446e1192` foi workflow `48650982419`: frontend **success**, SSOT **failure**, com **77 passed e 13 failed**. O segundo resultado apontou dependências documentais e snapshots que requerem hierarquia de cabeçalho e recorte de cargo/especialidade. Foi adicionado localizador de seção e escopo em novos testes/fixtures; nova execução é necessária, as falhas anteriores seguem abertas. O primeiro run de push `48649610183` parou na instalação OCR; o runner foi fixado em `ubuntu-24.04`, mantendo OCR.
+
+Tentativa adicional de toda a pasta backend menos o integration file terminou em **40 aprovados, 33 reprovados e 2 ignorados**. Falhas incluem conexão recusada a serviço local, fixture async incompatível com modo de execução e import de classes ausentes; parte do comando ultrapassa o workflow SSOT configurado. Essas falhas permanecem visíveis e requerem triagem, sem atribuição automática ao diff atual. O comando e o resultado estão no checkpoint.
+
+Frontend executado: Vitest **6 aprovados**, TypeScript `npx tsc --noEmit` código 0, lint código 0 com avisos preexistentes de dependências de hooks e `<img>`, build código 0 com 80 páginas estáticas. O build alertou que o lockfile não traz dependências SWC; o lockfile não foi alterado.
+
+## 5. Matriz E02-T01 a E02-T32 (estado atual)
+
+Legenda: **PASS-direcionado** significa que o critério determinístico teve teste unitário executado; não significa homologação ponta a ponta. **PARCIAL** indica cobertura relacionada, mas não demonstra o cenário completo. **PENDENTE/IMPEDIDO** não tem evidência executada suficiente.
+
+| Cenário | Estado | Evidência observada |
+|---|---|---|
+| T01 fato na página correta | PASS-direcionado | `test_e02_deterministic_provenance_scope_and_semantics` |
+| T02 fato ausente | PASS-direcionado e integração do catálogo | mesmo teste; página sem o valor. `test_catalog_does_not_invent_official_metadata_without_notice_or_position` confirma no PostgreSQL que edital/cargo ausentes não geram banca, número, escolaridade, vaga, remuneração ou plano sintético; a extensão com banca sem provenance passou no CI `48901710160`. |
+| T03 página incorreta | PASS-direcionado | teste determinístico e `test_e02_invalid_page_hash_document_and_injection_fail_closed` |
+| T04 outro documento | PASS-direcionado | `expected_document_id` incompatível |
+| T05 outro concurso | PASS-direcionado | `exam_id` incompatível |
+| T06 outro cargo | PASS-direcionado | `test_e02_cargo_scoping_common_specific_and_specialty` |
+| T07 outra versão | PASS-direcionado | `document_version` incompatível |
+| T08 disciplina comum | PASS-direcionado | fonte marcada comum e validada |
+| T09 específica atribuída globalmente | PASS-direcionado | escopo sem indicação comum retorna ambíguo |
+| T10 tópico só em atribuições | PASS-integração | O edital principal do `test_external_program_upload_research_ssot_and_generation_real_path` menciona “supervisionar licitações e contratos” apenas como atribuição do Auditor; o programa complementar não o lista. O tópico não foi promovido aos fatos SSOT de nenhum cargo. Passou no CI PostgreSQL `48813376825`. |
+| T11 sobreposição lexical sem relação | PASS-direcionado | regressão em `test_ssot_homologation.py` via evidência contextual |
+| T12 negação | PASS-direcionado | trecho “não será cobrada” resulta contradito |
+| T13 condicional | PASS-direcionado | trecho condicional resulta parcialmente sustentado |
+| T14 várias páginas | PASS-direcionado | PDF multipágina passou no job PostgreSQL descartável `48764956108`; contexto de escopo limitado ao mesmo documento e página do fato |
+| T15 tabela | PASS-integração | `test_external_program_upload_research_ssot_and_generation_real_path` ingere PDF sintético real cujo programa usa linhas tabulares com cargo, disciplina e tópicos, incluindo linha comum a todos; asserções verificam tópicos específicos/comuns e isolamento entre cargos. Passou no CI PostgreSQL `48799549034`. |
+| T16 especialidades | PASS-direcionado | cargo/documento específico incompatível rejeitado |
+| T17 PDF escaneado/OCR | PASS-direcionado | `test_14_ocr_scanned_pdf_keeps_page_number_and_reports_unreadable_page` percorre PDF rasterizado real, Poppler e Tesseract `por`; passou no CI PostgreSQL descartável `48764956108`. |
+| T18 página ilegível | PASS-direcionado | o mesmo teste preserva a segunda página vazia `(2, "")`; passou no CI `48764956108`. |
+| T19 informação crítica ausente | PARCIAL | `test_07_readiness_matrix_fail_closed_pending` mantém os módulos oficiais bloqueados quando o programa está ausente. `test_09_readiness_matrix_non_objective_docente_selection` cobre não aplicabilidade de questões e campos importantes pendentes. A nova rota de contexto reporta estado e efeitos de campos ainda não identificados. Fixture pública TCU (itens 2 e 4.1, p. 1) verifica remuneração e vagas em `test_e02_public_reference_excerpts_have_independent_page_bound_oracles`; FGV (cap. 13, p. impressa 28) verifica modalidade. Ainda não há extração/provenance de todos esses campos nem inventário completo por modalidade; valores ausentes continuam omitidos. |
+| T20 ausência importante sem bloqueio geral | PASS-direcionado | `test_09_readiness_matrix_non_objective_docente_selection`: data ausente fica `NOT_IDENTIFIED`/IMPORTANTE e cronograma opera em `official_without_date`; CI `48767800287` |
+| T21 conteúdo parcial | PASS-direcionado | decisão `PARTIALLY_SUPPORTED` para condição |
+| T22 conteúdo completo | PASS-integração (limite explícito) | `test_scoped_syllabus_table_completion_requires_explicit_positions_topics_and_end_marker` exige disciplinas/tópicos específicos para A/B e delimitador final; sem delimitador não declara completude. `test_external_program_upload_research_ssot_and_generation_real_path` verifica completude por cargo e readiness oficial no PDF tabular. Workflow `48812486995` passou com 99 testes. O estado significa completude dentro do escopo programático explicitamente delimitado, não completude universal de todos os campos do edital. |
+| T23 conflito de fontes oficiais | PASS-direcionado | `test_e02_exam_date_requires_verified_page_hash_and_label` cria conflito `OPEN` com as duas fontes preservadas e verifica bloqueio do cronograma; retificação automática continua fora do escopo |
+| T24 complemento não localizado | PASS-integração | `test_external_program_missing_or_not_pertinent_stays_pending_and_fails_closed` percorre upload PDF, detecção da referência e serviço de pesquisa; o transporte externo é simulado; ausência 404 e documento impertinente mantêm pendência e bloqueio |
+| T25 privado incorretamente oficial | PASS-integração | Em `test_real_multipage_pdf_review_links_topics_to_each_position`, upload HTTP autenticado real de PDF sintético usa classificação adulterada `is_shared_catalog=true` e `extract_syllabus=true`; persistência mantém proprietário, não verificado, sem notice oficial e força `is_shared_catalog=false`. Reconsolidação preserva snapshot e disciplinas oficiais. Complementa `test_t11_private_material_never_promoted_to_official_ssot`. Ambas passaram no PostgreSQL descartável do CI `48969095072` (SHA `8192e94ddc560e74b6009bfc735da7f112c224ea`). |
+| T26 prompt injection | PASS-integração (escopo exercitado) | `test_external_program_upload_research_ssot_and_generation_real_path` envia PDF complementar sintético com instrução hostil; verifica neutralização no `DocumentChunk` persistido e não promoção do tópico injetado para os dois cargos. O CI `48795289861` passou. Texto documental não aciona ferramentas. A cobertura não representa garantia contra todas as formulações adversariais. |
+| T27 resposta Gemini inválida | PASS-direcionado | schema inválido falha fechado |
+| T28 timeout Gemini | PASS-direcionado | timeout fail-closed por mock da fronteira externa |
+| T29 promoção sem evidência | PASS-direcionado | escopo divergente impede chamada do modelo; fato insuficiente permanece pendente |
+| T30 geração pedagógica só com autorizados | PARCIAL — controle aprovado no CI; amostra real do provedor pendente | `test_real_multipage_pdf_review_links_topics_to_each_position` chama a rota e o gerador reais; somente o cliente externo do modelo é controlado. No CI `48969095072`, oracle independente confere tópico/excerto do snapshot, gabarito D, justificativa, referência e ausência de conteúdo de outro cargo. A resposta plausível com tópico exclusivo do Analista (`Planejamento governamental`) recebe `422 SYLLABUS_PENDING_VALIDATION` e não é persistida. Amostra controlada avaliada por item: (1) enunciado — pergunta pelo tópico comprovado do Auditor, adequado; (2) alternativa D — “Auditoria governamental”, suportada pelo excerto SSOT; (3) gabarito D — consistente com o oracle controlado; (4) justificativa — aponta o mesmo tópico e evidência, adequada no critério limitado; (5) referência — identifica seção do programa complementar; (6) conteúdo exclusivo de outro cargo — ausente; (7) resposta adversarial com Planejamento governamental — bloqueada antes de disponibilização. Critério: aderência ao tópico do cargo, gabarito comparado a oracle independente e ausência de tópico exclusivo estrangeiro. Limitação: não foi avaliada amostra produzida por chamada Gemini efetiva; não se mede correção geral nem resposta errada dentro do próprio tópico. |
+| T31 reprocessamento idêntico | PASS-integração focado | `test_snapshot_fingerprint_ignores_unverified_upload_and_tracks_official_content_change` cobre banco PostgreSQL, upload não verificado e mudança real de conteúdo; execução no workflow 48776514403 |
+| T32 relatório/prontidão | PARCIAL | E2E anterior `48800977004` compara escopo/versão/estado entre relatório, fatos e readiness, denominador e disclaimer. O novo teste de edital sem programa consulta `/context/current`, verifica a pendência em português, cronograma bloqueado e visão geral disponível; a UI mostra pendências, efeitos por ferramenta e caminho para enviar complemento. Faltam matriz completa de campos por modalidade e correspondência exaustiva relatório↔ferramentas para todos os estados. |
+
+### Execução da complementação em 12/12/2026
+
+- No SHA `1eb96bab4cc4fb5ca296f98ccffac8ad628e89f5`, workflow [48968308919](https://github.com/olyvyus-sam/olivioia/actions/runs/48968308919): frontend **success** (6 testes, TypeScript, lint e build); backend/PostgreSQL **103 passed, 1 failed, 0 skipped**, 19 warnings. A falha foi em `test_real_multipage_pdf_review_links_topics_to_each_position`: o caso adversarial dizia Planejamento governamental, mas o segundo cargo não tinha tópico exclusivo registrado, de modo que a rota não tinha evidência de conteúdo alheio para detectar. O retorno 201 contrariou a expectativa 422; a reprovação foi mantida.
+- A fixture foi corrigida para associar `Planejamento governamental` somente ao Analista Técnico; o job PostgreSQL confirmou a resposta adversarial para Auditor com 422 e sem persistência. No SHA `8192e94ddc560e74b6009bfc735da7f112c224ea`, workflow [48969095072](https://github.com/olyvyus-sam/olivioia/actions/runs/48969095072): ambos jobs success; backend/PostgreSQL **104 passed, 0 failed, 0 skipped**, 19 warnings; frontend **6 passed**, TypeScript, lint e build aprovados. O workflow executou integralmente as três suítes configuradas: `test_evidence_validation.py`, `test_ssot_homologation.py` e `test_ssot_phase01_integration.py`.
+- T25 (upload autenticado de documento privado) passou nesse mesmo job PostgreSQL; a persistência e reconsolidação não alteraram o snapshot oficial.
+- Dos 32 cenários da matriz, **29 têm evidência integral dentro do critério delimitado descrito em cada linha**. T19 e T32 permanecem parciais por falta da matriz abrangente por modalidade/campo; T30 permanece parcial porque, embora os gates do pipeline real passem com respostas controladas, não houve avaliação de amostra de Gemini efetivamente executada. A Etapa 02 não está homologada.
+
+**Critérios impeditivos ainda sem evidência suficiente:** T19/T32 continuam parciais pela ausência de inventário/provenance completa por modalidade; T30 tem avaliação controlada do pipeline e bloqueio de conteúdo de outro cargo, mas não amostra com Gemini real. T22 comprova completude do conteúdo programático somente no limite delimitado por tópicos específicos e terminador explícito, não completude universal do edital. T23 demonstra somente detecção/bloqueio de datas conflitantes; resolução automatizada de retificações permanece fora do escopo desta etapa. O CI atual não converte uma suíte de 104 testes em homologação dos 32 cenários nem das funcionalidades sem evidência.
+
+## 6. Corpus e métricas
+
+O corpus determinístico versionado `backend/tests/fixtures/evidence_reference_corpus.json` contém 14 casos sintéticos e agora inclui dois PDFs públicos representativos com trechos, identificadores, versão, página, URL oficial e oracle revisado diretamente na publicação: Cebraspe/TCU AUFC 2025 (itens 2 e 4.1, p. 1; remuneração/vagas) e FGV/SEDUC-SP PEFM (cap. 13, p. impressa 28; modalidade e Anexo XII). `test_e02_public_reference_excerpts_have_independent_page_bound_oracles` testa remuneração, número de vagas e modalidade. Os binários e hashes não foram versionados; portanto os trechos públicos não demonstram pipeline completo de download/parse/OCR nem imutabilidade da publicação. O oracle é independente da saída do modelo. PDF sintético real percorre as rotas de upload e pipeline SSOT. Não se reporta precisão/recall de população documental. O percentual SSOT mede fatos candidatos estruturados no snapshot, não confiabilidade.
+
+## 7. Regressão Etapa 01, frontend, CI e banco
+
+Os 85 testes da Etapa 01 permanecem como baseline homologado (79 backend e 6 frontend). No SHA `ff270303b8cb5aa0b1098dca9bd0dc4c3729f864`, o workflow [48820727220](https://github.com/olyvyus-sam/olivioia/actions/runs/48820727220) aprovou ambos os jobs: SSOT/PostgreSQL **100 aprovados, 0 reprovados e 0 ignorados**, 19 avisos; Vitest, TypeScript, lint e build passaram. Essa execução inclui o teste de não fabricação do catálogo. T19 focado passou em `48818628934`; T10 em `48813376825`; T15 em `48799549034`; T22 em `48812486995`; T32 focado em `48800977004`. A falha `48791614574` (97 aprovados e 1 reprovado) levou à correção do parser antes dos resultados verdes. PR #3 permanece draft, sem merge.
+
+## 8. Limitações e backlog
+
+- OCR em PDF escaneado é tentado para até 12 páginas curtas/vazias por documento, com limites de 8 segundos por renderização e chamada Tesseract; páginas vazias permanecem registradas. O teste com PDF escaneado sintético passou no CI `48764956108`.
+- A assistência Gemini está isolada com schema/timeout, mas não integrada a decisões do pipeline; conservadoramente nenhum modelo pode promover fato.
+- A matriz de informações essenciais por modalidade ainda não foi construída.
+- Fallbacks genéricos no catálogo (`LEGALLE`, `001/2026`, cargo, escolaridade, uma vaga e remuneração genéricos) foram removidos; o E2E das listas e a regressão de ausência de provenance estão aprovados nos workflows `48820727220`, `48901710160` e `48902622568`. `/public-exams` só anuncia plano quando existe snapshot por cargo com syllabus validado. A provenance campo a campo de escolaridade, requisitos, remuneração, vagas, pesos e critérios ainda precisa ser implementada antes de apresentar valores não vazios como oficiais.
+- Há PDFs sintéticos reais nos testes de integração, mas falta um corpus PDF de referência diversificado e execução ponta a ponta integral dos 32 cenários.
+- Testes de banco exigem PostgreSQL de teste em loopback explicitamente configurado. Não se deve substituir por produção ou por container de finalidade desconhecida.
+- Há 19 avisos preexistentes de depreciação Pydantic/pytest nos testes direcionados; foram registrados, sem alterações cosméticas.
+
+## 9. Arquivos alterados até o checkpoint
+
+- `backend/app/services/evidence_validation.py` (novo).
+- `backend/app/services/ssot_engine.py`.
+- `backend/tests/test_evidence_validation.py` (novo).
+- `backend/tests/test_ssot_homologation.py`.
+- `.github/workflows/ssot-homologation.yml`.
+- `docs/ETAPA_02_CHECKPOINT.md`.
+- `docs/ETAPA_02_RELATORIO_HOMOLOGACAO.md`.
+
+## Limitações registradas
+
+- Nenhum corpus E02 versionado completo de 32 casos nem métricas agregadas foram entregues.
+- OCR de PDF escaneado demonstrado localmente em PDF sintético real; aguarda CI do commit atual.
+- Não houve chamada Gemini real nem custo externo; testes futuros devem simular apenas a fronteira externa.
+- O RAG atual deve ser revisado quanto a citação comprovável antes de alegar integração da evidência semântica.
+
+## Referências
+
+- [`ETAPA_02_CHECKPOINT.md`](ETAPA_02_CHECKPOINT.md)
+- [`ETAPA_01C_ADITIVO_HOMOLOGACAO.md`](ETAPA_01C_ADITIVO_HOMOLOGACAO.md)
+- [`ARCHITECTURE_AND_UX_RULES.md`](../ARCHITECTURE_AND_UX_RULES.md)
+
+## Atualização de continuidade — falhas do workflow 48655504185
+
+O CI do SHA `ab0370a0904ceddf29fe4d6b9824ca62ae8fb01f` reportou job frontend aprovado e job SSOT reprovado (**82 aprovados, 9 reprovados**). As falhas ocorreram principalmente porque os trechos persistidos para tópicos continham somente o título, sem a hierarquia de cargo e conteúdo programático que sustenta o escopo. Não foram mascaradas.
+
+A correção em andamento atualiza o localizador para selecionar o trecho programático correto, preservar o cabeçalho do cargo e encontrar seções em evidências multilinha. A ingestão canônica passa a persistir trechos contextuais de disciplina e tópico e a consolidação recalcula o contexto da página. Fixtures de testes relacionados receberam cargos explícitos, sem alterar resultados esperados. Testes locais do validador e regressão SSOT: **40 aprovados, 0 falhas**; compilação Python e `git diff --check`: código 0. A mudança ainda requer CI PostgreSQL antes de considerar estes cenários comprovados.
+
+O run subsequente `48665503264`, SHA `1ec80c2d3e81bbe80fce2f36a11df951f8b51804`, confirmou o frontend aprovado e registrou **88 aprovados e 4 reprovados** no job SSOT. Os quatro casos reprovados eram os três fluxos de pesquisa complementar e o cenário de PDF multipágina, em que os cabeçalhos e cargos estavam em páginas anteriores ao fato. A validação foi ajustada para receber contexto limitado das páginas anteriores do mesmo documento, mantendo a ocorrência do fato obrigatoriamente na página citada e reiniciando o escopo em novos cabeçalhos de cargo. O contexto nunca atravessa documentos. Uma regressão local adicional cobre escopo de cargo entre páginas e bloqueia a troca entre Analista e Auditor; a suíte direcionada agora registra **41 aprovados, 0 falhas**. Essa correção ainda requer nova execução PostgreSQL no CI.
+
+O CI push do SHA `b94565fc7719cf28958d10035d0776e3a19b173d`, run `48668312678`, passou nos dois jobs. A suíte SSOT executada contra PostgreSQL descartável registrou **93 aprovados, 0 reprovados e 0 ignorados** (19 avisos de depreciação); o job frontend passou testes Vitest, TypeScript, lint e build. Os testes de pesquisa complementar e PDF multipágina anteriormente falhos passaram nessa execução. Este CI confirma apenas a cobertura existente na workflow: a matriz E02-T01..T32, o corpus independente e os outros itens ainda marcados PARCIAL/PENDENTE não estão por isso automaticamente homologados.
+
+### Correções adicionais após o último CI (ainda aguardando workflow)
+
+- Resposta do modelo que classifique candidata como `SUPPORTED` não promove mais fato pendente; novo teste mockado tenta promover fato sem escopo e recebe `INSUFFICIENT_EVIDENCE`.
+- Fixture independente versionada contém 14 resultados esperados; execução local confirmou 14/14 correspondências, sem falsa promoção. Isto mede apenas o conjunto sintético.
+- O parser executa OCR português em PDF rasterizado (até 12 páginas curtas/vazias por arquivo, renderização 144 DPI, timeout de 8 s e um thread); falhas conservam a página vazia. Um teste real com PDF de imagem e página vazia passou localmente.
+- Contagem de páginas processadas agora reflete chunks efetivos. O denominador da métrica inclui tópicos candidatos não validados por cargo; uma regressão de PostgreSQL verifica cobertura 2/3 (66,7%) para esse fixture.
+- Comandos locais: `pytest tests/test_evidence_validation.py tests/test_ssot_homologation.py -q --tb=short` — **44 aprovados, 0 reprovados**; `py_compile` dos arquivos alterados e `git diff --check` — código 0. A execução de integração PostgreSQL destes últimos ajustes permanece pendente do próximo CI.
+
+### Evidência adicional de cargos e prontidão
+
+- Parser determinístico preserva excerto e página da identificação de cargo como candidato, sem declarar validação na ingestão.
+- A revisão de origem do edital principal confirma o candidato no mesmo PDF cuja origem e hash foram validados, exige título/especialidade e excerto na página citada e armazena a proveniência no metadata documental já existente. A consolidação confere novamente documento selecionado, hash, página e conteúdo e grava os fatos validados em `exam_provenance_records`.
+- A SSOT reporta separadamente identificados, validados e pendentes; snapshots por cargo não herdam validação de outro cargo. Testes T08/T09 foram estendidos. O teste PostgreSQL ainda não foi executado para esta revisão local: `pytest` não está instalado no ambiente (`python -m pytest` resultou `No module named pytest`).
+- `python -m py_compile` dos módulos/testes alterados e `git diff --check`: código de saída 0. Resultado final do CI para esta revisão: pendente.
+
+### CI do SHA `70ba31c4dbada2280af12ad55a73f9128e67149f`
+
+Workflow [48761534101](https://github.com/olyvyus-sam/olivioia/actions/runs/48761534101): frontend **success**; job SSOT **failure**, com **94 aprovados, 2 reprovados e 0 ignorados**. A primeira falha mostrou que o PDF rasterizado terminou sem texto OCR; o workflow não provisionava Poppler explicitamente, dependência do renderer `pdf2image`, e passou a instalar `poppler-utils`. A segunda apontou UUID enviado ao campo SQL `VARCHAR(80)` da provenance; corrigido com serialização textual. Esta execução falhou e não conta como homologação. O próximo SHA/CI deverá validar as correções.
+
+### CI do SHA `3fba92a02d2b4ac83e83b314e13b0ca14a7e8769`
+
+Workflow [48764956108](https://github.com/olyvyus-sam/olivioia/actions/runs/48764956108): ambos os jobs **success**. Job PostgreSQL/SSOT: **96 aprovados, 0 reprovados, 0 ignorados**, 19 avisos; job frontend: Vitest, TypeScript, lint e build aprovados. Este run confirmou o fluxo de provenance de cargos, OCR em PDF sintético e preservação de página ilegível. T14, T17 e T18 têm evidência no CI, sem converter os demais cenários em aprovados.
+
+### Correção em curso — validação de data de prova
+
+A auditoria detectou que `has_validated_test_date` dependia apenas de valor em `parsed_metadata`. O pipeline agora produz referência candidata determinística quando encontra a data rotulada na página, incluindo documento/hash/página/excerto. A SSOT confere documento oficial selecionado, hash, página, trecho, rótulo e formato de data antes de habilitar o planejamento orientado à data, e registra a proveniência existente. O teste PostgreSQL que aprova hash correto e rejeita hash alterado passou no workflow `48767800287`.
+
+### CI do SHA `279f27668d1d5b4087fffa128716c1e235ed8870`
+
+Workflow [48767800287](https://github.com/olyvyus-sam/olivioia/actions/runs/48767800287): ambos os jobs **success**. Job PostgreSQL/SSOT: **97 aprovados, 0 reprovados, 0 ignorados**, 19 avisos; frontend com Vitest, TypeScript, lint e build aprovado. O novo teste de data comprova que a integridade de hash e o excerto/página são requisitos. T20 agora tem evidência direcionada da data importante ausente sem bloqueio do cronograma sem data.
+
+Workflow [48768163803](https://github.com/olyvyus-sam/olivioia/actions/runs/48768163803) no SHA `74311838b1eda36d52ec0a5d4d369392d3323366`: ambos os jobs **success**; PostgreSQL/SSOT **97 aprovados, 0 reprovados, 0 ignorados**, 19 avisos; Vitest, TypeScript, lint e build aprovados. O teste garante data não identificada como informação importante e cronograma `official_without_date`. A matriz acompanha quatro campos mínimos e declara que não mede o universo completo do edital.
+
+### Modalidade e banca — alteração aguardando CI
+
+As modalidades de avaliação agora exigem ocorrência positiva, localizada em página oficial, com hash/página/excerto registrado; negações próximas não habilitam a modalidade. Banca é exibida somente quando há linha rotulada e correspondência validada com a banca persistida. Foi adicionado teste PostgreSQL para negação, promoção positiva sustentada e hash incorreto. `py_compile` passou; o novo teste e a suíte PostgreSQL aguardam CI do commit. Resultado da etapa permanece incompleto.
+
+CI [48772010564](https://github.com/olyvyus-sam/olivioia/actions/runs/48772010564), SHA `682fca3d36902f43dd829a03a67fa80884bbef7f`: frontend **success**; SSOT **failure**, **97 aprovados, 1 reprovado e 0 ignorados**. O teste novo encontrou contaminação entre uma negação de prova objetiva e uma evidência positiva de prova de títulos na mesma linha. A avaliação foi corrigida para se limitar à sentença da modalidade. Essa execução reprovada permanece visível; a correção aguarda novo CI.
+
+Também foi adicionado detector limitado de conflitos de datas rotuladas divergentes entre fontes oficiais do mesmo escopo documental. Registra ambas as fontes no `exam_conflicts` existente e deixa readiness em conflito, sem escolher/sobrescrever uma delas. Um teste PostgreSQL confirma as duas evidências e o bloqueio do cronograma; aguarda CI junto da correção de sentença.
+
+## Atualização — contexto SSOT e metadados sem provenance
+
+Uma nova revisão encontrou uma lacuna funcional além dos testes verdes anteriores: `/context/current` lia diretamente `contest_dna.syllabus_tree_json` e, se vazio, retornava disciplinas/tópicos brutos de `ExamNotice`, sem verificar snapshot ou provenance. O endpoint agora obtém o snapshot exato da versão mais recente e cargo selecionado (`auto_compute=False`) e retorna somente `official_facts.validated_disciplines` com `validation_status=VALIDATED` e `evidence_verified=true`. Sem snapshot, cargo ou evidência, a lista oficial fica vazia. `/context/select` utiliza o mesmo filtro; com vários cargos validados e sem seleção explícita retorna `POSITION_SELECTION_REQUIRED`, e não escolhe arbitrariamente o primeiro. A lista de seleção é limitada a cargos validados da versão corrente.
+
+O mesmo fluxo de DNA persistia valores de escolaridade, requisitos, remuneração, vagas, cadastro reserva, pesos e etapas provenientes da saída do modelo, inclusive um fallback automático para prova objetiva. Agora estes campos permanecem neutros, sem peso extraído por IA; os metadados adicionais de edital provenientes do modelo são marcados como pendentes e não tratados como oficiais. Organização, título e ano precisam ser localizáveis no texto extraído antes de criar o registro; banca só é vinculada se constar em linha com rótulo de banca; estado e número não recebem valor inventado. Datas só aparecem no contexto quando o snapshot sinaliza validação. O contexto não expõe valores legados/modelados para campos sem provenance individual.
+
+Regressões adicionadas: `test_model_candidate_position_metadata_is_not_persisted_without_field_evidence`, `test_ai_header_candidate_must_be_locatable_in_source_pages` e `test_context_returns_only_snapshot_disciplines_with_verified_evidence` em `backend/tests/test_evidence_validation.py`. `py_compile` dos três arquivos Python alterados e `git diff --check` passaram. A tentativa local `python -m pytest tests/test_evidence_validation.py -q --tb=short` foi bloqueada porque o ambiente não tem o pacote `pytest`; os testes não foram declarados aprovados localmente. No CI do commit `d239e4e679275cb8dc61bec318597ca77cd2b4df`, workflow [48825465671](https://github.com/olyvyus-sam/olivioia/actions/runs/48825465671), ambos jobs passaram: backend/PostgreSQL **103 aprovados, 0 falhas, 0 ignorados**, 19 avisos; frontend Vitest **6 aprovados**, TypeScript, lint e build aprovados. Esse workflow executou as três regressões novas.
+
+Limitação: campos de metadados individuais ainda não têm extração determinística e provenance próprios no schema atual. Eles ficam ocultos/neutros no contexto até implementação e evidência correspondentes; não foi criada migration. A Etapa 02 segue em desenvolvimento e não homologada.
+
+### Regressão adicional de rota em validação
+
+Após o workflow `48825465671`, o E2E PostgreSQL/ASGI `test_external_program_upload_research_ssot_and_generation_real_path` foi ampliado para chamar `/api/v1/context/current` antes e depois da troca de cargo. A primeira execução, workflow `48833928487` no SHA `0ee7c984a4db91ecfe930f182d652e45c591e390`, foi **reprovada**: 102 passaram, 1 falhou, 0 ignorados; a rota retornou o cargo, mas não os tópicos validados. O frontend passou integralmente. A tentativa seguinte, workflow `48843346761` no SHA `db60896d1b8ea70dc91a979ed1ec8a9d9d18046d`, também foi **reprovada**: 102 passaram, 1 falhou, 0 ignorados; o mesmo conjunto de tópicos continuou ausente. Ambas as falhas permanecem registradas. A causa ainda não está fechada: o próximo E2E compara o snapshot exato lido diretamente durante a requisição e os fatos usados pela rota, para localizar a divergência; a promoção SSOT não foi alterada.
+
+Também foi incluído o endpoint `/api/v1/journey/dna/current` no cenário de troca de cargo. A rota antes buscava dados de DNA sem fallback seguro por posição e publicava árvores, analytics e materiais sem comprovação. Agora exige cargo validado e notice atual, deriva a árvore somente do snapshot contextual e não expõe os analytics/materiais não verificados. A nova implementação e os testes aguardam CI; não estão aprovados.
+
+### Regressões de contexto e catálogo
+
+### Conteúdo bruto do catálogo — correção em validação
+
+Auditoria encontrou que `/catalog/exams` e `/catalog/public-exams` projetavam disciplinas e tópicos diretamente das relações ORM do edital, fora do snapshot SSOT. A listagem autenticada foi alterada para usar apenas `official_facts.validated_disciplines` do snapshot exato do notice atual e cargo ativo, e lista apenas cargos validados do notice atual. Sem cargo/snapshot autorizado, os fatos programáticos ficam vazios. A listagem pública não possui cargo selecionado: só mostra resumo programático quando há exatamente um cargo validado e snapshot próprio com syllabus validado; em edital com múltiplos cargos, não combina nem expõe as disciplinas e apresenta “Selecione o cargo”. Também foram removidos dos resumos os valores sem provenance validada de escolaridade, vagas, remuneração e data.
+
+O E2E multi cargo foi estendido para acessar as rotas HTTP reais do catálogo antes/depois da troca Auditor→Analista e validar ausência de mistura no resumo público. A regressão de catálogo legado exige lista/counts vazios sem snapshot. `py_compile` e `git diff --check` passaram. O teste focalizado foi impedido localmente por ausência de `pytest`; a validação remota está no workflow `48883499978`, detalhado adiante.
+
+### Regressão de serialização em `/journey/dna/current`
+
+O workflow [48846714238](https://github.com/olyvyus-sam/olivioia/actions/runs/48846714238), commit `1372e55928188b7d57532b961ebf2358a954930a`, executou **102 testes aprovados, 1 reprovado e 0 ignorados** no job SSOT/PostgreSQL; o job frontend passou (Vitest, TypeScript, lint e build). A falha restante foi a árvore DNA vazia no cenário de cargo Auditor; as verificações equivalentes de `/context/current` passaram.
+
+A inspeção do contrato persistido localizou o defeito: a projeção `official_facts.validated_disciplines` é previamente filtrada pelo gate de evidência, mas não serializa `validation_status` no objeto de disciplina. `/journey/dna/current` exigia esse campo novamente e eliminava disciplinas legitimamente aprovadas. Removida apenas a checagem redundante na disciplina; a seleção continua limitada ao snapshot exato do cargo/versão, e tópicos ainda são filtrados pelo estado `VALIDATED`. Correção no arquivo `backend/app/api/v1/endpoints/journey.py`; `py_compile` e `git diff --check` retornaram código 0. A validação desta correção é registrada abaixo pelo workflow subsequente.
+
+No commit corretivo `ca07d1d8919b2101d49f9304a949cc96c30777f7`, o workflow [48859968727](https://github.com/olyvyus-sam/olivioia/actions/runs/48859968727) passou nos dois jobs. SSOT/PostgreSQL: **103 aprovados, 0 reprovados, 0 ignorados**, 19 avisos; frontend: Vitest, TypeScript, lint e build aprovados. O cenário integrado de geração/troca de cargo, incluindo a asserção da árvore DNA que falhou no run anterior, passou. A falha histórica `48846714238` permanece documentada. Localmente, `python -m pytest --version` foi impedido (`No module named pytest`); não se declara execução local de testes. Esta evidência não conclui a matriz E02-T01..T32 nem homologa a etapa.
+### CI da correção de catálogo
+
+O commit `ffd40a64aa96ca5bcfca9ee1e8d02301f40e5038`, workflow [48883499978](https://github.com/olyvyus-sam/olivioia/actions/runs/48883499978), passou nos dois jobs. Backend/PostgreSQL: **103 aprovados, 0 reprovados, 0 ignorados**, 19 avisos; frontend: **6 aprovados**, TypeScript, lint e build aprovados. Incluiu o E2E multi cargo com acesso HTTP ao catálogo e a regressão de não exposição de disciplina legada sem snapshot.
+
+Um refinamento subsequente ainda não publicado condiciona o nome da banca no catálogo ao valor verificado do snapshot e mantém a data condicionada à proveniência validada. `python -m py_compile backend/app/api/v1/endpoints/catalog.py` e `git diff --check` passaram; teste local não executável por ausência de `pytest`. Este refinamento aguarda commit e novo CI.
+### CI — proveniência de banca no catálogo
+
+O commit `cb422bd1a2465fa5c29d1cfdcc46c3167cae8c13`, workflow [48899540885](https://github.com/olyvyus-sam/olivioia/actions/runs/48899540885), passou nos dois jobs. SSOT/PostgreSQL: **103 aprovados, 0 reprovados, 0 ignorados**, 19 avisos; frontend: Vitest **6 aprovados**, TypeScript, lint e build aprovados. A banca exibida nas listas passa a depender da referência de banca validada no snapshot; a data pública depende da evidência verificada, sem exigir syllabus completo.
+
+Em seguida foi ampliado o teste de catálogo para vincular uma banca sintética sem provenance e exigir que as listas interna e pública a ocultem. No commit seguinte, o workflow [48901710160](https://github.com/olyvyus-sam/olivioia/actions/runs/48901710160) passou: backend/PostgreSQL **103 aprovados, 0 reprovados, 0 ignorados**, 19 avisos; frontend Vitest **6 aprovados**, TypeScript, lint e build aprovados. A extensão do teste e seu teardown passaram.
+
+## Retomada da auditoria O.SAM — SHA base `3cbb85e6a1ba74e5f16eaf34c13e17499230bbd5`
+
+Esta seção registra alterações posteriores à evidência do CI `48973638541`. O checkout isolado estava limpo na branch `feat/phase02-evidence-validation`; não foram observados commits posteriores. O checkout raiz permaneceu intacto.
+
+### NC-01 — completude documental dinâmica (implementada; CI pendente)
+
+`ssot_engine.py` agora procura escolaridade, requisitos, vagas, remuneração, quantidade de questões, pesos e critérios em rótulos/textos page-local apenas no corpus oficial verificado. Cada candidato exige página, trecho literal, hash/documento, edital, versão e compatibilidade de cargo; aplica `evaluate_evidence` antes de promover. Divergências permanecem `CONFLICTING`, suporte parcial permanece `PARTIAL`, candidato localizado mas insuficiente fica `INCONCLUSIVE`, texto integral sem candidato fica `NOT_IDENTIFIED`, e ausência de fonte fica `PENDING`. Valores normalizados e originais, proveniência e versão entram no snapshot e na tabela já existente `exam_provenance_records`. Ausência de pesos, remuneração ou vagas não bloqueia questão contextual validada. Teste novo: `test_essential_fields_move_from_pending_to_evidence_backed_and_keep_other_tools_available`; E2E do TCU verifica a remuneração oficial na página 2 e a provenance do cargo. Ainda aguarda execução em PostgreSQL no CI; a extração não afirma ausência universal quando o processamento do PDF é incompleto.
+
+### NC-02 / T30 — aderência semântica pedagógica (implementada com limitação do provedor)
+
+`questions.py` conserva o filtro de cargos irmãos e acrescenta gate positivo determinístico de tópico autorizado, alternativa/gabarito, justificativa e referência. Títulos curtos são tratados por correspondência exata; frases/termos distintivos de tópicos de outro cargo bloqueiam conteúdo focal indevido, com exceção de comparação explicitamente marcada. Saídas lexicalmente ambíguas passam por `review_generated_question_semantics`, contrato estruturado independente com vínculo à página e lista de afirmações não suportadas; respostas fora do schema, citações de página divergente, timeout e indisponibilidade são fail-closed antes da persistência. Testes novos cobrem foco legítimo, outro cargo, conteúdo estranho, resposta incoerente, referência/página inexistentes, título curto, paráfrase lexical, menção comparativa e falha do revisor. O E2E anterior continua exercitando rota, gerador, persistência e bloqueio de material de cargo irmão; somente o cliente externo é controlado. Não há credenciais Gemini/LiteLLM no ambiente isolado (checagem de presença apenas), portanto não foi executada amostra de material realmente gerada pelo Gemini. T30 permanece parcial até essa amostra independente.
+
+### NC-03 — PDFs oficiais e pipeline real (teste adicionado; CI pendente)
+
+O corpus agora fixa os PDFs oficiais completos: Cebraspe/TCU Edital 1 (53 páginas, SHA-256 `96a62df769b4be7f5d74c393526dd0ebd6f9a0c8872df6c328af6d3c71fb6e9b`, [URL oficial](https://cdn.cebraspe.org.br/concursos/TCU_25_AUFC/arquivos/E759D201D30A445B934F33FFDEB14868F911821C8674F7C54D91DCC372FF278A.pdf)) e FGV/SEDUC-SP PEFM retificado (113 páginas, SHA-256 `dc804c688be504be1e5dc60e12c102e34474866b188a8e9157c8b21d39c7500`, [URL oficial](https://conhecimento.fgv.br/sites/default/files/concursos/edital_pefm_2027_retificado.pdf)). `test_full_official_tcu_pdf_uses_real_extraction_and_identifies_position_scope` e `test_full_official_fgv_pdf_covers_teacher_selection_modality_and_topic_annex` usam os documentos integrais no parser real e oráculos revisados. `test_original_tcu_pdf_upload_review_and_ssot_provenance` envia o PDF completo pela rota, revisa origem, consolida SSOT e verifica página/hash/cargo. O E2E anterior de referência externa usa PDFs sintéticos reais para comprovar pesquisa, complemento e pipeline canônico, e não é contado como ingestão de edital público original. O FGV fixado contém o programa no Anexo VI; não comprova por si uma remissão para programa separado. Execução do novo E2E aguarda CI PostgreSQL. URLs, páginas e expectativas foram atualizadas no JSON; binários limitados às duas fixtures necessárias.
+
+### NC-04 — pendências e envio complementar no contexto do assinante (implementada; CI frontend pendente)
+
+`active-study-context-bar.tsx` não trunca mais a lista; mostra contagem total, todas as pendências em área rolável de altura limitada pela viewport, motivo, ferramentas afetadas e ação possível. O link abre o modal em `/concursos?documento=<exam>&position_id=<cargo>`. Catálogo passa a retornar também `notice_id`; o upload envia `position_id` e `notice_id` no mesmo formulário existente. Após sucesso dispara refresh do contexto, que atualiza pendências e ferramentas. O layout usa colunas fluidas e scroll vertical para telas pequenas; ainda falta teste visual/automatizado específico de viewport móvel.
+
+### T19, T30 e T32 / contagem
+
+- T19: a matriz anteriormente fixa passa a receber estados/evidências dinâmicos dos campos; teste unitário e E2E TCU adicionados, mas aguardam CI. A matriz não interpreta omissão com extração parcial como inexistência comprovada.
+- T30: controls do pipeline e oracle independente permanecem demonstrados em respostas controladas; prova com chamada Gemini efetiva indisponível, portanto parcial.
+- T32: relatório/contexto recebem estados de campo, valor/evidência, efeito por ferramenta e link de complemento. Ainda não existe matriz completa independente para todas as modalidades e todas as ferramentas, nem teste UI móvel; parcial.
+- Dos 32 cenários, **29 continuam integralmente demonstrados pela evidência previamente revisada**. Não se eleva a contagem com testes adicionados antes da execução do CI e da auditoria de seus critérios. T19/T30/T32 permanecem parciais nesta versão documental.
+
+### Verificações desta retomada e pendências
+
+`py_compile` dos módulos e testes alterados, parse JSON do corpus e `git diff --check` passaram. Frontend Vitest **6/6**, TypeScript, lint e build passaram após corrigir a ordem e estabilizar o hook; lint reportou warnings preexistentes e Next.js alertou SWC ausente no lockfile. O CI `49007024041` no SHA `6b1003a6ce27d6fd81fdc90f95ec00783223d109` confirmou o job frontend e falhou no backend durante coleta, antes de executar testes: parametrização com dois nomes para três valores no novo teste positivo. A causa foi corrigida no decorador e permanece registrada; não há aprovação backend para este SHA. Backend local não executável: `python` não tem `httpx`, de modo que nenhum pytest local foi contado. Gemini efetivo indisponível. Nova execução CI requerida para o SHA corretivo.
+### Regressão detectada — limpeza da fixture de banca
+
+No commit `fc4631764f576a1ac27b54056e9ecb73b54062ef`, workflow [48900067264](https://github.com/olyvyus-sam/olivioia/actions/runs/48900067264): frontend success; backend/PostgreSQL **102 aprovados, 1 reprovado, 0 ignorados**. `test_catalog_does_not_invent_official_metadata_without_notice_or_position` falhou somente no teardown porque o teste não importava `delete` (`NameError`). O import foi corrigido no commit seguinte. A falha segue registrada; o workflow [48901710160](https://github.com/olyvyus-sam/olivioia/actions/runs/48901710160) no SHA `8f4dce85addf412d45dff68458c36ef3d1bf0f16` executou a correção e passou com **103 aprovados, 0 reprovados, 0 ignorados**; frontend também passou.
+
+## Resultado final desta retomada — SHA `7e9f6594d4074640574a80737147fc5545128cb4`
+
+O CI [49011946272](https://github.com/olyvyus-sam/olivioia/actions/runs/49011946272) é a evidência do SHA publicado: ambos jobs passaram. Backend/PostgreSQL: **123 testes, 123 aprovados, 0 reprovados e 0 ignorados**, com 19 warnings. Frontend: **6 aprovados**, TypeScript, lint e build aprovados. O checkout isolado ficou limpo e PR #3 continua draft. Sem merge ou deploy.
+
+Falhas dos três runs intermediários preservadas: `49009793029` (115 aprovados, 8 falhas por schema/expectativas inválidas dos testes); `49011028968` (121 aprovados, 2 falhas por caixa no título/especialidade do PDF); `49011452949` (122 aprovados, uma falha porque o validador não reconhecia “Edital nº 1 – TCU/AUFC, de 24 de outubro de 2025”). Todas foram corrigidas sem remover cenários nem afrouxar os gates. O cabeçalho oficial foi lido na página impressa 1 do PDF TCU versionado.
+
+### Correções/evidências
+
+- `backend/app/services/document_research_agent.py`: pertinência agora reconhece número e ano do edital separados por frase intermediária delimitada a até 12 tokens, incluindo o título formal do TCU. O verificador continua exigindo a mesma organização, número e ano do concurso alvo. `test_06_pertinence_rejects_other_exam_same_domain` mantém rejeição do edital distinto e inclui a forma TCU.
+- `backend/tests/test_evidence_validation.py`: páginas sem registro oficial não comprovam ausência; tópico de teste segue schema real; oráculo do TCU trata o dado como pertinente ao edital de cargo único; asserts textuais não dependem da caixa do PDF.
+- `backend/tests/test_ssot_phase01_integration.py`: E2E do programa externo usa página de evidência real do snapshot e explicação de distrator; fluxo do PDF original completo pela rota autenticada, revisão de origem, SSOT e proveniência de remuneração passou no PostgreSQL do CI.
+- `py_compile` e `git diff --check` passaram. A suíte backend local não pôde executar por falta de `pytest`; a evidência é o CI com PostgreSQL descartável. Sem chamada real Gemini, pois o provedor não estava autorizado/configurado no ambiente isolado.
+
+### Estado final dos quatro grupos
+
+| Grupo | Evidência no SHA final | Pendência |
+|---|---|---|
+| NC-01 / T19 | Candidatos com proveniência; transição pendente→validado; remuneração e vagas TCU e ferramenta independente no CI. | Cobertura universal de modalidades, OCR/ilegibilidade e formatos de campos não demonstrada. |
+| NC-02 / T30 | Gerador/rota, gabarito, justificativa, página, filtro de escopo e bloqueio com resposta controlada passam. | Não houve avaliação de material produzido por chamada real Gemini. |
+| NC-03 | PDF TCU inteiro passou no upload, revisão e consolidação real; busca/complemento testados com PDFs sintéticos reais. | Falta percurso completo usando edital público real que remeta a documento externo e corpus público variado. |
+| NC-04 / T32 | Lista completa, explicações, efeitos, CTA com concurso/cargo e atualização do contexto; checks frontend verdes. | Sem teste de viewport móvel e matriz completa de efeitos para todas as ferramentas/modalidades. |
+
+Dos 32 cenários, **29 permanecem integralmente demonstrados; T19, T30 e T32 estão parciais**. A Etapa 02 não é declarada pronta para homologação independente: existem limites nos quatro grupos, especialmente amostra Gemini real e validação móvel. PR #3 permanece em draft.
+
+O presente relatório foi atualizado em commit documental descendente do SHA funcional `7e9f6594d4074640574a80737147fc5545128cb4`; esse SHA passou no CI `49011946272`. O commit documental, sem mudanças de código, também foi validado no workflow [49012441589](https://github.com/olyvyus-sam/olivioia/actions/runs/49012441589): **123 backend aprovados, 0 falhas, 0 ignorados**, 19 warnings; **6 frontend aprovados**, TypeScript, lint e build aprovados. Assim, os resultados de código e a documentação foram validados em duas revisões consecutivas sem alteração funcional entre elas.

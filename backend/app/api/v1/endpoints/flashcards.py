@@ -47,6 +47,7 @@ async def _generate_batch_cards_from_chunks(
     topic_id: Optional[UUID] = None,
     snapshot_id: Optional[UUID] = None,
     evidence_document_id: Optional[UUID] = None,
+    official_topic: Optional[Dict[str, Any]] = None,
 ) -> List[Flashcard]:
     """
     Extrai e gera exatamente `count` (10) flashcards inéditos baseados nos chunks reais
@@ -154,7 +155,28 @@ async def _generate_batch_cards_from_chunks(
                 for item in ai_cards:
                     f_txt = re.sub(r"^\s*\[[^\]]+\]\s*", "", str(item.get("front", "")).strip()).strip()
                     b_txt = re.sub(r"^\s*\[[^\]]+\]\s*", "", str(item.get("back", "")).strip()).strip()
-                    s_ref = str(item.get("source_reference", "")).strip() or default_ref
+                    s_ref = str(item.get("source_reference", "")).strip()
+                    if exam_id and official_topic:
+                        title = str(official_topic.get("evidence_document_title") or "").casefold()
+                        citation = s_ref.casefold()
+                        page = official_topic.get("evidence_page")
+                        if not s_ref or (title and title not in citation) or page is None or not re.search(rf"\b{int(page)}\b", citation):
+                            continue
+                        review_card = {
+                            "statement": f_txt,
+                            "options": [{"letter": "A", "text": b_txt}],
+                            "correct_option": "A",
+                            "justification": b_txt,
+                            "distractor_explanations": {},
+                            "source_reference": s_ref,
+                        }
+                        from app.services.evidence_validation import evidence_reference_matches_topic, review_generated_question_semantics
+                        if not evidence_reference_matches_topic(s_ref, official_topic):
+                            continue
+                        if not await review_generated_question_semantics(official_topic, review_card):
+                            continue
+                    elif not s_ref:
+                        s_ref = default_ref
                     if len(f_txt) >= 12 and len(b_txt) >= 15 and f_txt not in existing_fronts:
                         existing_fronts.add(f_txt)
                         candidates.append({
@@ -168,10 +190,13 @@ async def _generate_batch_cards_from_chunks(
                     if len(candidates) >= count:
                         break
     except Exception as fc_err:
+        if exam_id:
+            logger.warning("[flashcards] geração oficial indisponível; nenhuma questão foi criada")
+            raise HTTPException(status_code=503, detail={"code": "QUESTION_PROVIDER_UNAVAILABLE", "message": "O serviço de validação do material está temporariamente indisponível."}) from fc_err
         logger.warning(f"[flashcards] Falha na geração via IA, usando extração dos chunks: {fc_err}")
 
     # 2. Fallback extrativo caso a IA não complete o lote
-    for chunk_obj, doc_title, doc_exam_id, doc_disc_id in rows:
+    for chunk_obj, doc_title, doc_exam_id, doc_disc_id in ([] if exam_id else rows):
         if len(candidates) >= count:
             break
         if "Sumário" in chunk_obj.text_content and chunk_obj.page_number <= 3:
@@ -245,6 +270,8 @@ async def _generate_batch_cards_from_chunks(
         for c in created_cards:
             await db.refresh(c)
 
+    if exam_id and not created_cards:
+        raise HTTPException(status_code=422, detail={"code": "QUESTION_VALIDATION_FAILED", "message": "Nenhum flashcard passou pela validação documental para o cargo selecionado."})
     return created_cards
 
 
@@ -271,7 +298,7 @@ async def _resolve_official_flashcard_scope(db: AsyncSession, user_id: UUID, exa
     ))).scalar_one_or_none()
     if not doc:
         raise HTTPException(status_code=422, detail={"code": "SYLLABUS_PENDING_VALIDATION", "message": "A evidência do tópico não está autorizada como fonte oficial."})
-    return ssot, UUID(str(discipline["id"])), UUID(str(evidence_id))
+    return ssot, UUID(str(discipline["id"])), UUID(str(evidence_id)), topic
 
 
 def _mark_flashcard_context(cards: List[Flashcard], snapshot_id: Optional[UUID]) -> List[Flashcard]:
@@ -299,7 +326,7 @@ async def create_flashcard(
     if payload.exam_id:
         if not payload.topic_id:
             raise HTTPException(status_code=422, detail={"code": "SYLLABUS_PENDING_VALIDATION", "message": "Flashcards oficiais precisam de tópico validado."})
-        ssot, scoped_discipline_id, _ = await _resolve_official_flashcard_scope(
+        ssot, scoped_discipline_id, _, _ = await _resolve_official_flashcard_scope(
             db, current_user.id, payload.exam_id, payload.topic_id, payload.discipline_id
         )
         snapshot_id = UUID(str(ssot["snapshot_id"]))
@@ -521,7 +548,7 @@ async def generate_flashcards_from_rag(
     if payload.exam_id:
         if not payload.topic_id:
             raise HTTPException(status_code=422, detail={"code": "SYLLABUS_PENDING_VALIDATION", "message": "Selecione um tópico validado para gerar flashcards oficiais."})
-        ssot, discipline_id, evidence_document_id = await _resolve_official_flashcard_scope(
+        ssot, discipline_id, evidence_document_id, official_topic = await _resolve_official_flashcard_scope(
             db, current_user.id, payload.exam_id, payload.topic_id, payload.discipline_id
         )
         snapshot_id = UUID(str(ssot["snapshot_id"]))
@@ -537,6 +564,7 @@ async def generate_flashcards_from_rag(
         topic_id=payload.topic_id,
         snapshot_id=snapshot_id,
         evidence_document_id=evidence_document_id,
+        official_topic=official_topic if payload.exam_id else None,
     )
     return cards
 
@@ -569,13 +597,20 @@ async def convert_flashcard_to_question(
         ) if enrollment and enrollment.position_id else {}
         if not current_ssot or str(card.ssot_snapshot_id) != str(current_ssot.get("snapshot_id")):
             raise HTTPException(status_code=409, detail={"code": "ARTIFACT_CONTEXT_STALE", "message": "Este flashcard pertence a uma versão anterior e não pode gerar questão oficial."})
+        official_topic = next((topic for discipline in current_ssot.get("official_facts", {}).get("validated_disciplines", [])
+                               for topic in discipline.get("topics", [])
+                               if topic.get("id") == str(card.topic_id) and topic.get("validation_status") == "VALIDATED"), None)
+        if not official_topic:
+            raise HTTPException(status_code=422, detail={"code": "SYLLABUS_PENDING_VALIDATION", "message": "O tópico do flashcard não está validado no snapshot atual."})
+    else:
+        official_topic = None
 
     system_prompt = (
         "Você é um elaborador sênior de questões de concursos públicos brasileiros. "
         "A partir do flashcard fornecido (frente e verso), crie 1 questão objetiva de múltipla escolha (A, B, C, D, E) "
         "que teste o domínio real do candidato com distratores plausíveis. "
         "Responda APENAS JSON válido: "
-        '{"statement": "...", "options": [{"letter":"A","text":"..."},{"letter":"B","text":"..."},{"letter":"C","text":"..."},{"letter":"D","text":"..."},{"letter":"E","text":"..."}], "correct_option": "A", "justification": "..."}'
+        '{"statement": "...", "options": [{"letter":"A","text":"..."},{"letter":"B","text":"..."},{"letter":"C","text":"..."},{"letter":"D","text":"..."},{"letter":"E","text":"..."}], "correct_option": "A", "justification": "...", "distractor_explanations": {"B":"...","C":"...","D":"...","E":"..."}}'
     )
     user_prompt = (
         f"Tema / Pergunta do Flashcard: {card.front}\n"
@@ -598,10 +633,14 @@ async def convert_flashcard_to_question(
             cand = json.loads(m.group(0))
             if cand.get("statement") and isinstance(cand.get("options"), list) and len(cand["options"]) >= 4:
                 parsed = cand
-    except Exception:
+    except Exception as error:
         parsed = None
+        if card.exam_id:
+            raise HTTPException(status_code=503, detail={"code": "QUESTION_PROVIDER_UNAVAILABLE", "message": "O serviço de geração está temporariamente indisponível."}) from error
 
     if not parsed:
+        if card.exam_id:
+            raise HTTPException(status_code=422, detail={"code": "QUESTION_VALIDATION_FAILED", "message": "A resposta não passou pela validação e não foi disponibilizada."})
         answer_text = card.back[:380] + ("..." if len(card.back) > 380 else "")
         parsed = {
             "statement": f"Sobre o tema estudado ({card.front[:240]}), assinale a alternativa CORRETA:",
@@ -616,9 +655,22 @@ async def convert_flashcard_to_question(
             "justification": card.back,
         }
 
-    correct_opt = str(parsed.get("correct_option", "A")).strip().upper()[:1]
-    if correct_opt not in {"A", "B", "C", "D", "E"}:
-        correct_opt = "A"
+    correct_opt = str(parsed.get("correct_option") or "").strip().upper()[:1]
+    if correct_opt not in {"A", "B", "C", "D", "E"} or not str(parsed.get("justification") or "").strip():
+        if card.exam_id:
+            raise HTTPException(status_code=422, detail={"code": "QUESTION_VALIDATION_FAILED", "message": "Gabarito ou justificativa ausente; questão não disponibilizada."})
+        correct_opt = correct_opt if correct_opt in {"A", "B", "C", "D", "E"} else "A"
+
+    if card.exam_id:
+        from app.services.evidence_validation import evidence_reference_matches_topic, review_generated_question_semantics
+        candidate = {
+            "statement": parsed.get("statement"), "options": parsed.get("options"),
+            "correct_option": correct_opt, "justification": parsed.get("justification"),
+            "distractor_explanations": parsed.get("distractor_explanations"),
+            "source_reference": card.source_reference,
+        }
+        if not evidence_reference_matches_topic(card.source_reference or "", official_topic) or not await review_generated_question_semantics(official_topic, candidate):
+            raise HTTPException(status_code=422, detail={"code": "QUESTION_VALIDATION_FAILED", "message": "A questão não comprovou aderência ao conteúdo e à evidência do cargo."})
 
     q = Question(
         exam_id=card.exam_id,
@@ -631,11 +683,11 @@ async def convert_flashcard_to_question(
         options_json=parsed["options"],
         correct_option=correct_opt,
         justification=str(parsed.get("justification") or card.back).strip(),
-        distractor_explanations={},
+        distractor_explanations=parsed.get("distractor_explanations") or {},
         source_reference=(card.source_reference or "Flashcard FSRS")[:255],
         cognitive_skill="Consolidação FSRS",
         is_ai_generated=True,
-        review_status="approved",
+        review_status="validated" if card.exam_id else "approved",
     )
     db.add(q)
     await db.commit()

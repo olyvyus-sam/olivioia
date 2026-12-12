@@ -77,6 +77,28 @@ def test_scoped_syllabus_table_rejects_unknown_position_rows():
     assert blocks[0].topics == [("Arritmias", 1), ("ECG", 1)]
 
 
+def test_scoped_syllabus_table_completion_requires_explicit_positions_topics_and_end_marker():
+    complete_pages = [
+        (1, "Conteúdo programático\n"
+            "Cargo | Disciplina | Tópicos\n"
+            "Auditor | Auditoria Pública | Controle externo\n"
+            "Analista | Administração Pública | Gestão pública\n"
+            "Todos os cargos | Língua Portuguesa | Interpretação de texto\n"
+            "Fim do conteúdo programático"),
+    ]
+    blocks, complete = ExamNoticeParserService.extract_scoped_syllabus(
+        complete_pages, ["Auditor", "Analista"],
+    )
+    assert len(blocks) == 3
+    assert complete == {"Auditor", "Analista"}
+
+    incomplete_pages = [(1, complete_pages[0][1].removesuffix("Fim do conteúdo programático"))]
+    _, incomplete = ExamNoticeParserService.extract_scoped_syllabus(
+        incomplete_pages, ["Auditor", "Analista"],
+    )
+    assert incomplete == set()
+
+
 @pytest.mark.asyncio
 async def test_official_flashcard_generation_requires_current_ssot_topic_and_evidence():
     db = AsyncMock()
@@ -95,6 +117,26 @@ def test_02_evidence_verification_blocks_generic_blacklist():
     assert _verify_discipline_has_evidence("Língua Portuguesa", corpus)[0] is False
     assert _verify_discipline_has_evidence("Raciocínio Lógico", corpus)[0] is False
     assert _verify_discipline_has_evidence("Cardiologia", corpus)[0] is True
+
+
+def test_e02_t11_semantic_word_overlap_in_unrelated_context_is_not_syllabus_evidence():
+    from app.services.evidence_validation import EvidenceCandidate, EvidenceDecision, EvidenceSource, evaluate_evidence
+
+    exam_id, notice_id, doc_id = uuid4(), uuid4(), uuid4()
+    page = "Conteúdo Programático. O candidato tem direito à revisão constitucional do ato. Disciplinas da prova: Matemática."
+    assessment = evaluate_evidence(
+        EvidenceCandidate(
+            exam_id=exam_id, notice_id=notice_id, position_id=None, document_version=1,
+            entity_type="discipline", field_name="discipline_name", value="Direito Constitucional",
+        ),
+        EvidenceSource(
+            document_id=doc_id, sha256="a" * 64, exam_id=exam_id, notice_id=notice_id,
+            official=True, verified=True, page_number=1, total_pages=1, page_text=page,
+            excerpt="O candidato tem direito à revisão constitucional do ato.",
+            common_to_all_positions=True, document_version=1,
+        ),
+    )
+    assert assessment.decision == EvidenceDecision.INSUFFICIENT_EVIDENCE
 
 
 def test_03_dependency_detection_explicit_and_implicit():
@@ -141,6 +183,16 @@ def test_06_pertinence_rejects_other_exam_same_domain():
     assert verify_document_pertinence(other, organization="Universidade Federal do Rio Grande do Norte", notice_number="151/2026", year=2026)[0] is False
     assert verify_document_pertinence(real, organization="Universidade Federal do Rio Grande do Norte", notice_number="151/2026", year=2026)[0] is True
 
+    # Official issuer/date form used by the original TCU/Cebraspe notice.
+    tcu = (
+        "TRIBUNAL DE CONTAS DA UNIÃO. EDITAL Nº 1 – TCU/AUFC, "
+        "DE 24 DE OUTUBRO DE 2025. Concurso para Auditor Federal de Controle Externo. "
+        "O edital estabelece as regras e etapas da seleção pública."
+    )
+    assert verify_document_pertinence(
+        tcu, organization="Tribunal de Contas da União", notice_number="1", year=2025,
+    )[0] is True
+
 
 def test_07_readiness_matrix_fail_closed_pending():
     m = build_readiness_matrix(
@@ -151,11 +203,15 @@ def test_07_readiness_matrix_fail_closed_pending():
         is_non_objective_selection=False,
         has_open_conflicts=False,
         open_critical_deps=1,
+        syllabus_awaiting_publication=True,
     )
     for blocked in ["edital_verticalizado", "cronograma", "questoes_contextuais", "simulados_edital", "flashcards_edital", "resumos_edital"]:
         assert m[blocked]["allowed"] is False
     assert m["documentos_concurso"]["allowed"] is True
     assert m["meus_materiais"]["allowed"] is True
+    fields = {item["field"]: item for item in m["summary"]["essential_information"]["fields"]}
+    assert fields["conteudo_programatico"]["criticality"] == "CRITICAL"
+    assert fields["conteudo_programatico"]["status"] == "AWAITING_PUBLICATION"
 
 
 def test_08_readiness_matrix_blocks_on_open_conflict():
@@ -184,6 +240,16 @@ def test_09_readiness_matrix_non_objective_docente_selection():
     )
     assert m["cronograma"]["allowed"] is True
     assert m["cronograma"]["mode"] == "official_without_date"
+    fields = {item["field"]: item for item in m["summary"]["essential_information"]["fields"]}
+    assert fields["data_prova"]["criticality"] == "IMPORTANT"
+    assert fields["data_prova"]["status"] == "NOT_IDENTIFIED"
+    assert fields["quantidade_questoes"]["status"] == "NOT_APPLICABLE"
+    assert fields["banca_examinadora"]["status"] == "NOT_IDENTIFIED"
+    assert fields["pesos_das_disciplinas"]["status"] == "NOT_IDENTIFIED"
+    for field_name in ("escolaridade_exigida", "requisitos_do_cargo", "numero_de_vagas", "remuneracao"):
+        assert fields[field_name]["status"] == "NOT_IDENTIFIED"
+        assert fields[field_name]["affects_tools"]
+    assert "não representa o universo completo" in m["summary"]["essential_information"]["scope"]
     assert m["simulados_edital"]["allowed"] is False
 
 
@@ -388,6 +454,39 @@ def test_12_ocr_image_extraction_tesseract():
         assert "151" in pages[0][1] or "EDITAL" in pages[0][1].upper()
     finally:
         p.unlink(missing_ok=True)
+
+
+def test_14_ocr_scanned_pdf_keeps_page_number_and_reports_unreadable_page():
+    """Raster PDFs use Portuguese OCR while blank pages remain explicit and untrusted."""
+    from io import BytesIO
+    from PIL import Image, ImageDraw
+    from reportlab.lib.utils import ImageReader
+    from reportlab.pdfgen import canvas
+
+    base = Image.new("RGB", (420, 100), color=(255, 255, 255))
+    ImageDraw.Draw(base).text(
+        (12, 32), "CONTEUDO PROGRAMATICO CARGO AUDITOR CONTABILIDADE PUBLICA",
+        fill=(0, 0, 0),
+    )
+    scan = base.resize((1680, 400))
+    image_buffer = BytesIO()
+    scan.save(image_buffer, format="PNG")
+    pdf_buffer = BytesIO()
+    pdf = canvas.Canvas(pdf_buffer, pagesize=(612, 792))
+    pdf.drawImage(ImageReader(BytesIO(image_buffer.getvalue())), 0, 250, width=612, height=146)
+    pdf.showPage()
+    pdf.showPage()  # Deliberately blank: it must remain a known, unprocessed page.
+    pdf.save()
+    with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tmp:
+        path = Path(tmp.name)
+        path.write_bytes(pdf_buffer.getvalue())
+    try:
+        pages = DocumentParserService.extract_text_from_file(path, "application/pdf")
+        assert len(pages) == 2
+        assert pages[0][0] == 1 and "CONTABILIDADE" in pages[0][1].upper()
+        assert pages[1] == (2, "")
+    finally:
+        path.unlink(missing_ok=True)
 
 
 def test_13_prompt_injection_shield_wrapping():

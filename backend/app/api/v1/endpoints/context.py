@@ -18,8 +18,118 @@ from app.models.exam import Discipline, Exam, ExamBoard, ExamNotice, ExamPositio
 from app.models.user import User
 from app.services.access_control import access_control_service
 from app.services.catalog_pipeline import catalog_pipeline_service
+from app.services.ssot_engine import get_latest_ssot_snapshot
 
 router = APIRouter()
+
+
+def _position_context_fields(position: Optional[ExamPosition]) -> Dict[str, Any]:
+    if position is None:
+        return {}
+    # The current schema has no field-level provenance for these metadata values.
+    return {
+        "id": str(position.id), "title": position.title,
+        "education_level": "não informado", "requirements": "não informado",
+        "salary_raw": "não informado", "vacancies_direct": 0,
+        "vacancies_cr": False, "stages": [],
+    }
+
+
+def _validated_context_disciplines(snapshot: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    if not snapshot or not snapshot.get("position_id"):
+        return []
+    facts = snapshot.get("official_facts") or {}
+    # SSOT constructs this collection only after its evidence gate succeeds.
+    return [
+        {
+            "id": discipline["id"], "name": discipline["name"],
+            "weight": discipline.get("weight", 1.0),
+            "topics_count": len(discipline.get("topics") or []),
+            "topics": [topic["title"] for topic in discipline.get("topics") or []],
+        }
+        for discipline in facts.get("validated_disciplines", [])
+        if discipline.get("topics")
+    ]
+
+
+def _student_document_status(snapshot: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """Expose a minimal Portuguese completeness summary without technical identifiers."""
+    if not snapshot:
+        return {
+            "status": "pending",
+            "message": "Seu cargo foi identificado; o conteúdo oficial ainda aguarda validação documental.",
+            "pending_fields": [],
+            "tools": [],
+        }
+    facts = snapshot.get("official_facts") or {}
+    matrix = snapshot.get("readiness_matrix") or {}
+    summary = matrix.get("summary") or {}
+    status = str(facts.get("syllabus_status") or summary.get("syllabus_status") or "absent").lower()
+    critical_dependencies = [
+        dependency for dependency in snapshot.get("open_dependencies", [])
+        if str(dependency.get("criticality", "")).upper() == "CRITICAL"
+    ]
+    if status == "complete" and not critical_dependencies:
+        message = "Conteúdo programático validado no escopo dos documentos disponíveis."
+    elif status in {"partial", "partially_validated"}:
+        message = "Encontramos parte do conteúdo programático. As ferramentas oficiais usam somente os tópicos comprovados."
+    elif critical_dependencies:
+        message = "Ainda precisamos localizar o programa de prova específico para seu cargo. Envie o documento complementar em Documentos do concurso."
+    else:
+        message = "Seu cargo foi identificado; o conteúdo oficial ainda aguarda validação documental."
+
+    labels = {
+        "cargo": "Cargo", "conteudo_programatico": "Conteúdo programático",
+        "modalidade_avaliacao": "Modalidade da avaliação", "data_prova": "Data da prova",
+        "banca_examinadora": "Banca examinadora", "escolaridade_exigida": "Escolaridade exigida",
+        "requisitos_do_cargo": "Requisitos do cargo", "numero_de_vagas": "Número de vagas",
+        "remuneracao": "Remuneração", "quantidade_questoes": "Quantidade de questões",
+        "pesos_das_disciplinas": "Pesos das disciplinas",
+        "criterios_de_aprovacao_e_eliminacao": "Critérios de aprovação e eliminação",
+    }
+    state_labels = {
+        "VALIDATED": "Confirmado", "COMPLETE": "Confirmado", "PARTIAL": "Parcial",
+        "PENDING": "Pendente de confirmação", "NOT_IDENTIFIED": "Pendente de confirmação",
+        "AWAITING_PUBLICATION": "Aguardando publicação", "NOT_APPLICABLE": "Não se aplica",
+        "CONFLICTING": "Informações divergentes", "INCONCLUSIVE": "Não foi possível confirmar",
+    }
+    field_reasons = {
+        "escolaridade_exigida": "Ajuda a confirmar os requisitos de ingresso do cargo.",
+        "requisitos_do_cargo": "Evita orientar sobre requisitos que não constem no edital.",
+        "numero_de_vagas": "É uma informação oficial do certame; a ausência não bloqueia o estudo do conteúdo.",
+        "remuneracao": "É uma informação oficial do cargo; a ausência não bloqueia o estudo do conteúdo.",
+        "quantidade_questoes": "É necessária para montar simulados com a composição publicada.",
+        "pesos_das_disciplinas": "Só influencia a priorização quando os pesos estiverem expressamente publicados.",
+        "criterios_de_aprovacao_e_eliminacao": "Evita apresentar como oficial um critério que ainda não foi comprovado.",
+        "conteudo_programatico": "As ferramentas pedagógicas oficiais dependem dos tópicos validados para o cargo.",
+        "modalidade_avaliacao": "É necessária para disponibilizar simulados e preparação coerentes com a seleção.",
+        "data_prova": "Só o planejamento orientado à data depende desta informação.",
+        "banca_examinadora": "Só os formatos específicos da banca dependem desta informação.",
+    }
+    fields = (summary.get("essential_information") or {}).get("fields", [])
+    pending_fields = [
+        {
+            "label": labels.get(item.get("field"), "Informação do edital"),
+            "status": state_labels.get(str(item.get("status", "PENDING")).upper(), "Pendente de confirmação"),
+            "effects": item.get("affects_tools", []),
+            "why": field_reasons.get(item.get("field"), "Essa informação só pode ser usada depois de confirmada no documento oficial."),
+            "action": "Envie o edital ou documento complementar correspondente para análise.",
+        }
+        for item in fields
+        if str(item.get("status", "PENDING")).upper() not in {"VALIDATED", "COMPLETE", "NOT_APPLICABLE"}
+    ]
+    tool_labels = {
+        "cronograma": "Cronograma", "questoes_contextuais": "Questões do edital",
+        "simulados_edital": "Simulados do edital", "edital_verticalizado": "Edital verticalizado",
+        "resumos_edital": "Resumos do edital", "flashcards_edital": "Flashcards do edital",
+        "mapas_mentais": "Mapas mentais do edital", "painel_geral": "Visão geral",
+    }
+    tools = [
+        {"label": tool_labels[key], "available": bool(value.get("allowed"))}
+        for key, value in matrix.items()
+        if key in tool_labels and isinstance(value, dict) and "allowed" in value
+    ]
+    return {"status": status, "message": message, "pending_fields": pending_fields, "pending_fields_total": len(pending_fields), "tools": tools}
 
 
 class SelectPositionRequest(BaseModel):
@@ -54,6 +164,7 @@ class ActiveContextResponse(BaseModel):
     study_plan_id: Optional[str] = None
     joined_at: Optional[str] = None
     confirmation_banner: Optional[Dict[str, str]] = None
+    document_status: Optional[Dict[str, Any]] = None
 
 
 @router.get("/current", response_model=ActiveContextResponse)
@@ -113,85 +224,29 @@ async def get_current_study_context(
         )
 
     board_name = ex.board.name if ex.board else "Não informada"
-    latest_notice = ex.notices[-1] if ex.notices else None
+    latest_notice = max(ex.notices, key=lambda notice: notice.version_sequence) if ex.notices else None
 
     # Todos os cargos disponíveis no edital
-    all_positions: List[Dict[str, Any]] = []
-    for n in ex.notices:
-        for p in n.positions:
-            all_positions.append({
-                "id": str(p.id),
-                "title": p.title,
-                "education_level": p.education_level,
-                "requirements": p.requirements,
-                "salary_raw": p.salary_raw,
-                "vacancies_direct": p.vacancies_direct,
-                "vacancies_cr": p.vacancies_cr,
-                "stages": list(p.test_stages.keys()) if isinstance(p.test_stages, dict) else [],
-            })
+    current_positions = [
+        p for p in (latest_notice.positions if latest_notice else [])
+        if p.validation_status == "VALIDATED"
+    ]
+    all_positions = [_position_context_fields(p) for p in current_positions]
 
     # Cargo selecionado
     active_pos_dict: Optional[Dict[str, Any]] = None
     if user_exam.position_id:
         p_stmt = select(ExamPosition).where(ExamPosition.id == user_exam.position_id)
         p = (await db.execute(p_stmt)).scalars().first()
-        if p:
-            active_pos_dict = {
-                "id": str(p.id),
-                "title": p.title,
-                "education_level": p.education_level,
-                "requirements": p.requirements,
-                "salary_raw": p.salary_raw,
-                "vacancies_direct": p.vacancies_direct,
-                "vacancies_cr": p.vacancies_cr,
-                "stages": list(p.test_stages.keys()) if isinstance(p.test_stages, dict) else [],
-            }
+        if p and latest_notice and p.notice_id == latest_notice.id and p.validation_status == "VALIDATED":
+            active_pos_dict = _position_context_fields(p)
     
-    if not active_pos_dict and all_positions:
-        active_pos_dict = all_positions[0]
-
-    # Disciplinas e tópicos estruturados — PRIORIZA o DNA individualizado do cargo escolhido (exam_id + position_id)
-    disciplines_out: List[Dict[str, Any]] = []
-    if active_pos_dict and active_pos_dict.get("id"):
-        try:
-            from sqlalchemy import text as sa_text
-            dna_tree = (
-                await db.execute(
-                    sa_text("""
-                        SELECT syllabus_tree_json
-                        FROM contest_dna
-                        WHERE exam_id = :eid AND position_id = :pid
-                        LIMIT 1
-                    """),
-                    {"eid": str(ex.id), "pid": str(active_pos_dict["id"])},
-                )
-            ).scalar_one_or_none()
-            if isinstance(dna_tree, list) and len(dna_tree) > 0:
-                for idx_d, item in enumerate(dna_tree, start=1):
-                    t_list = [
-                        (t.get("topic") if isinstance(t, dict) else str(t))
-                        for t in (item.get("topics") or [])
-                    ]
-                    disciplines_out.append({
-                        "id": f"dna-{idx_d}",
-                        "name": str(item.get("discipline") or "Disciplina"),
-                        "weight": float(item.get("weight") or 1.0),
-                        "topics_count": len(t_list),
-                        "topics": t_list,
-                    })
-        except Exception:
-            pass
-
-    if not disciplines_out and latest_notice:
-        for d in sorted(latest_notice.disciplines, key=lambda x: x.order_index):
-            topics_list = [t.title for t in sorted(d.topics, key=lambda x: x.order_index)]
-            disciplines_out.append({
-                "id": str(d.id),
-                "name": d.name,
-                "weight": d.weight,
-                "topics_count": len(topics_list),
-                "topics": topics_list,
-            })
+    ssot_snapshot = None
+    if user_exam.position_id and latest_notice:
+        ssot_snapshot = await get_latest_ssot_snapshot(
+            db, ex.id, position_id=user_exam.position_id, notice_id=latest_notice.id, auto_compute=False,
+        )
+    disciplines_out = _validated_context_disciplines(ssot_snapshot)
 
     notice_meta = latest_notice.parsed_metadata if latest_notice else {}
 
@@ -203,16 +258,17 @@ async def get_current_study_context(
             "title": ex.title,
             "organization": ex.organization,
             "year": ex.year,
-            "state": ex.state or "BR",
+            "state": ex.state,
             "board_name": board_name,
-            "notice_number": latest_notice.notice_number if latest_notice else "Edital Oficial",
-            "test_date": notice_meta.get("test_date") or None,
+            "notice_number": latest_notice.notice_number if latest_notice else "Não informado",
+            "test_date": notice_meta.get("test_date") if ssot_snapshot and ssot_snapshot.get("has_validated_test_date") else None,
             "salary_raw": active_pos_dict.get("salary_raw") if active_pos_dict else None,
             "education_level": active_pos_dict.get("education_level") if active_pos_dict else None,
         },
         position=active_pos_dict,
         available_positions=all_positions,
         disciplines=disciplines_out,
+        document_status=_student_document_status(ssot_snapshot),
         study_plan_id=None,
         joined_at=user_exam.created_at.isoformat() if user_exam.created_at else None,
     )
@@ -252,9 +308,11 @@ async def select_study_context(
 
     # 2. Localiza o cargo selecionado
     chosen_position: Optional[ExamPosition] = None
-    all_positions: List[ExamPosition] = []
-    for n in exam.notices:
-        all_positions.extend(n.positions)
+    latest_notice_for_selection = max(exam.notices, key=lambda notice: notice.version_sequence) if exam.notices else None
+    all_positions: List[ExamPosition] = [
+        position for position in (latest_notice_for_selection.positions if latest_notice_for_selection else [])
+        if position.validation_status == "VALIDATED"
+    ]
 
     if body.position_id:
         for p in all_positions:
@@ -266,8 +324,16 @@ async def select_study_context(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="O cargo selecionado não pertence a este edital.",
             )
-    elif all_positions:
+    elif len(all_positions) == 1:
         chosen_position = all_positions[0]
+    elif len(all_positions) > 1:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={
+                "code": "POSITION_SELECTION_REQUIRED",
+                "message": "Selecione o cargo específico para configurar seu contexto de estudo.",
+            },
+        )
 
     # 3. Desativa outros concursos primários do aluno
     await db.execute(
@@ -306,65 +372,65 @@ async def select_study_context(
 
     # 6. Monta resposta de confirmação completa
     board_name = exam.board.name if exam.board else "Não informada"
-    latest_notice = exam.notices[-1] if exam.notices else None
+    latest_notice = max(exam.notices, key=lambda notice: notice.version_sequence) if exam.notices else None
 
     positions_list = [
         {
             "id": str(p.id),
             "title": p.title,
-            "education_level": p.education_level,
-            "requirements": p.requirements,
-            "salary_raw": p.salary_raw,
-            "vacancies_direct": p.vacancies_direct,
-            "vacancies_cr": p.vacancies_cr,
+            "education_level": "não informado",
+            "requirements": "não informado",
+            "salary_raw": "não informado",
+            "vacancies_direct": 0,
+            "vacancies_cr": False,
         }
         for p in all_positions
     ]
 
-    disciplines_out = []
-    if latest_notice:
-        for d in sorted(latest_notice.disciplines, key=lambda x: x.order_index):
-            topics_list = [t.title for t in sorted(d.topics, key=lambda x: x.order_index)]
-            disciplines_out.append({
-                "id": str(d.id),
-                "name": d.name,
-                "weight": d.weight,
-                "topics_count": len(topics_list),
-                "topics": topics_list,
-            })
+    ssot_snapshot = None
+    if chosen_position and latest_notice:
+        ssot_snapshot = await get_latest_ssot_snapshot(
+            db, exam.id, position_id=chosen_position.id, notice_id=latest_notice.id, auto_compute=False,
+        )
+    disciplines_out = _validated_context_disciplines(ssot_snapshot)
 
-    pos_title = chosen_position.title if chosen_position else "Cargo Geral do Edital"
+    pos_title = chosen_position.title if chosen_position else "Cargo não selecionado"
 
     return ActiveContextResponse(
         has_active_context=True,
         user_exam_id=str(ue.id),
-        message="Sua preparação está configurada!",
+        message=(
+            "Conteúdo oficial disponível para o cargo selecionado."
+            if ssot_snapshot and ssot_snapshot.get("has_validated_syllabus")
+            else "Cargo vinculado; o conteúdo oficial ainda aguarda validação documental."
+        ),
         confirmation_banner={
-            "title": "Sua preparação está configurada!",
+            "title": (
+                "Preparação disponível"
+                if ssot_snapshot and ssot_snapshot.get("has_validated_syllabus") and user_plan
+                else "Validação documental em andamento"
+            ),
             "edital": exam.title,
             "cargo": pos_title,
-            "subtext": "Todas as ferramentas do Olivio AI agora estão personalizadas para sua preparação.",
+            "subtext": (
+                "O conteúdo validado está associado ao cargo selecionado."
+                if ssot_snapshot and ssot_snapshot.get("has_validated_syllabus") and user_plan
+                else "As ferramentas oficiais serão liberadas conforme as evidências do edital forem validadas."
+            ),
         },
         exam={
             "id": str(exam.id),
             "title": exam.title,
             "organization": exam.organization,
             "year": exam.year,
-            "state": exam.state or "BR",
+            "state": exam.state,
             "board_name": board_name,
-            "notice_number": latest_notice.notice_number if latest_notice else "001",
+            "notice_number": latest_notice.notice_number if latest_notice else "Não informado",
         },
-        position={
-            "id": str(chosen_position.id) if chosen_position else None,
-            "title": pos_title,
-            "education_level": chosen_position.education_level if chosen_position else "Superior",
-            "requirements": chosen_position.requirements if chosen_position else "Conforme edital",
-            "salary_raw": chosen_position.salary_raw if chosen_position else "Conforme edital",
-            "vacancies_direct": chosen_position.vacancies_direct if chosen_position else 1,
-            "vacancies_cr": chosen_position.vacancies_cr if chosen_position else True,
-        } if chosen_position else None,
+        position=_position_context_fields(chosen_position) if chosen_position else None,
         available_positions=positions_list,
         disciplines=disciplines_out,
+        document_status=_student_document_status(ssot_snapshot),
         study_plan_id=str(user_plan.id) if user_plan else None,
     )
 
@@ -392,19 +458,11 @@ async def get_exam_positions(
             detail="Edital não encontrado no catálogo.",
         )
 
-    positions: List[Dict[str, Any]] = []
-    for n in exam.notices:
-        for p in n.positions:
-            positions.append({
-                "id": str(p.id),
-                "title": p.title,
-                "education_level": p.education_level,
-                "requirements": p.requirements,
-                "salary_raw": p.salary_raw,
-                "vacancies_direct": p.vacancies_direct,
-                "vacancies_cr": p.vacancies_cr,
-                "stages": list(p.test_stages.keys()) if isinstance(p.test_stages, dict) else [],
-            })
+    latest_notice = max(exam.notices, key=lambda notice: notice.version_sequence) if exam.notices else None
+    positions = [
+        _position_context_fields(p) for p in (latest_notice.positions if latest_notice else [])
+        if p.validation_status == "VALIDATED"
+    ]
 
     return {
         "exam_id": str(exam.id),
@@ -484,17 +542,11 @@ async def check_edital_ingested(
 
     # Edital localizado! Extrai os cargos reais
     positions: List[Dict[str, Any]] = []
-    for n in found_exam.notices:
-        for p in n.positions:
-            positions.append({
-                "id": str(p.id),
-                "title": p.title,
-                "education_level": p.education_level,
-                "requirements": p.requirements,
-                "salary_raw": p.salary_raw,
-                "vacancies_direct": p.vacancies_direct,
-                "vacancies_cr": p.vacancies_cr,
-            })
+    latest_notice = max(found_exam.notices, key=lambda notice: notice.version_sequence) if found_exam.notices else None
+    positions = [
+        _position_context_fields(p) for p in (latest_notice.positions if latest_notice else [])
+        if p.validation_status == "VALIDATED"
+    ]
 
     return {
         "found": True,

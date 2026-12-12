@@ -1,7 +1,9 @@
 import uuid
+import re
+import unicodedata
 from typing import Annotated, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from app.api.deps import get_current_user
@@ -29,6 +31,136 @@ from app.services.question_generator import question_generator
 router = APIRouter()
 
 
+def _normalize_scope_text(value: str) -> str:
+    plain = unicodedata.normalize("NFKD", (value or "").casefold())
+    plain = "".join(char for char in plain if not unicodedata.combining(char))
+    return " ".join(re.findall(r"[a-z0-9]+", plain))
+
+
+def _validate_generated_question_against_topic(topic: dict, generated: dict) -> bool:
+    """Deterministic positive gate: the assessed question, key and rationale must anchor to authorized evidence."""
+    title = str(topic.get("title") or "")
+    evidence = str(topic.get("evidence_excerpt") or "")
+    if not title or not evidence or _normalize_scope_text(title) not in _normalize_scope_text(evidence):
+        return False
+    options = generated.get("options")
+    if not isinstance(options, list) or not options:
+        return False
+    letters = {
+        (str(option.get("letter") or chr(65 + index)).upper() if isinstance(option, dict) else chr(65 + index))
+        for index, option in enumerate(options)
+    }
+    correct = str(generated.get("correct_option") or "").upper()
+    if not correct or correct not in letters:
+        return False
+    correct_text = next((
+        str(option.get("text", "")) if isinstance(option, dict) else str(option)
+        for index, option in enumerate(options)
+        if (str(option.get("letter") or chr(65 + index)).upper() if isinstance(option, dict) else chr(65 + index)) == correct
+    ), "")
+    statement = str(generated.get("statement") or "")
+    justification = str(generated.get("justification") or "")
+    reference = str(generated.get("source_reference") or "")
+    distractors = generated.get("distractor_explanations")
+    if not statement or not justification or not reference or not isinstance(distractors, dict):
+        return False
+    incorrect_letters = letters - {correct}
+    if set(str(key).upper() for key in distractors) - letters:
+        return False
+    if any(not str(distractors.get(letter) or "").strip() for letter in incorrect_letters):
+        return False
+    # Exact short topics (for example, SUS) are required; longer titles may be paraphrased
+    # only when at least two content-bearing title terms remain in the generated material.
+    title_terms = [term for term in _normalize_scope_text(title).split() if len(term) > 2]
+    output = _normalize_scope_text(" ".join((statement, correct_text, justification)))
+    if len(title_terms) < 2:
+        if f" {_normalize_scope_text(title)} " not in f" {output} ":
+            return False
+    elif sum(term in output.split() for term in title_terms) < min(2, len(title_terms)):
+        return False
+    # The key must be justified by the same option, avoiding an internally contradictory answer.
+    correct_terms = [term for term in _normalize_scope_text(correct_text).split() if len(term) > 2]
+    if not correct_terms:
+        correct_terms = [term for term in _normalize_scope_text(correct_text).split() if len(term) >= 2]
+    rationale_terms = set(_normalize_scope_text(justification).split())
+    if not correct_terms or not all(term in rationale_terms for term in correct_terms):
+        return False
+    evidence_terms = set(_normalize_scope_text(evidence).split())
+    if any(term not in evidence_terms for term in correct_terms):
+        return False
+    # Cite the official program/document or an exact reference included in its evidence.
+    reference_norm = _normalize_scope_text(reference)
+    evidence_norm = _normalize_scope_text(evidence)
+    if not any(word in reference_norm for word in ("programa", "edital", "documento", "pagina", "secao")) and reference_norm not in evidence_norm:
+        return False
+    if re.search(r"\b(art|artigo|lei|decreto|resolucao|sumula)\b", reference_norm) and not any(
+        token in evidence_norm for token in reference_norm.split() if token.isdigit() or token in {"art", "artigo", "lei", "decreto", "resolucao", "sumula"}
+    ):
+        return False
+    referenced_pages = re.findall(r"\bp[aá]gina\s+(\d+)\b", reference, re.I)
+    evidence_page = topic.get("evidence_page")
+    if referenced_pages and evidence_page is not None and any(int(page) != int(evidence_page) for page in referenced_pages):
+        return False
+    return True
+
+
+async def _generated_question_has_foreign_position_topic(
+    db: AsyncSession, snapshot: dict, generated: dict,
+) -> bool:
+    """Reject generated text that exposes a validated topic exclusive to a sibling position."""
+    exam_id = snapshot.get("exam_id")
+    notice_id = snapshot.get("notice_id")
+    position_id = snapshot.get("position_id")
+    if not exam_id or not notice_id or not position_id:
+        return True
+
+    own_topics = {
+        _normalize_scope_text(topic.get("title", ""))
+        for discipline in (snapshot.get("official_facts") or {}).get("validated_disciplines", [])
+        for topic in discipline.get("topics", [])
+        if topic.get("title")
+    }
+    rows = (await db.execute(text("""
+        SELECT DISTINCT ON (position_id) position_id, official_facts_json
+        FROM exam_ssot_snapshots
+        WHERE exam_id = CAST(:exam_id AS UUID)
+          AND notice_id = CAST(:notice_id AS UUID)
+          AND position_id IS NOT NULL
+          AND has_validated_syllabus IS TRUE
+        ORDER BY position_id, ssot_version DESC, created_at DESC
+    """), {"exam_id": exam_id, "notice_id": notice_id})).mappings().all()
+    foreign_topics = set()
+    for row in rows:
+        if str(row["position_id"]) == str(position_id):
+            continue
+        for discipline in (row["official_facts_json"] or {}).get("validated_disciplines", []):
+            for topic in discipline.get("topics", []):
+                normalized = _normalize_scope_text(topic.get("title", ""))
+                if normalized and normalized not in own_topics:
+                    foreign_topics.add(normalized)
+
+    output = " ".join(str(generated.get(key, "")) for key in (
+        "statement", "options", "justification", "distractor_explanations", "source_reference",
+    ))
+    normalized_output = f" {_normalize_scope_text(output)} "
+    for topic in foreign_topics:
+        topic_tokens = [token for token in topic.split() if len(token) > 2]
+        output_tokens = set(normalized_output.split())
+        exact_match = f" {topic} " in normalized_output
+        lexical_paraphrase = len(topic_tokens) > 1 and sum(token in output_tokens for token in topic_tokens) >= 2
+        if not exact_match and not lexical_paraphrase:
+            continue
+        # A clearly marked comparison may mention a sibling topic without teaching it as the answer.
+        start = normalized_output.find(f" {topic} ") if exact_match else 0
+        context = normalized_output[max(0, start - 70): start + len(topic) + 70]
+        if any(marker in context for marker in (
+            "comparar", "compare", "comparacao", "diferenca entre", "em contraste", "ao contrario de",
+        )):
+            continue
+        return True
+    return False
+
+
 async def _assert_question_current_context(db: AsyncSession, user: User, question: Question) -> None:
     """Hide stale, private, or cross-position official questions from current practice flows."""
     if question.exam_id is None:
@@ -40,6 +172,7 @@ async def _assert_question_current_context(db: AsyncSession, user: User, questio
     snapshot = await get_enrolled_snapshot(db, user.id, question.exam_id)
     if (
         snapshot is None
+        or question.review_status != "validated"
         or question.ssot_snapshot_id is None
         or question.ssot_snapshot_id != uuid.UUID(snapshot["snapshot_id"])
         or snapshot["readiness_matrix"]["questoes_contextuais"]["allowed"] is not True
@@ -171,13 +304,15 @@ async def generate_batch_questions(
         return QuestionBatchGenerateResponse(**res)
     except HTTPException:
         raise
-    except ValueError as e:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
-    except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Erro ao gerar bateria de questões: {str(e)}",
-        )
+    except Exception as error:
+        from app.services.question_generator import QuestionGenerationInvalid, QuestionProviderUnavailable
+        if isinstance(error, QuestionProviderUnavailable):
+            raise HTTPException(status_code=503, detail={"code": "QUESTION_PROVIDER_UNAVAILABLE", "message": "O serviço de geração está temporariamente indisponível."})
+        if isinstance(error, QuestionGenerationInvalid):
+            raise HTTPException(status_code=422, detail={"code": "QUESTION_VALIDATION_FAILED", "message": "As questões não passaram pela validação e não foram disponibilizadas."})
+        if isinstance(error, ValueError):
+            raise HTTPException(status_code=404, detail=str(error))
+        raise HTTPException(status_code=500, detail="Não foi possível gerar questões para este contexto.")
 
 
 @router.post("/generate", response_model=QuestionDetailRead, status_code=status.HTTP_201_CREATED)
@@ -194,6 +329,7 @@ async def generate_question(
     discipline_id = request.discipline_id
     topic_id = None
     snapshot_id = None
+    snapshot = None
     official_topic = None
     board_name = request.board_name
     if request.exam_id is not None:
@@ -216,16 +352,39 @@ async def generate_question(
             status_code=422,
             detail={"code": "OFFICIAL_CONTEXT_REQUIRED", "message": "Conteúdo por disciplina/cargo exige o contexto validado do concurso."},
         )
-    res = await question_generator.generate_calibrated_question(
-        topic_title=request.topic_title,
-        board_name=board_name,
-        difficulty_level=request.difficulty_level,
-        question_type=request.question_type,
-        user_id=current_user.id,
-        exam_id=request.exam_id,
-        discipline_id=discipline_id,
-        official_topic=official_topic,
-    )
+    try:
+        res = await question_generator.generate_calibrated_question(
+            topic_title=request.topic_title,
+            board_name=board_name,
+            difficulty_level=request.difficulty_level,
+            question_type=request.question_type,
+            user_id=current_user.id,
+            exam_id=request.exam_id,
+            discipline_id=discipline_id,
+            official_topic=official_topic,
+        )
+    except Exception as error:
+        from app.services.question_generator import QuestionGenerationInvalid, QuestionProviderUnavailable
+        if isinstance(error, QuestionProviderUnavailable):
+            raise HTTPException(status_code=503, detail={"code": "QUESTION_PROVIDER_UNAVAILABLE", "message": "O serviço de geração está temporariamente indisponível."})
+        if isinstance(error, QuestionGenerationInvalid):
+            raise HTTPException(status_code=422, detail={"code": "QUESTION_VALIDATION_FAILED", "message": "A questão não passou pela validação e não foi disponibilizada."})
+        raise
+    if snapshot is not None:
+        foreign_scope = await _generated_question_has_foreign_position_topic(db, snapshot, res)
+        from app.services.evidence_validation import generated_question_has_required_fields, review_generated_question_semantics
+        semantic_match = (
+            generated_question_has_required_fields(res, official_topic)
+            and await review_generated_question_semantics(official_topic, res)
+        ) if not foreign_scope else False
+        if foreign_scope or not semantic_match:
+            raise HTTPException(
+                status_code=422,
+                detail={
+                    "code": "QUESTION_VALIDATION_FAILED",
+                    "message": "A questão gerada não passou pela validação pedagógica e não foi disponibilizada.",
+                },
+            )
 
     board_id = None
     board_clean = board_name.upper().strip()
@@ -255,6 +414,7 @@ async def generate_question(
         cognitive_skill=res["cognitive_skill"],
         is_ai_generated=True,
         official_exam_name=f"Questão Autoral IA ({board_clean})",
+        review_status="validated" if snapshot is not None else "approved",
     )
     db.add(question)
     await db.commit()
@@ -308,6 +468,7 @@ async def list_questions(
             Question.exam_id == exam_id,
             Question.ssot_snapshot_id == snapshot_id,
             Question.topic_id.is_not(None),
+            Question.review_status == "validated",
         )
     else:
         # Legacy exam-bound questions without provenance are not free questions.

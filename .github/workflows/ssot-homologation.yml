@@ -2,9 +2,9 @@ name: Homologação SSOT
 
 on:
   push:
-    branches: [fix/phase01a-ssot-hardening]
+    branches: [fix/phase01a-ssot-hardening, feat/phase02-evidence-validation]
   pull_request:
-    branches: [feat/branding-academic-tech-premium]
+    branches: [fix/phase01a-ssot-hardening, feat/branding-academic-tech-premium]
 
 permissions:
   contents: read
@@ -12,7 +12,7 @@ permissions:
 jobs:
   ssot-homologation:
     name: SSOT — Homologação e integração
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
 
     services:
@@ -45,7 +45,7 @@ jobs:
       - name: Instalar OCR em português e dependências
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-por
+          sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-por poppler-utils
           python -m pip install -r backend/requirements.txt aiosqlite pytesseract pdf2image Pillow
 
       - name: Executar as suítes SSOT com PostgreSQL descartável
@@ -56,11 +56,11 @@ jobs:
           DATABASE_URL: "postgresql+asyncpg://olivio_ci:ci-${{ github.run_id }}-${{ github.run_attempt }}@127.0.0.1:5432/olivio_ci"
         run: |
           export SSOT_TEST_DATABASE_URL="$DATABASE_URL"
-          python -m pytest tests/test_ssot_homologation.py tests/test_ssot_phase01_integration.py -q --tb=short
+          python -m pytest tests/test_evidence_validation.py tests/test_ssot_homologation.py tests/test_ssot_phase01_integration.py -q --tb=short
 
   frontend-checks:
     name: Frontend — tipos, lint, testes e build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
 
     steps:

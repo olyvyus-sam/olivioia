@@ -112,6 +112,7 @@ async def create_simulated_exam(
             Question.exam_id == exam_in.exam_id,
             Question.topic_id.in_(scoped_topic_ids),
             Question.ssot_snapshot_id == snapshot_id,
+            Question.review_status == "validated",
         )
     if exam_in.discipline_id:
         base_stmt = base_stmt.where(Question.discipline_id == exam_in.discipline_id)
