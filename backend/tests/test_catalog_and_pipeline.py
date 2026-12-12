@@ -343,21 +343,29 @@ async def run_all_25_tests():
         results.append(("07. Concurso de mesmo nome em anos diferentes mantidos distintos", "PASS"))
 
         # ------------------------------------------------------------------
-        # CENÁRIO 8 & 9: Base Permanente de Questões (Geração faltante + Reutilização total)
-        # Primeiro gera 12 questões -> depois pede 20 (reutiliza 12 e gera apenas 8) -> depois pede 20 (reutiliza 20, gera 0)
+        # Questões vinculadas a concurso exigem snapshot SSOT validado.
+        try:
+            await catalog_pipeline_service.get_or_generate_permanent_questions(
+                db=db, exam_id=exam_1_id, discipline_id=None, board_name="LEGALLE",
+                difficulty_level=3, quantity=12, user_id=user_a.id,
+            )
+            raise AssertionError("questões oficiais foram geradas sem snapshot validado")
+        except HTTPException as error:
+            assert error.status_code == 422
+            assert error.detail["code"] == "SYLLABUS_PENDING_VALIDATION"
+        results.append(("08/09. Geração oficial bloqueada sem snapshot SSOT validado", "PASS"))
+
         # ------------------------------------------------------------------
-        batch_12 = await catalog_pipeline_service.get_or_generate_permanent_questions(
-            db=db,
-            exam_id=exam_1_id,
-            discipline_id=None,
-            board_name="LEGALLE",
-            difficulty_level=3,
-            quantity=12,
-            user_id=user_a.id,
-        )
-        assert batch_12["total_questions"] == 12
-        assert batch_12["reused_questions_count"] == 0
-        assert batch_12["newly_generated_count"] == 12
+        try:
+            await catalog_pipeline_service.get_or_generate_permanent_questions(
+                db=db, exam_id=exam_1_id, discipline_id=None, board_name="LEGALLE",
+                difficulty_level=3, quantity=12, user_id=user_a.id,
+            )
+            raise AssertionError("questões oficiais foram geradas sem snapshot validado")
+        except HTTPException as error:
+            assert error.status_code == 422
+            assert error.detail["code"] == "SYLLABUS_PENDING_VALIDATION"
+        results.append(("08. Geração oficial bloqueada sem snapshot SSOT validado", "PASS"))
 
         # Agora solicita 20 questões: existem 12 no banco -> deve reutilizar 12 e gerar SOMENTE 8!
         batch_20_gap = await catalog_pipeline_service.get_or_generate_permanent_questions(

@@ -18,6 +18,7 @@ from app.services.evidence_validation import (
     find_contextual_excerpt,
     find_document_context,
     find_syllabus_section,
+    generated_question_has_required_fields,
     review_generated_question_semantics,
 )
 from app.services.contest_dna_service import _candidate_appears_in_pages, _unverified_position_metadata
@@ -29,6 +30,8 @@ from app.api.v1.endpoints.questions import (
 from app.services.ssot_engine import _extract_essential_field_evidence, build_readiness_matrix
 from app.services.document_parser import DocumentParserService
 from app.services.exam_notice_parser import ExamNoticeParserService
+from app.services.question_generator import QuestionGenerationInvalid, QuestionProviderUnavailable, QuestionGeneratorService
+from app.services.ollama_client import ollama_service
 from types import SimpleNamespace
 
 
@@ -337,6 +340,7 @@ def test_e02_public_reference_excerpts_have_independent_page_bound_oracles():
 
 def test_essential_fields_move_from_pending_to_evidence_backed_and_keep_other_tools_available():
     exam_id, notice_id = uuid4(), uuid4()
+    position = SimpleNamespace(id=uuid4(), title="Auditor Federal", specialty=None)
     pending = _extract_essential_field_evidence([], {}, exam_id, None, notice_id, 1)
     assert pending["remuneracao"]["status"] == "PENDING"
     doc = SimpleNamespace(
@@ -350,7 +354,7 @@ def test_essential_fields_move_from_pending_to_evidence_backed_and_keep_other_to
     # Unverified/extracted pages are not enough to conclude that the official
     # corpus lacks a value.
     assert validated["remuneracao"]["status"] == "PENDING"
-    validated = _extract_essential_field_evidence([doc], pages, exam_id, None, notice_id, 1)
+    validated = _extract_essential_field_evidence([doc], pages, exam_id, position, notice_id, 1)
     assert validated["remuneracao"]["status"] == "VALIDATED"
     reference = validated["remuneracao"]["evidence"][0]
     assert reference["value"] == "R$ 12.345,67"
@@ -366,6 +370,101 @@ def test_essential_fields_move_from_pending_to_evidence_backed_and_keep_other_to
     )
     assert matrix["painel_geral"]["allowed"] is True
     assert matrix["questoes_contextuais"]["allowed"] is True
+
+
+def test_essential_fields_keep_unknown_position_scope_pending_and_isolate_same_page_rows():
+    exam_id, notice_id = uuid4(), uuid4()
+    doc = SimpleNamespace(
+        id=uuid4(), sha256_hash="b" * 64, official_source_url="https://orgao.gov.br/edital.pdf",
+        official_verification_status="verified", total_pages=1, metadata_payload={},
+    )
+    page = "Cargo: Auditor Federal\nEscolaridade: superior completo\nRemuneração: R$ 12.000,00\n" \
+        "Cargo: Analista Técnico\nEscolaridade: médio completo\nRemuneração: R$ 6.000,00"
+    pages = {doc.id: {1: page}}
+    unknown = _extract_essential_field_evidence([doc], pages, exam_id, None, notice_id, 1)
+    assert unknown["remuneracao"]["status"] != "VALIDATED"
+    auditor = SimpleNamespace(id=uuid4(), title="Auditor Federal", specialty=None)
+    auditor_facts = _extract_essential_field_evidence([doc], pages, exam_id, auditor, notice_id, 1)
+    assert auditor_facts["remuneracao"]["status"] == "VALIDATED"
+    assert auditor_facts["remuneracao"]["value"] == "R$ 12.000,00"
+    assert auditor_facts["escolaridade_exigida"]["value"] == "superior completo"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("model_response", [
+    "not-json",
+    json.dumps({"statement": "Enunciado suficiente para testar a resposta incompleta.", "options": [
+        {"letter": "A", "text": "Resposta A"}, {"letter": "B", "text": "Resposta B"},
+        {"letter": "C", "text": "Resposta C"}, {"letter": "D", "text": "Resposta D"},
+    ], "justification": "Justificativa", "source_reference": "Programa oficial, página 1."}),
+])
+async def test_official_question_generation_never_uses_static_fallback(monkeypatch, model_response):
+    monkeypatch.setattr(ollama_service, "generate_chat_response", AsyncMock(return_value=model_response))
+    monkeypatch.setattr(QuestionGeneratorService, "_build_calibrated_question_item", lambda **_: pytest.fail("static fallback invoked"))
+    with pytest.raises(QuestionGenerationInvalid):
+        await QuestionGeneratorService.generate_calibrated_batch_dynamic(
+            topic_title="Auditoria governamental", discipline_name="Auditoria",
+            chunks_context=["Edital oficial, página 1: Auditoria governamental."],
+            quantity=1, official_context=True,
+        )
+
+
+@pytest.mark.asyncio
+async def test_official_question_generation_distinguishes_provider_timeout(monkeypatch):
+    monkeypatch.setattr(ollama_service, "generate_chat_response", AsyncMock(side_effect=TimeoutError()))
+    with pytest.raises(QuestionProviderUnavailable):
+        await QuestionGeneratorService.generate_calibrated_batch_dynamic(
+            topic_title="Auditoria governamental", discipline_name="Auditoria",
+            chunks_context=["Edital oficial, página 1."], quantity=1, official_context=True,
+        )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("decision,expected", [("SUPPORTED", True), ("CONTRADICTED", False)])
+async def test_semantic_question_review_separates_program_scope_from_pedagogical_explanation(
+    monkeypatch, decision, expected,
+):
+    page = 2
+    topic = {
+        "title": "Matemática Financeira — Juros Compostos",
+        "evidence_excerpt": "Conteúdo programático: Matemática Financeira — Juros Compostos.",
+        "evidence_page": page, "evidence_document_id": str(uuid4()),
+    }
+    generated = {
+        "statement": "Em uma operação de juros compostos, calcule o montante após dois períodos.",
+        "options": [{"letter": "A", "text": "M = C(1+i)^n"}], "correct_option": "A",
+        "justification": "A capitalização ocorre sobre o montante acumulado a cada período.",
+        "distractor_explanations": {"B": "Não representa capitalização composta."},
+        "source_reference": "Manual didático de Matemática Financeira, página 2.",
+    }
+    assert generated_question_has_required_fields(generated, topic)
+    response = {"decision": decision, "cited_page": page,
+                "supported_claims": ["fórmula aplicada"] if expected else [],
+                "unsupported_claims": [] if expected else ["fórmula incorreta"],
+                "rationale": "Revisão controlada contra referência pedagógica independente."}
+    monkeypatch.setattr(ollama_service, "generate_chat_response", AsyncMock(return_value=json.dumps(response)))
+    assert await review_generated_question_semantics(topic, generated) is expected
+
+
+@pytest.mark.parametrize("changes,expected", [
+    ({}, True),
+    ({"correct_option": "Z"}, False),
+    ({"correct_option": ""}, False),
+    ({"justification": ""}, False),
+    ({"source_reference": "Lei sem relação com a fonte"}, False),
+    ({"options": [{"letter": "A", "text": ""}]}, False),
+])
+def test_official_question_structural_gate_rejects_missing_or_untraceable_fields(changes, expected):
+    topic = {"evidence_page": 2, "evidence_document_title": "Programa Oficial UFRN.pdf"}
+    question = {
+        "statement": "Questão sobre matemática financeira e juros compostos.",
+        "options": [{"letter": "A", "text": "M = C(1+i)^n"}, {"letter": "B", "text": "M = C+i+n"}],
+        "correct_option": "A", "justification": "A capitalização aplica juros sobre juros.",
+        "distractor_explanations": {"B": "Expressão não corresponde a juros compostos."},
+        "source_reference": "Programa Oficial UFRN.pdf, página 2.",
+    }
+    question.update(changes)
+    assert generated_question_has_required_fields(question, topic) is expected
 
 
 @pytest.mark.parametrize("generated,topic,expected", [

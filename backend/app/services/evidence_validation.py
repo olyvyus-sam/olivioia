@@ -176,6 +176,47 @@ def _explicit_scope(text: str, position_title: Optional[str]) -> bool:
     ))
 
 
+def explicit_position_scope(text: str, position_label: Optional[str]) -> bool:
+    """Public deterministic check for a position/specialty in a bounded row excerpt."""
+    return _explicit_scope(text, position_label)
+
+
+def generated_question_has_required_fields(question: Dict[str, object], topic: Dict[str, object]) -> bool:
+    """Deterministic structure and citation gate; does not claim semantic correctness."""
+    required_text = (question.get("statement"), question.get("justification"), question.get("source_reference"))
+    if not all(isinstance(value, str) and value.strip() for value in required_text):
+        return False
+    options = question.get("options")
+    distractors = question.get("distractor_explanations")
+    if not isinstance(options, list) or len(options) < 2 or not isinstance(distractors, dict):
+        return False
+    letters: List[str] = []
+    for index, option in enumerate(options):
+        if isinstance(option, dict):
+            letter, value = str(option.get("letter") or chr(65 + index)).upper(), option.get("text")
+        else:
+            letter, value = chr(65 + index), option
+        if not isinstance(value, str) or not value.strip():
+            return False
+        letters.append(letter)
+    correct = str(question.get("correct_option") or "").upper()
+    if len(set(letters)) != len(letters) or correct not in letters:
+        return False
+    if any(not str(distractors.get(letter) or "").strip() for letter in set(letters) - {correct}):
+        return False
+    return evidence_reference_matches_topic(str(question.get("source_reference") or ""), topic)
+
+
+def evidence_reference_matches_topic(reference: str, topic: Dict[str, object]) -> bool:
+    """Require a reproducible page citation and, when known, the source document title."""
+    normalized_reference = _normalize(reference)
+    page = topic.get("evidence_page")
+    title = _normalize(str(topic.get("evidence_document_title") or ""))
+    page_matches = page is not None and bool(re.search(rf"\b{int(page)}\b", normalized_reference))
+    title_matches = title and title in normalized_reference
+    return bool(page_matches and (title_matches or not title))
+
+
 def _syllabus_context(text: str, section: Optional[str]) -> bool:
     candidates = " ".join(filter(None, (section, text)))
     normalized = _normalize(candidates)
@@ -327,6 +368,8 @@ def evaluate_evidence(
 
     if source.position_id is not None and candidate.position_id != source.position_id:
         return result(EvidenceDecision.AMBIGUOUS_SCOPE, "O documento está vinculado a cargo diferente.", unsupported=candidate.value)
+    if candidate.entity_type == "essential_information" and candidate.position_id is None and not source.common_to_all_positions:
+        return result(EvidenceDecision.AMBIGUOUS_SCOPE, "Não há evidência de que esta informação se aplique a todos os cargos.", unsupported=candidate.value)
     if candidate.position_id is not None and source.position_id is None and not source.common_to_all_positions:
         if not _explicit_scope("\n".join(filter(None, (source.context_text, source.excerpt))), candidate.position_title):
             return result(EvidenceDecision.AMBIGUOUS_SCOPE, "O trecho não comprova o escopo do cargo selecionado.", unsupported=candidate.value)

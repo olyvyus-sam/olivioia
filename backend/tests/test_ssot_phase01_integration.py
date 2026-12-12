@@ -2288,6 +2288,11 @@ async def test_real_multipage_pdf_review_links_topics_to_each_position(monkeypat
             )
             await db.commit()
             monkeypatch.setattr(access_control_service, "enforce_active_access", AsyncMock())
+            auditor_topic_fact = next(
+                topic for discipline in auditor_snapshot["official_facts"]["validated_disciplines"]
+                for topic in discipline["topics"] if topic["title"] == "Auditoria governamental"
+            )
+            cited_page = auditor_topic_fact["evidence_page"]
             expected_question = {
                 "statement": "No conteúdo programático do cargo Auditor, qual tópico específico aparece no documento complementar?",
                 "options": [
@@ -2305,7 +2310,7 @@ async def test_real_multipage_pdf_review_links_topics_to_each_position(monkeypat
                     "C": "Não é o tópico específico listado na evidência citada.",
                     "E": "Não é o tópico específico listado na evidência citada.",
                 },
-                "source_reference": "Programa complementar do concurso, seção Conteúdo programático — Auditor.",
+                "source_reference": f"{auditor_topic_fact['evidence_document_title']}, página {cited_page}.",
                 "cognitive_skill": "Localização de evidência documental",
             }
             plausible_but_wrong_question = {
@@ -2323,6 +2328,9 @@ async def test_real_multipage_pdf_review_links_topics_to_each_position(monkeypat
             }
             model_provider = AsyncMock(side_effect=[
                     json.dumps(expected_question, ensure_ascii=False),
+                    json.dumps({"decision": "SUPPORTED", "cited_page": cited_page,
+                                "supported_claims": ["Auditoria governamental consta do programa"],
+                                "unsupported_claims": [], "rationale": "A resposta está limitada ao tópico comprovado."}),
                     json.dumps(plausible_but_wrong_question, ensure_ascii=False),
                 ])
             monkeypatch.setattr(ollama_service, "generate_chat_response", model_provider)
@@ -2383,7 +2391,7 @@ async def test_real_multipage_pdf_review_links_topics_to_each_position(monkeypat
                 assert question_response.status_code == 201, question_response.text
                 question_a = question_response.json()
                 assert question_a["id"]
-                assert model_provider.await_count == 1
+                assert model_provider.await_count == 2
                 assert "Auditoria governamental" in model_provider.await_args_list[0].kwargs["user_prompt"]
                 assert question_a["correct_option"] == "D"
                 assert "Auditoria governamental" in question_a["options"][3]["text"]
@@ -2399,8 +2407,8 @@ async def test_real_multipage_pdf_review_links_topics_to_each_position(monkeypat
                     ), "topic_title": "Auditoria governamental", "board_name": "VUNESP",
                 })
                 assert rejected_question.status_code == 422, rejected_question.text
-                assert rejected_question.json()["detail"]["code"] == "SYLLABUS_PENDING_VALIDATION"
-                assert model_provider.await_count == 2
+                assert rejected_question.json()["detail"]["code"] == "QUESTION_VALIDATION_FAILED"
+                assert model_provider.await_count == 3
                 assert await db.scalar(select(func.count()).select_from(Question).where(
                     Question.exam_id == exam_id,
                     Question.ssot_snapshot_id == uuid.UUID(auditor_snapshot["snapshot_id"]),

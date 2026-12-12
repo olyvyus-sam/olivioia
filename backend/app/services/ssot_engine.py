@@ -45,6 +45,7 @@ from app.services.evidence_validation import (
     EvidenceDecision,
     EvidenceSource,
     evaluate_evidence,
+    explicit_position_scope,
     find_contextual_excerpt,
     find_document_context,
     find_syllabus_section,
@@ -719,16 +720,31 @@ def _extract_essential_field_evidence(official_docs, document_pages, exam_id, po
             doc_position = (doc.metadata_payload or {}).get("position_id")
             for page, page_text in pages.items():
                 for match in pattern.finditer(page_text):
-                    excerpt = find_contextual_excerpt(page_text, match.group(0), position_title=None)
+                    scope_label = " ".join(filter(None, (position.title if position else None, position.specialty if position else None)))
+                    excerpt = find_contextual_excerpt(page_text, match.group(0), position_title=scope_label or None)
                     excerpt = excerpt or match.group(0)
                     captured = next((group for group in match.groups() if group), None)
                     normalized = " ".join(captured.split()) if captured else " ".join(match.group(0).split())
                     scoped_text = find_document_context(pages, int(page))
-                    page_scope = _norm(page_text + " " + scoped_text)
-                    position_terms = [term for term in _norm(position.title).split() if len(term) > 2] if position else []
-                    position_explicit = bool(position_terms and all(term in page_scope.split() for term in position_terms))
-                    if position is not None and doc_position not in {None, str(position.id)} and not position_explicit:
+                    local_position_heading = re.search(
+                        r"(?:cargo|fun[cç][aã]o)\s*[:—-]\s*([^\n]+)", excerpt, re.IGNORECASE,
+                    )
+                    if position is not None and local_position_heading:
+                        local_label = _norm(local_position_heading.group(1))
+                        if _norm(position.title) not in local_label or (
+                            position.specialty and _norm(position.specialty) not in local_label
+                        ):
+                            continue
+                    # Cargo attribution must be local to the fact/row. A mention
+                    # elsewhere on the page or in the broad document context is
+                    # not evidence that a salary/requirement belongs to it.
+                    position_explicit = bool(position and scope_label and explicit_position_scope(excerpt, scope_label))
+                    if position is not None and doc_position is not None and doc_position != str(position.id):
                         continue
+                    common_explicit = bool(re.search(
+                        r"\b(?:comum a todos os cargos|para todos os cargos|aplic[aá]vel a todos os cargos|todos os cargos)\b",
+                        _norm(excerpt),
+                    ))
                     scoped_position = position is not None and (
                         doc_position == str(position.id) or position_explicit
                     )
@@ -751,7 +767,7 @@ def _extract_essential_field_evidence(official_docs, document_pages, exam_id, po
                                 page_number=int(page), total_pages=max(1, int(doc.total_pages or page)),
                                 page_text=page_text, excerpt=excerpt,
                                 context_text=scoped_text,
-                                common_to_all_positions=not scoped_position,
+                                common_to_all_positions=common_explicit,
                                 document_version=int(document_version),
                             ),
                         ).decision.value
@@ -770,11 +786,11 @@ def _extract_essential_field_evidence(official_docs, document_pages, exam_id, po
                         "document_version": int(document_version),
                     })
         # Multiple distinct values in scope are conflicts; preserve them but do not select arbitrarily.
-        distinct = {item["value"].casefold() for item in candidates}
         supported = [item for item in candidates if item["validation_status"] == EvidenceDecision.SUPPORTED.value]
+        distinct_supported = {item["value"].casefold() for item in supported}
         status_value = "VALIDATED" if len({item["value"].casefold() for item in supported}) == 1 and supported and len(supported) == len(candidates) else (
-            "PARTIAL" if field_name in {"pesos_das_disciplinas", "criterios_de_aprovacao_e_eliminacao", "requisitos_do_cargo"} and len(distinct) > 1 and len(supported) == len(candidates) else
-            "CONFLICTING" if len(distinct) > 1 or any(item["validation_status"] == EvidenceDecision.CONTRADICTED.value for item in candidates) else
+            "PARTIAL" if field_name in {"pesos_das_disciplinas", "criterios_de_aprovacao_e_eliminacao", "requisitos_do_cargo"} and len(distinct_supported) > 1 and len(supported) == len(candidates) else
+            "CONFLICTING" if len(distinct_supported) > 1 or any(item["validation_status"] == EvidenceDecision.CONTRADICTED.value for item in candidates) else
             "PARTIAL" if supported or any(item["validation_status"] == EvidenceDecision.PARTIALLY_SUPPORTED.value for item in candidates) else
             "INCONCLUSIVE" if candidates or (official_docs and not coverage_complete) else
             "NOT_IDENTIFIED" if coverage_complete else "PENDING"

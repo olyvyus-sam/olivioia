@@ -13,6 +13,14 @@ from app.services.ollama_client import ollama_service
 from app.services.qdrant_client import qdrant_service
 
 
+class QuestionProviderUnavailable(RuntimeError):
+    """The model provider could not return a usable response."""
+
+
+class QuestionGenerationInvalid(RuntimeError):
+    """The provider returned malformed or incomplete question data."""
+
+
 class QuestionGeneratorService:
     @staticmethod
     def get_banca_style_prompt(board_name: str) -> str:
@@ -72,6 +80,7 @@ class QuestionGeneratorService:
         chunks_context: Optional[List[str]] = None,
         quantity: int = 10,
         difficulty_level: int = 3,
+        official_context: bool = False,
     ) -> List[Dict[str, Any]]:
         """
         Gera dinamicamente um lote de questões inéditas de concurso usando LLM (Gemini / Qwen local).
@@ -92,7 +101,8 @@ class QuestionGeneratorService:
             f"5. Se a banca for Legalle, intercale enunciados com assertivas em algarismos romanos (I, II, III com 'Está(ão) CORRETA(S):') "
             f"e enunciados conceituais diretos ('assinale a alternativa CORRETA' / 'EXCETO').\n"
             f"6. O campo 'justification' deve fundamentar por que o gabarito é o correto.\n"
-            f"7. O campo 'source_reference' deve citar a norma, autor ou artigo pertinente.\n"
+            f"7. 'source_reference' deve citar somente fontes identificáveis no contexto; "
+            f"em contexto oficial, informe o título do documento do programa e a página. Não invente referências.\n"
             f"8. REGRA INVIOLÁVEL DE ANCORAGEM: É TERMINANTEMENTE PROIBIDO criar perguntas genéricas de física, química, biologia, geografia ou cultura geral fora da DISCIPLINA ({discipline_name}) e do CONTEXTO DOCUMENTAL fornecido. Cada questão deve ter enunciado técnico completo (mínimo 80 caracteres) e cobrar exclusivamente o conteúdo da disciplina e do edital."
         )
 
@@ -114,7 +124,8 @@ class QuestionGeneratorService:
             f"      ],\n"
             f'      "correct_option": "A",\n'
             f'      "justification": "Fundamentação técnica e explicativa do gabarito...",\n'
-            f'      "source_reference": "Dispositivo legal ou bibliografia do edital",\n'
+            f'      "distractor_explanations": {{"B": "...", "C": "...", "D": "...", "E": "..."}},\n'
+            f'      "source_reference": "Documento oficial, página N",\n'
             f'      "cognitive_skill": "Aplicação Prática e Rigor Conceitual"\n'
             f"    }}\n"
             f"  ]\n"
@@ -138,10 +149,16 @@ class QuestionGeneratorService:
                 raw_qs = parsed.get("questions", [])
                 validated_questions: List[Dict[str, Any]] = []
                 for idx, q in enumerate(raw_qs):
+                    if not isinstance(q, dict):
+                        continue
                     opts = q.get("options", [])
                     stmt = q.get("statement", "")
-                    corr = str(q.get("correct_option", "A")).upper().strip()
-                    if opts and stmt and len(stmt.strip()) >= 55 and len(opts) >= 4:
+                    corr = str(q.get("correct_option") or "").upper().strip()
+                    if (
+                        opts and stmt and len(stmt.strip()) >= 55 and len(opts) >= 4
+                        and corr and q.get("justification") and q.get("source_reference")
+                        and isinstance(q.get("distractor_explanations"), dict)
+                    ):
                         normalized_opts = []
                         for opt_idx, opt in enumerate(opts):
                             if isinstance(opt, dict):
@@ -152,14 +169,25 @@ class QuestionGeneratorService:
                                 txt = str(opt)
                             normalized_opts.append({"letter": ltr, "text": txt})
 
+                        letters = {str(option["letter"]).upper() for option in normalized_opts}
+                        if (
+                            corr not in letters
+                            or len(letters) != len(normalized_opts)
+                            or any(not str(option["text"]).strip() for option in normalized_opts)
+                            or any(
+                                not str(q["distractor_explanations"].get(letter) or "").strip()
+                                for letter in letters - {corr}
+                            )
+                        ):
+                            continue
                         validated_questions.append({
                             "statement": stmt,
                             "options": normalized_opts,
-                            "correct_option": corr if corr in ["A", "B", "C", "D", "E"] else "A",
-                            "justification": q.get("justification", f"Gabarito fundamentado nos preceitos de {topic_title}."),
-                            "distractor_explanations": q.get("distractor_explanations", {}),
-                            "source_reference": q.get("source_reference", f"{discipline_name} — {topic_title}"),
-                            "cognitive_skill": q.get("cognitive_skill", "Interpretação e Rigor Técnico"),
+                            "correct_option": corr,
+                            "justification": str(q["justification"]).strip(),
+                            "distractor_explanations": q["distractor_explanations"],
+                            "source_reference": str(q["source_reference"]).strip(),
+                            "cognitive_skill": str(q.get("cognitive_skill") or "").strip(),
                             "difficulty_level": difficulty_level,
                             "is_ai_generated": True,
                         })
@@ -173,9 +201,20 @@ class QuestionGeneratorService:
                         if key_s not in seen_stmts:
                             seen_stmts.add(key_s)
                             deduped.append(vq)
+                    if official_context:
+                        if not deduped:
+                            raise QuestionGenerationInvalid("O provedor não retornou questão oficial válida.")
+                        return deduped[:quantity]
                     return deduped[:quantity]
         except Exception as err:
-            print(f"[QuestionGeneratorService] Aviso: Geração dinâmica de questões via LLM falhou ({err}), acionando fallback estático.")
+            if official_context:
+                if isinstance(err, (json.JSONDecodeError, TypeError, AttributeError, KeyError)):
+                    raise QuestionGenerationInvalid("A resposta do provedor possui formato inválido.") from err
+                raise QuestionProviderUnavailable("O provedor não conseguiu gerar questões oficiais.") from err
+            print(f"[QuestionGeneratorService] Aviso: geração dinâmica falhou; usando modo livre.")
+
+        if official_context:
+            raise QuestionGenerationInvalid("A resposta do provedor não contém questões completas e válidas.")
 
         # Fallback determinístico calibrado caso o LLM esteja temporariamente indisponível
         fallback_list = []
@@ -207,11 +246,20 @@ class QuestionGeneratorService:
         Gera uma questão inédita ancorada em fontes do acervo, calibrada por nível de dificuldade (1 a 5)
         e estilo de banca examinadora, com explicação detalhada de cada distrator.
         """
+        official_context = exam_id is not None or official_topic is not None
+        if official_context and (not official_topic or not official_topic.get("evidence_excerpt")):
+            raise QuestionGenerationInvalid("O contexto oficial não possui evidência programática validada.")
+
         # 1. Recupera material relevante no Qdrant
         if official_topic is not None:
             from app.services.document_security import wrap_untrusted_document_block
 
-            joined_context = wrap_untrusted_document_block(official_topic["evidence_excerpt"])
+            joined_context = wrap_untrusted_document_block(
+                f"Documento oficial: {official_topic.get('evidence_document_title') or 'título indisponível'}; "
+                f"página: {official_topic.get('evidence_page')}; "
+                f"SHA-256: {official_topic.get('evidence_document_sha256') or 'indisponível'}.\n"
+                f"Trecho programático: {official_topic['evidence_excerpt']}"
+            )
         else:
             query_vector = await ollama_service.get_embedding(topic_title)
             hits = await qdrant_service.search_similar_chunks(
@@ -250,7 +298,8 @@ REGRAS ABSOLUTAS:
 2. Formato das alternativas: {options_format}
 3. 'distractor_explanations' deve conter a explicação detalhada do erro de cada alternativa incorreta.
 4. 'justification' deve conter a explicação completa do porquê o gabarito está correto com base na lei ou súmula.
-5. 'source_reference' deve apontar o dispositivo legal (ex: Art. 37, § 6º da CF/88)."""
+5. Separe escopo e fundamentação: o tópico do edital autoriza o assunto, mas fórmulas/explicações precisam de fundamento confiável. Não invente fontes nem referências.
+6. Em contexto oficial, cite também o documento programático e a página exatos mostrados no contexto delimitado; não atribua ao edital a fundamentação pedagógica."""
 
         user_prompt = f"""CONTEXTO BASE EXTRAÍDO DO ACERVO:
 {joined_context}
@@ -269,19 +318,24 @@ Gere o JSON com as seguintes chaves:
     "D": "Erro da alternativa D...",
     "E": "Erro da alternativa E..."
   }},
-  "source_reference": "Artigo ou lei de referência",
+  "source_reference": "Fonte pedagógica verificável; documento oficial e página do tópico",
   "cognitive_skill": "Interpretação e Aplicação de Princípios"
 }}"""
 
-        response_text = await ollama_service.generate_chat_response(
-            user_prompt=user_prompt,
-            system_prompt=system_prompt,
-            temperature=0.2,
-            format_json=True,
-            num_ctx=1536,
-            num_predict=350,
-            timeout=60.0,
-        )
+        try:
+            response_text = await ollama_service.generate_chat_response(
+                user_prompt=user_prompt,
+                system_prompt=system_prompt,
+                temperature=0.2,
+                format_json=True,
+                num_ctx=1536,
+                num_predict=350,
+                timeout=60.0,
+            )
+        except Exception as err:
+            if official_context:
+                raise QuestionProviderUnavailable("O provedor de questões está indisponível.") from err
+            raise
 
         # 3. Parse e validação estrutural do JSON retornado
         try:
@@ -291,20 +345,27 @@ Gere o JSON com as seguintes chaves:
                 parsed_json = json.loads(json_match.group(0))
                 opts = parsed_json.get("options", [])
                 stmt = parsed_json.get("statement", "")
-                if opts and stmt:
+                if (
+                    opts and stmt and parsed_json.get("correct_option")
+                    and parsed_json.get("justification") and parsed_json.get("source_reference")
+                    and isinstance(parsed_json.get("distractor_explanations"), dict)
+                ):
                     return {
                         "statement": stmt,
                         "options": opts,
-                        "correct_option": str(parsed_json.get("correct_option", "A")).upper().strip(),
-                        "justification": parsed_json.get("justification", f"Gabarito fundamentado nos preceitos de {topic_title}."),
-                        "distractor_explanations": parsed_json.get("distractor_explanations", {}),
-                        "source_reference": parsed_json.get("source_reference", "Legislação e bibliografia aplicável ao certame"),
+                        "correct_option": str(parsed_json["correct_option"]).upper().strip(),
+                        "justification": str(parsed_json["justification"]).strip(),
+                        "distractor_explanations": parsed_json["distractor_explanations"],
+                        "source_reference": str(parsed_json["source_reference"]).strip(),
                         "cognitive_skill": parsed_json.get("cognitive_skill", "Aplicação Conceitual e Normativa"),
                         "difficulty_level": difficulty_level,
                         "is_ai_generated": True,
                     }
         except Exception as err:
             print(f"[QuestionGenerator] Erro no parsing JSON retornado: {err}")
+
+        if official_context:
+            raise QuestionGenerationInvalid("O provedor retornou JSON inválido ou questão incompleta.")
 
         # Fallback calibrado estritamente por banca examinadora
         b_upper = board_name.upper().strip()

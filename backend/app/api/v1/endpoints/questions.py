@@ -172,6 +172,7 @@ async def _assert_question_current_context(db: AsyncSession, user: User, questio
     snapshot = await get_enrolled_snapshot(db, user.id, question.exam_id)
     if (
         snapshot is None
+        or question.review_status != "validated"
         or question.ssot_snapshot_id is None
         or question.ssot_snapshot_id != uuid.UUID(snapshot["snapshot_id"])
         or snapshot["readiness_matrix"]["questoes_contextuais"]["allowed"] is not True
@@ -303,13 +304,15 @@ async def generate_batch_questions(
         return QuestionBatchGenerateResponse(**res)
     except HTTPException:
         raise
-    except ValueError as e:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
-    except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Erro ao gerar bateria de questões: {str(e)}",
-        )
+    except Exception as error:
+        from app.services.question_generator import QuestionGenerationInvalid, QuestionProviderUnavailable
+        if isinstance(error, QuestionProviderUnavailable):
+            raise HTTPException(status_code=503, detail={"code": "QUESTION_PROVIDER_UNAVAILABLE", "message": "O serviço de geração está temporariamente indisponível."})
+        if isinstance(error, QuestionGenerationInvalid):
+            raise HTTPException(status_code=422, detail={"code": "QUESTION_VALIDATION_FAILED", "message": "As questões não passaram pela validação e não foram disponibilizadas."})
+        if isinstance(error, ValueError):
+            raise HTTPException(status_code=404, detail=str(error))
+        raise HTTPException(status_code=500, detail="Não foi possível gerar questões para este contexto.")
 
 
 @router.post("/generate", response_model=QuestionDetailRead, status_code=status.HTTP_201_CREATED)
@@ -349,29 +352,37 @@ async def generate_question(
             status_code=422,
             detail={"code": "OFFICIAL_CONTEXT_REQUIRED", "message": "Conteúdo por disciplina/cargo exige o contexto validado do concurso."},
         )
-    res = await question_generator.generate_calibrated_question(
-        topic_title=request.topic_title,
-        board_name=board_name,
-        difficulty_level=request.difficulty_level,
-        question_type=request.question_type,
-        user_id=current_user.id,
-        exam_id=request.exam_id,
-        discipline_id=discipline_id,
-        official_topic=official_topic,
-    )
+    try:
+        res = await question_generator.generate_calibrated_question(
+            topic_title=request.topic_title,
+            board_name=board_name,
+            difficulty_level=request.difficulty_level,
+            question_type=request.question_type,
+            user_id=current_user.id,
+            exam_id=request.exam_id,
+            discipline_id=discipline_id,
+            official_topic=official_topic,
+        )
+    except Exception as error:
+        from app.services.question_generator import QuestionGenerationInvalid, QuestionProviderUnavailable
+        if isinstance(error, QuestionProviderUnavailable):
+            raise HTTPException(status_code=503, detail={"code": "QUESTION_PROVIDER_UNAVAILABLE", "message": "O serviço de geração está temporariamente indisponível."})
+        if isinstance(error, QuestionGenerationInvalid):
+            raise HTTPException(status_code=422, detail={"code": "QUESTION_VALIDATION_FAILED", "message": "A questão não passou pela validação e não foi disponibilizada."})
+        raise
     if snapshot is not None:
         foreign_scope = await _generated_question_has_foreign_position_topic(db, snapshot, res)
-        positive_match = _validate_generated_question_against_topic(official_topic, res)
-        semantic_match = False
-        if not foreign_scope and not positive_match:
-            from app.services.evidence_validation import review_generated_question_semantics
-            semantic_match = await review_generated_question_semantics(official_topic, res)
-        if foreign_scope or not (positive_match or semantic_match):
+        from app.services.evidence_validation import generated_question_has_required_fields, review_generated_question_semantics
+        semantic_match = (
+            generated_question_has_required_fields(res, official_topic)
+            and await review_generated_question_semantics(official_topic, res)
+        ) if not foreign_scope else False
+        if foreign_scope or not semantic_match:
             raise HTTPException(
                 status_code=422,
                 detail={
-                    "code": "SYLLABUS_PENDING_VALIDATION",
-                    "message": "A questão gerada não pôde ser comprovada no conteúdo validado para o cargo selecionado e não foi disponibilizada.",
+                    "code": "QUESTION_VALIDATION_FAILED",
+                    "message": "A questão gerada não passou pela validação pedagógica e não foi disponibilizada.",
                 },
             )
 
@@ -403,6 +414,7 @@ async def generate_question(
         cognitive_skill=res["cognitive_skill"],
         is_ai_generated=True,
         official_exam_name=f"Questão Autoral IA ({board_clean})",
+        review_status="validated" if snapshot is not None else "approved",
     )
     db.add(question)
     await db.commit()
@@ -456,6 +468,7 @@ async def list_questions(
             Question.exam_id == exam_id,
             Question.ssot_snapshot_id == snapshot_id,
             Question.topic_id.is_not(None),
+            Question.review_status == "validated",
         )
     else:
         # Legacy exam-bound questions without provenance are not free questions.

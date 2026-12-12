@@ -190,6 +190,15 @@ class CatalogPipelineService:
         if not exam:
             raise ValueError("Concurso não encontrado no catálogo.")
 
+        # This service is exam-bound. Without a validated snapshot it must not
+        # reuse legacy content or create questions from broad document chunks.
+        if ssot_snapshot is None:
+            from fastapi import HTTPException
+            raise HTTPException(422, detail={
+                "code": "SYLLABUS_PENDING_VALIDATION",
+                "message": "Questões oficiais exigem um snapshot SSOT validado para o cargo selecionado.",
+            })
+
         if ssot_snapshot is not None:
             board_name = ssot_snapshot.get("exam_rules", {}).get("board_name") or "Não informada"
         b_name = (board_name or (exam.board.name if exam.board else "LEGALLE")).upper().strip()
@@ -232,6 +241,7 @@ class CatalogPipelineService:
         if scoped_topics is not None:
             q_stmt = q_stmt.where(
                 Question.topic_id.in_(scoped_topics), Question.ssot_snapshot_id == snapshot_id,
+                Question.review_status == "validated",
             )
         existing_pool = list((await db.execute(q_stmt.order_by(Question.created_at.desc()))).scalars().all())
 
@@ -342,7 +352,12 @@ class CatalogPipelineService:
                     from app.services.document_security import wrap_untrusted_document_block
 
                     real_excerpts = [
-                        wrap_untrusted_document_block(scoped_topics[top_obj.id]["evidence_excerpt"])
+                        wrap_untrusted_document_block(
+                            f"Documento oficial: {scoped_topics[top_obj.id].get('evidence_document_title') or 'título não disponível'}; "
+                            f"página {scoped_topics[top_obj.id].get('evidence_page')}; "
+                            f"SHA-256 {scoped_topics[top_obj.id].get('evidence_document_sha256') or 'não disponível'}.\n"
+                            f"{scoped_topics[top_obj.id]['evidence_excerpt']}"
+                        )
                     ]
 
                 header_ctx = (
@@ -358,14 +373,24 @@ class CatalogPipelineService:
                     chunks_context=context_chunks,
                     quantity=min(still_needed + 2, 12),
                     difficulty_level=difficulty_level,
+                    official_context=True,
                 )
 
+                from app.services.evidence_validation import generated_question_has_required_fields, review_generated_question_semantics
                 for q_data in ai_batch:
                     if len(new_entities) >= missing_count:
                         break
                     stmt_text = str(q_data.get("statement", "")).strip()
                     if not stmt_text or len(stmt_text) < 25:
                         continue
+                    if scoped_topics is not None:
+                        topic_evidence = scoped_topics.get(top_obj.id) if top_obj else None
+                        if (
+                            topic_evidence is None
+                            or not generated_question_has_required_fields(q_data, topic_evidence)
+                            or not await review_generated_question_semantics(topic_evidence, q_data)
+                        ):
+                            continue
                     sig = canonical_statement_signature(stmt_text)
                     if sig in all_known_sigs:
                         continue
@@ -381,14 +406,15 @@ class CatalogPipelineService:
                         difficulty_level=difficulty_level,
                         statement=stmt_text,
                         options_json=q_data.get("options", []),
-                        correct_option=str(q_data.get("correct_option", "A")).strip().upper()[:1],
-                        justification=str(q_data.get("justification", "")).strip() or "Gabarito fundamentado no conteúdo programático.",
+                        correct_option=str(q_data.get("correct_option") or "").strip().upper()[:1],
+                        justification=str(q_data.get("justification") or "").strip(),
                         distractor_explanations=q_data.get("distractor_explanations") or {},
-                        source_reference=str(q_data.get("source_reference") or f"{disc.name if disc else discipline_label}")[:255],
+                        source_reference=str(q_data.get("source_reference") or "")[:255],
                         cognitive_skill=str(q_data.get("cognitive_skill") or "Aplicação Conceitual")[:100],
                         is_ai_generated=True,
                         official_exam_name=f"Questão Inédita IA ({b_name})",
                         content_hash=sig,
+                        review_status="validated" if scoped_topics is not None else "approved",
                     )
                     db.add(q_entity)
                     await db.flush()
@@ -396,6 +422,9 @@ class CatalogPipelineService:
                         db.add(QuestionTopicLink(question_id=q_entity.id, topic_id=top_obj.id))
                     new_entities.append(q_entity)
 
+            if missing_count > 0 and not new_entities:
+                from app.services.question_generator import QuestionGenerationInvalid
+                raise QuestionGenerationInvalid("Nenhuma questão gerada passou pela validação do cargo e do snapshot atuais.")
             if new_entities:
                 await db.commit()
                 newly_generated_count = len(new_entities)
