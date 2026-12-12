@@ -39,8 +39,10 @@ def _normalize_scope_text(value: str) -> str:
 
 def _validate_generated_question_against_topic(topic: dict, generated: dict) -> bool:
     """Backward-compatible unit-test adapter to the shared deterministic gate."""
-    from app.services.evidence_validation import generated_question_has_required_fields, _positive_question_scope_gate
-    return generated_question_has_required_fields(generated, topic) and _positive_question_scope_gate(topic, generated)
+    from app.services.evidence_validation import _positive_question_scope_gate, evidence_reference_matches_topic
+    return _positive_question_scope_gate(topic, generated) and evidence_reference_matches_topic(
+        str(generated.get("source_reference") or ""), topic,
+    )
 
 
 async def _generated_question_has_foreign_position_topic(
