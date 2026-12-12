@@ -1,7 +1,9 @@
 import uuid
+import re
+import unicodedata
 from typing import Annotated, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from app.api.deps import get_current_user
@@ -27,6 +29,54 @@ from app.services.catalog_pipeline import catalog_pipeline_service
 from app.services.question_generator import question_generator
 
 router = APIRouter()
+
+
+def _normalize_scope_text(value: str) -> str:
+    plain = unicodedata.normalize("NFKD", (value or "").casefold())
+    plain = "".join(char for char in plain if not unicodedata.combining(char))
+    return " ".join(re.findall(r"[a-z0-9]+", plain))
+
+
+async def _generated_question_has_foreign_position_topic(
+    db: AsyncSession, snapshot: dict, generated: dict,
+) -> bool:
+    """Reject generated text that exposes a validated topic exclusive to a sibling position."""
+    exam_id = snapshot.get("exam_id")
+    notice_id = snapshot.get("notice_id")
+    position_id = snapshot.get("position_id")
+    if not exam_id or not notice_id or not position_id:
+        return True
+
+    own_topics = {
+        _normalize_scope_text(topic.get("title", ""))
+        for discipline in (snapshot.get("official_facts") or {}).get("validated_disciplines", [])
+        for topic in discipline.get("topics", [])
+        if topic.get("title")
+    }
+    rows = (await db.execute(text("""
+        SELECT DISTINCT ON (position_id) position_id, official_facts_json
+        FROM exam_ssot_snapshots
+        WHERE exam_id = CAST(:exam_id AS UUID)
+          AND notice_id = CAST(:notice_id AS UUID)
+          AND position_id IS NOT NULL
+          AND has_validated_syllabus IS TRUE
+        ORDER BY position_id, ssot_version DESC, created_at DESC
+    """), {"exam_id": exam_id, "notice_id": notice_id})).mappings().all()
+    foreign_topics = set()
+    for row in rows:
+        if str(row["position_id"]) == str(position_id):
+            continue
+        for discipline in (row["official_facts_json"] or {}).get("validated_disciplines", []):
+            for topic in discipline.get("topics", []):
+                normalized = _normalize_scope_text(topic.get("title", ""))
+                if len(normalized) >= 8 and normalized not in own_topics:
+                    foreign_topics.add(normalized)
+
+    output = " ".join(str(generated.get(key, "")) for key in (
+        "statement", "options", "justification", "distractor_explanations", "source_reference",
+    ))
+    normalized_output = f" {_normalize_scope_text(output)} "
+    return any(f" {topic} " in normalized_output for topic in foreign_topics)
 
 
 async def _assert_question_current_context(db: AsyncSession, user: User, question: Question) -> None:
@@ -194,6 +244,7 @@ async def generate_question(
     discipline_id = request.discipline_id
     topic_id = None
     snapshot_id = None
+    snapshot = None
     official_topic = None
     board_name = request.board_name
     if request.exam_id is not None:
@@ -226,6 +277,14 @@ async def generate_question(
         discipline_id=discipline_id,
         official_topic=official_topic,
     )
+    if snapshot is not None and await _generated_question_has_foreign_position_topic(db, snapshot, res):
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "SYLLABUS_PENDING_VALIDATION",
+                "message": "A questão gerada ultrapassou o conteúdo validado para o cargo selecionado e não foi disponibilizada.",
+            },
+        )
 
     board_id = None
     board_clean = board_name.upper().strip()

@@ -490,6 +490,30 @@ def build_readiness_matrix(
                 "affects_tools": ["formato fiel de questões e simulados"],
             },
             {
+                "field": "escolaridade_exigida",
+                "criticality": "IMPORTANT",
+                "status": "NOT_IDENTIFIED",
+                "affects_tools": ["orientação de requisitos do cargo"],
+            },
+            {
+                "field": "requisitos_do_cargo",
+                "criticality": "IMPORTANT",
+                "status": "NOT_IDENTIFIED",
+                "affects_tools": ["orientação de requisitos do cargo"],
+            },
+            {
+                "field": "numero_de_vagas",
+                "criticality": "IMPORTANT",
+                "status": "NOT_IDENTIFIED",
+                "affects_tools": ["informações do concurso"],
+            },
+            {
+                "field": "remuneracao",
+                "criticality": "IMPORTANT",
+                "status": "NOT_IDENTIFIED",
+                "affects_tools": ["informações do concurso"],
+            },
+            {
                 "field": "quantidade_questoes",
                 "criticality": "IMPORTANT",
                 "status": "NOT_APPLICABLE" if is_non_objective_selection else "NOT_IDENTIFIED",

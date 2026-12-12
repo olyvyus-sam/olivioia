@@ -28,6 +28,7 @@ import asyncio
 from datetime import datetime, timedelta, timezone
 import hashlib
 from io import BytesIO
+import json
 import os
 from pathlib import Path
 import socket
@@ -65,6 +66,7 @@ from app.services.catalog_pipeline import catalog_pipeline_service
 from app.services import document_research_agent
 from app.services import contest_dna_service
 from app.services.qdrant_client import qdrant_service
+from app.services.ollama_client import ollama_service
 
 test_url = os.environ.get("SSOT_TEST_DATABASE_URL")
 database = make_url(test_url) if test_url else None
@@ -602,6 +604,22 @@ async def test_external_program_missing_or_not_pertinent_stays_pending_and_fails
             assert await db.scalar(select(func.count()).select_from(Topic).join(Discipline).where(
                 Discipline.notice_id == notice_id
             )) == 0
+            await catalog_pipeline_service.link_exam_to_user(
+                db, _test_owner_id, exam_id, position.id,
+            )
+            await db.commit()
+            active_context = await api_client.get("/api/v1/context/current")
+            assert active_context.status_code == 200, active_context.text
+            document_status = active_context.json()["document_status"]
+            assert "programa de prova específico" in document_status["message"]
+            assert any(
+                field["label"] == "Conteúdo programático"
+                and field["status"] in {"Pendente de confirmação", "Aguardando publicação"}
+                for field in document_status["pending_fields"]
+            )
+            tool_readiness = {tool["label"]: tool["available"] for tool in document_status["tools"]}
+            assert tool_readiness.get("Cronograma") is False
+            assert tool_readiness.get("Visão geral") is True
             blocked_plan = await api_client.post("/api/v1/study-plans/generate", json={
                 "exam_id": str(exam_id), "position_id": str(position.id),
                 "notice_id": str(notice_id), "title": "Não liberar plano",
@@ -2183,16 +2201,76 @@ async def test_real_multipage_pdf_review_links_topics_to_each_position(monkeypat
             )
             await db.commit()
             monkeypatch.setattr(access_control_service, "enforce_active_access", AsyncMock())
-            monkeypatch.setattr(question_generator, "generate_calibrated_question", AsyncMock(return_value={
-                "statement": "Enunciado sintético contextualizado com base na evidência oficial do tópico do edital.",
-                "options": [{"letter": "A", "text": "Alternativa"}],
-                "correct_option": "A", "justification": "Justificativa de teste.",
-                "distractor_explanations": {}, "source_reference": "Edital sintético, página 1.",
-                "cognitive_skill": "Aplicação",
-            }))
+            expected_question = {
+                "statement": "No conteúdo programático do cargo Auditor, qual tópico específico aparece no documento complementar?",
+                "options": [
+                    {"letter": "A", "text": "Interpretação de texto."},
+                    {"letter": "B", "text": "Auditoria financeira."},
+                    {"letter": "C", "text": "Controle externo."},
+                    {"letter": "D", "text": "Auditoria governamental."},
+                    {"letter": "E", "text": "Contabilidade pública."},
+                ],
+                "correct_option": "D",
+                "justification": "A evidência do programa de prova do cargo Auditor lista Auditoria governamental.",
+                "distractor_explanations": {
+                    "A": "É conteúdo comum, não o tópico específico perguntado.",
+                    "B": "Não é o tópico específico listado na evidência citada.",
+                    "C": "Não é o tópico específico listado na evidência citada.",
+                    "E": "Não é o tópico específico listado na evidência citada.",
+                },
+                "source_reference": "Programa complementar do concurso, seção Conteúdo programático — Auditor.",
+                "cognitive_skill": "Localização de evidência documental",
+            }
+            plausible_but_wrong_question = {
+                **expected_question,
+                "statement": "No conteúdo programático do cargo Auditor, qual tema específico deve ser estudado?",
+                "options": [
+                    {"letter": "A", "text": "Interpretação de texto."},
+                    {"letter": "B", "text": "Gestão de políticas públicas."},
+                    {"letter": "C", "text": "Planejamento governamental."},
+                    {"letter": "D", "text": "Auditoria governamental."},
+                    {"letter": "E", "text": "Administração Pública."},
+                ],
+                "correct_option": "C",
+                "justification": "O tópico aplicável ao Auditor é Planejamento governamental.",
+            }
+            model_provider = AsyncMock(side_effect=[
+                    json.dumps(expected_question, ensure_ascii=False),
+                    json.dumps(plausible_but_wrong_question, ensure_ascii=False),
+                ])
+            monkeypatch.setattr(ollama_service, "generate_chat_response", model_provider)
             async with httpx.AsyncClient(
                 transport=httpx.ASGITransport(app=app), base_url="http://test"
             ) as client:
+                private_material = _synthetic_pdf([
+                    "Material particular do assinante, sem origem oficial verificada.",
+                    "Não é edital nem programa de prova. Conteúdo sintético para estudo privado.",
+                ])
+                private_upload = await client.post(
+                    f"/api/v1/catalog/exams/{exam_id}/documents",
+                    data={
+                        "doc_category": "MATERIAL_ESTUDO", "doc_subtype": "APOSTILA",
+                        "position_id": str(auditor_position.id), "notice_id": str(notice_id),
+                        "extract_syllabus": "true", "is_shared_catalog": "true",
+                    },
+                    files={"file": ("material-privado.pdf", private_material, "application/pdf")},
+                )
+                assert private_upload.status_code == 201, private_upload.text
+                private_id = uuid.UUID(private_upload.json()["document_id"])
+                private_doc = await db.get(Document, private_id)
+                assert private_doc.user_id == _test_owner_id
+                assert private_doc.official_verification_status != "verified"
+                assert private_doc.official_notice_id is None
+                assert private_doc.metadata_payload["doc_category"] == "MATERIAL_ESTUDO"
+                assert private_doc.metadata_payload["is_shared_catalog"] is False
+                private_snapshot = await validate_and_consolidate_ssot(
+                    db, exam_id, position_id=auditor_position.id, notice_id=notice_id,
+                )
+                assert private_snapshot["snapshot_id"] == auditor_snapshot["snapshot_id"]
+                assert private_snapshot["official_facts"]["validated_disciplines"] == (
+                    auditor_snapshot["official_facts"]["validated_disciplines"]
+                )
+
                 plan_response = await client.post("/api/v1/study-plans/generate", json={
                     "exam_id": str(exam_id), "position_id": str(auditor_position.id),
                     "notice_id": str(notice_id), "title": "Plano Auditor sintético",
@@ -2201,6 +2279,13 @@ async def test_real_multipage_pdf_review_links_topics_to_each_position(monkeypat
                 plan_a = plan_response.json()
                 assert plan_a["ssot_snapshot_id"] == auditor_snapshot["snapshot_id"]
                 assert any("Auditoria governamental" in item["title"] for item in plan_a["items"])
+                auditor_topic_fact = next(
+                    topic
+                    for discipline in auditor_snapshot["official_facts"]["validated_disciplines"]
+                    for topic in discipline["topics"]
+                    if topic["title"] == "Auditoria governamental"
+                )
+                assert "Auditoria governamental" in auditor_topic_fact["evidence_excerpt"]
 
                 question_response = await client.post("/api/v1/questions/generate", json={
                     "exam_id": str(exam_id), "position_id": str(auditor_position.id),
@@ -2211,6 +2296,28 @@ async def test_real_multipage_pdf_review_links_topics_to_each_position(monkeypat
                 assert question_response.status_code == 201, question_response.text
                 question_a = question_response.json()
                 assert question_a["id"]
+                assert model_provider.await_count == 1
+                assert "Auditoria governamental" in model_provider.await_args_list[0].kwargs["user_prompt"]
+                assert question_a["correct_option"] == "D"
+                assert "Auditoria governamental" in question_a["options"][3]["text"]
+                assert "Auditoria governamental" in question_a["justification"]
+                assert question_a["source_reference"] == expected_question["source_reference"]
+                for foreign_position_topic in ("Planejamento governamental", "Gestão de políticas públicas"):
+                    assert foreign_position_topic not in json.dumps(question_a, ensure_ascii=False)
+
+                rejected_question = await client.post("/api/v1/questions/generate", json={
+                    "exam_id": str(exam_id), "position_id": str(auditor_position.id),
+                    "notice_id": str(notice_id), "discipline_id": str(
+                        auditor_snapshot["official_facts"]["validated_disciplines"][0]["id"]
+                    ), "topic_title": "Auditoria governamental", "board_name": "VUNESP",
+                })
+                assert rejected_question.status_code == 422, rejected_question.text
+                assert rejected_question.json()["detail"]["code"] == "SYLLABUS_PENDING_VALIDATION"
+                assert model_provider.await_count == 2
+                assert await db.scalar(select(func.count()).select_from(Question).where(
+                    Question.exam_id == exam_id,
+                    Question.ssot_snapshot_id == uuid.UUID(auditor_snapshot["snapshot_id"]),
+                )) == 1
 
                 persisted_question = await db.get(Question, uuid.UUID(question_a["id"]))
                 original_metadata = dict(document.metadata_payload)

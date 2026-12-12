@@ -1,6 +1,32 @@
 {
   "corpus_id": "olivio-e02-synthetic-v1",
   "oracle": "Expectativas redigidas e revisadas como fixtures determinísticas; nenhuma resposta de modelo foi usada para definir o resultado esperado.",
+  "public_reference_documents": [
+    {
+      "id": "tcu-aufc-2025-edital-1",
+      "organizer": "Cebraspe / Tribunal de Contas da União",
+      "document_version": "Edital nº 1 – TCU/AUFC, de 24/10/2025",
+      "format": "PDF digital público",
+      "page_number": 1,
+      "url": "https://cdn.cebraspe.org.br/concursos/tcu_25_aufc/arquivos/4AAA8B2F9698A579658D14FEA76379F81BBA9A27246F82DCA5F667A80EB0AEBE.pdf",
+      "reference": "página 1, itens 2 e 4.1; cargo/especialidade, remuneração e tabela de vagas",
+      "expected_facts": ["Auditor Federal de Controle Externo", "Especialidade: Controle Externo – orientação: Auditoria de TI", "R$ 26.159,01", "20 vagas imediatas"],
+      "oracle_review": "Trecho conferido diretamente na publicação oficial; hash do PDF não fixado porque o binário não foi incorporado ao repositório.",
+      "excerpt": "EDITAL Nº 1 – TCU/AUFC, DE 24 DE OUTUBRO DE 2025. 2 DO CARGO DE AUDITOR FEDERAL DE CONTROLE EXTERNO – ÁREA: CONTROLE EXTERNO – ESPECIALIDADE: CONTROLE EXTERNO – ORIENTAÇÃO: AUDITORIA DE TECNOLOGIA DA INFORMAÇÃO. REMUNERAÇÃO: R$ 26.159,01. 4 DAS VAGAS. 4.1 As vagas estão distribuídas conforme o quadro a seguir: Vagas para provimento imediato — Total: 20."
+    },
+    {
+      "id": "seduc-sp-pefm-2027-edital-retificado-02",
+      "organizer": "FGV Conhecimento / Secretaria da Educação do Estado de São Paulo",
+      "document_version": "Edital retificado 02, publicação de 25/11/2026",
+      "format": "PDF digital público",
+      "page_number": 28,
+      "url": "https://conhecimento.fgv.br/sites/default/files/concursos/edital_pefm_2027_retificado_02-25.11.2026.pdf",
+      "reference": "página impressa 28, Capítulo 13, itens 1–5; avaliação docente e remissão ao Anexo XII",
+      "expected_facts": ["Prova Prática de Simulação de Aula", "conteúdo de referência no Anexo XII", "recorte deve permanecer relacionado ao tema escolhido"],
+      "oracle_review": "Trecho conferido diretamente na publicação oficial; hash do PDF não fixado porque o binário não foi incorporado ao repositório.",
+      "excerpt": "CAPÍTULO 13 – DA PROVA PRÁTICA DE SIMULAÇÃO DE AULA. A Prova Prática de Simulação de Aula, de caráter eliminatório e classificatório, avaliará competências docentes. As aulas e os materiais didáticos de referência constam do Anexo XII. O candidato deverá ater-se ao tema e conteúdo escolhidos."
+    }
+  ],
   "cases": [
     {
       "id": "E02-T01-supported-page",

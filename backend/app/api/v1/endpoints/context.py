@@ -52,6 +52,70 @@ def _validated_context_disciplines(snapshot: Optional[Dict[str, Any]]) -> List[D
     ]
 
 
+def _student_document_status(snapshot: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """Expose a minimal Portuguese completeness summary without technical identifiers."""
+    if not snapshot:
+        return {
+            "status": "pending",
+            "message": "Seu cargo foi identificado; o conteúdo oficial ainda aguarda validação documental.",
+            "pending_fields": [],
+            "tools": [],
+        }
+    facts = snapshot.get("official_facts") or {}
+    matrix = snapshot.get("readiness_matrix") or {}
+    summary = matrix.get("summary") or {}
+    status = str(facts.get("syllabus_status") or summary.get("syllabus_status") or "absent").lower()
+    critical_dependencies = [
+        dependency for dependency in snapshot.get("open_dependencies", [])
+        if str(dependency.get("criticality", "")).upper() == "CRITICAL"
+    ]
+    if status == "complete" and not critical_dependencies:
+        message = "Conteúdo programático validado no escopo dos documentos disponíveis."
+    elif status in {"partial", "partially_validated"}:
+        message = "Encontramos parte do conteúdo programático. As ferramentas oficiais usam somente os tópicos comprovados."
+    elif critical_dependencies:
+        message = "Ainda precisamos localizar o programa de prova específico para seu cargo. Envie o documento complementar em Documentos do concurso."
+    else:
+        message = "Seu cargo foi identificado; o conteúdo oficial ainda aguarda validação documental."
+
+    labels = {
+        "cargo": "Cargo", "conteudo_programatico": "Conteúdo programático",
+        "modalidade_avaliacao": "Modalidade da avaliação", "data_prova": "Data da prova",
+        "banca_examinadora": "Banca examinadora", "escolaridade_exigida": "Escolaridade exigida",
+        "requisitos_do_cargo": "Requisitos do cargo", "numero_de_vagas": "Número de vagas",
+        "remuneracao": "Remuneração", "quantidade_questoes": "Quantidade de questões",
+        "pesos_das_disciplinas": "Pesos das disciplinas",
+        "criterios_de_aprovacao_e_eliminacao": "Critérios de aprovação e eliminação",
+    }
+    state_labels = {
+        "VALIDATED": "Confirmado", "COMPLETE": "Confirmado", "PARTIAL": "Parcial",
+        "PENDING": "Pendente de confirmação", "NOT_IDENTIFIED": "Pendente de confirmação",
+        "AWAITING_PUBLICATION": "Aguardando publicação", "NOT_APPLICABLE": "Não se aplica",
+    }
+    fields = (summary.get("essential_information") or {}).get("fields", [])
+    pending_fields = [
+        {
+            "label": labels.get(item.get("field"), "Informação do edital"),
+            "status": state_labels.get(str(item.get("status", "PENDING")).upper(), "Pendente de confirmação"),
+            "effects": item.get("affects_tools", []),
+        }
+        for item in fields
+        if str(item.get("status", "PENDING")).upper() not in {"VALIDATED", "COMPLETE", "NOT_APPLICABLE"}
+    ]
+    tool_labels = {
+        "cronograma": "Cronograma", "questoes_contextuais": "Questões do edital",
+        "simulados_edital": "Simulados do edital", "edital_verticalizado": "Edital verticalizado",
+        "resumos_edital": "Resumos do edital", "flashcards_edital": "Flashcards do edital",
+        "mapas_mentais": "Mapas mentais do edital", "painel_geral": "Visão geral",
+    }
+    tools = [
+        {"label": tool_labels[key], "available": bool(value.get("allowed"))}
+        for key, value in matrix.items()
+        if key in tool_labels and isinstance(value, dict) and "allowed" in value
+    ]
+    return {"status": status, "message": message, "pending_fields": pending_fields, "tools": tools}
+
+
 class SelectPositionRequest(BaseModel):
     exam_id: uuid.UUID
     position_id: Optional[uuid.UUID] = None
@@ -84,6 +148,7 @@ class ActiveContextResponse(BaseModel):
     study_plan_id: Optional[str] = None
     joined_at: Optional[str] = None
     confirmation_banner: Optional[Dict[str, str]] = None
+    document_status: Optional[Dict[str, Any]] = None
 
 
 @router.get("/current", response_model=ActiveContextResponse)
@@ -187,6 +252,7 @@ async def get_current_study_context(
         position=active_pos_dict,
         available_positions=all_positions,
         disciplines=disciplines_out,
+        document_status=_student_document_status(ssot_snapshot),
         study_plan_id=None,
         joined_at=user_exam.created_at.isoformat() if user_exam.created_at else None,
     )
@@ -348,6 +414,7 @@ async def select_study_context(
         position=_position_context_fields(chosen_position) if chosen_position else None,
         available_positions=positions_list,
         disciplines=disciplines_out,
+        document_status=_student_document_status(ssot_snapshot),
         study_plan_id=str(user_plan.id) if user_plan else None,
     )
 

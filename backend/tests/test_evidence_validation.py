@@ -291,3 +291,32 @@ def test_e02_independent_synthetic_reference_corpus_has_no_false_promotions():
     assert not false_promotions, f"False official promotions: {false_promotions}"
     assert not mismatches, f"Reference-corpus mismatches: {mismatches}"
     assert len(decisions) == len(corpus["cases"]) == 14
+
+
+def test_e02_public_reference_excerpts_have_independent_page_bound_oracles():
+    corpus_path = Path(__file__).parent / "fixtures" / "evidence_reference_corpus.json"
+    sources = {item["id"]: item for item in json.loads(corpus_path.read_text(encoding="utf-8"))["public_reference_documents"]}
+    checks = [
+        ("tcu-aufc-2025-edital-1", "R$ 26.159,01", "remuneration", "Auditor Federal de Controle Externo"),
+        ("tcu-aufc-2025-edital-1", "20", "number_of_vacancies", "Auditor Federal de Controle Externo"),
+        ("seduc-sp-pefm-2027-edital-retificado-02", "Prova Prática de Simulação de Aula", "assessment_modality", None),
+    ]
+    results = []
+    for source_id, expected_value, field_name, position_title in checks:
+        doc = sources[source_id]
+        c = candidate(
+            field_name=field_name, value=expected_value,
+            position_id=uuid4() if position_title else None,
+            position_title=position_title,
+        )
+        s = source(
+            c, page_number=doc["page_number"], total_pages=doc["page_number"],
+            page_text=doc["excerpt"], excerpt=doc["excerpt"],
+            section=doc["reference"], common_to_all_positions=not bool(position_title),
+        )
+        results.append((source_id, evaluate_evidence(c, s).decision.value))
+    assert results == [
+        ("tcu-aufc-2025-edital-1", "SUPPORTED"),
+        ("tcu-aufc-2025-edital-1", "SUPPORTED"),
+        ("seduc-sp-pefm-2027-edital-retificado-02", "SUPPORTED"),
+    ]

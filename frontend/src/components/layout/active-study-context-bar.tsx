@@ -84,7 +84,7 @@ export function ActiveStudyContextBar() {
             <div className="d-flex align-items-center gap-1.5">
               <Briefcase className="w-3.5 h-3.5 text-emerald shrink-0" />
               <span className="badge bg-gold text-navy fw-extrabold px-2 py-0.5 rounded-3">
-                {position?.title || "Cargo Geral do Edital"}
+                {position?.title || "Cargo não selecionado"}
               </span>
               {position?.salary_raw && (
                 <span className="text-gold-light opacity-90 d-none d-md-inline" style={{ fontSize: "11px" }}>
@@ -126,6 +126,40 @@ export function ActiveStudyContextBar() {
           )}
         </div>
       </div>
+      {hasActiveContext && activeContext?.document_status && (
+        <section
+          role="status"
+          aria-label="Situação da validação do edital"
+          className="bg-warning-subtle text-navy border-bottom px-3 px-md-4 py-2 small"
+        >
+          <div className="fw-semibold">{activeContext.document_status.message}</div>
+          {activeContext.document_status.pending_fields.length > 0 && (
+            <details className="mt-1">
+              <summary className="cursor-pointer">
+                Informações do edital ainda em confirmação
+              </summary>
+              <ul className="mb-1 mt-1 ps-3">
+                {activeContext.document_status.pending_fields.slice(0, 6).map((field) => (
+                  <li key={field.label}>
+                    <strong>{field.label}:</strong> {field.status}
+                    {field.effects.length > 0 ? ` — afeta ${field.effects.join(", ")}` : ""}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+          {activeContext.document_status.tools.some((tool) => !tool.available) && (
+            <div className="mt-1">
+              Ferramentas que dependem do conteúdo ainda não validado permanecem indisponíveis; as demais continuam acessíveis.
+            </div>
+          )}
+          {(activeContext.document_status.status === "absent" || activeContext.document_status.status === "pending") && (
+            <Link href="/concursos" className="d-inline-block mt-1 fw-semibold">
+              Enviar documento complementar do concurso
+            </Link>
+          )}
+        </section>
+      )}
     </>
   );
 }

@@ -236,6 +236,9 @@ def test_09_readiness_matrix_non_objective_docente_selection():
     assert fields["quantidade_questoes"]["status"] == "NOT_APPLICABLE"
     assert fields["banca_examinadora"]["status"] == "NOT_IDENTIFIED"
     assert fields["pesos_das_disciplinas"]["status"] == "NOT_IDENTIFIED"
+    for field_name in ("escolaridade_exigida", "requisitos_do_cargo", "numero_de_vagas", "remuneracao"):
+        assert fields[field_name]["status"] == "NOT_IDENTIFIED"
+        assert fields[field_name]["affects_tools"]
     assert "não representa o universo completo" in m["summary"]["essential_information"]["scope"]
     assert m["simulados_edital"]["allowed"] is False
 

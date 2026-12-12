@@ -50,6 +50,12 @@ export interface ActiveContextData {
   position?: PositionItem | null;
   available_positions: PositionItem[];
   disciplines: DisciplineItem[];
+  document_status?: {
+    status: string;
+    message: string;
+    pending_fields: Array<{ label: string; status: string; effects: string[] }>;
+    tools: Array<{ label: string; available: boolean }>;
+  } | null;
   study_plan_id?: string | null;
   joined_at?: string | null;
   confirmation_banner?: ConfirmationBannerData | null;
