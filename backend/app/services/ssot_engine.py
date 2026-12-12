@@ -460,7 +460,7 @@ def build_readiness_matrix(
     objective_identified = bool(modalities.get("has_prova_objetiva"))
     other_mode_identified = any(bool(modalities.get(key)) for key in (
         "has_prova_discursiva", "has_prova_didatica", "has_prova_titulos",
-    ))
+    )) or is_non_objective_selection
     has_any_assessment = objective_identified or other_mode_identified
     def _field_status(name: str, default: str = "NOT_IDENTIFIED") -> str:
         return str((field_facts.get(name) or {}).get("status") or default)
