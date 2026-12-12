@@ -327,3 +327,9 @@
 - T30: após a falha documentada do SHA anterior, a fixture passou a conter `Planejamento governamental` exclusivamente no Analista. O cenário real da rota/gerador, com resposta do provedor controlada, confirmou o bloqueio HTTP 422 e ausência de persistência do texto do cargo irmão. O controle demonstrado passou; a avaliação de uma amostra oriunda de chamada Gemini real permanece pendente.
 - T19/T32 permanecem parciais por cobertura incompleta da matriz documental/provenance por modalidade e campo. Dos 32 cenários, 29 estão integralmente demonstrados dentro dos critérios e evidências descritos individualmente no relatório; 3 permanecem parciais: T19, T30 e T32. Não declarar a Etapa 02 homologada.
 - Após esse CI, relatório e checkpoint foram atualizados; próxima ação: revisar/commitar/publicar a atualização documental e confirmar CI do SHA final, com PR #3 aberto em draft. Não fazer merge, deploy ou iniciar Etapa 03.
+
+## Confirmação do SHA documental
+
+- No SHA `91d31b2ef7d0e9138a4f9a8d2172e55946c7b062`, workflow [48969683582](https://github.com/olyvyus-sam/olivioia/actions/runs/48969683582) passou nos dois jobs: PostgreSQL/SSOT **104 passed, 0 failed, 0 skipped**, 19 warnings; frontend Vitest **6 passed**, TypeScript, lint e build aprovados. As três suítes backend configuradas foram executadas integralmente.
+- Mantém-se a conclusão limitada: T25 aprovado; controle T30 aprovado com provedor simulado, sem avaliação de Gemini real; T19/T32 parciais; 29/32 critérios integralmente demonstrados nas definições específicas do relatório. Etapa 02 segue não homologada.
+- Próxima ação: conferir o CI do commit documental final e encerrar a retomada sem merge, deploy ou avanço para Etapa 03.
