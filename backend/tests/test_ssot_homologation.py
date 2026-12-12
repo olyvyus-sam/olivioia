@@ -183,6 +183,16 @@ def test_06_pertinence_rejects_other_exam_same_domain():
     assert verify_document_pertinence(other, organization="Universidade Federal do Rio Grande do Norte", notice_number="151/2026", year=2026)[0] is False
     assert verify_document_pertinence(real, organization="Universidade Federal do Rio Grande do Norte", notice_number="151/2026", year=2026)[0] is True
 
+    # Official issuer/date form used by the original TCU/Cebraspe notice.
+    tcu = (
+        "TRIBUNAL DE CONTAS DA UNIÃO. EDITAL Nº 1 – TCU/AUFC, "
+        "DE 24 DE OUTUBRO DE 2025. Concurso para Auditor Federal de Controle Externo. "
+        "O edital estabelece as regras e etapas da seleção pública."
+    )
+    assert verify_document_pertinence(
+        tcu, organization="Tribunal de Contas da União", notice_number="1", year=2025,
+    )[0] is True
+
 
 def test_07_readiness_matrix_fail_closed_pending():
     m = build_readiness_matrix(
