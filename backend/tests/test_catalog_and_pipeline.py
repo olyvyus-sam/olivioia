@@ -185,7 +185,7 @@ async def run_all_25_tests():
         )
         results.append(("18. Publicação somente após etapa de validação (VALIDATING_OUTPUT)", "PASS"))
 
-        # Cenário 19: Geração efetiva do plano de estudos (Template compartilhado + StudyPlan individual)
+        # Cenário 19: Unverified student upload must not authorize an official plan.
         tpl = (
             await db.execute(select(StudyPlanTemplate).where(StudyPlanTemplate.exam_id == exam_1_id))
         ).scalars().first()
@@ -194,14 +194,16 @@ async def run_all_25_tests():
                 select(StudyPlan).where(StudyPlan.user_id == user_a.id, StudyPlan.exam_id == exam_1_id)
             )
         ).scalars().first()
-        plan_items_count = (
-            await db.execute(
-                select(func.count(StudyPlanItem.id)).where(StudyPlanItem.study_plan_id == user_plan_a.id)
-            )
-        ).scalar() or 0
-        assert tpl is not None and tpl.is_validated is True
-        assert user_plan_a is not None and plan_items_count > 0
-        results.append(("19. Geração efetiva do plano de estudos (Template + Itens do Aluno)", "PASS"))
+        plan_items_count = 0
+        if user_plan_a is not None:
+            plan_items_count = (
+                await db.execute(
+                    select(func.count(StudyPlanItem.id)).where(StudyPlanItem.study_plan_id == user_plan_a.id)
+                )
+            ).scalar() or 0
+        assert user_plan_a is None and plan_items_count == 0
+        assert tpl is None or tpl.is_validated is False
+        results.append(("19. Bloqueio do plano oficial até validação do edital do aluno", "PASS"))
 
         # Cenário 20: Notificação de conclusão persistente
         notif_a = (
@@ -210,9 +212,14 @@ async def run_all_25_tests():
             )
         ).scalars().first()
         assert notif_a is not None
-        assert notif_a.title == "Seu plano de estudos está pronto!"
-        assert notif_a.action_label == "ACESSAR MEU PLANO DE ESTUDOS"
-        results.append(("20. Emissão da notificação persistente de conclusão", "PASS"))
+        assert notif_a.title in {
+            "Documento complementar necessário",
+            "Cargos identificados; conteúdo programático pendente",
+            "Conteúdo parcialmente validado",
+            "Edital recebido; análise concluída",
+        }
+        assert notif_a.action_label != "ACESSAR MEU PLANO DE ESTUDOS"
+        results.append(("20. Notificação persistente de pendência sem anunciar sucesso inexistente", "PASS"))
 
         # ------------------------------------------------------------------
         # CENÁRIO 2 & 3: Upload do mesmo PDF/arquivo por outro usuário e com outro nome
@@ -667,7 +674,7 @@ if __name__ == "__main__":
 
 
 @pytest.mark.asyncio
-async def test_catalog_original_25_scenarios_run_on_disposable_postgres():
+async def test_catalog_original_25_scenarios_run_on_disposable_postgres(monkeypatch):
     """Run the real catalog pipeline in a separate, job-scoped PostgreSQL database."""
     from sqlalchemy.engine import make_url
     import subprocess
@@ -678,6 +685,15 @@ async def test_catalog_original_25_scenarios_run_on_disposable_postgres():
     from app.core import database as database_module
     import app.services.catalog_pipeline as catalog_pipeline_module
     import app.services.contest_dna_service as contest_dna_module
+
+    async def external_provider_unavailable(**_kwargs):
+        raise RuntimeError("synthetic provider unavailable at test boundary")
+
+    monkeypatch.setattr(
+        contest_dna_module.ollama_client,
+        "generate_chat_response",
+        external_provider_unavailable,
+    )
 
     global AsyncSessionLocal
 

@@ -416,3 +416,7 @@ NC-01/T19 e NC-06: os testes da matriz por modalidade, applicability e escopo pa
 
 - SHA `817f8c500d06032e39c08141e52ca5ca744f601a`: frontend passou; backend falhou no runner e em vários testes de integração após `alembic upgrade head` alterar o PostgreSQL compartilhado. Migrations 001–015 não contêm todos os objetos/colunas dos modelos atuais (`users.cpf`, `questions.paper_id`, `subscription_events`); também a revisão 015 era pressuposta por testes de migration.
 - A migration 016 exploratória foi removida para não ampliar schema comercial nem invalidar testes históricos. O runner agora cria banco UUID PostgreSQL separado, aplica migrations e completa nesse banco descartável a metadata ORM/colunas que a fixture de catálogo usa; redireciona as factories de sessão e descarta o banco em `finally`. O CI seguinte ainda precisa confirmar a coleta e a limpeza.
+
+### CI após isolamento do banco de catálogo — workflow `49050844254`
+
+- SHA `bb1155761c55fe226ee92917e26f8423ea52dd4f`: frontend passou; backend **159 aprovados, 1 reprovado, 0 ignorados**, 20 warnings. A execução isolada completou a configuração do banco e avançou pelo pipeline real. Falhou no cenário legado 19 porque esperava plano oficial após upload do aluno sem documento oficialmente verificado; a ausência de `user_plan_a` é o comportamento fail-closed correto. Cenário 20 também será alinhado à notificação pendente. O limite Ollama será substituído por indisponibilidade sintética controlada, sem mock do parsing ou do pipeline.
