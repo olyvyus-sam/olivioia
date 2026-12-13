@@ -209,7 +209,7 @@ async def run_all_25_tests():
         # Cenário 20: Notificação de conclusão persistente
         notif_a = (
             await db.execute(
-                select(Notification).where(Notification.user_id == user_a.id, Notification.exam_id == exam_1_id)
+                select(Notification).where(Notification.user_id == user_a.id, Notification.job_id == job_1_id)
             )
         ).scalars().first()
         assert notif_a is not None
