@@ -432,3 +432,7 @@ NC-01/T19 e NC-06: os testes da matriz por modalidade, applicability e escopo pa
 ### CI do parser e schema da fixture — workflow `49101998552`
 
 - SHA `37072aaef53a9525ba38d11cd304ff0bd8152e55`: frontend passou; backend **159 aprovados, 1 reprovado**. A verificação do cargo avançou; o cenário 09 falhou ao persistir a fixture no banco isolado porque migrations 001–015 não contêm `questions.question_number_in_paper`, presente no modelo atual. A compatibilidade agora é preparada por comparação da metadata ORM e adição apenas no banco UUID descartável, preservando a migration histórica 015.
+
+### CI da integridade SSOT no runner — workflow `49102799889`
+
+- SHA `c74a0dd90c0db611ddde15065e65641877a2cafc`: frontend passou; backend **159 aprovados, 1 reprovado**. O overlay de schema de teste avançou e o trigger PostgreSQL bloqueou a própria fixture antiga de questão vinculada ao exame sem snapshot (`Contextual artifact requires an SSOT snapshot`). Isso confirma a regra de integridade; a questão de histórico será persistida sem vínculo oficial e usada por tentativas de ambos os usuários. Os cenários 08–09 continuam testando o bloqueio da geração sem snapshot e o não reuso de questão pendente. O cenário de segundo aluno deverá manter o vínculo sem plano contextual.

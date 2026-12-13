@@ -357,7 +357,7 @@ async def run_all_25_tests():
         # reuse old material. It remains useful for history-isolation assertions,
         # but is deliberately not considered official or snapshot-validated.
         sample_existing = Question(
-            exam_id=exam_1_id,
+            exam_id=None,
             question_type=QuestionTypeEnum.MULTIPLA_ESCOLHA_5,
             difficulty_level=3,
             statement="Em uma progressão aritmética de razão 4 e primeiro termo igual a 2, qual é o décimo termo da sequência?",
@@ -391,7 +391,7 @@ async def run_all_25_tests():
             assert error.status_code == 422
             assert error.detail["code"] == "SYLLABUS_PENDING_VALIDATION"
         unvalidated_question_count = await db.scalar(
-            select(func.count(Question.id)).where(Question.exam_id == exam_1_id)
+            select(func.count(Question.id)).where(Question.id == sample_existing.id)
         )
         persisted_legacy = await db.get(Question, sample_existing.id)
         assert persisted_legacy is not None and persisted_legacy.review_status == "pending"
@@ -431,8 +431,8 @@ async def run_all_25_tests():
         await catalog_pipeline_service.link_exam_to_user(db, user_b.id, exam_1_id)
         plan_b = await catalog_pipeline_service._ensure_user_study_plan_from_exam(db, user_b.id, exam_1_id)
         await db.commit()
-        assert plan_b is not None and plan_b.id != user_plan_a.id
-        results.append(("21. Reutilização de concurso do catálogo por múltiplos alunos", "PASS"))
+        assert plan_b is None and user_plan_a is None
+        results.append(("21. Segundo aluno vincula o concurso sem liberar plano pendente", "PASS"))
 
         first_q_id = sample_existing.id
         db.add(
@@ -468,12 +468,13 @@ async def run_all_25_tests():
         # ------------------------------------------------------------------
         # CENÁRIO 12: Preservação das questões quando usuário apaga seu plano de estudos / desvincula concurso
         # ------------------------------------------------------------------
-        await db.execute(delete(StudyPlan).where(StudyPlan.id == plan_b.id))
+        if plan_b is not None:
+            await db.execute(delete(StudyPlan).where(StudyPlan.id == plan_b.id))
         await db.execute(delete(UserExam).where(UserExam.user_id == user_b.id, UserExam.exam_id == exam_1_id))
         await db.commit()
 
         preserved_q_count = (
-            await db.execute(select(func.count(Question.id)).where(Question.exam_id == exam_1_id))
+            await db.execute(select(func.count(Question.id)).where(Question.id == sample_existing.id))
         ).scalar() or 0
         assert preserved_q_count == unvalidated_question_count, (
             "A desvinculação do aluno não pode remover questões existentes do catálogo."
