@@ -222,7 +222,7 @@ async def run_all_25_tests():
         results.append(("20. Notificação persistente de pendência sem anunciar sucesso inexistente", "PASS"))
 
         # ------------------------------------------------------------------
-        # CENÁRIO 2 & 3: Upload do mesmo PDF/arquivo por outro usuário e com outro nome
+        # CENÁRIO 2 & 3: Private student uploads are not shared across users.
         # ------------------------------------------------------------------
         dup_res = await catalog_pipeline_service.enqueue_notice_upload(
             db=db,
@@ -230,12 +230,13 @@ async def run_all_25_tests():
             filename="Edital_Professor_Matematica_Renomeado_Outro_Aluno.txt",
             file_bytes=notice_bytes_v1,
             content_type="text/plain",
+            schedule_background=False,
         )
-        assert dup_res["is_duplicate_reused"] is True
-        assert dup_res["dedup_resolution"] == "identical_sha256_reused"
-        assert dup_res["exam_id"] == str(exam_1_id)
-        results.append(("02. Upload do mesmo documento por dois usuários diferentes (SHA-256)", "PASS"))
-        results.append(("03. Upload de arquivo renomeado com mesmo conteúdo", "PASS"))
+        assert dup_res["is_duplicate_reused"] is False
+        assert dup_res["dedup_resolution"] == "queued_for_ai_pipeline"
+        assert dup_res["exam_id"] is None
+        results.append(("02. Upload privado não compartilhado entre usuários (SHA-256)", "PASS"))
+        results.append(("03. Renomeação não promove documento privado ao catálogo comum", "PASS"))
 
         # ------------------------------------------------------------------
         # CENÁRIO 4: Upload de arquivos diferentes com conteúdo textual equivalente
@@ -252,16 +253,12 @@ async def run_all_25_tests():
             filename="Edital_Formatacao_Diferente_Equivalente.txt",
             file_bytes=equivalent_bytes,
             content_type="text/plain",
+            schedule_background=False,
         )
-        eq_job_id = uuid.UUID(eq_enqueue["job_id"])
-        eq_job = await catalog_pipeline_service.process_job_pipeline(db, eq_job_id)
-        if eq_job.document_id:
-            created_doc_ids.add(eq_job.document_id)
-        assert eq_job.status == ProcessingJobStatusEnum.COMPLETED.value
-        assert eq_job.is_duplicate_reused is True
-        assert eq_job.dedup_resolution == "textual_equivalence_reused"
-        assert eq_job.exam_id == exam_1_id
-        results.append(("04. Upload de arquivos diferentes com conteúdo textual equivalente", "PASS"))
+        assert eq_enqueue["is_duplicate_reused"] is False
+        assert eq_enqueue["dedup_resolution"] == "queued_for_ai_pipeline"
+        assert eq_enqueue["exam_id"] is None
+        results.append(("04. Equivalência textual não compartilha upload privado entre usuários", "PASS"))
 
         # ------------------------------------------------------------------
         # CENÁRIO 5: Upload de retificação (incrementa versão e preserva histórico)

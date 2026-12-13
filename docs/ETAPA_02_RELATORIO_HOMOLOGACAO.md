@@ -420,3 +420,7 @@ NC-01/T19 e NC-06: os testes da matriz por modalidade, applicability e escopo pa
 ### CI após isolamento do banco de catálogo — workflow `49050844254`
 
 - SHA `bb1155761c55fe226ee92917e26f8423ea52dd4f`: frontend passou; backend **159 aprovados, 1 reprovado, 0 ignorados**, 20 warnings. A execução isolada completou a configuração do banco e avançou pelo pipeline real. Falhou no cenário legado 19 porque esperava plano oficial após upload do aluno sem documento oficialmente verificado; a ausência de `user_plan_a` é o comportamento fail-closed correto. Cenário 20 também será alinhado à notificação pendente. O limite Ollama será substituído por indisponibilidade sintética controlada, sem mock do parsing ou do pipeline.
+
+### CI do Fail-Closed no catálogo — workflow `49051985822`
+
+- SHA `3fa02089cc95c24676dabfffa5e9c040d90f4ad7`: frontend passou; backend **159 aprovados, 1 reprovado, 0 ignorados**, 19 warnings. Os cenários 19–20 foram corrigidos para upload não verificado. O cenário 02 revelou expectativa legada de deduplicar material privado entre usuários, contrariando o filtro existente que só permite compartilhamento entre proprietário ou documento verificado. Cenários 02–04 serão alinhados à não promoção do upload privado ao catálogo comum; fila não será processada em background nesse bloco.
