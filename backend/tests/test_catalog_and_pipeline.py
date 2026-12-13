@@ -13,7 +13,7 @@ import uuid
 
 from fastapi import HTTPException
 import pytest
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, inspect, select
 
 from app.core.database import AsyncSessionLocal
 from app.core.config import settings
@@ -693,6 +693,14 @@ async def test_catalog_original_25_scenarios_run_on_disposable_postgres():
         capture_output=True,
         text=True,
     )
+    async with engine.connect() as connection:
+        user_columns = await connection.run_sync(
+            lambda sync_connection: {
+                column["name"]
+                for column in inspect(sync_connection).get_columns("users")
+            }
+        )
+    assert {"cpf", "cpf_hmac"}.issubset(user_columns)
     try:
         await run_all_25_tests()
     finally:

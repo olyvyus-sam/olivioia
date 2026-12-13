@@ -426,4 +426,5 @@ O checkpoint e o relatório foram publicados em commit documental descendente do
 ### Terceiro CI — workflow `49047871239`
 
 - SHA `7db3b6b02fe12800242809e4be3d5dcb7934cc54`: frontend passou; backend/PostgreSQL **159 aprovados, 1 reprovado, 0 ignorados**, 19 warnings. O cabeçalho corrigido foi identificado, mas a pipeline bloqueou na checagem de schema SSOT: `Base.metadata.create_all()` não substitui as migrations oficiais requeridas pelo serviço.
-- O runner agora executa `alembic upgrade head` no processo separado, usando somente `olivio_ci`/`olivio_test` explicitamente configurado. Isso prepara o schema real de teste e mantém o PostgreSQL descartável por job; aguarda nova execução.
+- A tentativa seguinte executou `alembic upgrade head` no PostgreSQL descartável, revelando divergência preexistente: a migration 001 cria `users` sem `cpf`/`cpf_hmac`, mas o modelo ORM atual inclui ambas; falharam o runner de catálogo e numerosos setups de integração que usam o schema migrado. Essa falha não foi mascarada.
+- Adicionada migration aditiva 016 com essas duas colunas nullable e índices únicos, sem alteração de registros existentes. O runner verifica a presença das colunas depois da atualização; necessita confirmação no CI seguinte.

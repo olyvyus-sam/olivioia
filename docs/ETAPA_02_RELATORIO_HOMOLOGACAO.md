@@ -411,3 +411,8 @@ NC-01/T19 e NC-06: os testes da matriz por modalidade, applicability e escopo pa
 
 - SHA `7db3b6b02fe12800242809e4be3d5dcb7934cc54`: frontend passou; backend/PostgreSQL **159 aprovados, 1 reprovado, 0 ignorados**, 19 warnings. A fixture reconhecida passou do estágio de identificação, mas o pipeline retornou 503 porque o schema preparado por `Base.metadata.create_all()` não satisfaz a prontidão de migrations SSOT.
 - O runner agora executa `alembic upgrade head` em subprocesso isolado, apenas após confirmar `ENVIRONMENT=test`, igualdade entre `DATABASE_URL` e `SSOT_TEST_DATABASE_URL` e database `olivio_ci`/`olivio_test`. Não há migração nova; o CI seguinte deverá confirmar esse caminho real.
+
+### Quarto CI — workflow `49048477483`
+
+- SHA `817f8c500d06032e39c08141e52ca5ca744f601a`: frontend passou; backend falhou no runner e em testes de integração que utilizam o mesmo PostgreSQL migrado. A migration 001–015 não cria `users.cpf` nem `users.cpf_hmac`, embora `app.models.user.User` mapeie esses campos; observada `UndefinedColumnError`, sem dados de usuário real.
+- Corrigida a divergência com migration aditiva 016, nullable e com índices únicos; a asserção do runner confirma as duas colunas após `alembic upgrade head`. O resultado do novo CI determinará se as demais incompatibilidades de schema estão resolvidas.
