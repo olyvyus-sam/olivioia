@@ -13,7 +13,8 @@ import uuid
 
 from fastapi import HTTPException
 import pytest
-from sqlalchemy import delete, func, select, text
+from sqlalchemy import delete, func, inspect, select, text
+from sqlalchemy.schema import CreateColumn
 
 from app.core.database import AsyncSessionLocal
 from app.core.config import settings
@@ -745,12 +746,28 @@ async def test_catalog_original_25_scenarios_run_on_disposable_postgres(monkeypa
             # current ORM-only tables. These test-only compatibility columns
             # keep the legacy catalog fixture aligned without changing history.
             await connection.run_sync(database_module.Base.metadata.create_all)
-            await connection.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS cpf VARCHAR(14)"))
-            await connection.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS cpf_hmac VARCHAR(64)"))
-            await connection.execute(text("ALTER TABLE questions ADD COLUMN IF NOT EXISTS paper_id UUID REFERENCES exam_papers(id) ON DELETE SET NULL"))
-            await connection.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_cpf ON users(cpf)"))
-            await connection.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_cpf_hmac ON users(cpf_hmac)"))
-            await connection.execute(text("CREATE INDEX IF NOT EXISTS ix_questions_paper_id ON questions(paper_id)"))
+
+            def complete_test_model_columns(sync_connection):
+                preparer = sync_connection.dialect.identifier_preparer
+                existing_tables = set(inspect(sync_connection).get_table_names())
+                for table in database_module.Base.metadata.sorted_tables:
+                    if table.name not in existing_tables:
+                        continue
+                    existing_columns = {
+                        column["name"] for column in inspect(sync_connection).get_columns(table.name)
+                    }
+                    quoted_table = preparer.quote(table.name)
+                    for column in table.columns:
+                        if column.name in existing_columns:
+                            continue
+                        column_ddl = str(CreateColumn(column).compile(dialect=sync_connection.dialect))
+                        sync_connection.execute(
+                            text(f"ALTER TABLE {quoted_table} ADD COLUMN {column_ddl}")
+                        )
+                    for index in table.indexes:
+                        index.create(sync_connection, checkfirst=True)
+
+            await connection.run_sync(complete_test_model_columns)
         await run_all_25_tests()
     finally:
         AsyncSessionLocal = original_test_factory

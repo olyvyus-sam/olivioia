@@ -428,3 +428,7 @@ NC-01/T19 e NC-06: os testes da matriz por modalidade, applicability e escopo pa
 ### CI do isolamento de uploads privados — workflow `49101544795`
 
 - SHA `24a716cc05f9b3272c354de3743a33f701652b4b`: frontend passou; backend **159 aprovados, 1 reprovado, 0 ignorados**. Cenários 02–04 passaram com a regra de que uploads não verificados de uma conta não são compartilhados por hash ou fingerprint. O cenário 06 reprovou somente porque o parser agrega requisitos ao título (`Professor de Português - Ensino Superior...`); a comparação será ajustada para prefixo do nome do cargo e preservará a assertiva de identidade.
+
+### CI do parser e schema da fixture — workflow `49101998552`
+
+- SHA `37072aaef53a9525ba38d11cd304ff0bd8152e55`: frontend passou; backend **159 aprovados, 1 reprovado**. A verificação do cargo avançou; o cenário 09 falhou ao persistir a fixture no banco isolado porque migrations 001–015 não contêm `questions.question_number_in_paper`, presente no modelo atual. A compatibilidade agora é preparada por comparação da metadata ORM e adição apenas no banco UUID descartável, preservando a migration histórica 015.
