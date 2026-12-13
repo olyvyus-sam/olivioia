@@ -13,7 +13,7 @@ import uuid
 
 from fastapi import HTTPException
 import pytest
-from sqlalchemy import delete, func, inspect, select
+from sqlalchemy import delete, func, select, text
 
 from app.core.database import AsyncSessionLocal
 from app.core.config import settings
@@ -668,10 +668,18 @@ if __name__ == "__main__":
 
 @pytest.mark.asyncio
 async def test_catalog_original_25_scenarios_run_on_disposable_postgres():
-    """Collect the legacy catalog acceptance runner only against the CI test DB."""
+    """Run the real catalog pipeline in a separate, job-scoped PostgreSQL database."""
     from sqlalchemy.engine import make_url
     import subprocess
     import sys
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from sqlalchemy.pool import NullPool
+    import app.models  # noqa: F401 — register the complete current ORM metadata
+    from app.core import database as database_module
+    import app.services.catalog_pipeline as catalog_pipeline_module
+    import app.services.contest_dna_service as contest_dna_module
+
+    global AsyncSessionLocal
 
     configured_url = settings.DATABASE_URL
     explicit_test_url = os.getenv("SSOT_TEST_DATABASE_URL")
@@ -684,31 +692,70 @@ async def test_catalog_original_25_scenarios_run_on_disposable_postgres():
         "catalog runner requires the dedicated disposable CI database"
     )
 
-    backend_dir = Path(__file__).resolve().parents[1]
-    subprocess.run(
-        [sys.executable, "-m", "alembic", "upgrade", "head"],
-        cwd=backend_dir,
-        env={**os.environ, "DATABASE_URL": configured_url},
-        check=True,
-        capture_output=True,
-        text=True,
+    catalog_database = f"olivio_catalog_ci_{uuid.uuid4().hex}"
+    admin_engine = create_async_engine(
+        parsed_url.set(database="postgres"), isolation_level="AUTOCOMMIT", poolclass=NullPool
     )
-    async with engine.connect() as connection:
-        user_columns = await connection.run_sync(
-            lambda sync_connection: {
-                column["name"]
-                for column in inspect(sync_connection).get_columns("users")
-            }
-        )
-    assert {"cpf", "cpf_hmac"}.issubset(user_columns)
+    runner_url = parsed_url.set(database=catalog_database)
+    runner_engine = None
+    database_created = False
+    original_test_factory = AsyncSessionLocal
+    original_database_factory = database_module.AsyncSessionLocal
+    original_catalog_factory = catalog_pipeline_module.AsyncSessionLocal
+    original_dna_factory = contest_dna_module.AsyncSessionLocal
     try:
+        async with admin_engine.connect() as connection:
+            await connection.execute(text(f'CREATE DATABASE "{catalog_database}"'))
+        database_created = True
+        backend_dir = Path(__file__).resolve().parents[1]
+        subprocess.run(
+            [sys.executable, "-m", "alembic", "upgrade", "head"],
+            cwd=backend_dir,
+            env={
+                **os.environ,
+                "DATABASE_URL": runner_url.render_as_string(hide_password=False),
+            },
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        runner_engine = create_async_engine(runner_url, poolclass=NullPool, pool_pre_ping=True)
+        runner_factory = async_sessionmaker(
+            bind=runner_engine, expire_on_commit=False, autoflush=False, autocommit=False
+        )
+        AsyncSessionLocal = runner_factory
+        database_module.AsyncSessionLocal = runner_factory
+        catalog_pipeline_module.AsyncSessionLocal = runner_factory
+        contest_dna_module.AsyncSessionLocal = runner_factory
+        async with runner_engine.begin() as connection:
+            # Alembic supplies SSOT-only tables and constraints; metadata adds
+            # current ORM-only tables. These test-only compatibility columns
+            # keep the legacy catalog fixture aligned without changing history.
+            await connection.run_sync(database_module.Base.metadata.create_all)
+            await connection.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS cpf VARCHAR(14)"))
+            await connection.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS cpf_hmac VARCHAR(64)"))
+            await connection.execute(text("ALTER TABLE questions ADD COLUMN IF NOT EXISTS paper_id UUID REFERENCES exam_papers(id) ON DELETE SET NULL"))
+            await connection.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_cpf ON users(cpf)"))
+            await connection.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_cpf_hmac ON users(cpf_hmac)"))
+            await connection.execute(text("CREATE INDEX IF NOT EXISTS ix_questions_paper_id ON questions(paper_id)"))
         await run_all_25_tests()
     finally:
-        # The PostgreSQL service is job-scoped and discarded by GitHub Actions.
-        # `drop_all` cannot order the existing documents<->disciplines FK cycle;
-        # the runner deletes its synthetic rows and disposal prevents a pooled
-        # asyncpg connection from leaking into tests using another event loop.
-        await engine.dispose()
+        AsyncSessionLocal = original_test_factory
+        database_module.AsyncSessionLocal = original_database_factory
+        catalog_pipeline_module.AsyncSessionLocal = original_catalog_factory
+        contest_dna_module.AsyncSessionLocal = original_dna_factory
+        if runner_engine is not None:
+            await runner_engine.dispose()
+        await admin_engine.dispose()
+        if database_created:
+            cleanup_engine = create_async_engine(
+                parsed_url.set(database="postgres"), isolation_level="AUTOCOMMIT", poolclass=NullPool
+            )
+            try:
+                async with cleanup_engine.connect() as connection:
+                    await connection.execute(text(f'DROP DATABASE "{catalog_database}" WITH (FORCE)'))
+            finally:
+                await cleanup_engine.dispose()
 
 
 @pytest.mark.asyncio

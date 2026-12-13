@@ -414,5 +414,5 @@ NC-01/T19 e NC-06: os testes da matriz por modalidade, applicability e escopo pa
 
 ### Quarto CI — workflow `49048477483`
 
-- SHA `817f8c500d06032e39c08141e52ca5ca744f601a`: frontend passou; backend falhou no runner e em testes de integração que utilizam o mesmo PostgreSQL migrado. A migration 001–015 não cria `users.cpf` nem `users.cpf_hmac`, embora `app.models.user.User` mapeie esses campos; observada `UndefinedColumnError`, sem dados de usuário real.
-- Corrigida a divergência com migration aditiva 016, nullable e com índices únicos; a asserção do runner confirma as duas colunas após `alembic upgrade head`. O resultado do novo CI determinará se as demais incompatibilidades de schema estão resolvidas.
+- SHA `817f8c500d06032e39c08141e52ca5ca744f601a`: frontend passou; backend falhou no runner e em vários testes de integração após `alembic upgrade head` alterar o PostgreSQL compartilhado. Migrations 001–015 não contêm todos os objetos/colunas dos modelos atuais (`users.cpf`, `questions.paper_id`, `subscription_events`); também a revisão 015 era pressuposta por testes de migration.
+- A migration 016 exploratória foi removida para não ampliar schema comercial nem invalidar testes históricos. O runner agora cria banco UUID PostgreSQL separado, aplica migrations e completa nesse banco descartável a metadata ORM/colunas que a fixture de catálogo usa; redireciona as factories de sessão e descarta o banco em `finally`. O CI seguinte ainda precisa confirmar a coleta e a limpeza.
