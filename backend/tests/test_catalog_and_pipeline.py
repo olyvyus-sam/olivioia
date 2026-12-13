@@ -687,8 +687,11 @@ async def test_catalog_original_25_scenarios_run_on_disposable_postgres():
     try:
         await run_all_25_tests()
     finally:
-        async with engine.begin() as connection:
-            await connection.run_sync(Base.metadata.drop_all)
+        # The PostgreSQL service is job-scoped and discarded by GitHub Actions.
+        # `drop_all` cannot order the existing documents<->disciplines FK cycle;
+        # the runner deletes its synthetic rows and disposal prevents a pooled
+        # asyncpg connection from leaking into tests using another event loop.
+        await engine.dispose()
 
 
 @pytest.mark.asyncio
