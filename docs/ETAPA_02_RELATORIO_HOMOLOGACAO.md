@@ -437,6 +437,10 @@ NC-01/T19 e NC-06: os testes da matriz por modalidade, applicability e escopo pa
 
 - SHA `c74a0dd90c0db611ddde15065e65641877a2cafc`: frontend passou; backend **159 aprovados, 1 reprovado**. O overlay de schema de teste avançou e o trigger PostgreSQL bloqueou a própria fixture antiga de questão vinculada ao exame sem snapshot (`Contextual artifact requires an SSOT snapshot`). Isso confirma a regra de integridade; a questão de histórico será persistida sem vínculo oficial e usada por tentativas de ambos os usuários. Os cenários 08–09 continuam testando o bloqueio da geração sem snapshot e o não reuso de questão pendente. O cenário de segundo aluno deverá manter o vínculo sem plano contextual.
 
+### CI do isolamento de job concorrente — workflow `49104509441`
+
+- SHA `77e58ba45de8ff77ee6c619b1a046bd31e4bcda5`: frontend passou; backend **159 aprovados, 1 reprovado**. Upload/reprocessamento, estados de notificação e histórico avançaram; cenário 24 esperava associar upload privado de outro usuário a job ativo. O isolamento de propriedade no serviço rejeitou esse compartilhamento. A expectativa foi adaptada para fila independente sem worker externo, preservando concorrência e privacidade.
+
 ### CI da leitura final da notificação — workflow `49103526142`
 
 - SHA `8e464af97a60280f1e54a8212fbd415ee67b8941`: frontend passou; backend **159 aprovados, 1 reprovado**. A notificação inicial foi localizada pelo `job_id`, mas permaneceu em cache na sessão que enfileirou o upload; o processamento assíncrono atualizado não foi refletido na instância ORM reutilizada. A leitura de teste foi corrigida com `populate_existing=True` para verificar o estado persistido final. Não houve mudança de lógica do produto.

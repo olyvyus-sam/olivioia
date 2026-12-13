@@ -619,7 +619,7 @@ async def run_all_25_tests():
         db.add(active_job)
         await db.commit()
 
-        # Simula segundo usuário enviando bytes que geram o mesmo SHA em andamento
+        # A second user's unverified bytes must not join another user's active job.
         orig_calc = catalog_pipeline_service.enqueue_notice_upload
         from app.services.document_parser import DocumentParserService
         orig_sha_fn = DocumentParserService.calculate_sha256
@@ -630,14 +630,15 @@ async def run_all_25_tests():
                 user_id=user_b.id,
                 filename="Mesmo_Edital_Simultaneo.pdf",
                 file_bytes=b"conteudo_simultaneo",
+                schedule_background=False,
             )
         finally:
             DocumentParserService.calculate_sha256 = orig_sha_fn
 
-        assert concurrent_res["is_duplicate_reused"] is True
-        assert concurrent_res["dedup_resolution"] == "shared_active_job"
-        assert concurrent_res["job_id"] == str(active_job.id)
-        results.append(("24. Prevenção de concorrência em uploads simultâneos (shared_active_job)", "PASS"))
+        assert concurrent_res["is_duplicate_reused"] is False
+        assert concurrent_res["dedup_resolution"] == "queued_for_ai_pipeline"
+        assert concurrent_res["job_id"] != str(active_job.id)
+        results.append(("24. Upload privado concorrente não se associa ao job de outro usuário", "PASS"))
 
         # ------------------------------------------------------------------
         # CENÁRIO 25: Bloqueio de funcionalidades premium após vencimento do teste gratuito de 7 dias
