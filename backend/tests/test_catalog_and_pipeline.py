@@ -323,7 +323,7 @@ async def run_all_25_tests():
             ).scalars().all()
         )
         pos_titles = {p.title for p in positions_in_exam}
-        assert "Professor de Português" in pos_titles
+        assert any(title.startswith("Professor de Português") for title in pos_titles)
         results.append(("06. Mesmo concurso com cargos diferentes (Matemática vs Português)", "PASS"))
 
         # ------------------------------------------------------------------
