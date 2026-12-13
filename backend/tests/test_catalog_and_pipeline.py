@@ -39,7 +39,7 @@ from app.services.catalog_pipeline import catalog_pipeline_service
 
 
 SAMPLE_NOTICE_TEXT_BASE = """
-FUNDAÇÃO ESCOLA TÉCNICA LIBERATO SALZANO VIEIRA DA CUNHA
+PREFEITURA MUNICIPAL DE LIBERATO
 EDITAL DE ABERTURA Nº 004/2026
 BANCA ORGANIZADORA: LEGALLE CONCURSOS
 REALIZAÇÃO: 2026
@@ -110,9 +110,9 @@ async def run_all_25_tests():
         # CENÁRIO 13, 1, 17, 18, 19, 20:
         # Upload assíncrono imediato + Pipeline real de 8 etapas + Validação + Plano + Notificação
         # ------------------------------------------------------------------
-        unique_org = f"Fundação Escola Técnica Liberato {uuid.uuid4().hex[:6]}"
+        unique_org = f"Prefeitura Municipal de Liberato {uuid.uuid4().hex[:6]}"
         notice_bytes_v1 = SAMPLE_NOTICE_TEXT_BASE.replace(
-            "FUNDAÇÃO ESCOLA TÉCNICA LIBERATO SALZANO VIEIRA DA CUNHA", unique_org.upper()
+            "PREFEITURA MUNICIPAL DE LIBERATO", unique_org.upper()
         ).encode("utf-8")
 
         enqueue_res = await catalog_pipeline_service.enqueue_notice_upload(

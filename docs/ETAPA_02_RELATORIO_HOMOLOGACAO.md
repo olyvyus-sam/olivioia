@@ -400,3 +400,9 @@ NC-01/T19 e NC-06: os testes da matriz por modalidade, applicability e escopo pa
 - Falha na finalização do runner: `Base.metadata.drop_all()` não consegue ordenar o ciclo preexistente entre `documents` e `disciplines`; removida a tentativa de drop global, pois o PostgreSQL de CI é descartável e encerrado ao final do job. O runner limpa suas linhas sintéticas nos caminhos de sucesso.
 - Falha no teste de monitoramento: asyncpg encontrou um `Future` associado a loop diferente depois do uso da engine global pelo runner. A correção dispõe a engine no `finally`. A eficácia dessa alteração ainda depende de novo CI.
 - O histórico de falhas permanece registrado; não foram usados `skip`, `xfail` ou redução de assertions. O SHA corretivo e seu CI serão indicados na descrição atual do PR após conclusão.
+
+### Segundo CI — workflow `49045584242`
+
+- SHA `9633c7fd3ec28c8407cb15c35890e01563a52588`: frontend passou; backend/PostgreSQL **159 aprovados, 1 reprovado, 0 ignorados**, 19 warnings. A mudança de teardown e descarte da engine removeu as duas falhas anteriores.
+- O único caso que falhou foi o runner original de 25 cenários, no job de upload inicial: `ExamNoticeParserService` não reconhece “Fundação Escola Técnica” como órgão. A fixture foi corrigida para usar o prefixo institucional já suportado `PREFEITURA MUNICIPAL DE LIBERATO`, mantendo número de edital e ano. O pipeline real continua sendo exercitado.
+- A falha permanece registrada até novo CI. O SHA corrigido e o resultado final devem ser registrados no estado atual do PR após o workflow.

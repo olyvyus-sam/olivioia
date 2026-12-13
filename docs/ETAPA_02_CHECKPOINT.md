@@ -416,3 +416,9 @@ O checkpoint e o relatório foram publicados em commit documental descendente do
 - Falha 1: `Base.metadata.drop_all()` encontrou dependência circular preexistente entre `documents` e `disciplines`. Removido o drop global; o banco é efêmero por job e o runner limpa seus dados de teste.
 - Falha 2: teste de monitoramento recebeu uma conexão asyncpg associada a outro event loop. O runner agora dispõe da engine após executar; essa correção aguarda confirmação no CI seguinte.
 - Nenhuma falha foi mascarada. O workflow seguinte deve validar o commit corretivo antes de atualizar o estado do PR.
+
+### Segundo CI — workflow `49045584242`
+
+- SHA `9633c7fd3ec28c8407cb15c35890e01563a52588`: frontend passou; backend/PostgreSQL **159 aprovados, 1 reprovado, 0 ignorados**, 19 warnings. A correção de ciclo/event loop removeu as duas falhas anteriores.
+- O runner executa, mas falha no primeiro upload: o cabeçalho de `SAMPLE_NOTICE_TEXT_BASE` usava “Fundação Escola Técnica”, instituição não reconhecida pelo parser de identidade atual. O texto sintético foi ajustado para `PREFEITURA MUNICIPAL DE LIBERATO`, padrão reconhecido, mantendo edital e ano. A falha funcional não foi contornada por mock ou remoção do fluxo.
+- Novo CI obrigatório após a correção. Estado de homologação continua pendente, 29/32; nenhum cenário é elevado antes de execução verde.
