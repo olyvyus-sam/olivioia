@@ -437,6 +437,15 @@ NC-01/T19 e NC-06: os testes da matriz por modalidade, applicability e escopo pa
 
 - SHA `c74a0dd90c0db611ddde15065e65641877a2cafc`: frontend passou; backend **159 aprovados, 1 reprovado**. O overlay de schema de teste avançou e o trigger PostgreSQL bloqueou a própria fixture antiga de questão vinculada ao exame sem snapshot (`Contextual artifact requires an SSOT snapshot`). Isso confirma a regra de integridade; a questão de histórico será persistida sem vínculo oficial e usada por tentativas de ambos os usuários. Os cenários 08–09 continuam testando o bloqueio da geração sem snapshot e o não reuso de questão pendente. O cenário de segundo aluno deverá manter o vínculo sem plano contextual.
 
+### Estado validado mais recente — workflow `49107569160`
+
+- SHA de código: `cd7c3872ef19c014044b0feedd87a0ede348a6fe`. Backend/PostgreSQL: **160 passed, 0 failed, 0 skipped**, 20 warnings. Frontend: **6 passed**; TypeScript, lint e build aprovados. Workflow: https://github.com/olyvyus-sam/olivioia/actions/runs/49107569160.
+- O wrapper pytest executou `run_all_25_tests()` em banco PostgreSQL novo por execução. A base compartilhada de migrations foi preservada; o DB UUID foi criado e removido em `finally`. O teste aplica migrations oficiais nesse banco e alinha objetos/colunas ORM ausentes somente na fixture temporária, sem criar migration de produção.
+- Os 25 resultados/assertions do runner terminaram; requisitos 02–04/19–21/24 incompatíveis foram atualizados para refletir isolamento de material privado e bloqueio de plano sem conteúdo validado. O pipeline/parsing reais foram mantidos; Ollama foi simulado apenas na fronteira externa como indisponível.
+- Resultado conservador da matriz: **29/32 cenários integralmente demonstrados**. T19 continua parcial para cobertura completa de modalidades/OCR/retificações; T30 não tem amostra real Gemini; T32 não tem execução Playwright móvel. NC-09 ainda não tem proveniência/hash integral de corpus pedagógico, NC-03 não demonstra download integral real de edital complementar e NC-04 mantém ausência de browser móvel.
+- Limitações externas confirmadas anteriormente: Gemini não configurado no ambiente isolado; handover de infraestrutura ausente; download TLS das fontes oficiais expirou sem dados; Playwright/Chromium não instalado. Nenhuma chamada Gemini, bypass TLS ou navegação móvel foi declarada.
+- Essa evidência é de CI, não homologação. O PR permanece draft, sem merge, deploy ou Etapa 03. Revisão independente O.SAM pendente.
+
 ### CI do isolamento de job concorrente — workflow `49104509441`
 
 - SHA `77e58ba45de8ff77ee6c619b1a046bd31e4bcda5`: frontend passou; backend **159 aprovados, 1 reprovado**. Upload/reprocessamento, estados de notificação e histórico avançaram; cenário 24 esperava associar upload privado de outro usuário a job ativo. O isolamento de propriedade no serviço rejeitou esse compartilhamento. A expectativa foi adaptada para fila independente sem worker externo, preservando concorrência e privacidade.
