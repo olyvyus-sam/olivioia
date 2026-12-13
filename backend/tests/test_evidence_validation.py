@@ -22,6 +22,7 @@ from app.services.evidence_validation import (
     review_generated_question_semantics,
     review_generated_question_semantics_result,
     validate_official_generated_question,
+    validate_explicit_compound_interest_answer,
     OfficialQuestionValidationResult,
     OfficialQuestionValidationStatus,
 )
@@ -425,6 +426,44 @@ def test_essential_field_matrix_marks_modality_applicability_without_blocking_in
     assert teacher["painel_geral"]["allowed"] is True
 
 
+@pytest.mark.parametrize(("modalities", "non_objective", "quantity_applicability"), [
+    ({"has_prova_objetiva": {"page": 1}}, False, "APPLICABLE"),
+    ({"has_prova_discursiva": {"page": 1}}, True, "NOT_APPLICABLE"),
+    ({"has_prova_didatica": {"page": 1}}, True, "NOT_APPLICABLE"),
+    ({"has_prova_titulos": {"page": 1}}, True, "NOT_APPLICABLE"),
+    ({"has_prova_objetiva": {"page": 1}, "has_prova_discursiva": {"page": 2},
+      "has_prova_titulos": {"page": 3}}, False, "APPLICABLE"),
+])
+def test_supported_modality_combinations_preserve_field_states_and_tool_specific_readiness(
+    modalities, non_objective, quantity_applicability,
+):
+    facts = {
+        "escolaridade_exigida": {"status": "VALIDATED"},
+        "requisitos_do_cargo": {"status": "PARTIAL"},
+        "numero_de_vagas": {"status": "CONFLICTING"},
+        "remuneracao": {"status": "NOT_IDENTIFIED"},
+        "quantidade_questoes": {"status": "INCONCLUSIVE"},
+        "pesos_das_disciplinas": {"status": "PARTIAL"},
+        "criterios_de_aprovacao_e_eliminacao": {"status": "VALIDATED"},
+    }
+    matrix = build_readiness_matrix(
+        has_validated_positions=True, has_validated_syllabus=True,
+        has_validated_exam_rules=True, has_validated_test_date=False,
+        is_non_objective_selection=non_objective, has_open_conflicts=False,
+        open_critical_deps=0, position_scoped=True, syllabus_complete=False,
+        essential_field_facts=facts, assessment_modalities=modalities,
+    )
+    fields = {field["field"]: field for field in matrix["summary"]["essential_information"]["fields"]}
+    assert fields["escolaridade_exigida"]["status"] == "VALIDATED"
+    assert fields["requisitos_do_cargo"]["status"] == "PARTIAL"
+    assert fields["numero_de_vagas"]["status"] == "CONFLICTING"
+    assert fields["remuneracao"]["status"] == "NOT_IDENTIFIED"
+    assert fields["quantidade_questoes"]["applicability"] == quantity_applicability
+    assert matrix["documentos_concurso"]["allowed"] is True
+    assert matrix["resumos_edital"]["allowed"] is True
+    assert matrix["simulados_edital"]["allowed"] is (not non_objective)
+
+
 def test_essential_fields_extract_workload_and_vacancies_only_with_position_evidence():
     exam_id, notice_id = uuid4(), uuid4()
     position = SimpleNamespace(id=uuid4(), title="Técnico Administrativo", specialty=None)
@@ -647,6 +686,91 @@ async def test_canonical_official_question_validator_is_shared_and_blocks_siblin
     assert reviewer.await_count == 2
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("source_ids", "expected"), [
+    (["bcb-glossary-compound-interest-v1"], OfficialQuestionValidationStatus.VALIDATED),
+    (["fabricated-reference"], OfficialQuestionValidationStatus.INVALID_PROVIDER_RESPONSE),
+    ([], OfficialQuestionValidationStatus.INSUFFICIENT_EVIDENCE),
+])
+async def test_curated_pedagogical_source_must_be_intact_and_cited(monkeypatch, source_ids, expected):
+    from app.services import evidence_validation as ev
+    from app.services.pedagogical_reference_corpus import (
+        get_curated_pedagogical_evidence,
+        pedagogical_evidence_is_intact,
+    )
+
+    topic = {
+        "id": str(uuid4()), "validation_status": "VALIDATED", "title": "Juros compostos",
+        "evidence_excerpt": "Programa: Juros compostos", "evidence_page": 2,
+        "evidence_document_id": str(uuid4()), "evidence_document_sha256": "a" * 64,
+    }
+    snapshot = {
+        "exam_id": "exam-a", "notice_id": "notice-a", "position_id": "cargo-a", "snapshot_id": "snap-a",
+        "official_facts": {"validated_disciplines": [{"topics": [dict(topic)]}]},
+    }
+    generated = {
+        "statement": "Em juros compostos, qual regime incide sobre os juros acumulados?",
+        "options": [{"letter": "A", "text": "Capitalização sobre o saldo acumulado"}, {"letter": "B", "text": "Capitalização simples"}],
+        "correct_option": "A",
+        "justification": "Capitalização sobre o saldo acumulado caracteriza o regime de juros compostos.",
+        "distractor_explanations": {"B": "No regime simples, não há juros sobre juros."},
+        "source_reference": "Programa oficial, página 2.",
+    }
+    evidence = get_curated_pedagogical_evidence(topic["title"])
+    assert len(evidence) == 1 and pedagogical_evidence_is_intact(evidence)
+    response = {
+        "decision": "SUPPORTED", "cited_page": 2,
+        "cited_pedagogical_source_ids": source_ids,
+        "supported_claims": ["O fundamento pedagógico foi avaliado independentemente do escopo."],
+        "unsupported_claims": [], "rationale": "Escopo oficial e fundamento pedagógico foram avaliados separadamente.",
+    }
+    monkeypatch.setattr(ollama_service, "generate_chat_response", AsyncMock(return_value=json.dumps(response)))
+
+    class Rows:
+        def mappings(self): return self
+        def all(self): return []
+    class FakeDB:
+        async def execute(self, *args, **kwargs): return Rows()
+
+    result = await ev.validate_official_generated_question(FakeDB(), snapshot, topic, generated)
+    assert result.status == expected
+
+
+@pytest.mark.asyncio
+async def test_official_question_rejects_plausible_but_wrong_compound_interest_key_before_review(monkeypatch):
+    from app.services import evidence_validation as ev
+
+    topic = {
+        "id": str(uuid4()), "validation_status": "VALIDATED", "title": "Juros compostos",
+        "evidence_excerpt": "Conteúdo programático: Juros compostos", "evidence_page": 2,
+        "evidence_document_id": str(uuid4()), "evidence_document_sha256": "b" * 64,
+    }
+    snapshot = {
+        "exam_id": "exam-a", "notice_id": "notice-a", "position_id": "cargo-a", "snapshot_id": "snapshot-a",
+        "official_facts": {"validated_disciplines": [{"topics": [topic]}]},
+    }
+    wrong_but_plausible = {
+        "statement": "Um capital de R$ 1.000,00 aplicado a 10% ao mês por 2 meses: qual montante?",
+        "options": [{"letter": "A", "text": "R$ 1.200,00"}, {"letter": "B", "text": "R$ 1.210,00"}],
+        "correct_option": "A",
+        "justification": "O montante indicado é R$ 1.200,00, em juros compostos.",
+        "distractor_explanations": {"B": "Alternativa incorreta."},
+        "source_reference": "Programa oficial, página 2.",
+    }
+    reviewer = AsyncMock()
+    monkeypatch.setattr(ev, "review_generated_question_semantics_result", reviewer)
+
+    class Rows:
+        def mappings(self): return self
+        def all(self): return []
+    class FakeDB:
+        async def execute(self, *args, **kwargs): return Rows()
+
+    result = await ev.validate_official_generated_question(FakeDB(), snapshot, topic, wrong_but_plausible)
+    assert result.status == OfficialQuestionValidationStatus.INCONSISTENT_ANSWER
+    reviewer.assert_not_awaited()
+
+
 def test_public_pdf_reference_artifacts_have_expected_sha256():
     import hashlib
     root = Path(__file__).parent / "fixtures" / "reference_pdfs"
@@ -658,6 +782,22 @@ def test_public_pdf_reference_artifacts_have_expected_sha256():
         payload = (root / filename).read_bytes()
         assert payload.startswith(b"%PDF-")
         assert hashlib.sha256(payload).hexdigest() == digest
+
+
+@pytest.mark.parametrize(("answer", "expected"), [("R$ 1.210,00", True), ("R$ 1.200,00", False)])
+def test_compound_interest_answer_has_independent_decimal_oracle(answer, expected):
+    generated = {
+        "statement": "Um capital de R$ 1.000,00 aplicado a 10% ao mês por 2 meses gera qual montante?",
+        "options": [{"letter": "A", "text": answer}, {"letter": "B", "text": "R$ 1.100,00"}],
+        "correct_option": "A",
+    }
+    assert validate_explicit_compound_interest_answer(generated) is expected
+
+
+def test_compound_interest_oracle_does_not_guess_ambiguous_cash_flows():
+    assert validate_explicit_compound_interest_answer({
+        "statement": "Uma aplicação rende 10% ao mês.", "options": [], "correct_option": "A",
+    }) is None
 
 
 def test_full_official_tcu_pdf_uses_real_extraction_and_identifies_position_scope():

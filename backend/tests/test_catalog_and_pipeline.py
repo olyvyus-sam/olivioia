@@ -5,6 +5,7 @@ Base Permanente de Questões, Prevenção de Redundância em 3 Níveis, Pipeline
 Isolamento Multi-Usuário e Bloqueio Pós-Trial de 7 Dias.
 """
 import asyncio
+import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -15,6 +16,8 @@ import pytest
 from sqlalchemy import delete, func, select
 
 from app.core.database import AsyncSessionLocal
+from app.core.config import settings
+from app.core.database import Base, engine
 from app.core.security import get_password_hash
 from app.models.adaptive import StudyPlan, StudyPlanItem
 from app.models.catalog import (
@@ -345,26 +348,9 @@ async def run_all_25_tests():
         results.append(("07. Concurso de mesmo nome em anos diferentes mantidos distintos", "PASS"))
 
         # ------------------------------------------------------------------
-        # Questões vinculadas ao concurso exigem snapshot SSOT validado. A fixture
-        # de upload acima não verifica origem oficial e, portanto, não é um contexto
-        # válido para qualquer teste positivo de geração ou reaproveitamento.
-        try:
-            await catalog_pipeline_service.get_or_generate_permanent_questions(
-                db=db, exam_id=exam_1_id, discipline_id=None, board_name="LEGALLE",
-                difficulty_level=3, quantity=20, user_id=user_a.id,
-            )
-            raise AssertionError("lote oficial foi entregue sem snapshot SSOT validado")
-        except HTTPException as error:
-            assert error.status_code == 422
-            assert error.detail["code"] == "SYLLABUS_PENDING_VALIDATION"
-        unvalidated_question_count = await db.scalar(
-            select(func.count(Question.id)).where(Question.exam_id == exam_1_id)
-        )
-        results.append(("08/09. Geração e reuso oficiais bloqueados sem snapshot válido", "PASS"))
-
-        # ------------------------------------------------------------------
-        # CENÁRIO 10 & 11: Detecção de questão quase duplicada vs Manutenção de questão distinta no mesmo assunto
-        # ------------------------------------------------------------------
+        # A persisted legacy question proves that a no-snapshot request cannot
+        # reuse old material. It remains useful for history-isolation assertions,
+        # but is deliberately not considered official or snapshot-validated.
         sample_existing = Question(
             exam_id=exam_1_id,
             question_type=QuestionTypeEnum.MULTIPLA_ESCOLHA_5,
@@ -383,7 +369,33 @@ async def run_all_25_tests():
             source_reference="Matemática",
             cognitive_skill="Cálculo",
             is_ai_generated=True,
+            review_status="pending",
         )
+        db.add(sample_existing)
+        await db.flush()
+
+        # A fixture's upload is unverified, so even a persisted legacy question
+        # must not be reused without the authorized snapshot context.
+        try:
+            await catalog_pipeline_service.get_or_generate_permanent_questions(
+                db=db, exam_id=exam_1_id, discipline_id=None, board_name="LEGALLE",
+                difficulty_level=3, quantity=20, user_id=user_a.id,
+            )
+            raise AssertionError("lote oficial foi entregue sem snapshot SSOT validado")
+        except HTTPException as error:
+            assert error.status_code == 422
+            assert error.detail["code"] == "SYLLABUS_PENDING_VALIDATION"
+        unvalidated_question_count = await db.scalar(
+            select(func.count(Question.id)).where(Question.exam_id == exam_1_id)
+        )
+        persisted_legacy = await db.get(Question, sample_existing.id)
+        assert persisted_legacy is not None and persisted_legacy.review_status == "pending"
+        results.append(("08. Geração oficial bloqueada sem snapshot SSOT válido", "PASS"))
+        results.append(("09. Questão legada pendente não reutilizada como conteúdo oficial", "PASS"))
+
+        # ------------------------------------------------------------------
+        # CENÁRIO 10 & 11: Detecção de questão quase duplicada vs Manutenção de questão distinta no mesmo assunto
+        # ------------------------------------------------------------------
         is_dup_near, reason_near, _ = catalog_pipeline_service.check_question_redundancy(
             candidate_statement="Em uma progressão aritmética com razão 4 e primeiro termo igual a 2, determine qual é o décimo termo da sequência:",
             candidate_options=sample_existing.options_json,
@@ -417,7 +429,7 @@ async def run_all_25_tests():
         assert plan_b is not None and plan_b.id != user_plan_a.id
         results.append(("21. Reutilização de concurso do catálogo por múltiplos alunos", "PASS"))
 
-        first_q_id = batch_20_reuse["questions"][0].id
+        first_q_id = sample_existing.id
         db.add(
             QuestionAttempt(
                 user_id=user_a.id,
@@ -641,6 +653,7 @@ async def run_all_25_tests():
             await db.execute(delete(User).where(User.id == uid))
         await db.commit()
 
+    assert len(results) == 25, f"runner executou {len(results)} resultados em vez dos 25 cenários declarados"
     print("\n" + "=" * 85)
     for name, st in sorted(results, key=lambda x: int(x[0].split(".")[0])):
         print(f"  [{st}] Cenário {name}")
@@ -651,6 +664,31 @@ async def run_all_25_tests():
 
 if __name__ == "__main__":
     asyncio.run(run_all_25_tests())
+
+
+@pytest.mark.asyncio
+async def test_catalog_original_25_scenarios_run_on_disposable_postgres():
+    """Collect the legacy catalog acceptance runner only against the CI test DB."""
+    from sqlalchemy.engine import make_url
+
+    configured_url = settings.DATABASE_URL
+    explicit_test_url = os.getenv("SSOT_TEST_DATABASE_URL")
+    parsed_url = make_url(configured_url)
+    assert settings.ENVIRONMENT == "test", "refusing catalog runner outside test environment"
+    assert explicit_test_url and make_url(explicit_test_url) == parsed_url, (
+        "catalog runner requires the explicit SSOT_TEST_DATABASE_URL"
+    )
+    assert parsed_url.database in {"olivio_ci", "olivio_test"}, (
+        "catalog runner requires the dedicated disposable CI database"
+    )
+
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    try:
+        await run_all_25_tests()
+    finally:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.drop_all)
 
 
 @pytest.mark.asyncio

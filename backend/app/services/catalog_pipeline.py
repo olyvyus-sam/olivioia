@@ -264,6 +264,7 @@ class CatalogPipelineService:
         reused_count = len(selected_questions)
         missing_count = max(0, quantity - reused_count)
         newly_generated_count = 0
+        new_entities: List[Question] = []
 
         # Assinaturas já ocupadas no banco + lote selecionado para bloquear 100% de duplicidade
         all_known_sigs = set(excluded_sigs)
@@ -292,7 +293,6 @@ class CatalogPipelineService:
             import random
             random.shuffle(pool)
 
-            new_entities: List[Question] = []
             rounds = 0
             max_rounds = 3
 
@@ -437,13 +437,17 @@ class CatalogPipelineService:
                 for q_entity in new_entities:
                     if q_entity.topic_id:
                         db.add(QuestionTopicLink(question_id=q_entity.id, topic_id=q_entity.topic_id))
-                await db.commit()
                 newly_generated_count = len(new_entities)
                 selected_questions.extend(new_entities)
 
         # 3. Persiste exposição imediata de TODAS as questões entregues (nunca mais voltam na geração normal)
         if user_id and selected_questions:
+            # The question rows, topic links, and user exposure records share one
+            # transaction. A failed exposure write must not leave an undelivered
+            # batch committed as if it had completed successfully.
             await record_practice_exposures(db, user_id, [q.id for q in selected_questions])
+        elif new_entities:
+            await db.commit()
 
         questions_read: List[QuestionDetailRead] = []
         for q in selected_questions:
