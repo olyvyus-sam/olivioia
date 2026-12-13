@@ -17,7 +17,7 @@ from sqlalchemy import delete, func, select
 
 from app.core.database import AsyncSessionLocal
 from app.core.config import settings
-from app.core.database import Base, engine
+from app.core.database import engine
 from app.core.security import get_password_hash
 from app.models.adaptive import StudyPlan, StudyPlanItem
 from app.models.catalog import (
@@ -670,6 +670,8 @@ if __name__ == "__main__":
 async def test_catalog_original_25_scenarios_run_on_disposable_postgres():
     """Collect the legacy catalog acceptance runner only against the CI test DB."""
     from sqlalchemy.engine import make_url
+    import subprocess
+    import sys
 
     configured_url = settings.DATABASE_URL
     explicit_test_url = os.getenv("SSOT_TEST_DATABASE_URL")
@@ -682,8 +684,15 @@ async def test_catalog_original_25_scenarios_run_on_disposable_postgres():
         "catalog runner requires the dedicated disposable CI database"
     )
 
-    async with engine.begin() as connection:
-        await connection.run_sync(Base.metadata.create_all)
+    backend_dir = Path(__file__).resolve().parents[1]
+    subprocess.run(
+        [sys.executable, "-m", "alembic", "upgrade", "head"],
+        cwd=backend_dir,
+        env={**os.environ, "DATABASE_URL": configured_url},
+        check=True,
+        capture_output=True,
+        text=True,
+    )
     try:
         await run_all_25_tests()
     finally:
