@@ -129,12 +129,12 @@ export function MoyHumanEditorialHero() {
     setMobileOpen(false);
     if (id === "planos") {
       setNotice(
-        "Os planos da MOY serão apresentados na versão completa da página inicial, sem compromisso neste preview."
+        "Em breve, você poderá conhecer os planos e escolher a melhor opção para seus estudos."
       );
       return;
     }
     setNotice(
-      `A seção "${label}" estará conectada na versão completa da página inicial da MOY.`
+      `A seção "${label}" estará disponível na versão completa da página inicial da MOY.`
     );
   };
 
@@ -175,7 +175,7 @@ export function MoyHumanEditorialHero() {
               href="#human-editorial-h1"
               onClick={(e) => {
                 e.preventDefault();
-                setNotice("Você está na apresentação da primeira dobra da MOY.");
+                setNotice("Você já está no início da página da MOY.");
               }}
               aria-label="MOY — Página inicial"
               className="inline-flex min-h-[44px] shrink-0 items-center py-1 no-underline"

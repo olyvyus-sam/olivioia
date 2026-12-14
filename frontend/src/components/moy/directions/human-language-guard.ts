@@ -45,6 +45,9 @@ export const FORBIDDEN_STUDENT_JARGON: readonly JargonRule[] = [
   { id: "processamento-assincrono", label: "Processamento assíncrono", pattern: /\bprocessamento\s+ass[ií]ncrono\b/i },
   { id: "cargo-demonstrativo", label: "Cargo demonstrativo", pattern: /\bcargo\s+demonstrativo\b/i },
   { id: "registro-integridade", label: "Registro com integridade", pattern: /\bregistro\s+com\s+integridade\b/i },
+  { id: "preview", label: "Preview", pattern: /\bpreview\b/i },
+  { id: "primeira-dobra", label: "Primeira dobra", pattern: /\bprimeira\s+dobra\b/i },
+  { id: "ambiente-desenvolvimento", label: "Ambiente de desenvolvimento", pattern: /\bambiente\s+de\s+desenvolvimento\b/i },
 ];
 
 export interface HumanLanguageAuditResult {
