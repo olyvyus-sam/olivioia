@@ -122,8 +122,8 @@ class ExamNoticeParserService:
                         topics.append(f"{pending_topic_marker} {prefix}")
                         pending_topic_marker = None
                     elif prefix and current.topics:
-                        previous_title, previous_page = current.topics[-1]
-                        current.topics[-1] = (f"{previous_title} {prefix}".strip(), previous_page)
+                        previous_title, _ = current.topics[-1]
+                        current.topics[-1] = (f"{previous_title} {prefix}".strip(), page)
                     for index, marker in enumerate(markers):
                         marker_number = marker.group("punct") or marker.group("bare")
                         segment = value[
@@ -142,8 +142,8 @@ class ExamNoticeParserService:
                         topics = [f"{pending_topic_marker} {continuation}"]
                         pending_topic_marker = None
                     elif continuation and current.topics:
-                        previous_title, previous_page = current.topics[-1]
-                        current.topics[-1] = (f"{previous_title} {continuation}".strip(), previous_page)
+                        previous_title, _ = current.topics[-1]
+                        current.topics[-1] = (f"{previous_title} {continuation}".strip(), page)
                         topics = []
                     else:
                         topics = [continuation] if continuation else []

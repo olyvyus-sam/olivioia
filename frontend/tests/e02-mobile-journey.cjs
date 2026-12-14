@@ -98,6 +98,11 @@ async function runJourney(page, viewport, mode) {
   errors.length = 0;
   await page.setViewportSize(viewport);
   await page.goto(`${baseUrl}/concursos`, { waitUntil: "networkidle" });
+  const cookieDialog = page.getByRole("dialog", { name: "Preferências de cookies" });
+  if (await cookieDialog.isVisible().catch(() => false)) {
+    await cookieDialog.getByRole("button", { name: "Apenas essenciais" }).click();
+    await cookieDialog.waitFor({ state: "hidden" });
+  }
   const status = page.getByRole("status", { name: "Situação da validação do edital" });
   await status.waitFor({ timeout: 15000 });
 

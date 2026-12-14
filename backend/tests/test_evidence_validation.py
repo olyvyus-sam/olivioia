@@ -25,6 +25,7 @@ from app.services.evidence_validation import (
     validate_explicit_compound_interest_answer,
     OfficialQuestionValidationResult,
     OfficialQuestionValidationStatus,
+    _positive_question_scope_gate,
 )
 from app.services.contest_dna_service import _candidate_appears_in_pages, _unverified_position_metadata
 from app.api.v1.endpoints.context import _validated_context_disciplines
@@ -144,6 +145,51 @@ def test_e02_deterministic_provenance_scope_and_semantics():
     assert evaluate_evidence(c.model_copy(update={"exam_id": uuid4()}), s).decision == EvidenceDecision.AMBIGUOUS_SCOPE  # T05
     assert evaluate_evidence(c.model_copy(update={"document_version": 2}), s).decision == EvidenceDecision.AMBIGUOUS_SCOPE  # T07
     assert evaluate_evidence(c, source(c, official=False)).decision == EvidenceDecision.INSUFFICIENT_EVIDENCE  # T25
+
+
+def test_evidence_supports_page_local_continuation_without_fabricating_excerpt():
+    c = candidate(
+        entity_type="topic", field_name="topic",
+        value="3.5. Ato administrativo: validade, eficácia; atributos; extinção.",
+    )
+    page = "ANEXO IX, BLOCO 9 — página 44\nadministrativo: validade, eficácia; atributos; extinção."
+    s = source(
+        c,
+        page_number=44,
+        total_pages=44,
+        page_text=page,
+        excerpt="administrativo: validade, eficácia; atributos; extinção.",
+        context_text=(
+            "Conteúdo programático\n3.5. Ato\nANEXO IX, BLOCO 9 - Concurso Público\n"
+            "Nacional Unificado 2\n44\nadministrativo: validade, eficácia; atributos; extinção."
+        ),
+    )
+    assert evaluate_evidence(c, s).decision == EvidenceDecision.SUPPORTED
+    assert evaluate_evidence(c, s.model_copy(update={"context_text": "Conteúdo programático\n" + page})).decision == EvidenceDecision.INSUFFICIENT_EVIDENCE
+
+
+def test_standalone_grammatical_se_is_not_a_documentary_condition():
+    c = candidate(entity_type="topic", field_name="topic", value="A estruturação do período")
+    page = "Conteúdo programático de Língua Portuguesa: A estruturação do período; funções do que e do se."
+    s = source(c, page_text=page, excerpt=page)
+    assert evaluate_evidence(c, s).decision == EvidenceDecision.SUPPORTED
+
+
+def test_positive_scope_gate_accepts_pedagogically_reviewable_paraphrase():
+    topic = {
+        "title": "3. Razão e proporção: porcentagem, juros simples e compostos",
+        "evidence_excerpt": "Conteúdo programático: 3. Razão e proporção: porcentagem, juros simples e compostos.",
+    }
+    generated = {
+        "statement": "Sobre juros compostos, qual é o efeito da capitalização sucessiva?",
+        "options": [
+            {"letter": "A", "text": "Cada cálculo considera o saldo atualizado do período anterior."},
+            {"letter": "B", "text": "O cálculo sempre usa apenas o valor inicial."},
+        ],
+        "correct_option": "A",
+        "justification": "A base cresce com os valores incorporados em cada etapa.",
+    }
+    assert _positive_question_scope_gate(topic, generated) is True
 
 
 def test_e02_cargo_scoping_common_specific_and_specialty():
@@ -553,6 +599,8 @@ async def test_official_generation_receives_independent_pedagogical_source(monke
     )
     prompt = provider.await_args.kwargs["user_prompt"]
     assert question["correct_option"] == "A"
+    assert provider.await_args.kwargs["num_predict"] == 512
+    assert "título exato do documento programático" in provider.await_args.kwargs["system_prompt"]
     assert "bcb-glossary-compound-interest-v1" in prompt
     assert "Banco Central do Brasil" in prompt
     assert "source_sha256" in prompt

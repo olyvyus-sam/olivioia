@@ -1494,17 +1494,26 @@ class CatalogPipelineService:
             for name in block.positions:
                 position = eligible[name]
                 def scoped_excerpt(page_number: int, value: str, *, scoped_position: Optional[str]) -> str:
+                    source_page = page_texts.get(page_number, "")
                     excerpt = find_contextual_excerpt(
-                        page_texts.get(page_number, ""), value,
+                        source_page, value,
                         position_title=scoped_position,
-                    ) or value
-                    if block.common_all:
-                        header = next((
-                            line.strip() for line in page_texts.get(page_number, "").splitlines()
-                            if re.search(r"(?i)\bBLOCO(?:\s+TEM[AÁ]TICO)?\s+\d+\b", line)
-                        ), "")
-                        if header and cls.normalize_text(header) not in cls.normalize_text(excerpt):
-                            excerpt = f"{header}\n{excerpt}"
+                    )
+                    # Some official programs break a numbered item across pages.
+                    # Cite a substantial suffix on its final page; the validator
+                    # separately confirms the complete item in same-document context.
+                    if excerpt is None:
+                        normalized_parts = cls.normalize_text(value).split()
+                        for start in range(1, len(normalized_parts) - 2):
+                            suffix = " ".join(normalized_parts[start:])
+                            excerpt = find_contextual_excerpt(source_page, suffix)
+                            if excerpt and len(suffix) >= 24:
+                                break
+                    excerpt = excerpt or value
+                    # Scope is persisted in the validated position-discipline link.
+                    # Keep the quotation contiguous and local to its cited page;
+                    # appending a block heading from elsewhere on that page makes
+                    # the recorded excerpt fail exact source-page verification.
                     return excerpt[:1200]
 
                 scope = (

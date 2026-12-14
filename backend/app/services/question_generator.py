@@ -319,9 +319,9 @@ REGRAS ABSOLUTAS:
 1. Responda ESTRITAMENTE em formato JSON VÁLIDO sem markdown ao redor.
 2. Formato das alternativas: {options_format}
 3. 'distractor_explanations' deve conter a explicação detalhada do erro de cada alternativa incorreta.
-4. 'justification' deve conter a explicação completa do porquê o gabarito está correto com base na lei ou súmula.
+4. 'justification' deve explicar objetivamente por que o gabarito está correto (até 45 palavras).
 5. Separe escopo e fundamentação: o tópico do edital autoriza o assunto, mas fórmulas/explicações precisam de fundamento confiável. Não invente fontes nem referências.
-6. Em contexto oficial, use somente as fontes pedagógicas independentes fornecidas e cite a fonte e localização; cite também o documento programático e a página exatos. Não atribua ao edital a fundamentação pedagógica."""
+6. Em contexto oficial, use somente as fontes pedagógicas independentes fornecidas e cite a fonte e localização; cite também o título exato do documento programático e sua página, sem abreviar. O título e a página devem ser copiados integralmente dos metadados da evidência. Não atribua ao edital a fundamentação pedagógica."""
 
         user_prompt = f"""CONTEXTO BASE EXTRAÍDO DO ACERVO:
 {joined_context}
@@ -342,7 +342,11 @@ Gere o JSON com as seguintes chaves:
   }},
   "source_reference": "Fonte pedagógica verificável e localização; documento oficial e página do tópico",
   "cognitive_skill": "Interpretação e Aplicação de Princípios"
-}}"""
+}}
+
+Limites: enunciado até 35 palavras; cada alternativa até 18 palavras; justificativa até 45 palavras;
+cada explicação de distrator até 18 palavras. Retorne cinco alternativas e explique cada alternativa
+incorreta, sem texto fora do JSON."""
 
         try:
             response_text = await ollama_service.generate_chat_response(
@@ -351,7 +355,7 @@ Gere o JSON com as seguintes chaves:
                 temperature=0.2,
                 format_json=True,
                 num_ctx=1536,
-                num_predict=350,
+                num_predict=512,
                 timeout=60.0,
             )
         except Exception as err:
