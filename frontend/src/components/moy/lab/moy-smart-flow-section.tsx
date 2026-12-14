@@ -26,6 +26,7 @@ import {
   DOCUMENTARY_COMPLEMENT_TYPES,
   formatMinutesHuman,
   getSmartFlowRole,
+  isDocumentaryBlockingNavigation,
   SMART_FLOW_DURATIONS,
   SMART_FLOW_ROLES,
   SMART_FLOW_STEPS,
@@ -58,6 +59,8 @@ export function MoySmartFlowSection({
   const [docState, setDocState] = useState<DocumentaryScenarioState>("complement_needed");
   const [docCoherentConfirmed, setDocCoherentConfirmed] = useState<boolean>(false);
   const [docGuidanceVisible, setDocGuidanceVisible] = useState<boolean>(false);
+  const [docLockNotice, setDocLockNotice] = useState<string | null>(null);
+  const [returnedFromDocNotice, setReturnedFromDocNotice] = useState<boolean>(false);
 
   // Controle de reprodução e visibilidade
   const [inView, setInView] = useState<boolean>(false);
@@ -68,12 +71,14 @@ export function MoySmartFlowSection({
   const [statusAnnouncement, setStatusAnnouncement] = useState<string>("");
 
   const sectionRef = useRef<HTMLElement>(null);
+  const docTriggerRef = useRef<HTMLButtonElement>(null);
 
   const currentRole = getSmartFlowRole(selectedRoleId);
   const currentStep = SMART_FLOW_STEPS[activeStep] ?? SMART_FLOW_STEPS[0];
   const activities = buildRoutineDistribution(selectedRoleId, selectedDuration);
   const totalDistributedMinutes = sumActivityMinutes(activities);
   const docPlanUnlocked = canUnlockPlanInDocumentaryDemo(docState, docCoherentConfirmed);
+  const docNavBlocked = isDocumentaryBlockingNavigation(docOpen, docState, docCoherentConfirmed);
 
   // Respeito dinâmico a prefers-reduced-motion
   useEffect(() => {
@@ -135,16 +140,38 @@ export function MoySmartFlowSection({
     return () => window.clearTimeout(timer);
   }, [isPlaying, activeStep, autoAdvanceMs]);
 
-  const handleSelectStep = useCallback((idx: number) => {
-    setDocOpen(false);
-    setActiveStep(idx);
-    setPaused(true);
-    setCompleted(idx === SMART_FLOW_STEPS.length - 1);
-    setStatusAnnouncement(`Etapa ${idx + 1} de 6 selecionada: ${SMART_FLOW_STEPS[idx].title}.`);
+  const notifyDocBlocked = useCallback(() => {
+    const msg =
+      'Este cenário documental ainda está pendente de conferência. O plano permanece bloqueado até confirmar o documento no exemplo ou escolher "Voltar ao exemplo principal".';
+    setDocLockNotice(msg);
+    setStatusAnnouncement(msg);
   }, []);
 
+  const handleSelectStep = useCallback(
+    (idx: number) => {
+      if (docNavBlocked) {
+        notifyDocBlocked();
+        return;
+      }
+      setDocOpen(false);
+      setDocLockNotice(null);
+      setReturnedFromDocNotice(false);
+      setActiveStep(idx);
+      setPaused(true);
+      setCompleted(idx === SMART_FLOW_STEPS.length - 1);
+      setStatusAnnouncement(`Etapa ${idx + 1} de 6 selecionada: ${SMART_FLOW_STEPS[idx].title}.`);
+    },
+    [docNavBlocked, notifyDocBlocked]
+  );
+
   const handlePrev = useCallback(() => {
+    if (docNavBlocked) {
+      notifyDocBlocked();
+      return;
+    }
     setDocOpen(false);
+    setDocLockNotice(null);
+    setReturnedFromDocNotice(false);
     setPaused(true);
     setCompleted(false);
     setActiveStep((prev) => {
@@ -152,10 +179,16 @@ export function MoySmartFlowSection({
       setStatusAnnouncement(`Etapa ${next + 1} de 6: ${SMART_FLOW_STEPS[next].title}.`);
       return next;
     });
-  }, []);
+  }, [docNavBlocked, notifyDocBlocked]);
 
   const handleNext = useCallback(() => {
+    if (docNavBlocked) {
+      notifyDocBlocked();
+      return;
+    }
     setDocOpen(false);
+    setDocLockNotice(null);
+    setReturnedFromDocNotice(false);
     setPaused(true);
     setActiveStep((prev) => {
       const next = Math.min(SMART_FLOW_STEPS.length - 1, prev + 1);
@@ -163,14 +196,20 @@ export function MoySmartFlowSection({
       setStatusAnnouncement(`Etapa ${next + 1} de 6: ${SMART_FLOW_STEPS[next].title}.`);
       return next;
     });
-  }, []);
+  }, [docNavBlocked, notifyDocBlocked]);
 
   const handleTogglePlay = useCallback(() => {
+    if (docNavBlocked) {
+      notifyDocBlocked();
+      return;
+    }
     if (reducedMotion) {
       setStatusAnnouncement("A reprodução automática permanece pausada conforme sua preferência de movimento reduzido.");
       return;
     }
     setDocOpen(false);
+    setDocLockNotice(null);
+    setReturnedFromDocNotice(false);
     if (completed) {
       setActiveStep(0);
       setCompleted(false);
@@ -183,15 +222,21 @@ export function MoySmartFlowSection({
       setStatusAnnouncement(nextPaused ? "Demonstração pausada." : "Demonstração retomada.");
       return nextPaused;
     });
-  }, [completed, reducedMotion]);
+  }, [completed, docNavBlocked, notifyDocBlocked, reducedMotion]);
 
   const handleRestart = useCallback(() => {
+    if (docNavBlocked) {
+      notifyDocBlocked();
+      return;
+    }
     setDocOpen(false);
+    setDocLockNotice(null);
+    setReturnedFromDocNotice(false);
     setActiveStep(0);
     setCompleted(false);
     setPaused(reducedMotion);
     setStatusAnnouncement("Demonstração reiniciada na etapa 1: Envie seu edital.");
-  }, [reducedMotion]);
+  }, [docNavBlocked, notifyDocBlocked, reducedMotion]);
 
   const handleRoleChange = useCallback((roleId: SmartFlowRoleId) => {
     const role = getSmartFlowRole(roleId);
@@ -217,12 +262,23 @@ export function MoySmartFlowSection({
     setDocState("complement_needed");
     setDocCoherentConfirmed(false);
     setDocGuidanceVisible(false);
-    setStatusAnnouncement("Cenário documental alternativo aberto.");
+    setDocLockNotice(null);
+    setReturnedFromDocNotice(false);
+    setStatusAnnouncement("Cenário documental alternativo aberto. O plano permanece bloqueado até conferência.");
   }, []);
 
   const closeDocumentaryScenario = useCallback(() => {
     setDocOpen(false);
-    setStatusAnnouncement("Retornando ao exemplo principal do Fluxo Inteligente MOY.");
+    setDocLockNotice(null);
+    setReturnedFromDocNotice(true);
+    setStatusAnnouncement(
+      "Você voltou ao exemplo principal com documentação completa."
+    );
+    if (typeof window !== "undefined") {
+      window.requestAnimationFrame(() => {
+        docTriggerRef.current?.focus();
+      });
+    }
   }, []);
 
   const autoplayStateLabel = reducedMotion
@@ -530,10 +586,29 @@ export function MoySmartFlowSection({
                     className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#C8C1B2] bg-[#F4F1E8] px-3.5 text-xs font-bold text-[#082446] hover:border-[#082446]"
                   >
                     <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                    <span>Voltar ao exemplo</span>
+                    <span>Voltar ao exemplo principal</span>
                   </button>
                 )}
               </div>
+
+              {docOpen && docLockNotice && (
+                <div
+                  data-moy-sf-doc-lock-notice="true"
+                  role="alert"
+                  className="mt-4 rounded-xl border border-[#E5B8A0] bg-[#FFF6F2] px-4 py-3 text-xs font-semibold leading-relaxed text-[#8F3B03]"
+                >
+                  {docLockNotice}
+                </div>
+              )}
+
+              {!docOpen && returnedFromDocNotice && (
+                <div
+                  data-moy-sf-returned-main-notice="true"
+                  className="mt-4 rounded-xl border border-[#B7DFC8] bg-[#F1FAF5] px-4 py-2.5 text-xs font-semibold text-[#115E38]"
+                >
+                  Você voltou ao exemplo principal, com documentação completa do concurso ilustrativo.
+                </div>
+              )}
 
               {/* ---------------------------------------------------------------
                   CENÁRIO DOCUMENTAL ALTERNATIVO (5 ESTADOS)
@@ -608,7 +683,7 @@ export function MoySmartFlowSection({
                           onClick={closeDocumentaryScenario}
                           className="inline-flex min-h-[48px] items-center justify-center rounded-2xl border border-[#C8C1B2] bg-[#FAF9F6] px-5 text-sm font-semibold text-[#082446] hover:border-[#082446]"
                         >
-                          Voltar ao exemplo
+                          Voltar ao exemplo principal
                         </button>
                       </div>
                     </div>
@@ -766,7 +841,7 @@ export function MoySmartFlowSection({
                           onClick={closeDocumentaryScenario}
                           className="inline-flex min-h-[48px] items-center justify-center rounded-2xl border border-[#C8C1B2] bg-[#FAF9F6] px-5 text-sm font-semibold text-[#082446] hover:border-[#082446]"
                         >
-                          Voltar ao exemplo
+                          Voltar ao exemplo principal
                         </button>
                       </div>
                     </div>
@@ -812,7 +887,7 @@ export function MoySmartFlowSection({
                           onClick={closeDocumentaryScenario}
                           className="inline-flex min-h-[48px] items-center justify-center rounded-2xl border border-[#C8C1B2] bg-[#FAF9F6] px-5 text-sm font-semibold text-[#082446] hover:border-[#082446]"
                         >
-                          Voltar ao exemplo
+                          Voltar ao exemplo principal
                         </button>
                       </div>
                     </div>
@@ -1223,6 +1298,7 @@ export function MoySmartFlowSection({
               {!docOpen && (
                 <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#E7E2D6] pt-4">
                   <button
+                    ref={docTriggerRef}
                     type="button"
                     data-moy-sf-doc-trigger="true"
                     onClick={openDocumentaryScenario}

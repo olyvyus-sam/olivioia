@@ -484,6 +484,20 @@ export function canUnlockPlanInDocumentaryDemo(
   return state === "confirmed_example" && coherentExampleConfirmed === true;
 }
 
+/**
+ * Guard de navegação documental (NC-02):
+ * Enquanto o cenário documental alternativo estiver aberto sem conferência explícita
+ * do conjunto de exemplo coerente, nenhuma navegação lateral (etapas 01..06, Anterior,
+ * Próxima, Continuar, Recomeçar ou autoplay) pode exibir um plano como liberado.
+ */
+export function isDocumentaryBlockingNavigation(
+  docOpen: boolean,
+  state: DocumentaryScenarioState,
+  coherentExampleConfirmed: boolean
+): boolean {
+  return docOpen && !canUnlockPlanInDocumentaryDemo(state, coherentExampleConfirmed);
+}
+
 export const DOCUMENTARY_COMPLEMENT_TYPES = [
   "Anexos do edital",
   "Retificações oficiais",
