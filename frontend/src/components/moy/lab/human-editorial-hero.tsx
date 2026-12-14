@@ -171,7 +171,14 @@ const HEADER_NAV = [
   { id: "perguntas-frequentes", label: "Perguntas frequentes" },
 ] as const;
 
-export function MoyHumanEditorialHero() {
+export interface MoyHumanEditorialHeroProps {
+  /** Âncora opcional para a segunda seção (usada exclusivamente na rota integrada /fluxo) */
+  smartFlowAnchorId?: string;
+}
+
+export function MoyHumanEditorialHero({
+  smartFlowAnchorId,
+}: MoyHumanEditorialHeroProps = {}) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [cardInView, setCardInView] = useState(false);
@@ -287,8 +294,23 @@ export function MoyHumanEditorialHero() {
     return () => window.removeEventListener("keydown", onKey);
   }, [mobileOpen]);
 
+  const scrollToSmartFlow = () => {
+    if (!smartFlowAnchorId || typeof document === "undefined") return false;
+    const target = document.getElementById(smartFlowAnchorId);
+    if (!target) return false;
+    const behavior: ScrollBehavior = reducedMotion ? "auto" : "smooth";
+    target.scrollIntoView({ behavior, block: "start" });
+    if (typeof window !== "undefined" && window.history?.replaceState) {
+      window.history.replaceState(null, "", `#${smartFlowAnchorId}`);
+    }
+    return true;
+  };
+
   const handleNavFeedback = (id: string, label: string) => {
     setMobileOpen(false);
+    if (id === "como-funciona" && scrollToSmartFlow()) {
+      return;
+    }
     if (id === "planos") {
       setNotice(
         "Em breve, você poderá conhecer os planos e escolher a melhor opção para seus estudos."
@@ -512,11 +534,12 @@ export function MoyHumanEditorialHero() {
 
               <button
                 type="button"
-                onClick={() =>
+                onClick={() => {
+                  if (scrollToSmartFlow()) return;
                   setNotice(
                     "Conheça a plataforma — veja ao lado um exemplo de como a MOY organiza o seu plano diário."
-                  )
-                }
+                  );
+                }}
                 className="inline-flex min-h-[54px] items-center justify-center gap-2.5 rounded-2xl border border-[#C8C1B2] bg-[#FAF9F6]/70 px-6 text-[15px] font-semibold text-[#082446] transition-colors hover:border-[#082446] hover:bg-[#FAF9F6] sm:min-h-[58px] sm:text-[16px]"
               >
                 <span>Conhecer a plataforma</span>

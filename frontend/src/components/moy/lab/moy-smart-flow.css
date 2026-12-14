@@ -1,0 +1,107 @@
+/* ============================================================================
+ * MOY 06-C.3.3 — Fluxo Inteligente MOY (Segunda Seção Editorial Interativa)
+ * Continuidade integral com a identidade aprovada MOY Human Editorial:
+ *   Marfim MOY:  #F4F1E8
+ *   Papel MOY:   #FAF9F6
+ *   Azul MOY:    #082446
+ *   Laranja MOY: #EA731A (variação acessível #A24605 para texto >= 5.2:1)
+ * Breakpoint estrutural em `64em` (1024px em 16px; 2048px em zoom de texto 200%).
+ * ============================================================================ */
+
+.moy-sf-section {
+  background-color: #f4f1e8;
+  color: #082446;
+  position: relative;
+  overflow-x: clip;
+}
+
+.moy-sf-section :is(a, button):focus-visible {
+  outline: 2.5px solid #082446;
+  outline-offset: 3px;
+}
+
+.moy-sf-h2 {
+  font-size: clamp(1.9rem, 3.4vw, 3.25rem);
+  line-height: 1.08;
+  letter-spacing: -0.028em;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+
+.moy-sf-lead {
+  font-size: clamp(1rem, 1.2vw, 1.2rem);
+  line-height: 1.56;
+  overflow-wrap: break-word;
+}
+
+/* Palco editorial da demonstração interativa */
+.moy-sf-stage {
+  background-color: #faf9f6;
+  border: 1px solid #dfd9ca;
+  border-radius: 26px;
+  box-shadow:
+    0 22px 48px rgba(8, 36, 70, 0.08),
+    0 4px 14px rgba(8, 36, 70, 0.04);
+  overflow-wrap: break-word;
+}
+
+/* Layout padrão (< 64em: mobile, tablet e ampliação de texto 200%) */
+.moy-sf-desktop-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.moy-sf-desktop-rail {
+  display: none;
+}
+
+.moy-sf-mobile-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+/* Desktop editorial (>= 64em): proporção assimétrica ~40% narrativa / ~60% demonstração */
+@media (min-width: 64em) {
+  .moy-sf-desktop-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 41fr) minmax(0, 59fr);
+    gap: 2.75rem;
+    align-items: start;
+  }
+
+  .moy-sf-desktop-rail {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .moy-sf-mobile-nav {
+    display: none;
+  }
+}
+
+/* Transição suave do palco (respeita prefers-reduced-motion) */
+@keyframes moySfReveal {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.moy-sf-panel-enter {
+  animation: moySfReveal 280ms cubic-bezier(0.2, 0.65, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .moy-sf-panel-enter {
+    animation: none !important;
+  }
+  .moy-sf-progress-fill {
+    transition: none !important;
+  }
+}
