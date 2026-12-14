@@ -665,17 +665,18 @@ async def test_cpnu2_real_official_notice_research_and_block9_ssot(monkeypatch):
             assert supplement.sha256_hash == hashlib.sha256(supplement_pdf).hexdigest()
             assert len(supplement.metadata_payload["complete_syllabus_positions"]) == 15
             ingestion_diagnostics = {
-                "chunk_pages": (await db.scalars(text(
-                    "SELECT DISTINCT page_number FROM document_chunks WHERE document_id=:document ORDER BY page_number"
-                ), {"document": supplement.id})).all(),
-                "topics_by_scope": (await db.execute(text("""
-                    SELECT d.name, t.evidence_page, t.validation_status,
-                           COUNT(*) AS total,
-                           COUNT(*) FILTER (WHERE t.scope_position_id IS NULL) AS common_topics
+                "chunk_page_count": await db.scalar(text(
+                    "SELECT COUNT(DISTINCT page_number) FROM document_chunks WHERE document_id=:document"
+                ), {"document": supplement.id}),
+                "topic_totals": (await db.execute(text("""
+                    SELECT d.name, COUNT(t.id) AS total,
+                           COUNT(t.id) FILTER (WHERE t.scope_position_id IS NULL) AS common_topics,
+                           COUNT(t.id) FILTER (WHERE t.validation_status='VALIDATED') AS validated,
+                           ARRAY_AGG(DISTINCT t.evidence_page ORDER BY t.evidence_page) AS pages
                     FROM topics t JOIN disciplines d ON d.id=t.discipline_id
-                    WHERE d.notice_id=:notice GROUP BY d.name, t.evidence_page, t.validation_status
-                    ORDER BY d.name, t.evidence_page, t.validation_status
+                    WHERE d.notice_id=:notice GROUP BY d.name ORDER BY d.name
                 """), {"notice": notice_id})).all(),
+                "document_position_id": (supplement.metadata_payload or {}).get("position_id"),
             }
 
             expected_disciplines = [
@@ -691,13 +692,14 @@ async def test_cpnu2_real_official_notice_research_and_block9_ssot(monkeypatch):
                 facts = scoped["official_facts"]["validated_disciplines"]
                 assert [item["name"] for item in facts] == expected_disciplines
                 observed_counts = [len(item["topics"]) for item in facts]
-                assert observed_counts == [11, 5, 23, 8, 12], {
-                    "position": position.title,
-                    "observed_counts": observed_counts,
-                    "topics": [(item["name"], [topic["title"] for topic in item["topics"]]) for item in facts],
-                    "ingestion_diagnostics": ingestion_diagnostics,
-                    "validation_report": scoped["validation_report"].get("evidence_coverage"),
-                }
+                if observed_counts != [11, 5, 23, 8, 12]:
+                    diagnostic = {
+                        "position": position.title,
+                        "observed_counts": observed_counts,
+                        "ingestion": ingestion_diagnostics,
+                        "evidence_coverage": scoped["validation_report"].get("evidence_coverage"),
+                    }
+                    raise AssertionError(json.dumps(diagnostic, ensure_ascii=False, default=str))
                 assert all(
                     topic["evidence_document_id"] == str(supplement.id)
                     and topic["evidence_page"] in {43, 44}

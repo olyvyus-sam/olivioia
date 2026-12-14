@@ -5,7 +5,7 @@ import { useEntitlements } from "@/contexts/entitlements-context";
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Award,
   BookOpen,
@@ -153,6 +153,7 @@ export default function ConcursosCatalogPage() {
   const { openSelectorModal, activeContext } = useStudyContext();
   const { entitlements, refreshEntitlements, openUpgradeModal } = useEntitlements();
   const router = useRouter();
+  const searchParams = useSearchParams();
 
   const [activeTab, setActiveTab] = useState<"catalog" | "my_exams" | "jobs">("catalog");
   const [exams, setExams] = useState<CatalogExam[]>([]);
@@ -379,20 +380,29 @@ export default function ConcursosCatalogPage() {
     loadExamDocuments(exam.id);
   }, [loadExamDocuments]);
 
+  const closeDocsModal = useCallback(() => {
+    setDocsModalExam(null);
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("documento");
+    params.delete("position_id");
+    const query = params.toString();
+    router.replace(query ? `/concursos?${query}` : "/concursos", { scroll: false });
+    setDocumentQueryHandled(false);
+  }, [router, searchParams]);
+
   useEffect(() => {
     if (documentQueryHandled || exams.length === 0) return;
-    const qs = new URLSearchParams(window.location.search);
-    const examId = qs.get("documento");
+    const examId = searchParams.get("documento");
     if (!examId) return;
     const exam = exams.find((item) => item.id === examId);
     if (!exam) return;
     openDocsModal(exam, "EDITAL_COMPLEMENTAR");
-    const requestedPosition = qs.get("position_id");
+    const requestedPosition = searchParams.get("position_id");
     if (requestedPosition && exam.positions.some((item) => item.id === requestedPosition)) {
       setDocUploadPosId(requestedPosition);
     }
     setDocumentQueryHandled(true);
-  }, [documentQueryHandled, exams, openDocsModal]);
+  }, [documentQueryHandled, exams, openDocsModal, searchParams]);
 
   const handleUploadExamDocument = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1660,7 +1670,7 @@ export default function ConcursosCatalogPage() {
         <div
           className="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center p-3"
           style={{ backgroundColor: "rgba(11, 27, 43, 0.72)", zIndex: 1060 }}
-          onClick={() => setDocsModalExam(null)}
+          onClick={closeDocsModal}
         >
           <div
             className="bg-white rounded-4 shadow-lg border w-100 overflow-hidden"
@@ -1679,7 +1689,7 @@ export default function ConcursosCatalogPage() {
               </div>
               <button
                 type="button"
-                onClick={() => setDocsModalExam(null)}
+                onClick={closeDocsModal}
                 className="btn btn-sm btn-outline-light rounded-circle"
                 aria-label="Fechar"
               >
