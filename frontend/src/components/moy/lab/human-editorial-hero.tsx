@@ -61,6 +61,109 @@ export function formatStudyTotal(totalMinutes: number): string {
   return `${h}h${String(m).padStart(2, "0")} de estudos`;
 }
 
+export const HUMAN_EDITORIAL_MAX_CONTAINER_PX = 1672;
+export const HUMAN_EDITORIAL_CARD_LEFT_RATIO = 0.412;
+export const HUMAN_EDITORIAL_COPY_WIDTH_RATIO = 0.49;
+export const HUMAN_EDITORIAL_COPY_PAD_LEFT_REM = 1.5;
+export const HUMAN_EDITORIAL_COPY_PAD_RIGHT_REM = 1.5;
+export const HUMAN_EDITORIAL_ACTIONS_GAP_PX = 16;
+export const HUMAN_EDITORIAL_STACK_ENTER_GAP_PX = 16;
+export const HUMAN_EDITORIAL_STACK_EXIT_GAP_PX = 20;
+
+export interface HorizontalLayoutProjection {
+  projectedButtonsRight: number;
+  projectedCardLeft: number;
+}
+
+/**
+ * Projeta as coordenadas horizontais dos botões de ação e da borda esquerda do cartão
+ * no layout desktop (>= 64em) de forma independente do estado atual de `flowStacked`.
+ * Alternar para o modo empilhado não invalida nem altera a geometria de referência.
+ */
+export function computeHorizontalLayoutProjection(
+  viewportWidth: number,
+  rootFontSize: number,
+  buttonWidths: readonly number[]
+): HorizontalLayoutProjection {
+  const safeRootFs = rootFontSize > 0 ? rootFontSize : 16;
+  const containerWidth = Math.min(viewportWidth, HUMAN_EDITORIAL_MAX_CONTAINER_PX);
+  const containerLeft = (viewportWidth - containerWidth) / 2;
+  const copyPadLeft = HUMAN_EDITORIAL_COPY_PAD_LEFT_REM * safeRootFs;
+  const copyPadRight = HUMAN_EDITORIAL_COPY_PAD_RIGHT_REM * safeRootFs;
+  const copyInnerWidth = Math.max(
+    0,
+    containerWidth * HUMAN_EDITORIAL_COPY_WIDTH_RATIO - copyPadLeft - copyPadRight
+  );
+  const copyContentLeft = containerLeft + copyPadLeft;
+  const projectedCardLeft = containerLeft + containerWidth * HUMAN_EDITORIAL_CARD_LEFT_RATIO;
+
+  if (buttonWidths.length === 0) {
+    return { projectedButtonsRight: copyContentLeft, projectedCardLeft };
+  }
+
+  let currentLineWidth = 0;
+  let maxLineWidth = 0;
+  for (const rawWidth of buttonWidths) {
+    const w = Math.max(0, rawWidth);
+    if (currentLineWidth === 0) {
+      currentLineWidth = w;
+    } else if (currentLineWidth + HUMAN_EDITORIAL_ACTIONS_GAP_PX + w <= copyInnerWidth) {
+      currentLineWidth += HUMAN_EDITORIAL_ACTIONS_GAP_PX + w;
+    } else {
+      maxLineWidth = Math.max(maxLineWidth, currentLineWidth);
+      currentLineWidth = w;
+    }
+  }
+  maxLineWidth = Math.max(maxLineWidth, currentLineWidth);
+
+  return {
+    projectedButtonsRight: copyContentLeft + maxLineWidth,
+    projectedCardLeft,
+  };
+}
+
+export interface FlowStackedDecisionInput {
+  viewportWidth: number;
+  rootFontSize: number;
+  projectedButtonsRight: number;
+  projectedCardLeft: number;
+  prevStacked: boolean;
+  enterGapPx?: number;
+  exitGapPx?: number;
+}
+
+/**
+ * Decisão determinística e estável para ativação do fluxo vertical seguro (`data-flow-stacked`).
+ * Utiliza geometria independente do estado visual atual e histerese explícita entre entrada
+ * e saída, garantindo convergência imediata sem oscilação true/false.
+ */
+export function computeFlowStackedDecision({
+  viewportWidth,
+  rootFontSize,
+  projectedButtonsRight,
+  projectedCardLeft,
+  prevStacked,
+  enterGapPx = HUMAN_EDITORIAL_STACK_ENTER_GAP_PX,
+  exitGapPx = HUMAN_EDITORIAL_STACK_EXIT_GAP_PX,
+}: FlowStackedDecisionInput): boolean {
+  if (viewportWidth < 1024) {
+    return false;
+  }
+
+  const safeRootFs = rootFontSize > 0 ? rootFontSize : 16;
+  if (viewportWidth < 64 * safeRootFs) {
+    return true;
+  }
+
+  const effectiveExitGap = Math.max(enterGapPx, exitGapPx);
+  const clearance = projectedCardLeft - projectedButtonsRight;
+
+  if (prevStacked) {
+    return clearance < effectiveExitGap;
+  }
+  return clearance < enterGapPx;
+}
+
 const HEADER_NAV = [
   { id: "como-funciona", label: "Como funciona" },
   { id: "recursos", label: "Recursos" },
@@ -83,42 +186,62 @@ export function MoyHumanEditorialHero() {
   const totalMinutes = computePlanTotalMinutes(HUMAN_EDITORIAL_PLAN_ITEMS);
   const formattedTotal = formatStudyTotal(totalMinutes);
 
-  // Detecta quando o texto ampliado ou falta de espaço físico exige retirar o cartão do modo flutuante
+  // Detecta de forma estável (sem recriar observers) quando a ampliação de texto ou a
+  // geometria horizontal projetada exige retirar o cartão do posicionamento flutuante.
   useEffect(() => {
     if (typeof window === "undefined") return;
+    let rafId: number | null = null;
+
     const evaluateSpace = () => {
       const vw = window.innerWidth;
-      const rootFs = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
-      // Em escala normal (16px), 64em = 1024px (preserva 100% o visual aprovado).
-      // Se o texto raiz for ampliado (ex.: 200% = 32px), 64em = 2048px -> ativa fluxo vertical seguro.
-      const needsStackByEm = vw >= 1024 && vw < 64 * rootFs;
-      let needsStackByOverflow = false;
+      const rootFs =
+        parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
       const copyEl = copyColRef.current;
-      const cardEl = cardRef.current;
-      if (!needsStackByEm && vw >= 1024 && copyEl && cardEl && !flowStacked) {
-        const actionsEl = copyEl.querySelector('[data-moy-he-actions="true"]');
-        const cardRect = cardEl.getBoundingClientRect();
-        if (actionsEl) {
-          const btns = Array.from(actionsEl.querySelectorAll("button"));
-          const maxRight = btns.reduce((m, b) => Math.max(m, b.getBoundingClientRect().right), 0);
-          if (maxRight > cardRect.left - 16) needsStackByOverflow = true;
-        }
-      }
-      setFlowStacked(needsStackByEm || needsStackByOverflow);
+      const actionsEl = copyEl?.querySelector('[data-moy-he-actions="true"]');
+      const buttonWidths = actionsEl
+        ? Array.from(actionsEl.querySelectorAll("button")).map((b) => b.offsetWidth)
+        : [];
+      const { projectedButtonsRight, projectedCardLeft } = computeHorizontalLayoutProjection(
+        vw,
+        rootFs,
+        buttonWidths
+      );
+
+      setFlowStacked((prev) => {
+        const next = computeFlowStackedDecision({
+          viewportWidth: vw,
+          rootFontSize: rootFs,
+          projectedButtonsRight,
+          projectedCardLeft,
+          prevStacked: prev,
+        });
+        return next === prev ? prev : next;
+      });
+    };
+
+    const scheduleEvaluate = () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        evaluateSpace();
+      });
     };
 
     evaluateSpace();
-    window.addEventListener("resize", evaluateSpace);
-    const mo = new MutationObserver(evaluateSpace);
+    window.addEventListener("resize", scheduleEvaluate);
+    const mo = new MutationObserver(scheduleEvaluate);
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ["style", "class"] });
-    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(evaluateSpace) : null;
+    const ro =
+      typeof ResizeObserver !== "undefined" ? new ResizeObserver(scheduleEvaluate) : null;
     if (ro && copyColRef.current) ro.observe(copyColRef.current);
+
     return () => {
-      window.removeEventListener("resize", evaluateSpace);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", scheduleEvaluate);
       mo.disconnect();
       ro?.disconnect();
     };
-  }, [flowStacked]);
+  }, []);
 
   // Detecta preferência de movimento reduzido (inicial e alterações em tempo real)
   useEffect(() => {
