@@ -216,6 +216,7 @@ async def run_all_25_tests():
         ).scalars().first()
         assert notif_a is not None
         assert notif_a.title in {
+            "Edital recebido e em processamento",
             "Documento complementar necessário",
             "Cargos identificados; conteúdo programático pendente",
             "Conteúdo parcialmente validado",

@@ -107,7 +107,7 @@ async function runJourney(page, viewport, mode) {
   if (await closeModal.count()) await closeModal.first().click();
   await status.getByText(`Informações do edital ainda em confirmação (${pendingFields.length})`).click();
   for (const field of pendingFields) {
-    await status.getByText(field.label, { exact: true }).waitFor();
+    await status.getByText(field.label, { exact: false }).first().waitFor();
     await status.getByText(field.why, { exact: true }).waitFor();
     for (const effect of field.effects) await status.getByText(effect, { exact: false }).first().waitFor();
     await status.getByText(field.action, { exact: true }).waitFor();

@@ -532,6 +532,8 @@ async def test_official_question_generation_distinguishes_provider_timeout(monke
 async def test_semantic_question_review_separates_program_scope_from_pedagogical_explanation(
     monkeypatch, decision, expected,
 ):
+    from app.services.pedagogical_reference_corpus import get_curated_pedagogical_evidence
+
     page = 2
     topic = {
         "title": "Matemática Financeira — Juros Compostos",
@@ -543,10 +545,15 @@ async def test_semantic_question_review_separates_program_scope_from_pedagogical
         "options": [{"letter": "A", "text": "M = C(1+i)^n"}, {"letter": "B", "text": "M = C+i+n"}], "correct_option": "A",
         "justification": "A capitalização ocorre sobre o montante acumulado a cada período.",
         "distractor_explanations": {"B": "Não representa capitalização composta."},
-        "source_reference": "Manual didático de Matemática Financeira, página 2.",
+        # This field identifies the official scope evidence. The independent
+        # pedagogical citation is carried separately by the reviewer result.
+        "source_reference": "Programa oficial, página 2.",
     }
     assert generated_question_has_required_fields(generated, topic)
+    pedagogical = get_curated_pedagogical_evidence(topic["title"])
+    assert pedagogical and pedagogical[0]["id"] == "bcb-glossary-compound-interest-v1"
     response = {"decision": decision, "cited_page": page,
+                "cited_pedagogical_source_ids": [pedagogical[0]["id"]],
                 "supported_claims": ["fórmula aplicada"] if expected else [],
                 "unsupported_claims": [] if expected else ["fórmula incorreta"],
                 "rationale": "Revisão controlada contra referência pedagógica independente."}

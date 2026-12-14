@@ -271,7 +271,14 @@ class ExamNoticeParserService:
         organization = org_match.group(1).strip() if org_match else "não informado"
 
         # 2. Número e Ano do Edital
-        notice_num_match = re.search(r"(?i)EDITAL\s*(?:DE ABERTURA)?\s*(?:N[º°o.]?\s*)?(\d+(?:[\d/\-A-Z]*\d+)?)", full_text)
+        cover_text = "\n".join(text for page, text in pages if page <= 3)
+        notice_num_match = re.search(
+            r"(?im)^\s*EDITAL\b[^\n]{0,180}?\bN[º°o.]?\s*(\d+(?:[/\-]\d{2,4})?)",
+            cover_text,
+        ) or re.search(
+            r"(?i)EDITAL\s*(?:DE ABERTURA)?\s*(?:N[º°o.]?\s*)?(\d+(?:[\d/\-A-Z]*\d+)?)",
+            full_text,
+        )
         notice_number = notice_num_match.group(1).strip() if notice_num_match else "não informado"
 
         year_match = re.search(r"\b(202[3-9]|203[0-5])\b", notice_number) or re.search(r"\b(202[3-9]|203[0-5])\b", full_text[:1000])
@@ -315,7 +322,7 @@ class ExamNoticeParserService:
         pos_regex = re.compile(
             r"(?im)^\s*(?:cargo|fun[çc][ãa]o):\s*([^\n;]+)",
         )
-        formal_cargo_regex = re.compile(r"(?im)^\s*\d+(?:\.\d+)?\s+DO CARGO DE\s+([^\n;]+)")
+        formal_cargo_regex = re.compile(r"(?im)^\s*\d+(?:\.\d+)?\.?\s+DO CARGO DE\s+([^\n;]+)")
 
         def add_position(title: str, specialty: str, page_num: int) -> None:
             title = title.strip()
@@ -332,7 +339,7 @@ class ExamNoticeParserService:
             for index, line in enumerate(lines):
                 line_key = cls.scope_key(line)
                 cargo_heading = bool(re.match(r"^\s*(?:cargo|fun[çc][ãa]o)\s*:", line, re.I)) or bool(
-                    re.match(r"^\s*\d+(?:\.\d+)?\s+DO CARGO DE\s+", line, re.I)
+                    re.match(r"^\s*\d+(?:\.\d+)?\.?\s+DO CARGO DE\s+", line, re.I)
                 )
                 table_row = "|" in line and title_key in line_key
                 context_lines = [line.strip(), *(
@@ -340,7 +347,10 @@ class ExamNoticeParserService:
                     if following.strip()
                 )]
                 context_key = cls.scope_key(" ".join(context_lines))
-                specialty_supported = not specialty or cls.scope_key(specialty) in context_key
+                specialty_parts = [
+                    cls.scope_key(part) for part in re.split(r"\s+[—–-]\s+", specialty) if part.strip()
+                ]
+                specialty_supported = not specialty_parts or all(part in context_key for part in specialty_parts)
                 if title_key and title_key in line_key and (cargo_heading or table_row) and specialty_supported:
                     evidence_lines = context_lines
                     break
