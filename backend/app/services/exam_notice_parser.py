@@ -34,6 +34,7 @@ class ScopedSyllabusBlock:
     discipline: str
     discipline_page: int
     topics: List[tuple[str, int]]
+    scope_evidence: str = ""
 
 
 @dataclass
@@ -70,7 +71,25 @@ class ExamNoticeParserService:
         for name in position_names:
             key = cls.scope_key(name)
             known.setdefault(key, []).append(name)
-        all_positions = tuple(name for names in known.values() if len(names) == 1 for name in names)
+        all_positions = tuple(name for names in known.values() for name in names)
+        full_text = "\n".join(content for _, content in pages)
+        folded_document = cls.scope_key(full_text)
+        block_headers = set(re.findall(
+            r"(?i)\bbloco\s+tem[aá]tico\s+(\d+)\b", full_text,
+        ))
+        block_codes = set(re.findall(r"(?i)\bB(\d{1,2})-\d{2}\b", full_text))
+        # A block-level program can be shared only when the document explicitly
+        # identifies one block and its position codes all resolve to that block.
+        # Candidate names must also be present in the source document.
+        verified_block_positions = tuple(
+            name for name in all_positions
+            if all(cls.scope_key(part) in folded_document for part in re.split(r"\s+[—–-]\s+", name) if part.strip())
+        )
+        block_scope = (
+            verified_block_positions
+            if len(block_headers) == 1 and block_codes == block_headers and verified_block_positions
+            else ()
+        )
         blocks: List[ScopedSyllabusBlock] = []
         scope: tuple[str, ...] = ()
         active = False
@@ -81,15 +100,53 @@ class ExamNoticeParserService:
         explicit_scope_positions: set[str] = set()
         section_specific_topic_positions: set[str] = set()
         full_name = ""
+        scope_evidence = ""
+        pending_topic_marker: Optional[str] = None
 
         def selected(value: str) -> tuple[str, ...]:
             # A plain title resolves only if it is unambiguous in this version of the notice.
             names = known.get(cls.scope_key(value), [])
             return tuple(names) if len(names) == 1 else ()
 
-        def add_topic(value: str, page: int) -> None:
+        def add_topic(value: str, page: int, *, split_semicolons: bool = False) -> None:
+            nonlocal pending_topic_marker
             if current is not None:
-                topics = [item.strip(" .") for item in value.split(";") if item.strip(" .")]
+                markers = list(re.finditer(
+                    r"(?<![\w/])(?P<punct>\d+(?:\.\d+)*[.)])(?:\s+|$)|(?:^|(?<=[.;])\s+)(?P<bare>\d{1,2}(?:\.\d{1,2})*)(?:\s+(?=[A-ZÁ-Ú])|$)",
+                    value,
+                ))
+                if markers:
+                    topics = []
+                    prefix = value[:markers[0].start()].strip(" ;.\t")
+                    if prefix and pending_topic_marker:
+                        topics.append(f"{pending_topic_marker} {prefix}")
+                        pending_topic_marker = None
+                    elif prefix and current.topics:
+                        previous_title, previous_page = current.topics[-1]
+                        current.topics[-1] = (f"{previous_title} {prefix}".strip(), previous_page)
+                    for index, marker in enumerate(markers):
+                        marker_number = marker.group("punct") or marker.group("bare")
+                        segment = value[
+                            marker.end():markers[index + 1].start() if index + 1 < len(markers) else len(value)
+                        ].strip(" ;.\t")
+                        if segment:
+                            topics.append(f"{pending_topic_marker or marker_number} {segment}")
+                            pending_topic_marker = None
+                        elif index == len(markers) - 1:
+                            pending_topic_marker = marker_number
+                elif split_semicolons:
+                    topics = [item.strip(" .") for item in value.split(";") if item.strip(" .")]
+                else:
+                    continuation = value.strip()
+                    if continuation and pending_topic_marker:
+                        topics = [f"{pending_topic_marker} {continuation}"]
+                        pending_topic_marker = None
+                    elif continuation and current.topics:
+                        previous_title, previous_page = current.topics[-1]
+                        current.topics[-1] = (f"{previous_title} {continuation}".strip(), previous_page)
+                        topics = []
+                    else:
+                        topics = [continuation] if continuation else []
                 current.topics.extend((item, page) for item in topics)
                 if topics and not current.common_all:
                     section_specific_topic_positions.update(current.positions)
@@ -114,9 +171,16 @@ class ExamNoticeParserService:
                 if re.match(r"^(?:\d+\s+)?(?:das inscricoes|dos recursos|da classificacao|das disposicoes finais)$", key):
                     active, scope, current, table_header = False, (), None, None
                     continue
-                if key in {"conteudo programatico", "programa de prova", "conteudo programatico do edital"}:
+                if key in {"conteudo programatico", "programa de prova", "conteudo programatico do edital"} or key.startswith("conteudo programatico para as provas"):
                     active, scope, is_common, current, table_header = True, (), False, None, None
                     section_specific_topic_positions.clear()
+                    if block_scope and key.startswith("conteudo programatico para as provas"):
+                        scope, is_common = block_scope, True
+                        explicit_scope_positions.update(block_scope)
+                        scope_evidence = next((
+                            raw.strip() for _, source in sorted(pages) for raw in source.splitlines()
+                            if re.search(r"(?i)\bBLOCO\s+TEM[AÁ]TICO\s+\d+\b", raw)
+                        ), "Escopo do bloco temático comprovado no documento")
                     continue
                 if re.fullmatch(r"(?:conteudo programatico |conteudos |conhecimentos )?comuns? a todos os cargos", key):
                     scope, active, is_common, current, table_header = all_positions, True, True, None, None
@@ -159,20 +223,37 @@ class ExamNoticeParserService:
                                 explicit_scope_positions.update(targets)
                             current = ScopedSyllabusBlock(targets, common, row["disciplina"], page, [])
                             blocks.append(current)
-                            add_topic(row.get("topicos") or row.get("conteudo programatico") or "", page)
+                            add_topic(row.get("topicos") or row.get("conteudo programatico") or "", page, split_semicolons=True)
                         continue
 
                 if not active or not scope:
                     continue
+                if line.isdigit() or key.startswith("anexo ") or key == "nacional unificado 2":
+                    continue
+                if (
+                    line.isupper()
+                    and any(char.isalpha() for char in line)
+                    and len(line) <= 120
+                    and not key.startswith(("anexo ", "bloco tematico ", "conteudo programatico"))
+                ):
+                    current = ScopedSyllabusBlock(scope, is_common, line.strip(" :—-"), page, [], scope_evidence)
+                    blocks.append(current)
+                    continue
                 label = re.match(r"^disciplina\s*:\s*(.+)$", line, re.I)
                 if label:
-                    current = ScopedSyllabusBlock(scope, is_common, label.group(1).strip(" ."), page, [])
+                    current = ScopedSyllabusBlock(scope, is_common, label.group(1).strip(" ."), page, [], scope_evidence)
                     blocks.append(current)
                     continue
                 topic = re.match(r"^(?:t[oó]picos?\s*:\s*|[-•]\s+)(.+)$", line, re.I)
                 if topic:
-                    add_topic(topic.group(1), page)
-        return blocks, completed.intersection(explicit_scope_positions)
+                    add_topic(topic.group(1), page, split_semicolons=True)
+                elif current is not None:
+                    add_topic(line, page)
+        if active and block_scope and current is not None and current.topics:
+            # The verified source ends while the block-level program section is
+            # active. Its final page is the documentary boundary for this section.
+            completed.update(scope if is_common else section_specific_topic_positions)
+        return blocks, completed.intersection(set(position_names))
 
     @classmethod
     def parse_notice_text(cls, pages: List[tuple[int, str]]) -> ParsedNoticeData:
@@ -254,14 +335,17 @@ class ExamNoticeParserService:
                     re.match(r"^\s*\d+(?:\.\d+)?\s+DO CARGO DE\s+", line, re.I)
                 )
                 table_row = "|" in line and title_key in line_key
-                if title_key and title_key in line_key and (cargo_heading or table_row):
-                    evidence_lines = [line.strip()]
-                    if specialty:
-                        evidence_lines.extend(
-                            following.strip() for following in lines[index + 1:index + 3]
-                            if following.strip()
-                        )
+                context_lines = [line.strip(), *(
+                    following.strip() for following in lines[index + 1:index + 3]
+                    if following.strip()
+                )]
+                context_key = cls.scope_key(" ".join(context_lines))
+                specialty_supported = not specialty or cls.scope_key(specialty) in context_key
+                if title_key and title_key in line_key and (cargo_heading or table_row) and specialty_supported:
+                    evidence_lines = context_lines
                     break
+            if not evidence_lines:
+                return
             positions.append(NoticePositionItem(
                 title=label,
                 education_level="não informado",

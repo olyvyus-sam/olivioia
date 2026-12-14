@@ -37,7 +37,7 @@ from app.services.ssot_engine import _extract_essential_field_evidence, build_re
 from app.services.document_parser import DocumentParserService
 from app.services.exam_notice_parser import ExamNoticeParserService
 from app.services.question_generator import QuestionGenerationInvalid, QuestionProviderUnavailable, QuestionGeneratorService
-from app.services.ollama_client import ollama_service
+from app.services.ollama_client import _gemini_model_attempt_plan, _gemini_output_token_limit, ollama_service
 from types import SimpleNamespace
 
 
@@ -50,6 +50,26 @@ def candidate(**changes):
     )
     values.update(changes)
     return EvidenceCandidate(**values)
+
+
+@pytest.mark.parametrize("requested,configured,expected", [
+    (6000, "512", 512),
+    (256, "512", 256),
+    (6000, "invalid", 1),
+    (6000, None, 6000),
+])
+def test_gemini_output_respects_homologation_token_ceiling(monkeypatch, requested, configured, expected):
+    if configured is None:
+        monkeypatch.delenv("GEMINI_HOMOLOG_MAX_OUTPUT_TOKENS", raising=False)
+    else:
+        monkeypatch.setenv("GEMINI_HOMOLOG_MAX_OUTPUT_TOKENS", configured)
+    assert _gemini_output_token_limit(requested) == expected
+
+
+def test_gemini_homologation_uses_only_the_configured_model_without_retry(monkeypatch):
+    monkeypatch.setenv("GEMINI_HOMOLOG_MAX_CALLS_PER_RUN", "5")
+    monkeypatch.setenv("CONCURSO_GEMINI_MODEL", "models/gemini-flash-lite-latest")
+    assert _gemini_model_attempt_plan() == (["gemini-flash-lite-latest"], 1)
 
 
 def test_model_candidate_position_metadata_is_not_persisted_without_field_evidence():
@@ -606,10 +626,12 @@ async def test_foreign_position_topic_filter_blocks_focus_and_paraphrase_but_all
 ])
 async def test_independent_question_semantic_review_is_schema_and_page_bound(monkeypatch, response, expected):
     from app.services.ollama_client import ollama_service
+    source_id = "bcb-glossary-compound-interest-v1"
+    response = {"cited_pedagogical_source_ids": [source_id], **response}
     provider = AsyncMock(return_value=json.dumps(response, ensure_ascii=False))
     monkeypatch.setattr(ollama_service, "generate_chat_response", provider)
     topic = {
-        "title":"Auditoria governamental", "evidence_excerpt":"Programa: Auditoria governamental",
+        "title":"Juros compostos", "evidence_excerpt":"Programa: Juros compostos",
         "evidence_page":3, "evidence_document_id":str(uuid4()),
     }
     assert await review_generated_question_semantics(topic, {"statement":"Questão sintética"}) is expected
@@ -620,7 +642,7 @@ async def test_independent_question_semantic_review_is_schema_and_page_bound(mon
 async def test_independent_question_semantic_review_fails_closed_on_provider_timeout(monkeypatch):
     from app.services.ollama_client import ollama_service
     monkeypatch.setattr(ollama_service, "generate_chat_response", AsyncMock(side_effect=TimeoutError()))
-    topic = {"title":"Auditoria governamental", "evidence_excerpt":"Auditoria governamental", "evidence_page":3, "evidence_document_id":str(uuid4())}
+    topic = {"title":"Juros compostos", "evidence_excerpt":"Juros compostos", "evidence_page":3, "evidence_document_id":str(uuid4())}
     assert await review_generated_question_semantics(topic, {"statement":"paráfrase"}) is False
 
 
@@ -638,7 +660,11 @@ async def test_semantic_review_returns_structured_content_and_provider_outcomes(
     if isinstance(response, Exception):
         provider = AsyncMock(side_effect=response)
     else:
-        provider = AsyncMock(return_value=response if isinstance(response, str) else json.dumps(response))
+        if isinstance(response, str):
+            provider = AsyncMock(return_value=response)
+        else:
+            response = {"cited_pedagogical_source_ids": ["bcb-glossary-compound-interest-v1"], **response}
+            provider = AsyncMock(return_value=json.dumps(response))
     monkeypatch.setattr(ollama_service, "generate_chat_response", provider)
     topic = {"title":"Juros compostos", "evidence_excerpt":"Programa: Juros compostos", "evidence_page":2, "evidence_document_id":str(uuid4())}
     result = await review_generated_question_semantics_result(topic, {"statement":"Cálculo demonstrativo"})
@@ -718,6 +744,7 @@ async def test_curated_pedagogical_source_must_be_intact_and_cited(monkeypatch, 
     }
     evidence = get_curated_pedagogical_evidence(topic["title"])
     assert len(evidence) == 1 and pedagogical_evidence_is_intact(evidence)
+    assert evidence[0]["source_sha256"] and evidence[0]["source_page"] == 40
     response = {
         "decision": "SUPPORTED", "cited_page": 2,
         "cited_pedagogical_source_ids": source_ids,
@@ -734,6 +761,53 @@ async def test_curated_pedagogical_source_must_be_intact_and_cited(monkeypatch, 
 
     result = await ev.validate_official_generated_question(FakeDB(), snapshot, topic, generated)
     assert result.status == expected
+
+
+@pytest.mark.asyncio
+async def test_semantic_reviewer_rejects_missing_pedagogical_corpus_before_model_call(monkeypatch):
+    provider = AsyncMock(return_value=json.dumps({
+        "decision": "SUPPORTED", "cited_page": 4,
+        "cited_pedagogical_source_ids": [], "supported_claims": ["claim"],
+        "unsupported_claims": [], "rationale": "A aprovação do modelo não é evidência independente.",
+    }))
+    monkeypatch.setattr(ollama_service, "generate_chat_response", provider)
+    topic = {
+        "title": "Auditoria governamental avançada não coberta pelo corpus",
+        "evidence_excerpt": "Programa oficial: auditoria governamental avançada",
+        "evidence_page": 4, "evidence_document_id": str(uuid4()),
+    }
+    result = await review_generated_question_semantics_result(topic, {"statement": "Questão"})
+    assert result.status == OfficialQuestionValidationStatus.INSUFFICIENT_EVIDENCE
+    assert result.reason == "pedagogical_evidence_missing"
+    provider.assert_not_awaited()
+
+
+def test_pedagogical_source_hash_and_page_excerpt_are_verified_from_original_bytes():
+    from app.services.pedagogical_reference_corpus import (
+        get_curated_pedagogical_evidence,
+        pedagogical_evidence_is_intact,
+    )
+
+    corpus_cases = [
+        ("Juros compostos", "bcb-glossary-compound-interest-v1", 40),
+        ("3. Razão e proporção: regra de três simples e composta; porcentagem, juros simples e compostos", "bcb-glossary-compound-interest-v1", 40),
+        ("Princípios administrativos", "camara-constitution-art37-v1", 26),
+        ("Redação oficial", "presidency-writing-manual-norm-standard-v1", 16),
+    ]
+    for title, expected_id, expected_page in corpus_cases:
+        evidence = get_curated_pedagogical_evidence(title)
+        assert len(evidence) == 1
+        assert evidence[0]["id"] == expected_id
+        assert evidence[0]["source_page"] == expected_page
+        assert evidence[0]["source_sha256"]
+        assert pedagogical_evidence_is_intact(evidence)
+
+        bad_hash = [{**evidence[0], "source_sha256": "0" * 64}]
+        bad_page = [{**evidence[0], "source_page": 1}]
+        bad_excerpt = [{**evidence[0], "excerpt": "Trecho que não existe nesta fonte."}]
+        assert not pedagogical_evidence_is_intact(bad_hash)
+        assert not pedagogical_evidence_is_intact(bad_page)
+        assert not pedagogical_evidence_is_intact(bad_excerpt)
 
 
 @pytest.mark.asyncio

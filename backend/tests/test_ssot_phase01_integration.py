@@ -564,6 +564,133 @@ async def test_external_program_upload_research_ssot_and_generation_real_path(mo
 
 
 @pytest.mark.asyncio
+async def test_cpnu2_real_official_notice_research_and_block9_ssot(monkeypatch):
+    """Real CPNU PDFs traverse upload, dependency discovery, bounded research and SSOT."""
+    fixture_dir = Path(__file__).parent / "fixtures" / "reference_pdfs"
+    notice_pdf = (fixture_dir / "cpnu2_edital_enap_114_2025.pdf").read_bytes()
+    supplement_pdf = (fixture_dir / "cpnu2_anexo_ix_bloco9_2025.pdf").read_bytes()
+    portal_url = "https://conhecimento.fgv.br/cpnu2"
+    supplement_url = "https://conhecimento.fgv.br/sites/default/files/concursos/cpnu2_anexo_blocotematico9_4aret.pdf"
+    exam_id = uuid.uuid4()
+    previous_overrides = dict(app.dependency_overrides)
+    real_api_client = httpx.AsyncClient
+    portal_has_program = False
+
+    def public_fgv_dns(host, port, *args, **kwargs):
+        if host == "conhecimento.fgv.br":
+            return [(socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", ("93.184.216.34", port))]
+        raise socket.gaierror(f"No DNS fixture is configured for {host}")
+
+    def official_transport(request):
+        if str(request.url) == portal_url:
+            html = (
+                f'<a href="{supplement_url}">Anexo IX — Programa de Prova Bloco 9</a>'
+                if portal_has_program else "<html><body>Publicações do CPNU 2</body></html>"
+            )
+            return httpx.Response(200, headers={"content-type": "text/html; charset=utf-8"}, text=html, request=request)
+        if str(request.url) == supplement_url:
+            return httpx.Response(200, headers={"content-type": "application/pdf"}, content=supplement_pdf, request=request)
+        return httpx.Response(404, request=request)
+
+    monkeypatch.setattr(socket, "getaddrinfo", public_fgv_dns)
+    monkeypatch.setattr(
+        document_research_agent.httpx, "AsyncClient",
+        lambda **kwargs: real_api_client(transport=httpx.MockTransport(official_transport), **kwargs),
+    )
+    monkeypatch.setattr(document_research_agent, "_discover_official_urls_via_public_search", AsyncMock(return_value=[]))
+    monkeypatch.setattr(contest_dna_service, "_extract_header_metadata_with_gemini", AsyncMock(return_value=({}, 0)))
+    monkeypatch.setattr(contest_dna_service, "_extract_positions_and_syllabus_with_gemini", AsyncMock(return_value=([], [], 0)))
+    monkeypatch.setattr(qdrant_service, "ensure_collection_exists", AsyncMock())
+
+    try:
+        async with AsyncSessionLocal() as db:
+            owner = await db.get(User, _test_owner_id)
+            db.add(Exam(
+                id=exam_id, title="Concurso Público Nacional Unificado 2 — Bloco 9",
+                organization="ENAP", year=2025, is_active=True,
+            ))
+            db.add(AccessEntitlement(
+                user_id=_test_owner_id, access_type="subscription",
+                starts_at=datetime.now(timezone.utc), expires_at=datetime(2030, 1, 1, tzinfo=timezone.utc),
+                status="SUBSCRIPTION_ACTIVE", source="synthetic-cpnu-e2e", plan_code="synthetic",
+            ))
+            await db.commit()
+
+            async def db_override():
+                yield db
+
+            app.dependency_overrides[get_current_user] = lambda: owner
+            app.dependency_overrides[get_db] = db_override
+            async with real_api_client(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+                response = await client.post(
+                    f"/api/v1/exams/{exam_id}/notices/upload",
+                    data={"notice_number": "114/2025", "is_rectification": "false"},
+                    files={"file": ("edital-enap-114-2025.pdf", notice_pdf, "application/pdf")},
+                )
+            assert response.status_code == 201, response.text
+            notice_id = uuid.UUID(response.json()["id"])
+            notice = await db.get(ExamNotice, notice_id)
+            assert notice is not None
+            dependencies = (await db.execute(text("""
+                SELECT expected_doc_type, source_page, resolution_status
+                FROM exam_document_dependencies WHERE exam_id=:exam AND notice_id=:notice
+            """), {"exam": exam_id, "notice": notice_id})).all()
+            program_dep = next(row for row in dependencies if row.expected_doc_type == "PROGRAMA_PROVA")
+            assert program_dep.source_page in {48, 49}
+            assert program_dep.resolution_status in {"NOT_FOUND", "OPEN"}
+            assert not (await db.scalars(select(ExamPosition).where(ExamPosition.notice_id == notice_id))).all()
+
+            snapshot_before = await validate_and_consolidate_ssot(db, exam_id, notice_id=notice_id)
+            assert snapshot_before["has_validated_syllabus"] is False
+            with pytest.raises(HTTPException) as blocked:
+                await enforce_module_readiness(db, exam_id, "cronograma", notice_id=notice_id)
+            assert blocked.value.status_code == 422
+            await db.rollback()
+
+            portal_has_program = True
+            research = await document_research_agent.investigate_exam_official_sources(
+                db, exam_id, user_id=_test_owner_id, notice_id=notice_id, trigger="cpnu2_acceptance",
+            )
+            assert research["dependencies_resolved"] == 1, research["urls_inspected"]
+            positions = (await db.scalars(select(ExamPosition).where(ExamPosition.notice_id == notice_id))).all()
+            assert len(positions) == 15
+            documents = (await db.scalars(select(Document).where(
+                Document.exam_id == exam_id,
+                Document.official_source_url == supplement_url,
+                Document.official_verification_status == "verified",
+            ))).all()
+            assert len(documents) == 1
+            supplement = documents[0]
+            assert supplement.sha256_hash == hashlib.sha256(supplement_pdf).hexdigest()
+            assert len(supplement.metadata_payload["complete_syllabus_positions"]) == 15
+
+            expected_disciplines = [
+                "LÍNGUA PORTUGUESA", "MATEMÁTICA", "NOÇÕES DE DIREITO",
+                "REALIDADE BRASILEIRA", "REGULAÇÃO E AGÊNCIAS REGULADORAS",
+            ]
+            for position in positions:
+                scoped = await validate_and_consolidate_ssot(
+                    db, exam_id, position_id=position.id, notice_id=notice_id,
+                    trigger="cpnu2_acceptance_assertion",
+                )
+                assert scoped["has_validated_syllabus"] is True, position.title
+                facts = scoped["official_facts"]["validated_disciplines"]
+                assert [item["name"] for item in facts] == expected_disciplines
+                assert [len(item["topics"]) for item in facts] == [11, 5, 23, 8, 12]
+                assert all(
+                    topic["evidence_document_id"] == str(supplement.id)
+                    and topic["evidence_page"] in {43, 44}
+                    and topic["evidence_excerpt"]
+                    for item in facts for topic in item["topics"]
+                )
+                assert scoped["readiness_matrix"]["cronograma"]["allowed"] is True
+    finally:
+        app.dependency_overrides.clear()
+        app.dependency_overrides.update(previous_overrides)
+        await _cleanup_exam(exam_id)
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("source_status,wrong_notice", [(404, False), (200, True)])
 async def test_external_program_missing_or_not_pertinent_stays_pending_and_fails_closed(
     monkeypatch, source_status, wrong_notice,

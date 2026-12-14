@@ -1493,6 +1493,20 @@ class CatalogPipelineService:
 
             for name in block.positions:
                 position = eligible[name]
+                def scoped_excerpt(page_number: int, value: str, *, scoped_position: Optional[str]) -> str:
+                    excerpt = find_contextual_excerpt(
+                        page_texts.get(page_number, ""), value,
+                        position_title=scoped_position,
+                    ) or value
+                    if block.common_all:
+                        header = next((
+                            line.strip() for line in page_texts.get(page_number, "").splitlines()
+                            if re.search(r"(?i)\bBLOCO(?:\s+TEM[AÁ]TICO)?\s+\d+\b", line)
+                        ), "")
+                        if header and cls.normalize_text(header) not in cls.normalize_text(excerpt):
+                            excerpt = f"{header}\n{excerpt}"
+                    return excerpt[:1200]
+
                 scope = (
                     DisciplineScopeTypeEnum.COMMON_ALL if block.common_all
                     else DisciplineScopeTypeEnum.SPECIALTY_SPECIFIC if position.specialty
@@ -1502,10 +1516,10 @@ class CatalogPipelineService:
                     db, exam_id=notice.exam_id, notice_id=notice.id, position_id=position.id,
                     discipline_id=discipline.id, scope_type=scope.value, validation_status=validated,
                     evidence_document_id=document.id, evidence_page=block.discipline_page,
-                    evidence_excerpt=find_contextual_excerpt(
-                        page_texts.get(block.discipline_page, ""), block.discipline,
-                        position_title=None if block.common_all else position.title,
-                    ) or block.discipline,
+                    evidence_excerpt=scoped_excerpt(
+                        block.discipline_page, block.discipline,
+                        scoped_position=None if block.common_all else position.title,
+                    ),
                 )
                 position.validation_status = validated
                 discipline.validation_status = validated
@@ -1525,10 +1539,10 @@ class CatalogPipelineService:
                     topic.validation_status = validated
                     topic.evidence_document_id = document.id
                     topic.evidence_page = page
-                    topic.evidence_excerpt = find_contextual_excerpt(
-                        page_texts.get(page, ""), title,
-                        position_title=None if block.common_all else position.title,
-                    ) or title
+                    topic.evidence_excerpt = scoped_excerpt(
+                        page, title,
+                        scoped_position=None if block.common_all else position.title,
+                    )
                     await db.flush()
                     linked_topics.add(topic.id)
                     if name in completed:
@@ -1983,11 +1997,60 @@ class CatalogPipelineService:
 
         disciplines_added = 0
         topics_added = 0
+        supplement_position_evidence: List[Dict[str, Any]] = []
 
         # Para documentos complementares do edital, extrai automaticamente disciplinas e tópicos reais via IA
         if verified_source_url and category == "EDITAL_COMPLEMENTAR" and target_notice is not None and extract_syllabus:
             try:
                 from app.services.contest_dna_service import _extract_positions_and_syllabus_with_gemini
+
+                # A fonte complementar verificada pode ser a primeira a enumerar
+                # cargos/especialidades. Reuse o parser determinístico e somente
+                # persista candidatos com trecho literal na página declarada.
+                parsed_supplement_positions = ExamNoticeParserService.parse_notice_text(pages).positions
+                known_position_keys = {
+                    (cls.normalize_text(position.title), cls.normalize_text(position.specialty or ""))
+                    for position in (target_notice.positions or [])
+                }
+                page_text_by_number = {int(number): content for number, content in pages}
+                for candidate in parsed_supplement_positions:
+                    page_text = page_text_by_number.get(int(candidate.source_page or 0), "")
+                    excerpt = str(candidate.source_excerpt or "").strip()
+                    title = str(candidate.title or "").strip()
+                    specialty = str(candidate.specialty or "").strip()
+                    key = (cls.normalize_text(title), cls.normalize_text(specialty))
+                    page_norm = cls.normalize_text(page_text)
+                    excerpt_norm = cls.normalize_text(excerpt)
+                    title_terms = [term for term in key[0].split() if term]
+                    if (
+                        not page_text or not excerpt or not title or not key[0]
+                        or key in known_position_keys
+                        or excerpt_norm not in page_norm
+                        or not all(term in excerpt_norm for term in title_terms)
+                        or (specialty and key[1] not in excerpt_norm)
+                    ):
+                        continue
+                    position = ExamPosition(
+                        notice_id=target_notice.id,
+                        title=title[:250],
+                        specialty=specialty[:200] or None,
+                        validation_status="PENDING_VALIDATION",
+                    )
+                    db.add(position)
+                    await db.flush()
+                    target_notice.positions.append(position)
+                    supplement_position_evidence.append({
+                        "position_id": str(position.id),
+                        "title": title,
+                        "specialty": specialty or None,
+                        "document_id": str(doc.id),
+                        "document_sha256": doc.sha256_hash,
+                        "page": int(candidate.source_page),
+                        "excerpt": excerpt,
+                        "method": "verified_supplement_deterministic_position_parser",
+                        "source_url": verified_source_url,
+                    })
+                    known_position_keys.add(key)
 
                 header_hint = {
                     "exam_title": exam_obj.title,
@@ -2057,6 +2120,23 @@ class CatalogPipelineService:
             doc.official_verification_method = "official_research"
             doc.official_source_url = verified_source_url
             doc.official_verified_at = datetime.now(timezone.utc)
+            if supplement_position_evidence:
+                for position in target_notice.positions or []:
+                    if any(ref["position_id"] == str(position.id) for ref in supplement_position_evidence):
+                        position.validation_status = "VALIDATED"
+                existing_meta = dict(target_notice.parsed_metadata or {})
+                existing_refs = list(existing_meta.get("validated_position_evidence") or [])
+                existing_ids = {str(item.get("position_id")) for item in existing_refs}
+                existing_refs.extend(
+                    ref for ref in supplement_position_evidence if ref["position_id"] not in existing_ids
+                )
+                evidence_candidates = list(existing_meta.get("position_evidence_candidates") or [])
+                evidence_candidates.extend(supplement_position_evidence)
+                target_notice.parsed_metadata = {
+                    **existing_meta,
+                    "position_evidence_candidates": evidence_candidates,
+                    "validated_position_evidence": existing_refs,
+                }
             await db.flush()
             validated_topics = await cls.link_verified_document_syllabus(
                 db, target_notice, doc,

@@ -5,6 +5,8 @@ Pertinência, Zero Fabrication, Evidence Blacklist, Fail-Closed e Conflitos.
 """
 
 from pathlib import Path
+import hashlib
+import json
 import tempfile
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
@@ -97,6 +99,81 @@ def test_scoped_syllabus_table_completion_requires_explicit_positions_topics_and
         incomplete_pages, ["Auditor", "Analista"],
     )
     assert incomplete == set()
+
+
+def test_cpnu2_official_single_block_program_is_scoped_to_documented_positions():
+    fixture_dir = Path(__file__).parent / "fixtures" / "reference_pdfs"
+    manifest = json.loads((fixture_dir / "cpnu2_reference_expectations.json").read_text())
+    notice = fixture_dir / "cpnu2_edital_enap_114_2025.pdf"
+    supplement = fixture_dir / "cpnu2_anexo_ix_bloco9_2025.pdf"
+    notice_payload = notice.read_bytes()
+    payload = supplement.read_bytes()
+    assert hashlib.sha256(notice_payload).hexdigest() == manifest["notice_sha256"]
+    assert hashlib.sha256(payload).hexdigest() == manifest["supplement_sha256"]
+
+    notice_pages = DocumentParserService.extract_text_from_file(notice, "application/pdf")
+    dependencies = detect_document_dependencies(
+        notice_pages, disciplines_count=0, exam_title=manifest["contest"],
+        organization="ENAP",
+    )
+    assert any(
+        item["expected_doc_type"] == "PROGRAMA_PROVA"
+        and item["source_page"] in manifest["notice_reference_pages"]
+        for item in dependencies
+    )
+
+    pages = DocumentParserService.extract_text_from_file(supplement, "application/pdf")
+    assert verify_document_pertinence(
+        "\n".join(text for _, text in pages[:15]), organization="ENAP",
+        notice_number="114/2025", year=2025, exam_title=manifest["contest"],
+    )[0] is True
+    parsed = ExamNoticeParserService.parse_notice_text(pages)
+    blocks, complete_positions = ExamNoticeParserService.extract_scoped_syllabus(
+        pages, [position.title for position in parsed.positions],
+    )
+
+    expected_positions = set(manifest["position_labels"])
+    assert {position.title for position in parsed.positions} == expected_positions
+    assert all(
+        position.source_page in dict(pages)
+        and ExamNoticeParserService.scope_key(position.specialty or "")
+        in ExamNoticeParserService.scope_key(position.source_excerpt)
+        for position in parsed.positions
+    )
+    assert [block.discipline for block in blocks] == manifest["disciplines"]
+    assert [len(block.topics) for block in blocks] == manifest["topic_counts"]
+    assert sum(len(block.topics) for block in blocks) == manifest["topics_total"]
+    assert all(block.common_all and set(block.positions) == expected_positions for block in blocks)
+    assert all("BLOCO TEMÁTICO 9" in block.scope_evidence for block in blocks)
+    assert complete_positions == expected_positions
+    assert all(page in {43, 44} for block in blocks for _, page in block.topics)
+    assert any("juros simples e compostos" in topic.casefold() for block in blocks for topic, _ in block.topics)
+    assert not any("Nacional Unificado" in topic for block in blocks for topic, _ in block.topics)
+
+
+def test_scoped_single_block_heading_requires_matching_documented_block_codes():
+    pages = [
+        (1, "BLOCO TEMÁTICO 9 — Regulação\nB9-01 - Agência\nCargo: Auditor"),
+        (2, "ANEXO IX, BLOCO 9\nCONTEÚDO PROGRAMÁTICO PARA AS PROVAS\n"
+            "LÍNGUA PORTUGUESA\n1. Interpretação de textos\n2.1."),
+        (3, "Administração da língua e coesão."),
+    ]
+    blocks, complete = ExamNoticeParserService.extract_scoped_syllabus(pages, ["Auditor"])
+    assert len(blocks) == 1
+    assert blocks[0].common_all is True
+    assert blocks[0].positions == ("Auditor",)
+    assert blocks[0].topics == [
+        ("1. Interpretação de textos", 2),
+        ("2.1. Administração da língua e coesão.", 3),
+    ]
+    assert complete == {"Auditor"}
+
+    ambiguous = [
+        (1, "BLOCO TEMÁTICO 9\nB9-01 - Agência\nCargo: Auditor\nBLOCO TEMÁTICO 10\nB10-01 - Agência\nCargo: Analista"),
+        (2, "CONTEÚDO PROGRAMÁTICO PARA AS PROVAS\nLÍNGUA PORTUGUESA\n1. Interpretação"),
+    ]
+    ambiguous_blocks, _ = ExamNoticeParserService.extract_scoped_syllabus(ambiguous, ["Auditor", "Analista"])
+    assert ambiguous_blocks == []
 
 
 @pytest.mark.asyncio

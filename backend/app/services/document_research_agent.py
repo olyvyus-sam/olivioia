@@ -314,7 +314,11 @@ def verify_document_pertinence(
     # de 24 de outubro de 2025``. Match the number and year in the same edital
     # reference while allowing a bounded issuer/date phrase between them.
     notice_references = re.finditer(
-        r"\bedital\s+(?:(?:n|no|numero)\s+)?(\d+)"
+        # Public notices often place the issuer between "Edital" and the
+        # instrument number (e.g. "Edital ENAP nº 114/2025"). Permit a short,
+        # bounded issuer phrase while still binding the exact number and year.
+        r"\bedital\s+(?:(?:[a-z][a-z0-9-]*\s+){0,4})?"
+        r"(?:(?:n|no|numero)\s+)?(\d+)"
         r"(?:\s+[\w-]+){0,12}\s+(20\d{2})\b",
         cand_norm,
     )

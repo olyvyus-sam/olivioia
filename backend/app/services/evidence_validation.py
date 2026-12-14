@@ -278,11 +278,17 @@ async def review_generated_question_semantics_result(
 
         generated_block = wrap_untrusted_document_block(json.dumps(generated, ensure_ascii=False))
         evidence_block = wrap_untrusted_document_block(excerpt)
-        pedagogical_evidence = pedagogical_evidence or []
-        if pedagogical_evidence:
-            from app.services.pedagogical_reference_corpus import pedagogical_evidence_is_intact
-            if not pedagogical_evidence_is_intact(pedagogical_evidence):
-                return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.INSUFFICIENT_EVIDENCE, "pedagogical_reference_integrity_failed")
+        if pedagogical_evidence is None:
+            from app.services.pedagogical_reference_corpus import get_curated_pedagogical_evidence
+            pedagogical_evidence = get_curated_pedagogical_evidence(title)
+        if not pedagogical_evidence:
+            return OfficialQuestionValidationResult(
+                OfficialQuestionValidationStatus.INSUFFICIENT_EVIDENCE,
+                "pedagogical_evidence_missing",
+            )
+        from app.services.pedagogical_reference_corpus import pedagogical_evidence_is_intact
+        if not pedagogical_evidence_is_intact(pedagogical_evidence):
+            return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.INSUFFICIENT_EVIDENCE, "pedagogical_reference_integrity_failed")
         pedagogical_block = wrap_untrusted_document_block(json.dumps(pedagogical_evidence, ensure_ascii=False))
         raw = await ollama_service.generate_chat_response(
             system_prompt=(
@@ -315,14 +321,11 @@ async def review_generated_question_semantics_result(
             and bool(review.supported_claims)
             and not review.unsupported_claims
         )
-        if pedagogical_evidence:
-            allowed_source_ids = {str(item.get("id")) for item in pedagogical_evidence}
-            if not review.cited_pedagogical_source_ids:
-                return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.INSUFFICIENT_EVIDENCE, "pedagogical_source_not_cited")
-            if not set(review.cited_pedagogical_source_ids) <= allowed_source_ids:
-                return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.INVALID_PROVIDER_RESPONSE, "pedagogical_source_citation_invalid")
-        elif review.cited_pedagogical_source_ids:
-            return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.INVALID_PROVIDER_RESPONSE, "unprovided_pedagogical_source_citation")
+        allowed_source_ids = {str(item.get("id")) for item in pedagogical_evidence}
+        if not review.cited_pedagogical_source_ids:
+            return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.INSUFFICIENT_EVIDENCE, "pedagogical_source_not_cited")
+        if not set(review.cited_pedagogical_source_ids) <= allowed_source_ids:
+            return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.INVALID_PROVIDER_RESPONSE, "pedagogical_source_citation_invalid")
         if accepted:
             return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.VALIDATED, "supported")
         status = OfficialQuestionValidationStatus.INCONSISTENT_ANSWER if review.decision == GeneratedQuestionReviewDecision.CONTRADICTED else OfficialQuestionValidationStatus.INSUFFICIENT_EVIDENCE

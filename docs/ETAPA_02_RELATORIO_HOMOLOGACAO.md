@@ -457,3 +457,21 @@ NC-01/T19 e NC-06: os testes da matriz por modalidade, applicability e escopo pa
 ### CI do histórico e notificação — workflow `49103152810`
 
 - SHA `f1c4d595348f1f1b161e0207ae8c443a089dfa40`: frontend passou; backend **159 aprovados, 1 reprovado**. A questão global pendente, bloqueio de geração sem snapshot e ausência de plano contextual passaram. A consulta da notificação falhou por associação via `exam_id`; a asserção foi alterada para `user_id + job_id`, a chave do evento de processamento, mantendo a verificação de estado pendente.
+
+## Evidências adicionais — retomada T19/T30/T32 (2026-12-14)
+
+### T19 — PDFs oficiais CPNU 2
+
+Fixtures públicas e hashes: `backend/tests/fixtures/reference_pdfs/cpnu2_reference_expectations.json`. Originais FGV: [Edital ENAP 114/2025](https://conhecimento.fgv.br/sites/default/files/concursos/edital_concurso-publico-nacional-unificado-2_8aret_21.11.25.pdf) (SHA-256 `48a3a4cceae3e96d27292e1ee51a2bf5d12e695da23dacf0b407a0db6d8ec511`; remissões pp. 28, 32, 48–49) e [Anexo IX — Bloco 9](https://conhecimento.fgv.br/sites/default/files/concursos/cpnu2_anexo_blocotematico9_4aret.pdf) (SHA-256 `9de9affb8241aa593fba7dd23d65fc4b82c0df656c7190a0f4be55a294da87c9`; cargos pp. 1–6, programa pp. 43–44). A expectativa independente registra 15 rótulos de cargos/códigos, 5 disciplinas e 59 tópicos; saída observada pelo parser: 15/5/59, distribuição 11/5/23/8/12. Os testes focados `test_cpnu2_official_single_block_program_is_scoped_to_documented_positions` e `test_scoped_single_block_heading_requires_matching_documented_block_codes` passaram. A integração real de rota, pesquisa limitada, ingestão e consolidação SSOT está implementada em `test_cpnu2_real_official_notice_research_and_block9_ssot`, mas requer execução CI/PostgreSQL antes de ser contabilizada como comprovada ponta a ponta.
+
+### T30 / NC-09 — amostra Gemini
+
+Foi executada uma amostra controlada no `QuestionGeneratorService.generate_calibrated_batch_dynamic`, com o modelo configurado `gemini-flash-lite-latest`, uma chamada por área (Matemática Financeira, Administração Pública e Língua Portuguesa), teto de 512 tokens por resposta e sem fallback local. As 3 chamadas foram recebidas pelo modelo, mas as respostas foram rejeitadas pelo contrato de formato/integridade (`QuestionGenerationInvalid`). Resultado: 0 questões validadas, 0 disponibilizadas; não há material gerado a apresentar como aprovado. O cliente passou a obedecer o teto e a não experimentar modelos/retries alternativos no modo com limites de homologação; testes focados do plano de tentativa e teto passaram. T30 permanece impeditivo até haver amostra válida avaliada independentemente. As fontes pedagógicas continuam as três entradas verificadas pelo corpus e pelas respectivas integridades de bytes/página; não se inferiu validação semântica a partir do próprio Gemini.
+
+### T32 — navegador móvel
+
+O arquivo `frontend/tests/e02-mobile-journey.cjs` usa uma única instância Chromium sequencialmente em 360×800, 390×844, 768×1024 e 1366×768, com sucesso e falha de upload. O job do workflow executa a aplicação Next construída em modo produção e o navegador do runner, mantendo todas as APIs sintéticas. Assim, cobre interface, contexto, pendências e fail-closed visual, mas não substitui a persistência real do backend. Execução CI ainda pendente; T32 continua parcial até resultado verificável.
+
+### Execução local e limitações
+
+Passaram: duas verificações CPNU, duas verificações do limite/modelo Gemini, `py_compile`, `node --check` e `git diff --check`. Três respostas Gemini reais foram rejeitadas; não houve chamadas repetidas. A suíte pytest e a integração PostgreSQL não foram executadas localmente porque o venv não contém `aiosqlite` e a fixture disponível não satisfaz o guard de banco da suíte; a execução é aguardada no workflow isolado. Não declarar 32/32 nem prontidão para auditoria enquanto CI e T30/T32 permanecerem sem evidência integral.
