@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
  */
 
 export type MoyBrandVariant =
+  | "header-signature"
   | "lockup-official"
   | "app-icon"
   | "favicon"
@@ -22,6 +23,7 @@ export type MoyBrandVariant =
 export type MoyBrandSize = "sm" | "md" | "lg";
 
 export const MOY_BRAND_MIN_SIZES = [
+  { application: "Assinatura horizontal moy.ia transparente (WebP lossless + fallback PNG)", minWidthPx: 120, minHeightPx: 37, note: "Aplicar diretamente sobre Marfim MOY (#F4F1E8), sem caixa, borda ou sombra (963x299 otimizado)" },
   { application: "Assinatura horizontal com slogan (PNG oficial)", minWidthPx: 140, minHeightPx: 46, note: "Aplicar exclusivamente em superfície clara até entrega de PNG transparente/SVG" },
   { application: "Ícone de aplicativo / Monograma (JPEG oficial)", minWidthPx: 32, minHeightPx: 32, note: "Proporção 1:1 com recorte arredondado uniforme (22%)" },
   { application: "Favicon (derivado do App Icon oficial)", minWidthPx: 16, minHeightPx: 16, note: "16x16 e 32x32 em abas de navegador" },
@@ -58,6 +60,24 @@ export function MoyLogo({
   const clearSpaceClasses = showClearSpace
     ? "p-3 border border-dashed border-[var(--color-border-strong)] rounded-[var(--radius-md)]"
     : "";
+
+  if (variant === "header-signature") {
+    return (
+      <span className={cn("inline-flex items-center", clearSpaceClasses, className)}>
+        <picture className="inline-flex items-center">
+          <source srcSet="/brand/moy/moy-header.webp" type="image/webp" />
+          <img
+            src="/brand/moy/moy-header.png"
+            alt="MOY — Página inicial"
+            width={963}
+            height={299}
+            decoding="async"
+            className="block h-auto w-[132px] select-none sm:w-[156px] lg:w-[176px]"
+          />
+        </picture>
+      </span>
+    );
+  }
 
   if (variant === "favicon") {
     return (

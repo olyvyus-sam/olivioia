@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import React, { useState } from "react";
 import { Columns2, Eye, EyeOff, ClipboardCheck, ExternalLink } from "lucide-react";
 import { MoyProposalAEditorial } from "./proposal-a-editorial";
@@ -44,6 +45,27 @@ export function MoyDirectionsComparator() {
 
   return (
     <div className="moy-ds min-h-screen bg-[var(--moy-ivory-200)]">
+      <div className="border-b border-white/10 bg-[var(--moy-navy)] px-4 py-2.5 text-[var(--moy-ivory)]" data-surface="dark">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-semibold sm:text-sm">
+            Etapa 06-C.3: <strong className="text-[var(--moy-orange)]">MOY Signature Consolidada</strong> com nova assinatura moy.ia, Fluxo Inteligente e Plano Diário.
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/design-system/direcoes/signature"
+              className="inline-flex min-h-[44px] items-center rounded-[var(--radius-xs)] bg-[var(--moy-orange)] px-3.5 text-xs font-extrabold text-[var(--moy-navy)] hover:opacity-95"
+            >
+              Abrir MOY Signature Consolidada
+            </Link>
+            <Link
+              href="/design-system/direcoes/signature?compare=c"
+              className="inline-flex min-h-[44px] items-center rounded-[var(--radius-xs)] border border-white/30 px-3.5 text-xs font-semibold text-[var(--moy-ivory)] hover:bg-white/10"
+            >
+              Comparar C Original × Consolidada
+            </Link>
+          </div>
+        </div>
+      </div>
       {/* Barra discreta ocultável fora da primeira dobra */}
       {barHidden ? (
         <div className="fixed bottom-4 right-4 z-[var(--z-toast)]">
