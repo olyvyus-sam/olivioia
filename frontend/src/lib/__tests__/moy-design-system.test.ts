@@ -14,6 +14,10 @@ import {
   FORBIDDEN_USER_JARGON,
   MOY_DOCUMENTARY_STATES,
 } from "../design-system/document-states";
+import {
+  MOY_MAX_DOC_SIZE_BYTES,
+  validateDocumentFileCandidate,
+} from "@/components/moy/forms/moy-forms";
 
 describe("MOY Design System — Guarda da Galeria (Seção 24)", () => {
   it("bloqueia /design-system em produção sem flag explícita", () => {
@@ -87,12 +91,25 @@ describe("MOY Design System — Estados Documentais e Integridade SSOT (ACH-006)
     }
   });
 
-  it("preserva comportamento fail-closed nos estados de bloqueio", () => {
-    const blocked = MOY_DOCUMENTARY_STATES.find((s) => s.code === "SYLLABUS_PENDING_VALIDATION");
-    const complement = MOY_DOCUMENTARY_STATES.find((s) => s.code === "AWAITING_COMPLEMENTATION");
-    const validated = MOY_DOCUMENTARY_STATES.find((s) => s.code === "VALIDATED");
-    expect(blocked?.blocksGeneration).toBe(true);
-    expect(complement?.blocksGeneration).toBe(true);
-    expect(validated?.blocksGeneration).toBe(false);
+  it("preserva comportamento fail-closed nos estados de bloqueio reconciliados (NC-05)", () => {
+    const byCode = (c: string) => MOY_DOCUMENTARY_STATES.find((s) => s.code === c);
+    expect(byCode("SYLLABUS_PENDING_VALIDATION")?.blocksGeneration).toBe(true);
+    expect(byCode("AWAITING_COMPLEMENTATION")?.blocksGeneration).toBe(true);
+    expect(byCode("PARTIALLY_VALIDATED")?.blocksGeneration).toBe(true);
+    expect(byCode("OUTDATED")?.blocksGeneration).toBe(true);
+    expect(byCode("SUPERSEDED")?.blocksGeneration).toBe(true);
+    expect(byCode("LEGACY_UNVERIFIED")?.blocksGeneration).toBe(true);
+    expect(byCode("VALIDATED")?.blocksGeneration).toBe(false);
+    expect(byCode("NOT_APPLICABLE")?.blocksGeneration).toBe(false);
+  });
+
+  it("valida formato e tamanho de arquivo no upload sem depender apenas de accept (NC-02)", () => {
+    expect(validateDocumentFileCandidate({ name: "edital.pdf", size: 1024 }).ok).toBe(true);
+    expect(validateDocumentFileCandidate({ name: "programa.docx", size: 2048 }).ok).toBe(true);
+    expect(validateDocumentFileCandidate({ name: "virus.exe", size: 1024 }).ok).toBe(false);
+    expect(validateDocumentFileCandidate({ name: "vazio.pdf", size: 0 }).ok).toBe(false);
+    expect(
+      validateDocumentFileCandidate({ name: "enorme.pdf", size: MOY_MAX_DOC_SIZE_BYTES + 1 }).ok
+    ).toBe(false);
   });
 });

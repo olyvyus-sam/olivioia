@@ -316,39 +316,53 @@ export function DesignSystemGalleryClient() {
           {showSec("sec-02") && (
             <section id="sec-02" className="scroll-mt-28 space-y-4">
               <MoySectionHeader
-                eyebrow="02 · Ativos Oficiais"
-                title="Logotipos e aplicações permitidas"
-                description="Exclusivamente ativos raster oficiais preservados sem redesenho nem vetorização improvisada. Preparado para substituição direta por SVG oficial."
+                eyebrow="02 · Ativos Oficiais (NC-01)"
+                title="Logotipos, monograma, favicon e aplicações permitidas"
+                description="Exclusivamente ativos raster oficiais preservados sem redesenho nem SVG improvisado. Aplicação monocromática não incluída por ausência de ativo oficial aprovado."
               />
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <MoyCard className="space-y-3">
                   <div className="text-xs font-bold uppercase text-[var(--color-text-muted)]">
-                    Lockup oficial com slogan (PNG 1024×341)
+                    Assinatura horizontal com slogan · Fundo claro (PNG 1024×341)
                   </div>
                   <MoyBrandSafeZone>
                     <MoyLogo variant="lockup-official" size="md" />
                   </MoyBrandSafeZone>
                   <p className="text-xs text-[var(--color-text-secondary)]">
-                    Ativo oficial possui fundo claro incorporado (#FEFEFE); aplicado sempre sobre superfície branca controlada até entrega de PNG transparente/SVG.
+                    Ativo oficial possui fundo claro incorporado (#FEFEFE, 0 pixels transparentes); nunca apresentado como transparente. Aplicado exclusivamente sobre superfície branca controlada até entrega de PNG transparente/SVG.
                   </p>
                 </MoyCard>
                 <MoyCard className="space-y-3">
                   <div className="text-xs font-bold uppercase text-[var(--color-text-muted)]">
-                    App Icon oficial (JPEG 1024×1024) e Wordmark textual
+                    Monograma / App Icon (JPEG 1024×1024), Favicon e Fundo escuro
                   </div>
-                  <div className="flex flex-wrap items-center gap-5">
+                  <div className="flex flex-wrap items-center gap-4">
                     <MoyLogo variant="app-icon" size="lg" showClearSpace />
-                    <div className="rounded-[var(--radius-md)] bg-[var(--moy-navy)] px-4 py-3">
+                    <div className="rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-white p-3">
+                      <div className="mb-1 text-[11px] font-bold text-[var(--color-text-muted)]">Favicon (32px / 16px)</div>
+                      <MoyLogo variant="favicon" />
+                    </div>
+                    <div data-surface="dark" className="rounded-[var(--radius-md)] bg-[var(--moy-navy)] px-4 py-3">
                       <MoyLogo variant="wordmark-text" size="md" onDarkSurface />
                     </div>
                   </div>
                   <MoyAlert
                     tone="warning"
-                    title="Pendência PND-01 registrada com transparência"
-                    description="Arquivos vetoriais (.svg) e PNG com canal alfa transparente continuam pendentes; nenhuma geometria vetorial foi improvisada."
+                    title="Dependência externa PND-01 registrada"
+                    description="SVG vetorial, PNG com transparência real e versão monocromática oficial seguem pendentes. O componente MoyLogo está pronto para troca imediata sem refatoração."
                   />
                 </MoyCard>
               </div>
+              <MoyTable
+                caption="Tamanhos mínimos de reprodução e área de proteção"
+                headers={["Aplicação", "Largura mín.", "Altura mín.", "Regra de aplicação"]}
+                rows={[
+                  ["Assinatura horizontal com slogan (PNG oficial)", "140 px", "46 px", "Superfície clara controlada; área de proteção mínima = altura do ponto laranja"],
+                  ["Monograma / App Icon (JPEG oficial)", "32 px", "32 px", "Proporção 1:1 com recorte arredondado uniforme (22%)"],
+                  ["Favicon (derivado do App Icon)", "16 px", "16 px", "16×16 e 32×32 em abas de navegador"],
+                  ["Wordmark textual provisório (fundo escuro)", "68 px", "24 px", "Usado em superfícies escuras até fornecimento de SVG negativo oficial"],
+                ]}
+              />
             </section>
           )}
 
@@ -531,9 +545,9 @@ export function DesignSystemGalleryClient() {
           {showSec("sec-09") && (
             <section id="sec-09" className="scroll-mt-28 space-y-4">
               <MoySectionHeader
-                eyebrow="09 · Motion Branding"
-                title="Transformação progressiva e prefers-reduced-motion"
-                description="Movimento funcional baseado em transform e opacity, nunca contínuo durante leitura/questões e totalmente reduzido quando prefers-reduced-motion está ativo."
+                eyebrow="09 · Motion Branding (NC-01)"
+                title="Tokens de movimento de interface e prefers-reduced-motion"
+                description="Animações de interface (transform e opacity) implementadas e funcionais. A metamorfose institucional do monograma NÃO é declarada implementada nesta etapa pois depende dos arquivos vetoriais oficiais (PND-01)."
                 action={
                   <MoyButton
                     variant="secondary"
@@ -543,6 +557,11 @@ export function DesignSystemGalleryClient() {
                     Reproduzir transição
                   </MoyButton>
                 }
+              />
+              <MoyAlert
+                tone="info"
+                title="Distinção explícita: Motion de UI (implementado) vs. Metamorfose do Monograma (pendente PND-01)"
+                description="Os 4 tokens abaixo controlam microinterações e transições de interface respeitando prefers-reduced-motion. A animação institucional do monograma só será implementada após entrega dos vetores oficiais."
               />
               <div key={motionPulse} className="moy-progressive-enter grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {MOY_MOTION_TOKENS.map((m) => (

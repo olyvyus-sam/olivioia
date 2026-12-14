@@ -64,8 +64,14 @@
 
   --color-border: #D6CEBA;
   --color-border-strong: #9DA9B8;
-  --color-focus: var(--moy-orange);
-  --color-focus-ring: rgba(234, 115, 26, 0.35);
+  /* Tokens de foco acessíveis em duas camadas por superfície (NC-03) */
+  --color-focus: #082446;
+  --color-focus-on-light: #082446;
+  --color-focus-on-dark: #F4F1E8;
+  --color-focus-on-orange: #082446;
+  --color-focus-ring-outer: #EA731A;
+  --color-focus-ring-light-outer: #F4F1E8;
+  --color-focus-ring: rgba(8, 36, 70, 0.32);
 
   --color-action-primary: var(--moy-navy);
   --color-action-primary-hover: var(--moy-navy-700);

@@ -85,7 +85,7 @@ export function MoyChip({
       aria-pressed={selected}
       onClick={onClick}
       className={cn(
-        "inline-flex min-h-[40px] items-center rounded-full border px-3.5 text-xs font-semibold transition-colors",
+        "inline-flex min-h-[44px] items-center rounded-full border px-3.5 text-xs font-semibold transition-colors",
         selected
           ? "border-[var(--moy-navy)] bg-[var(--moy-navy)] text-[var(--moy-ivory)]"
           : "border-[var(--color-border-strong)] bg-[var(--color-surface)] text-[var(--moy-navy)] hover:bg-[var(--moy-ivory-200)]"
@@ -405,15 +405,20 @@ export function MoyTooltip({
   content: string;
 }) {
   const [open, setOpen] = useState(false);
+  const tipId = React.useId();
   return (
     <span className="relative inline-flex">
       <button
         type="button"
+        aria-describedby={open ? tipId : undefined}
         onMouseEnter={() => setOpen(true)}
         onMouseLeave={() => setOpen(false)}
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
         onClick={() => setOpen((o) => !o)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") setOpen(false);
+        }}
         className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-xs font-semibold text-[var(--moy-navy)]"
       >
         <Info className="h-4 w-4 text-[var(--moy-orange-700)]" aria-hidden="true" />
@@ -421,6 +426,7 @@ export function MoyTooltip({
       </button>
       {open && (
         <span
+          id={tipId}
           role="tooltip"
           className="absolute bottom-full left-1/2 z-[var(--z-tooltip)] mb-2 w-56 -translate-x-1/2 rounded-[var(--radius-sm)] bg-[var(--moy-navy)] px-3 py-2 text-xs text-[var(--moy-ivory)] shadow-[var(--shadow-md)]"
         >
@@ -441,18 +447,28 @@ export function MoyPopover({
   body: string;
 }) {
   const [open, setOpen] = useState(false);
+  const popId = React.useId();
   return (
     <div className="relative inline-block">
       <button
         type="button"
         aria-expanded={open}
+        aria-controls={popId}
         onClick={() => setOpen((v) => !v)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") setOpen(false);
+        }}
         className="inline-flex min-h-[44px] items-center rounded-[var(--radius-sm)] border border-[var(--moy-navy)] bg-[var(--color-surface)] px-3.5 text-sm font-semibold text-[var(--moy-navy)] hover:bg-[var(--moy-navy-50)]"
       >
         {triggerLabel}
       </button>
       {open && (
-        <div className="absolute left-0 top-full z-[var(--z-dropdown)] mt-2 w-72 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-lg)]">
+        <div
+          id={popId}
+          role="region"
+          aria-label={title}
+          className="absolute left-0 top-full z-[var(--z-dropdown)] mt-2 w-72 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-lg)]"
+        >
           <div className="text-sm font-bold text-[var(--moy-navy)]">{title}</div>
           <p className="mt-1 text-xs text-[var(--color-text-secondary)]">{body}</p>
         </div>

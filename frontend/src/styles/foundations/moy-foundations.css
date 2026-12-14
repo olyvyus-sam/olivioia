@@ -21,10 +21,26 @@
   letter-spacing: -0.02em;
 }
 
+/* Foco acessível em duas camadas (NC-03 — contraste >= 5.16:1 em todas as superfícies) */
 .moy-ds :focus-visible {
-  outline: 3px solid var(--color-focus);
+  outline: 3px solid var(--color-focus-on-light);
   outline-offset: 2px;
+  box-shadow: 0 0 0 5px var(--color-focus-ring-outer);
   border-radius: var(--radius-xs);
+}
+
+.moy-ds [data-surface="dark"] :focus-visible,
+.moy-ds [data-surface="dark"]:focus-visible {
+  outline: 3px solid var(--color-focus-on-dark);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px var(--color-focus-ring-outer);
+}
+
+.moy-ds [data-surface="orange"] :focus-visible,
+.moy-ds [data-surface="orange"]:focus-visible {
+  outline: 3px solid var(--color-focus-on-orange);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px var(--color-focus-ring-light-outer);
 }
 
 .moy-ds .moy-reading-surface {

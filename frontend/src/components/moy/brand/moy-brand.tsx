@@ -4,16 +4,29 @@ import React from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * MOY — Componentes Oficiais de Marca (Grupo A — Identidade)
+ * MOY — Componentes Oficiais de Marca (Grupo A — Identidade, NC-01)
  *
- * Regras rigorosas (Etapa 06-C, Seção 05):
- * - Utiliza exclusivamente os ativos raster oficiais aprovados pelo proprietário
- *   em /brand/moy/ (zero redesenho, zero vetorização automática, zero SVG improvisado).
+ * Regras rigorosas:
+ * - Utiliza exclusivamente os ativos raster oficiais aprovados em /brand/moy/
+ *   (zero redesenho, zero vetorização automática, zero SVG improvisado).
+ * - Não apresenta PNG com fundo branco (#FEFEFE) como transparente.
+ * - Não cria versão monocromática sem ativo oficial aprovado.
  * - Preparado para troca futura para SVG vetorial oficial sem refatoração dos consumidores.
  */
 
-export type MoyBrandVariant = "lockup-official" | "app-icon" | "wordmark-text";
+export type MoyBrandVariant =
+  | "lockup-official"
+  | "app-icon"
+  | "favicon"
+  | "wordmark-text";
 export type MoyBrandSize = "sm" | "md" | "lg";
+
+export const MOY_BRAND_MIN_SIZES = [
+  { application: "Assinatura horizontal com slogan (PNG oficial)", minWidthPx: 140, minHeightPx: 46, note: "Aplicar exclusivamente em superfície clara até entrega de PNG transparente/SVG" },
+  { application: "Ícone de aplicativo / Monograma (JPEG oficial)", minWidthPx: 32, minHeightPx: 32, note: "Proporção 1:1 com recorte arredondado uniforme (22%)" },
+  { application: "Favicon (derivado do App Icon oficial)", minWidthPx: 16, minHeightPx: 16, note: "16x16 e 32x32 em abas de navegador" },
+  { application: "Wordmark textual provisório (superfície escura/clara)", minWidthPx: 68, minHeightPx: 24, note: "Usado sobre fundos escuros até fornecimento de SVG negativo oficial" },
+] as const;
 
 export interface MoyLogoProps {
   variant?: MoyBrandVariant;
@@ -24,8 +37,8 @@ export interface MoyLogoProps {
 }
 
 const LOCKUP_HEIGHT: Record<MoyBrandSize, string> = {
-  sm: "h-9",
-  md: "h-12",
+  sm: "h-12", // >= 48px (> 46px mínimo)
+  md: "h-14",
   lg: "h-16",
 };
 
@@ -46,12 +59,33 @@ export function MoyLogo({
     ? "p-3 border border-dashed border-[var(--color-border-strong)] rounded-[var(--radius-md)]"
     : "";
 
+  if (variant === "favicon") {
+    return (
+      <span className={cn("inline-flex items-center gap-2", clearSpaceClasses, className)}>
+        <img
+          src="/brand/moy/moy-app-icon-official.jpg"
+          alt="MOY — Favicon 32x32"
+          width={32}
+          height={32}
+          className="h-8 w-8 rounded-[20%] object-cover select-none"
+        />
+        <img
+          src="/brand/moy/moy-app-icon-official.jpg"
+          alt="MOY — Favicon 16x16"
+          width={16}
+          height={16}
+          className="h-4 w-4 rounded-[20%] object-cover select-none"
+        />
+      </span>
+    );
+  }
+
   if (variant === "app-icon") {
     return (
       <span className={cn("inline-flex items-center justify-center", clearSpaceClasses, className)}>
         <img
           src="/brand/moy/moy-app-icon-official.jpg"
-          alt="MOY — Ícone oficial do aplicativo"
+          alt="MOY — Monograma e ícone oficial do aplicativo"
           width={1024}
           height={1024}
           className={cn(
@@ -98,7 +132,7 @@ export function MoyLogo({
         alt="MOY — Mind Over Yesterday. Supere o ontem. Conquiste o amanhã."
         width={1024}
         height={341}
-        className={cn(LOCKUP_HEIGHT[size], "w-auto object-contain select-none")}
+        className={cn(LOCKUP_HEIGHT[size], "min-w-[140px] w-auto object-contain select-none")}
       />
     </span>
   );
@@ -106,7 +140,7 @@ export function MoyLogo({
 
 export function MoyBrandSafeZone({
   children,
-  label = "Área de proteção mínima (x = altura do ponto laranja)",
+  label = "Área de proteção mínima (x = altura do ponto laranja; largura mínima do lockup: 140px)",
   className,
 }: {
   children: React.ReactNode;

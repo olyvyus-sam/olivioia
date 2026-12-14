@@ -1,10 +1,11 @@
 "use client";
 
 import React, { useState } from "react";
-import { ArrowRight, BookOpen, CalendarDays, CheckCircle2, FileText, Layers } from "lucide-react";
+import { ArrowRight, BookOpen, CalendarDays, CheckCircle2, Layers } from "lucide-react";
 import { MoyLogo } from "@/components/moy/brand/moy-brand";
 import { MoyButton } from "@/components/moy/ui/moy-actions";
-import { MoyBadge, MoyCard, MoyList } from "@/components/moy/data-display/moy-data-display";
+import { MoyBadge, MoyCard, MoyChip, MoyList } from "@/components/moy/data-display/moy-data-display";
+import { MoyAlert, MoyStateView } from "@/components/moy/feedback/moy-feedback";
 import { MoyFileUpload } from "@/components/moy/forms/moy-forms";
 import {
   MoyDocumentPendingCard,
@@ -14,10 +15,40 @@ import {
 } from "@/components/moy/experience/moy-experience";
 
 /**
- * MOY — Três Composições Demonstrativas Integradas (Seção 25)
+ * MOY — Três Composições Demonstrativas Integradas (Seção 25 + NC-02)
  * Dados 100% sintéticos claramente identificados.
- * Não substitui landing page definitiva (06-E) nem dashboard definitivo (06-I).
+ * Composição C utiliza máquina de estados explícita (10 estados independentes):
+ * selecionar um arquivo NUNCA implica validação automática; o backend permanece
+ * como autoridade sobre validação definitiva.
  */
+
+export type DocumentaryDemoState =
+  | "no_file"
+  | "file_selected"
+  | "received"
+  | "processing"
+  | "invalid"
+  | "incompatible"
+  | "unreadable"
+  | "partially_validated"
+  | "complement_needed"
+  | "validated";
+
+export const DOCUMENTARY_DEMO_STATE_LABELS: Record<
+  DocumentaryDemoState,
+  { label: string; tone: "neutral" | "info" | "warning" | "danger" | "success" }
+> = {
+  no_file: { label: "Sem arquivo", tone: "neutral" },
+  file_selected: { label: "Arquivo selecionado", tone: "info" },
+  received: { label: "Arquivo recebido", tone: "info" },
+  processing: { label: "Processando", tone: "info" },
+  invalid: { label: "Documento inválido", tone: "danger" },
+  incompatible: { label: "Documento incompatível", tone: "danger" },
+  unreadable: { label: "Documento ilegível", tone: "warning" },
+  partially_validated: { label: "Parcialmente validado", tone: "warning" },
+  complement_needed: { label: "Complemento necessário", tone: "warning" },
+  validated: { label: "Documento validado", tone: "success" },
+};
 
 export function MoyDemoCompositionInstitutional({
   onFeedback,
@@ -33,7 +64,10 @@ export function MoyDemoCompositionInstitutional({
           </span>
           <MoyBadge tone="neutral">Demonstração visual · Dados sintéticos</MoyBadge>
         </div>
-        <div className="grid grid-cols-1 gap-8 bg-[var(--moy-navy)] p-6 text-[var(--moy-ivory)] sm:p-10 lg:grid-cols-12 lg:items-center">
+        <div
+          data-surface="dark"
+          className="grid grid-cols-1 gap-8 bg-[var(--moy-navy)] p-6 text-[var(--moy-ivory)] sm:p-10 lg:grid-cols-12 lg:items-center"
+        >
           <div className="space-y-5 lg:col-span-7">
             <MoyLogo variant="lockup-official" size="md" />
             <h3
@@ -50,6 +84,7 @@ export function MoyDemoCompositionInstitutional({
               <MoyButton
                 variant="accent"
                 size="lg"
+                data-surface="orange"
                 rightIcon={<ArrowRight className="h-4 w-4" />}
                 onClick={() => onFeedback("Ação demonstrativa: fluxo de criação de conta (Etapa 06-G).")}
               >
@@ -179,18 +214,48 @@ export function MoyDemoCompositionDocumentary({
 }: {
   onFeedback: (msg: string) => void;
 }) {
-  const [uploadedFile, setUploadedFile] = useState<string | null>(null);
-  const validated = Boolean(uploadedFile);
+  const [selectedFile, setSelectedFile] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [docState, setDocState] = useState<DocumentaryDemoState>("complement_needed");
+
+  const stateMeta = DOCUMENTARY_DEMO_STATE_LABELS[docState];
+
+  const handleSelectFile = (name: string) => {
+    setSelectedFile(name);
+    setUploadError(null);
+    // NC-02: Selecionar arquivo NUNCA valida automaticamente
+    setDocState("file_selected");
+    onFeedback(`Arquivo "${name}" selecionado localmente (aguardando envio simulado).`);
+  };
+
+  const handleClearFile = () => {
+    setSelectedFile(null);
+    setUploadError(null);
+    setDocState("no_file");
+    onFeedback("Arquivo removido da fila local.");
+  };
+
+  const handleReset = () => {
+    setSelectedFile(null);
+    setUploadError(null);
+    setDocState("complement_needed");
+    onFeedback("Demonstração documental reiniciada.");
+  };
 
   return (
-    <section id="composicao-documental" aria-labelledby="comp-c-title" className="scroll-mt-24">
+    <section
+      id="composicao-documental"
+      aria-labelledby="comp-c-title"
+      data-doc-state={docState}
+      className="scroll-mt-24"
+    >
       <MoyCard elevated className="overflow-hidden p-0">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border)] bg-[var(--moy-ivory-100)] px-5 py-3">
           <span className="text-xs font-bold uppercase tracking-wide text-[var(--moy-navy)]">
-            Composição C — Experiência Documental (Fail-Closed + Validação Simulada)
+            Composição C — Experiência Documental (10 Estados Explícitos · Simulação Local)
           </span>
-          <MoyBadge tone={validated ? "success" : "warning"}>
-            {validated ? "Simulação: Validado" : "Simulação: Complemento pendente"}
+          <MoyBadge tone={stateMeta.tone} className="doc-state-badge">
+            Estado: {stateMeta.label}
           </MoyBadge>
         </div>
 
@@ -198,85 +263,233 @@ export function MoyDemoCompositionDocumentary({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 id="comp-c-title" className="text-xl font-bold text-[var(--moy-navy)] moy-font-display">
-                Conferência oficial do edital (exemplo sintético)
+                Jornada documental controlada (autoridade definitiva permanece no backend)
               </h3>
               <p className="text-sm text-[var(--color-text-secondary)]">
-                Demonstra a comunicação humana quando o edital remete o programa da prova para um anexo separado.
+                Selecionar um arquivo apenas prepara o envio. Use os controles locais abaixo para simular
+                recebimento, processamento, falhas negativas e validação simulada.
               </p>
             </div>
-            {validated ? (
-              <MoyButton
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  setUploadedFile(null);
-                  onFeedback("Estado documental reiniciado para pendência simulada.");
-                }}
-              >
-                Reiniciar simulação
-              </MoyButton>
-            ) : (
-              <MoyButton
-                variant="accent"
-                size="sm"
-                leftIcon={<FileText className="h-4 w-4" />}
-                onClick={() => {
-                  setUploadedFile("anexo_conteudo_programatico_simulado.pdf");
-                  onFeedback("Anexo simulado enviado: estado atualizado para Conferido (local).");
-                }}
-              >
-                Simular envio do anexo
-              </MoyButton>
-            )}
+            <MoyButton variant="secondary" size="sm" onClick={handleReset}>
+              Reiniciar demonstração
+            </MoyButton>
           </div>
 
-          {!validated ? (
-            <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-              <div className="lg:col-span-7">
+          {/* Seletor explícito dos 10 estados demonstrativos (NC-02) */}
+          <div
+            className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-white p-4"
+            role="group"
+            aria-label="Simulador local de estados documentais"
+          >
+            <div className="mb-2 text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
+              Controles locais de simulação (não envia dados reais)
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {(Object.keys(DOCUMENTARY_DEMO_STATE_LABELS) as DocumentaryDemoState[]).map((stKey) => (
+                <MoyChip
+                  key={stKey}
+                  label={DOCUMENTARY_DEMO_STATE_LABELS[stKey].label}
+                  selected={docState === stKey}
+                  onClick={() => {
+                    if (stKey === "no_file") {
+                      setSelectedFile(null);
+                    } else if (!selectedFile && stKey !== "complement_needed") {
+                      setSelectedFile("edital_demonstrativo_simulado.pdf");
+                    }
+                    setUploadError(null);
+                    setDocState(stKey);
+                    onFeedback(`Simulação local alterada para: ${DOCUMENTARY_DEMO_STATE_LABELS[stKey].label}.`);
+                  }}
+                />
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+            {/* Painel de upload com validação real de formato/tamanho */}
+            <div className="lg:col-span-5">
+              <MoyCard className="space-y-3">
+                <MoyFileUpload
+                  label="Documento oficial ou anexo complementar"
+                  selectedFileName={selectedFile}
+                  error={uploadError || undefined}
+                  onSelectFile={handleSelectFile}
+                  onValidationError={(msg) => {
+                    setUploadError(msg);
+                    setDocState("incompatible");
+                    onFeedback(msg);
+                  }}
+                  onClear={handleClearFile}
+                />
+                <div className="flex flex-wrap gap-2">
+                  {docState === "file_selected" && (
+                    <MoyButton
+                      variant="primary"
+                      size="sm"
+                      onClick={() => {
+                        setDocState("received");
+                        onFeedback("Arquivo marcado como recebido (simulação local).");
+                      }}
+                    >
+                      Enviar para análise simulada
+                    </MoyButton>
+                  )}
+                  {docState === "received" && (
+                    <MoyButton
+                      variant="primary"
+                      size="sm"
+                      onClick={() => setDocState("processing")}
+                    >
+                      Iniciar processamento simulado
+                    </MoyButton>
+                  )}
+                  {docState === "processing" && (
+                    <>
+                      <MoyButton
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          setDocState("file_selected");
+                          onFeedback("Processamento simulado cancelado.");
+                        }}
+                      >
+                        Cancelar processamento
+                      </MoyButton>
+                      <MoyButton
+                        variant="accent"
+                        size="sm"
+                        onClick={() => setDocState("validated")}
+                      >
+                        Concluir validação simulada
+                      </MoyButton>
+                    </>
+                  )}
+                </div>
+              </MoyCard>
+            </div>
+
+            {/* Resultado contextual conforme estado explícito */}
+            <div className="lg:col-span-7">
+              {docState === "no_file" && (
+                <MoyStateView
+                  kind="empty"
+                  title="Nenhum documento selecionado"
+                  description="Selecione ou arraste um arquivo oficial (PDF, DOCX, TXT, MD ou imagem até 45 MB) para iniciar a conferência do seu edital."
+                />
+              )}
+
+              {docState === "file_selected" && (
+                <MoyAlert
+                  tone="info"
+                  title="Arquivo selecionado — aguardando envio"
+                  description={`"${selectedFile || "documento.pdf"}" passou na verificação inicial de formato e tamanho. A seleção não valida o conteúdo; clique em "Enviar para análise simulada" para continuar.`}
+                />
+              )}
+
+              {docState === "received" && (
+                <MoyAlert
+                  tone="info"
+                  title="Arquivo recebido"
+                  description="Recebemos seu documento oficial e ele está pronto para entrar na fila de leitura e conferência."
+                />
+              )}
+
+              {docState === "processing" && (
+                <MoyStateView
+                  kind="processing"
+                  title="Processando documento oficial"
+                  description="Estamos lendo páginas, cargos e disciplinas do documento enviado. As ferramentas contextualizadas permanecem bloqueadas até a confirmação."
+                />
+              )}
+
+              {docState === "invalid" && (
+                <MoyAlert
+                  tone="danger"
+                  title="Documento inválido"
+                  description="O arquivo enviado não corresponde a um edital ou anexo oficial válido para este concurso. Remova o arquivo e selecione o documento oficial correto."
+                  action={
+                    <MoyButton variant="secondary" size="sm" onClick={handleClearFile}>
+                      Selecionar novamente
+                    </MoyButton>
+                  }
+                />
+              )}
+
+              {docState === "incompatible" && (
+                <MoyAlert
+                  tone="danger"
+                  title="Documento incompatível"
+                  description={
+                    uploadError ||
+                    "O formato ou tamanho do arquivo não é compatível com os requisitos oficiais (PDF, DOCX, TXT, MD ou imagem até 45 MB)."
+                  }
+                  action={
+                    <MoyButton variant="secondary" size="sm" onClick={handleClearFile}>
+                      Tentar outro arquivo
+                    </MoyButton>
+                  }
+                />
+              )}
+
+              {docState === "unreadable" && (
+                <MoyAlert
+                  tone="warning"
+                  title="Documento ilegível"
+                  description="Não foi possível ler com segurança o texto deste arquivo digitalizado. Envie uma cópia oficial mais nítida em PDF pesquisável."
+                  action={
+                    <MoyButton variant="secondary" size="sm" onClick={handleClearFile}>
+                      Enviar cópia nítida
+                    </MoyButton>
+                  }
+                />
+              )}
+
+              {docState === "partially_validated" && (
+                <MoyDocumentTrustCard
+                  documentName={selectedFile || "Edital Principal 01/2026 (Simulado)"}
+                  sourceInstitution="Instituição Demonstrativa"
+                  versionLabel="Versão 1 (Parcial)"
+                  updatedAt="Conferência parcial simulada"
+                  roleName="Analista de Gestão Pública"
+                  confirmedItems={["Cargo identificado", "Datas principais conferidas"]}
+                  pendingItems={["Conteúdo programático completo do cargo (ferramentas bloqueadas)"]}
+                />
+              )}
+
+              {docState === "complement_needed" && (
                 <MoyDocumentPendingCard
-                  foundSummary="Edital Principal 01/2026 recebido; cargo Analista de Gestão Pública identificado com sucesso."
+                  foundSummary="Edital Principal 01/2026 recebido; cargo Analista de Gestão Pública identificado."
                   missingSummary="Encontramos seu cargo, mas o edital informa que o conteúdo da prova está em outro documento."
-                  whyNeeded="Só montamos seu cronograma e seus materiais com base no programa oficial para evitar que você estude assuntos fora da prova."
+                  whyNeeded="Só liberamos cronograma, flashcards e resumos após confirmar o programa oficial no backend."
                   lockedTools={["Cronograma por tópicos", "Flashcards oficiais", "Resumos direcionados"]}
-                  howToResolve="Envie o anexo com o conteúdo programático oficial abaixo para liberarmos suas ferramentas com segurança."
+                  howToResolve="Selecione o anexo complementar ao lado e execute a simulação controlada."
                   officialSourceLabel="Consultar aviso oficial (exemplo)"
                   onUploadClick={() => {
-                    setUploadedFile("anexo_conteudo_programatico_simulado.pdf");
-                    onFeedback("Anexo simulado recebido e validado localmente.");
+                    handleSelectFile("anexo_conteudo_programatico_simulado.pdf");
                   }}
                   onSourceClick={() =>
                     onFeedback("Referência demonstrativa: nenhuma requisição externa é realizada no preview.")
                   }
                 />
-              </div>
-              <div className="lg:col-span-5">
-                <MoyCard>
-                  <MoyFileUpload
-                    label="Anexo com conteúdo programático (PDF)"
-                    selectedFileName={uploadedFile}
-                    onSelectFile={(name) => {
-                      setUploadedFile(name);
-                      onFeedback(`Arquivo simulado "${name}" validado localmente.`);
-                    }}
-                  />
-                </MoyCard>
-              </div>
+              )}
+
+              {docState === "validated" && (
+                <MoyDocumentTrustCard
+                  documentName={`Edital Principal 01/2026 + ${selectedFile || "anexo_oficial_simulado.pdf"}`}
+                  sourceInstitution="Instituição Demonstrativa (Dados Sintéticos)"
+                  versionLabel="Versão 2 (Conferida)"
+                  updatedAt="Validação simulada concluída"
+                  roleName="Analista de Gestão Pública"
+                  confirmedItems={[
+                    "Cargo e requisitos confirmados no edital principal",
+                    "Conteúdo programático completo vinculado ao cargo",
+                    "Ferramentas pedagógicas liberadas (simulação)",
+                  ]}
+                  pendingItems={[]}
+                />
+              )}
             </div>
-          ) : (
-            <MoyDocumentTrustCard
-              documentName={`Edital Principal 01/2026 + ${uploadedFile}`}
-              sourceInstitution="Instituição Demonstrativa (Dados Sintéticos)"
-              versionLabel="Versão 2 (com anexo)"
-              updatedAt="Validado agora (simulação)"
-              roleName="Analista de Gestão Pública"
-              confirmedItems={[
-                "Cargo e requisitos confirmados no edital principal",
-                "Conteúdo programático completo vinculado ao cargo",
-                "Cronograma, flashcards e resumos liberados",
-              ]}
-              pendingItems={[]}
-            />
-          )}
+          </div>
         </div>
       </MoyCard>
     </section>

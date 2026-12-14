@@ -236,6 +236,47 @@ export function MoySelect({
   );
 }
 
+export const MOY_ALLOWED_DOC_EXTENSIONS = [
+  ".pdf",
+  ".txt",
+  ".md",
+  ".docx",
+  ".png",
+  ".jpg",
+  ".jpeg",
+  ".webp",
+] as const;
+
+export const MOY_MAX_DOC_SIZE_BYTES = 45 * 1024 * 1024; // 45 MB (catalog_pipeline.py:1828)
+
+export function validateDocumentFileCandidate(file: {
+  name: string;
+  size: number;
+  type?: string;
+}): { ok: boolean; error?: string } {
+  const dotIdx = file.name.lastIndexOf(".");
+  const ext = dotIdx >= 0 ? file.name.slice(dotIdx).toLowerCase() : "";
+  if (!MOY_ALLOWED_DOC_EXTENSIONS.includes(ext as (typeof MOY_ALLOWED_DOC_EXTENSIONS)[number])) {
+    return {
+      ok: false,
+      error: `Formato "${ext || "desconhecido"}" não suportado. Envie PDF, DOCX, TXT, MD ou imagem oficial (PNG/JPG/WEBP).`,
+    };
+  }
+  if (file.size <= 0) {
+    return {
+      ok: false,
+      error: "O arquivo selecionado está vazio. Escolha um documento oficial legível.",
+    };
+  }
+  if (file.size > MOY_MAX_DOC_SIZE_BYTES) {
+    return {
+      ok: false,
+      error: "O arquivo excede o limite máximo permitido de 45 MB.",
+    };
+  }
+  return { ok: true };
+}
+
 export function MoyCombobox({
   label,
   options,
@@ -254,11 +295,14 @@ export function MoyCombobox({
   const id = useId();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
 
   const selectedLabel = options.find((o) => o.value === value)?.label || "";
   const filtered = options.filter((o) =>
     o.label.toLowerCase().includes(query.trim().toLowerCase())
   );
+
+  const activeOption = filtered[activeIndex];
 
   return (
     <div className="relative flex flex-col gap-1.5">
@@ -269,20 +313,37 @@ export function MoyCombobox({
         id={id}
         type="text"
         role="combobox"
+        aria-autocomplete="list"
         aria-expanded={open}
         aria-controls={`${id}-listbox`}
+        aria-activedescendant={open && activeOption ? `${id}-opt-${activeOption.value}` : undefined}
         value={open ? query : selectedLabel}
         placeholder={placeholder}
         onFocus={() => {
           setOpen(true);
           setQuery("");
+          setActiveIndex(0);
         }}
         onChange={(e) => {
           setQuery(e.target.value);
           setOpen(true);
+          setActiveIndex(0);
         }}
         onKeyDown={(e) => {
-          if (e.key === "Escape") setOpen(false);
+          if (e.key === "Escape") {
+            setOpen(false);
+          } else if (e.key === "ArrowDown") {
+            e.preventDefault();
+            if (!open) setOpen(true);
+            else if (filtered.length > 0) setActiveIndex((i) => (i + 1) % filtered.length);
+          } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            if (filtered.length > 0) setActiveIndex((i) => (i - 1 + filtered.length) % filtered.length);
+          } else if (e.key === "Enter" && open && activeOption) {
+            e.preventDefault();
+            onChange(activeOption.value);
+            setOpen(false);
+          }
         }}
         className="min-h-[44px] w-full rounded-[var(--radius-sm)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-3.5 text-sm text-[var(--color-text-primary)]"
       />
@@ -293,12 +354,17 @@ export function MoyCombobox({
           className="absolute top-[74px] z-[var(--z-dropdown)] max-h-52 w-full overflow-auto rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1 shadow-[var(--shadow-md)]"
         >
           {filtered.length === 0 ? (
-            <li className="px-3 py-2 text-xs text-[var(--color-text-muted)]">
+            <li role="status" className="px-3 py-2 text-xs text-[var(--color-text-muted)]">
               Nenhuma opção encontrada.
             </li>
           ) : (
-            filtered.map((opt) => (
-              <li key={opt.value} role="option" aria-selected={opt.value === value}>
+            filtered.map((opt, idx) => (
+              <li
+                key={opt.value}
+                id={`${id}-opt-${opt.value}`}
+                role="option"
+                aria-selected={opt.value === value}
+              >
                 <button
                   type="button"
                   onClick={() => {
@@ -306,8 +372,8 @@ export function MoyCombobox({
                     setOpen(false);
                   }}
                   className={cn(
-                    "flex min-h-[40px] w-full items-center justify-between rounded-[var(--radius-xs)] px-3 text-left text-sm hover:bg-[var(--moy-navy-50)]",
-                    opt.value === value && "bg-[var(--moy-navy-50)] font-semibold"
+                    "flex min-h-[44px] w-full items-center justify-between rounded-[var(--radius-xs)] px-3 text-left text-sm hover:bg-[var(--moy-navy-50)]",
+                    (opt.value === value || idx === activeIndex) && "bg-[var(--moy-navy-50)] font-semibold"
                   )}
                 >
                   <span>{opt.label}</span>
@@ -444,12 +510,13 @@ export function MoySwitch({
 }
 
 export function MoyFileUpload({
-  label = "Enviar documento oficial (PDF)",
-  helperText = "Arraste o arquivo aqui ou use o botão para selecionar pelo teclado (somente simulação local nesta galeria).",
-  accept = ".pdf",
+  label = "Enviar documento oficial (PDF, DOCX, TXT, MD ou imagem — máx. 45 MB)",
+  helperText = "Arraste o arquivo aqui ou use o botão para selecionar pelo teclado (validação de formato/tamanho local; nenhum arquivo é enviado a serviços externos).",
+  accept = ".pdf,.txt,.md,.docx,.png,.jpg,.jpeg,.webp",
   selectedFileName,
   error,
   onSelectFile,
+  onValidationError,
   onClear,
 }: {
   label?: string;
@@ -458,15 +525,38 @@ export function MoyFileUpload({
   selectedFileName?: string | null;
   error?: string;
   onSelectFile: (fileName: string) => void;
+  onValidationError?: (message: string) => void;
   onClear?: () => void;
 }) {
   const inputId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
+  const [internalError, setInternalError] = useState<string | null>(null);
+
+  const handleCandidate = (file: File | undefined | null) => {
+    if (!file) return;
+    const check = validateDocumentFileCandidate({
+      name: file.name,
+      size: file.size,
+      type: file.type,
+    });
+    if (!check.ok) {
+      const msg = check.error || "Arquivo incompatível.";
+      setInternalError(msg);
+      onValidationError?.(msg);
+      return;
+    }
+    setInternalError(null);
+    onSelectFile(file.name);
+  };
+
+  const displayError = error || internalError;
 
   return (
     <div className="flex flex-col gap-2">
       <span className="text-sm font-semibold text-[var(--color-text-primary)]">{label}</span>
       <div
+        data-moy-dropzone="true"
         onDragOver={(e) => {
           e.preventDefault();
           setDragging(true);
@@ -475,14 +565,13 @@ export function MoyFileUpload({
         onDrop={(e) => {
           e.preventDefault();
           setDragging(false);
-          const file = e.dataTransfer.files?.[0];
-          if (file) onSelectFile(file.name);
+          handleCandidate(e.dataTransfer.files?.[0]);
         }}
         className={cn(
           "flex flex-col items-center justify-center gap-3 rounded-[var(--radius-md)] border-2 border-dashed p-6 text-center transition-colors",
           dragging
             ? "border-[var(--moy-orange)] bg-[var(--moy-orange-50)]"
-            : error
+            : displayError
             ? "border-[var(--color-danger)] bg-[var(--color-danger-bg)]/40"
             : "border-[var(--color-border-strong)] bg-[var(--moy-ivory-50)]"
         )}
@@ -493,40 +582,45 @@ export function MoyFileUpload({
           htmlFor={inputId}
           className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-sm)] bg-[var(--moy-navy)] px-4 text-sm font-semibold text-[var(--moy-ivory)] hover:bg-[var(--moy-navy-700)]"
         >
-          Selecionar arquivo PDF
+          Selecionar arquivo
           <input
+            ref={inputRef}
             id={inputId}
             type="file"
             accept={accept}
             className="sr-only"
             onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) onSelectFile(file.name);
+              handleCandidate(e.target.files?.[0]);
+              if (inputRef.current) inputRef.current.value = "";
             }}
           />
         </label>
       </div>
       {selectedFileName && (
-        <div className="flex items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-[var(--color-success-border)] bg-[var(--color-success-bg)] px-3.5 py-2.5 text-sm text-[var(--color-success)]">
+        <div className="flex items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-[var(--color-border-strong)] bg-[var(--moy-ivory-100)] px-3.5 py-2 text-sm text-[var(--moy-navy)]">
           <span className="flex items-center gap-2 font-medium break-all">
-            <FileText className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <FileText className="h-4 w-4 shrink-0 text-[var(--moy-navy)]" aria-hidden="true" />
             {selectedFileName}
           </span>
           {onClear && (
             <button
               type="button"
-              onClick={onClear}
+              onClick={() => {
+                setInternalError(null);
+                onClear();
+              }}
               aria-label="Remover arquivo selecionado"
-              className="flex h-9 w-9 items-center justify-center rounded hover:bg-black/5"
+              className="flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-[var(--radius-xs)] text-[var(--moy-navy)] hover:bg-black/5"
             >
               <X className="h-4 w-4" />
             </button>
           )}
         </div>
       )}
-      {error && (
-        <p role="alert" className="text-xs font-medium text-[var(--color-danger)]">
-          {error}
+      {displayError && (
+        <p role="alert" className="flex items-center gap-1.5 text-xs font-medium text-[var(--color-danger)]">
+          <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>{displayError}</span>
         </p>
       )}
     </div>

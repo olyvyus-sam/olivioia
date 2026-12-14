@@ -101,7 +101,7 @@ export function MoyToast({
         type="button"
         onClick={onClose}
         aria-label="Fechar notificação"
-        className="ml-auto flex h-9 w-9 items-center justify-center rounded hover:bg-black/5"
+        className="ml-auto flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded hover:bg-black/5"
       >
         <X className="h-4 w-4" />
       </button>

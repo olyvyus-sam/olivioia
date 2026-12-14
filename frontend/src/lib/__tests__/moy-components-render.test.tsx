@@ -44,7 +44,7 @@ describe("MOY Components — Renderização, Estados e Acessibilidade", () => {
       <MoyFileUpload selectedFileName="edital_oficial.pdf" onSelectFile={() => {}} />
     );
     expect(upload).toContain("edital_oficial.pdf");
-    expect(upload).toContain("Selecionar arquivo PDF");
+    expect(upload).toContain("Selecionar arquivo");
   });
 
   it("renderiza MoyModal com role=dialog e aria-modal=true quando aberto", () => {
