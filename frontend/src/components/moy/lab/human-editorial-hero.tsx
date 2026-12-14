@@ -73,13 +73,52 @@ export function MoyHumanEditorialHero() {
   const [notice, setNotice] = useState<string | null>(null);
   const [cardInView, setCardInView] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [flowStacked, setFlowStacked] = useState(false);
 
   const cardRef = useRef<HTMLDivElement>(null);
+  const copyColRef = useRef<HTMLDivElement>(null);
   const menuBtnRef = useRef<HTMLButtonElement>(null);
   const menuId = useId();
 
   const totalMinutes = computePlanTotalMinutes(HUMAN_EDITORIAL_PLAN_ITEMS);
   const formattedTotal = formatStudyTotal(totalMinutes);
+
+  // Detecta quando o texto ampliado ou falta de espaço físico exige retirar o cartão do modo flutuante
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const evaluateSpace = () => {
+      const vw = window.innerWidth;
+      const rootFs = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
+      // Em escala normal (16px), 64em = 1024px (preserva 100% o visual aprovado).
+      // Se o texto raiz for ampliado (ex.: 200% = 32px), 64em = 2048px -> ativa fluxo vertical seguro.
+      const needsStackByEm = vw >= 1024 && vw < 64 * rootFs;
+      let needsStackByOverflow = false;
+      const copyEl = copyColRef.current;
+      const cardEl = cardRef.current;
+      if (!needsStackByEm && vw >= 1024 && copyEl && cardEl && !flowStacked) {
+        const actionsEl = copyEl.querySelector('[data-moy-he-actions="true"]');
+        const cardRect = cardEl.getBoundingClientRect();
+        if (actionsEl) {
+          const btns = Array.from(actionsEl.querySelectorAll("button"));
+          const maxRight = btns.reduce((m, b) => Math.max(m, b.getBoundingClientRect().right), 0);
+          if (maxRight > cardRect.left - 16) needsStackByOverflow = true;
+        }
+      }
+      setFlowStacked(needsStackByEm || needsStackByOverflow);
+    };
+
+    evaluateSpace();
+    window.addEventListener("resize", evaluateSpace);
+    const mo = new MutationObserver(evaluateSpace);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["style", "class"] });
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(evaluateSpace) : null;
+    if (ro && copyColRef.current) ro.observe(copyColRef.current);
+    return () => {
+      window.removeEventListener("resize", evaluateSpace);
+      mo.disconnect();
+      ro?.disconnect();
+    };
+  }, [flowStacked]);
 
   // Detecta preferência de movimento reduzido (inicial e alterações em tempo real)
   useEffect(() => {
@@ -141,6 +180,7 @@ export function MoyHumanEditorialHero() {
   return (
     <div
       data-moy-human-editorial="true"
+      data-flow-stacked={flowStacked ? "true" : "false"}
       data-surface="light"
       className="moy-he-root min-h-[100svh] w-full overflow-x-clip"
     >
@@ -186,7 +226,7 @@ export function MoyHumanEditorialHero() {
             {/* Navegação Central Desktop */}
             <nav
               aria-label="Navegação principal"
-              className="hidden items-center gap-2 lg:flex xl:gap-6"
+              className="moy-he-desktop-nav items-center gap-2 xl:gap-6"
             >
               {HEADER_NAV.map((item) => (
                 <button
@@ -201,7 +241,7 @@ export function MoyHumanEditorialHero() {
             </nav>
 
             {/* Ações Direita Desktop: Entrar + Pílula Azul Começar grátis */}
-            <div className="hidden items-center gap-3 lg:flex xl:gap-5">
+            <div className="moy-he-desktop-nav items-center gap-3 xl:gap-5">
               <button
                 type="button"
                 onClick={() =>
@@ -236,7 +276,7 @@ export function MoyHumanEditorialHero() {
                 mobileOpen ? "Fechar menu de navegação" : "Abrir menu de navegação"
               }
               onClick={() => setMobileOpen((v) => !v)}
-              className="flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[#C9C1B0] text-[#082446] transition-colors hover:bg-[#082446]/6 lg:hidden"
+              className="moy-he-mobile-trigger h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[#C9C1B0] text-[#082446] transition-colors hover:bg-[#082446]/6"
             >
               {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
@@ -248,7 +288,7 @@ export function MoyHumanEditorialHero() {
           <div
             id={menuId}
             data-mobile-nav-panel="true"
-            className="border-b border-[#DFD9CA] bg-[#FAF9F6] px-4 pb-5 pt-3 shadow-sm lg:hidden"
+            className="moy-he-mobile-panel border-b border-[#DFD9CA] bg-[#FAF9F6] px-4 pb-5 pt-3 shadow-sm"
           >
             <nav aria-label="Menu de navegação móvel" className="flex flex-col gap-1">
               {HEADER_NAV.map((item) => (
@@ -298,12 +338,12 @@ export function MoyHumanEditorialHero() {
       <main className="relative mx-auto max-w-[1672px]">
         <section
           aria-labelledby="human-editorial-h1"
-          className="relative flex flex-col lg:min-h-[calc(min(100svh,941px)-94px)] lg:flex-row lg:items-center"
+          className="moy-he-hero-layout relative"
         >
           {/* -----------------------------------------------------------------
               COLUNA EDITORIAL ESQUERDA (Slogan, H1, Parágrafo, Botões)
              ----------------------------------------------------------------- */}
-          <div className="relative z-20 w-full px-4 pb-8 pt-7 sm:px-6 sm:pt-10 lg:w-[49%] lg:py-12 lg:pl-[4.4%] lg:pr-6">
+          <div ref={copyColRef} className="moy-he-copy-col relative z-20 px-4 pb-8 pt-7 sm:px-6 sm:pt-10">
             {/* Slogan com pequeno traço laranja e contraste >= 5.2:1 */}
             <div className="inline-flex items-center gap-3 text-[12px] font-bold uppercase tracking-[0.13em] text-[#A24605] sm:text-[13.5px]">
               <span
@@ -382,13 +422,13 @@ export function MoyHumanEditorialHero() {
           {/* -----------------------------------------------------------------
               BLOCO DA FOTOGRAFIA ORGÂNICA + CURVA LARANJA INDEPENDENTE + CARTÃO
              ----------------------------------------------------------------- */}
-          <div className="relative w-full lg:pointer-events-none lg:absolute lg:inset-y-0 lg:right-0 lg:w-[58.5%]">
+          <div className="moy-he-photo-wrap">
             {/* Curva decorativa fina em Laranja MOY independente da máscara (desktop) */}
             <svg
               viewBox="0 0 980 847"
               preserveAspectRatio="none"
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 z-10 hidden h-full w-full lg:block"
+              className="moy-he-curve-svg pointer-events-none absolute inset-0 z-10 h-full w-full"
             >
               <path
                 d="M 650 0 C 460 28, 250 112, 138 300 C 82 394, 42 505, 8 608"
@@ -400,7 +440,7 @@ export function MoyHumanEditorialHero() {
             </svg>
 
             {/* Fotografia real independente (02-estudante.png -> WebP responsivo) */}
-            <div className="moy-he-photo-clipped relative aspect-[4/3] w-full overflow-hidden bg-[#E5DEC9] sm:aspect-[16/10] lg:aspect-auto lg:h-full">
+            <div className="moy-he-photo-clipped relative w-full overflow-hidden bg-[#E5DEC9]">
               <img
                 src="/brand/moy/moy-estudante-1254.webp"
                 srcSet="/brand/moy/moy-estudante-640.webp 640w, /brand/moy/moy-estudante-960.webp 960w, /brand/moy/moy-estudante-1254.webp 1254w"
@@ -417,14 +457,14 @@ export function MoyHumanEditorialHero() {
 
           {/* -----------------------------------------------------------------
               CARTÃO FLUTUANTE DO PLANO DIÁRIO ("Seu plano de hoje")
-              - Desktop: ancorado na transição Marfim -> Fotografia (aprox. x=687, y=563 em 1672x941),
-                mantendo >= 16px de distância dos botões e sem encobrir olhos, mão, caneta ou texto.
-              - Mobile: entra no fluxo limpo na base da fotografia sem corte ou sobreposição de texto.
+              - Desktop (>= 64em): ancorado na transição Marfim -> Fotografia.
+              - Mobile ou ampliação de texto 200% (< 64em): entra no fluxo vertical limpo
+                sem sobreposição com parágrafo ou botões e sem estouro interno.
              ----------------------------------------------------------------- */}
           <div
             ref={cardRef}
             data-moy-daily-card="true"
-            className="relative z-20 mx-4 -mt-8 mb-8 sm:mx-6 sm:-mt-12 lg:pointer-events-auto lg:absolute lg:bottom-[10.2%] lg:left-[41.2%] lg:mx-0 lg:mb-0 lg:mt-0 lg:w-[clamp(330px,24.6vw,412px)]"
+            className="moy-he-card-wrap"
           >
             <article
               aria-label="Exemplo de plano de estudos de hoje"
@@ -439,7 +479,7 @@ export function MoyHumanEditorialHero() {
                   <Calendar className="h-6 w-6 stroke-[2]" />
                 </div>
                 <div className="min-w-0">
-                  <h2 className="whitespace-nowrap text-[20px] font-extrabold leading-tight text-[#082446] moy-font-display sm:text-[22px]">
+                  <h2 className="moy-he-card-title text-[20px] font-extrabold leading-tight text-[#082446] moy-font-display sm:text-[22px]">
                     Seu plano de hoje
                   </h2>
                   <p
