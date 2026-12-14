@@ -664,6 +664,19 @@ async def test_cpnu2_real_official_notice_research_and_block9_ssot(monkeypatch):
             supplement = documents[0]
             assert supplement.sha256_hash == hashlib.sha256(supplement_pdf).hexdigest()
             assert len(supplement.metadata_payload["complete_syllabus_positions"]) == 15
+            ingestion_diagnostics = {
+                "chunk_pages": (await db.scalars(text(
+                    "SELECT DISTINCT page_number FROM document_chunks WHERE document_id=:document ORDER BY page_number"
+                ), {"document": supplement.id})).all(),
+                "topics_by_scope": (await db.execute(text("""
+                    SELECT d.name, t.evidence_page, t.validation_status,
+                           COUNT(*) AS total,
+                           COUNT(*) FILTER (WHERE t.scope_position_id IS NULL) AS common_topics
+                    FROM topics t JOIN disciplines d ON d.id=t.discipline_id
+                    WHERE d.notice_id=:notice GROUP BY d.name, t.evidence_page, t.validation_status
+                    ORDER BY d.name, t.evidence_page, t.validation_status
+                """), {"notice": notice_id})).all(),
+            }
 
             expected_disciplines = [
                 "LÍNGUA PORTUGUESA", "MATEMÁTICA", "NOÇÕES DE DIREITO",
@@ -677,7 +690,14 @@ async def test_cpnu2_real_official_notice_research_and_block9_ssot(monkeypatch):
                 assert scoped["has_validated_syllabus"] is True, position.title
                 facts = scoped["official_facts"]["validated_disciplines"]
                 assert [item["name"] for item in facts] == expected_disciplines
-                assert [len(item["topics"]) for item in facts] == [11, 5, 23, 8, 12]
+                observed_counts = [len(item["topics"]) for item in facts]
+                assert observed_counts == [11, 5, 23, 8, 12], {
+                    "position": position.title,
+                    "observed_counts": observed_counts,
+                    "topics": [(item["name"], [topic["title"] for topic in item["topics"]]) for item in facts],
+                    "ingestion_diagnostics": ingestion_diagnostics,
+                    "validation_report": scoped["validation_report"].get("evidence_coverage"),
+                }
                 assert all(
                     topic["evidence_document_id"] == str(supplement.id)
                     and topic["evidence_page"] in {43, 44}

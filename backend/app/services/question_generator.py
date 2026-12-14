@@ -253,12 +253,34 @@ class QuestionGeneratorService:
         # 1. Recupera material relevante no Qdrant
         if official_topic is not None:
             from app.services.document_security import wrap_untrusted_document_block
+            from app.services.pedagogical_reference_corpus import (
+                get_curated_pedagogical_evidence,
+                pedagogical_evidence_is_intact,
+            )
+
+            pedagogical_evidence = get_curated_pedagogical_evidence(topic_title)
+            if not pedagogical_evidence or not pedagogical_evidence_is_intact(pedagogical_evidence):
+                raise QuestionGenerationInvalid(
+                    "Não há fundamentação pedagógica independente verificável para este tópico."
+                )
 
             joined_context = wrap_untrusted_document_block(
                 f"Documento oficial: {official_topic.get('evidence_document_title') or 'título indisponível'}; "
                 f"página: {official_topic.get('evidence_page')}; "
                 f"SHA-256: {official_topic.get('evidence_document_sha256') or 'indisponível'}.\n"
                 f"Trecho programático: {official_topic['evidence_excerpt']}"
+            )
+            pedagogical_context = [
+                {
+                    "id": item["id"], "title": item["title"],
+                    "institution": item["institution"], "url": item["url"],
+                    "version": item["version"], "source_sha256": item["source_sha256"],
+                    "location": item["location"], "excerpt": item["excerpt"],
+                }
+                for item in pedagogical_evidence
+            ]
+            joined_context += "\nFontes pedagógicas independentes (não ampliam o escopo oficial):\n" + (
+                wrap_untrusted_document_block(json.dumps(pedagogical_context, ensure_ascii=False))
             )
         else:
             query_vector = await ollama_service.get_embedding(topic_title)
@@ -299,7 +321,7 @@ REGRAS ABSOLUTAS:
 3. 'distractor_explanations' deve conter a explicação detalhada do erro de cada alternativa incorreta.
 4. 'justification' deve conter a explicação completa do porquê o gabarito está correto com base na lei ou súmula.
 5. Separe escopo e fundamentação: o tópico do edital autoriza o assunto, mas fórmulas/explicações precisam de fundamento confiável. Não invente fontes nem referências.
-6. Em contexto oficial, cite também o documento programático e a página exatos mostrados no contexto delimitado; não atribua ao edital a fundamentação pedagógica."""
+6. Em contexto oficial, use somente as fontes pedagógicas independentes fornecidas e cite a fonte e localização; cite também o documento programático e a página exatos. Não atribua ao edital a fundamentação pedagógica."""
 
         user_prompt = f"""CONTEXTO BASE EXTRAÍDO DO ACERVO:
 {joined_context}
@@ -318,7 +340,7 @@ Gere o JSON com as seguintes chaves:
     "D": "Erro da alternativa D...",
     "E": "Erro da alternativa E..."
   }},
-  "source_reference": "Fonte pedagógica verificável; documento oficial e página do tópico",
+  "source_reference": "Fonte pedagógica verificável e localização; documento oficial e página do tópico",
   "cognitive_skill": "Interpretação e Aplicação de Princípios"
 }}"""
 

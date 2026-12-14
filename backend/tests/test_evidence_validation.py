@@ -528,6 +528,54 @@ async def test_official_question_generation_distinguishes_provider_timeout(monke
 
 
 @pytest.mark.asyncio
+async def test_official_generation_receives_independent_pedagogical_source(monkeypatch):
+    generated = {
+        "statement": "Uma aplicação financeira capitaliza o principal a cada período; qual expressão calcula o montante?",
+        "options": [
+            {"letter": "A", "text": "M = C(1+i)^n"}, {"letter": "B", "text": "M = C+i+n"},
+            {"letter": "C", "text": "M = C(1+in)"}, {"letter": "D", "text": "M = C-n"},
+            {"letter": "E", "text": "M = C(1-i)^n"},
+        ],
+        "correct_option": "A", "justification": "A capitalização composta acumula os juros no saldo a cada período.",
+        "distractor_explanations": {letter: "A expressão não aplica capitalização composta." for letter in "BCDE"},
+        "source_reference": "BCB, verbete Juros compostos, p. 40; Programa oficial, p. 2.",
+    }
+    provider = AsyncMock(return_value=json.dumps(generated, ensure_ascii=False))
+    monkeypatch.setattr(ollama_service, "generate_chat_response", provider)
+    question = await QuestionGeneratorService.generate_calibrated_question(
+        topic_title="Matemática Financeira — Juros Compostos",
+        exam_id=uuid4(), official_topic={
+            "title": "Matemática Financeira — Juros Compostos",
+            "evidence_excerpt": "Conteúdo programático: Matemática Financeira — Juros Compostos.",
+            "evidence_document_title": "Programa Oficial Sintético", "evidence_page": 2,
+            "evidence_document_sha256": "a" * 64,
+        },
+    )
+    prompt = provider.await_args.kwargs["user_prompt"]
+    assert question["correct_option"] == "A"
+    assert "bcb-glossary-compound-interest-v1" in prompt
+    assert "Banco Central do Brasil" in prompt
+    assert "source_sha256" in prompt
+    assert "Nessa forma, o valor dos juros" in prompt
+
+
+@pytest.mark.asyncio
+async def test_official_generation_fails_before_provider_without_curated_grounding(monkeypatch):
+    provider = AsyncMock()
+    monkeypatch.setattr(ollama_service, "generate_chat_response", provider)
+    with pytest.raises(QuestionGenerationInvalid, match="fundamentação pedagógica independente"):
+        await QuestionGeneratorService.generate_calibrated_question(
+            topic_title="Auditoria governamental inédita",
+            exam_id=uuid4(), official_topic={
+                "title": "Auditoria governamental inédita",
+                "evidence_excerpt": "Conteúdo programático: Auditoria governamental inédita.",
+                "evidence_page": 2,
+            },
+        )
+    provider.assert_not_awaited()
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("decision,expected", [("SUPPORTED", True), ("CONTRADICTED", False)])
 async def test_semantic_question_review_separates_program_scope_from_pedagogical_explanation(
     monkeypatch, decision, expected,
