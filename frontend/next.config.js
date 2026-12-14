@@ -52,6 +52,7 @@ const PRIVATE_PATHS = [
   "/agentes/:path*",
   "/gestao/:path*",
   "/admin/:path*",
+  "/design-system/:path*",
 ];
 
 const nextConfig = {

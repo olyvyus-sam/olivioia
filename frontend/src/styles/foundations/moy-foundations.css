@@ -1,0 +1,81 @@
+/* ==========================================================================
+   MOY — Fundações Visuais Escopadas (.moy-ds)
+   Isoladas do CSS legado e do Bootstrap para evitar regressões na Etapa 06-C.
+   ========================================================================== */
+
+.moy-ds {
+  background-color: var(--color-background);
+  color: var(--color-text-primary);
+  font-family: var(--font-moy-sans);
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+.moy-ds h1,
+.moy-ds h2,
+.moy-ds h3,
+.moy-ds h4,
+.moy-ds .moy-font-display {
+  font-family: var(--font-moy-display);
+  color: var(--color-text-primary);
+  letter-spacing: -0.02em;
+}
+
+.moy-ds :focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-xs);
+}
+
+.moy-ds .moy-reading-surface {
+  max-width: var(--measure-reading);
+  font-size: var(--text-reading);
+  line-height: 1.75;
+  color: var(--color-text-primary);
+}
+
+.moy-ds .moy-progressive-enter {
+  animation: moyProgressiveIn var(--motion-context) var(--ease-progressive) both;
+}
+
+@keyframes moyProgressiveIn {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-shift-sm));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.moy-ds .moy-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--moy-ivory-200) 25%,
+    var(--moy-ivory-100) 50%,
+    var(--moy-ivory-200) 75%
+  );
+  background-size: 200% 100%;
+  animation: moyShimmer 1.6s ease-in-out infinite;
+}
+
+@keyframes moyShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .moy-ds *,
+  .moy-ds *::before,
+  .moy-ds *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -14,6 +14,12 @@ const config: Config = {
         display: ["'Plus Jakarta Sans'", "'Inter'", "system-ui", "Arial", "sans-serif"],
       },
       colors: {
+        moy: {
+          orange: "var(--moy-orange)",
+          "orange-accessible": "var(--moy-orange-700)",
+          navy: "var(--moy-navy)",
+          ivory: "var(--moy-ivory)",
+        },
         brand: {
           primary: {
             50: "#EEF2F7",
