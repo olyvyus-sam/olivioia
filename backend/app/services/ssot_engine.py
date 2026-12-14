@@ -977,11 +977,14 @@ async def validate_and_consolidate_ssot(
         pd_links = list(
             (
                 await db.execute(
-                    select(PositionDiscipline).where(
+                    select(PositionDiscipline)
+                    .join(Discipline, Discipline.id == PositionDiscipline.discipline_id)
+                    .where(
                         PositionDiscipline.exam_id == exam_id,
                         PositionDiscipline.notice_id == target_notice.id,
                         PositionDiscipline.position_id == target_position.id,
                     )
+                    .order_by(Discipline.order_index.asc(), Discipline.id.asc())
                 )
             ).scalars().all()
         )

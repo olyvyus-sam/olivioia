@@ -166,10 +166,12 @@ def _positive_question_scope_gate(topic: Dict[str, object], generated: Dict[str,
             return False
     elif sum(term in output.split() for term in title_terms) < min(2, len(title_terms)):
         return False
-    # The scope gate must tolerate a correct explanation expressed as a
-    # paraphrase. Conceptual agreement, distractors and references are checked
-    # by the independent pedagogical review and deterministic validators.
-    return bool(_normalize(correct_text) and _normalize(justification))
+    # Require a small semantic anchor between answer and rationale, while
+    # allowing paraphrases instead of requiring every answer token to repeat.
+    correct_terms = {term for term in _normalize(correct_text).split() if len(term) > 2}
+    rationale_terms = set(_normalize(justification).split())
+    min_shared_terms = 2 if len(correct_terms) >= 2 else 1
+    return bool(correct_terms and _normalize(justification) and len(correct_terms & rationale_terms) >= min_shared_terms)
 
 
 def validate_explicit_compound_interest_answer(generated: Dict[str, object]) -> Optional[bool]:

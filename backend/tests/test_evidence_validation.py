@@ -183,11 +183,11 @@ def test_positive_scope_gate_accepts_pedagogically_reviewable_paraphrase():
     generated = {
         "statement": "Sobre juros compostos, qual é o efeito da capitalização sucessiva?",
         "options": [
-            {"letter": "A", "text": "Cada cálculo considera o saldo atualizado do período anterior."},
+            {"letter": "A", "text": "O montante cresce pela incorporação dos juros ao saldo anterior."},
             {"letter": "B", "text": "O cálculo sempre usa apenas o valor inicial."},
         ],
         "correct_option": "A",
-        "justification": "A base cresce com os valores incorporados em cada etapa.",
+        "justification": "Os juros entram no saldo anterior, que passa a formar a base dos períodos seguintes.",
     }
     assert _positive_question_scope_gate(topic, generated) is True
 
