@@ -264,14 +264,22 @@ class ExamNoticeParserService:
         full_text = "\n".join([text for _, text in pages])
 
         # 1. Identificação do Órgão e Concurso
+        cover_text = "\n".join(text for page, text in pages if page <= 3)
+        issuing_org_match = re.search(
+            r"(?im)^\s*EDITAL\s+([A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9][A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9 .&/\-]{0,60}?)\s+N[º°o.]?\s*\d",
+            cover_text,
+        )
         org_match = re.search(
             r"(?i)(TRIBUNAL DE CONTAS DA UNI[ÃA]O|TRIBUNAL DE CONTAS DO ESTADO [^\n,]+|TRIBUNAL DE JUSTI[ÇC]A|RECEITA FEDERAL|POL[ÍI]CIA FEDERAL|POL[ÍI]CIA CIVIL|MINIST[ÉE]RIO P[ÚU]BLICO|PREFEITURA MUNICIPAL DE [^\n,]+|SECRETARIA DE [^\n,]+|CONSELHO NACIONAL [^\n,]+|UNIVERSIDADE [^\n,]+)",
-            full_text,
+            cover_text,
         )
-        organization = org_match.group(1).strip() if org_match else "não informado"
+        organization = (
+            issuing_org_match.group(1).strip() if issuing_org_match
+            else org_match.group(1).strip() if org_match
+            else "não informado"
+        )
 
         # 2. Número e Ano do Edital
-        cover_text = "\n".join(text for page, text in pages if page <= 3)
         notice_num_match = re.search(
             r"(?im)^\s*EDITAL\b[^\n]{0,180}?\bN[º°o.]?\s*(\d+(?:[/\-]\d{2,4})?)",
             cover_text,

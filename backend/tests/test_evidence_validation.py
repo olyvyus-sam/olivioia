@@ -895,6 +895,16 @@ def test_full_official_tcu_pdf_uses_real_extraction_and_identifies_position_scop
     assert "Vagas para provimento imediato" in "\n".join(text for _, text in pages)
 
 
+def test_notice_identity_uses_cover_issuer_and_ignores_incidental_body_matches():
+    parsed = ExamNoticeParserService.parse_notice_text([
+        (1, "EDITAL ENAP Nº 114/2025 — CONCURSO PÚBLICO NACIONAL UNIFICADO 2\nGOVERNO FEDERAL"),
+        (2, "Universidade para Todos (Prouni); ou outras políticas públicas."),
+    ])
+    assert parsed.organization == "ENAP"
+    assert parsed.notice_number == "114/2025"
+    assert parsed.year == 2025
+
+
 def test_full_official_fgv_pdf_covers_teacher_selection_modality_and_topic_annex():
     pdf_path = Path(__file__).parent / "fixtures" / "reference_pdfs" / "seduc-sp-pefm-edital-retificado.pdf"
     pages = DocumentParserService.extract_text_from_file(pdf_path, "application/pdf")

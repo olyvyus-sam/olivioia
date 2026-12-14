@@ -97,14 +97,10 @@ async function runJourney(page, viewport, mode) {
   contextReads = 0;
   errors.length = 0;
   await page.setViewportSize(viewport);
-  await page.goto(`${baseUrl}/concursos?documento=${examId}&position_id=${positionId}`, { waitUntil: "networkidle" });
+  await page.goto(`${baseUrl}/concursos`, { waitUntil: "networkidle" });
   const status = page.getByRole("status", { name: "Situação da validação do edital" });
   await status.waitFor({ timeout: 15000 });
 
-  // The query parameter intentionally opens the complement modal. Close it
-  // briefly to inspect the pending state, then reopen it through the context link.
-  const closeModal = page.getByRole("button", { name: "Fechar" });
-  if (await closeModal.count()) await closeModal.first().click();
   await status.getByText(`Informações do edital ainda em confirmação (${pendingFields.length})`).click();
   for (const field of pendingFields) {
     await status.getByText(field.label, { exact: false }).first().waitFor();
