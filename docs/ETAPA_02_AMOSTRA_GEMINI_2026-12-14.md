@@ -26,3 +26,29 @@ Execução controlada em 2026-12-14, no pipeline `QuestionGeneratorService.gener
 - Antes da amostra final, duas tentativas matemáticas exploratórias tiveram citações abreviadas e foram rejeitadas pelo gate estrutural; não são contadas entre as seis finais. Assim, oito respostas foram solicitadas ao modelo ao longo do ajuste, sem omitir as duas tentativas exploratórias.
 - Foram observadas 14 chamadas ao modelo nesta rodada, em invocações separadas, cada qual abaixo do teto configurado de cinco chamadas; respostas limitadas a 512 tokens. Sem fallback, escrita em banco ou chamada paga da OpenAI.
 - O revisor semântico Gemini não foi suficiente para classificar admin-1 e portuguese-1: a adjudicação independente os reprovou. A amostra é evidência dirigida e não estima precisão universal.
+
+## Complemento T30 — validação de Administração e Português
+
+Execução adicional em 2026-12-14, sempre no modelo `gemini-flash-lite-latest`, usando o PDF CPNU 2 já verificado e as mesmas fontes pedagógicas locais. Foram feitas oito chamadas adicionais ao provedor em quatro execuções limitadas (2 por execução), sem persistência; seis chamadas geraram candidatos e duas revisaram candidatos estruturados. Duas tentativas iniciais foram bloqueadas por JSON inválido/estrutura inválida. As verificações intermediárias de escopo também bloquearam candidatos quando o harness de teste não fornecia evidência completa ou quando o enunciado não nomeava suficientemente o tópico; não foram tratadas como falhas do produto.
+
+### Administração — item aceito
+
+- **Fonte programática:** CPNU 2, Anexo IX, Bloco Temático 9, p. 43; hash do PDF `9de9affb8241aa593fba7dd23d65fc4b82c0df656c7190a0f4be55a294da87c9`. Tópico: Administração pública, arts. 37–41.
+- **Fonte pedagógica independente:** Constituição Federal, art. 37, caput, Câmara dos Deputados, p. 26; ID `camara-constitution-art37-v1`; SHA-256 `149876785c7db2991fdfaee429ede188224f16dc5c5d41319d28f91012382399`.
+- **Resultado canônico:** `VALIDATED` / `supported`. O gabarito A reproduz os cinco princípios do trecho; cada distrator troca um termo da enumeração. A citação incluiu título e página das duas fontes.
+- **Adjudicação independente:** aceita. A resposta A coincide com a lista literal do art. 37; as alternativas B–E substituem ao menos um princípio e a justificativa reproduz a enumeração. Não há ambiguidade de resposta única.
+
+### Língua Portuguesa — item bloqueado
+
+- **Fonte programática:** mesmo Anexo IX, p. 43; tópico 10, Norma padrão.
+- **Fonte pedagógica independente:** Manual de Redação da Presidência da República, Parte I, p. 16; ID `presidency-writing-manual-norm-standard-v1`; SHA-256 `8e0ba1d680baadbd67921d9e5d40e0caa62a49f9bea0fa7943f5414091254bed`.
+- **Resultado canônico:** `INCONSISTENT_ANSWER` / `semantic_review_rejected`; nenhuma questão persistida ou disponibilizada.
+- **Adjudicação independente:** rejeitada. A pergunta solicita vários atributos, mas a resposta omite itens que o próprio trecho enumera (formalidade/padronização e uso da norma padrão); uma explicação afirma que a fonte “veda” gírias sem essa proibição literal no trecho citado. O resultado não foi promovido.
+
+### Ajuste restrito ao gerador oficial
+
+Após respostas estruturadas inválidas, referências abreviadas e falta do nome explícito do tópico, o prompt oficial passou a: limitar o tamanho da saída para caber no teto de 512 tokens; exigir `options` como array JSON de objetos; instruir que afirmações e explicações usem somente proposições da fonte; fornecer os títulos/páginas exatos; e incluir uma âncora literal do tópico autorizado. O teste `test_official_generation_receives_independent_pedagogical_source` agora verifica esses requisitos. `py_compile` passou; pytest focado local não iniciou porque `aiosqlite` está ausente no venv. A validação de CI do novo SHA ainda é necessária.
+
+### Conclusão conservadora
+
+O corpus independente, hashes/páginas, verificação determinística de fonte e adjudicação externa à resposta do Gemini estão documentados. A amostra contém três questões aceitas independentemente (duas de Matemática, uma de Administração) e bloqueios/rejeições verificáveis, inclusive um caso em que Gemini havia aprovado material posteriormente rejeitado de forma independente. **T30/NC-09 permanece parcial:** a etapa automática final ainda é revisada pelo Gemini configurado, e a amostra demonstra que essa revisão pode aceitar uma questão ambígua ou com fundamentação insuficiente. A correção do prompt reduz esses casos, mas não constitui uma verificação pedagógica determinística independente.

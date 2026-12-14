@@ -601,10 +601,17 @@ async def test_official_generation_receives_independent_pedagogical_source(monke
     assert question["correct_option"] == "A"
     assert provider.await_args.kwargs["num_predict"] == 512
     assert "título exato do documento programático" in provider.await_args.kwargs["system_prompt"]
+    assert "proposição expressa na fonte pedagógica" in provider.await_args.kwargs["system_prompt"]
+    assert "array JSON de objetos, nunca uma string contendo JSON" in provider.await_args.kwargs["system_prompt"]
+    assert "cada explicação de distrator até 8 palavras" in provider.await_args.kwargs["system_prompt"]
+    assert "Cada afirmação na justificativa e nas explicações deve ser sustentada pela fonte fornecida" in provider.await_args.kwargs["system_prompt"]
+    assert "deve nomear claramente o tópico autorizado" in provider.await_args.kwargs["system_prompt"]
+    assert "<DADO_NAO_CONFIAVEL>Matemática Financeira — Juros Compostos</DADO_NAO_CONFIAVEL>" in prompt
     assert "bcb-glossary-compound-interest-v1" in prompt
     assert "Banco Central do Brasil" in prompt
     assert "source_sha256" in prompt
     assert "Nessa forma, o valor dos juros" in prompt
+    assert "Programa Oficial Sintético, página 2" in prompt
 
 
 @pytest.mark.asyncio
