@@ -750,10 +750,10 @@ export function MoySmartFlowSection({
                     <div className="space-y-4">
                       <div className="rounded-2xl border border-[#DFD9CA] bg-[#F4F1E8]/80 p-4">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2.5">
-                            <FileText className="h-5 w-5 text-[#082446]" aria-hidden="true" />
-                            <div>
-                              <p className="text-sm font-bold text-[#082446]">
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <FileText className="h-5 w-5 shrink-0 text-[#082446]" aria-hidden="true" />
+                            <div className="min-w-0">
+                              <p className="break-all text-sm font-bold text-[#082446]">
                                 Anexo_Conteudo_Exemplo.pdf
                               </p>
                               <p className="text-xs text-[#43556B]">
@@ -965,13 +965,13 @@ export function MoySmartFlowSection({
                               data-moy-sf-role={role.id}
                               aria-pressed={selected}
                               onClick={() => handleRoleChange(role.id)}
-                              className={`flex min-h-[56px] w-full items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition-all ${
+                              className={`flex min-h-[56px] w-full flex-wrap items-center justify-between gap-2.5 rounded-2xl border px-4 py-3 text-left transition-all ${
                                 selected
                                   ? "border-[#082446] bg-[#082446] text-[#F4F1E8] shadow-sm"
                                   : "border-[#DFD9CA] bg-[#F4F1E8]/60 text-[#082446] hover:border-[#082446]"
                               }`}
                             >
-                              <div>
+                              <div className="min-w-0">
                                 <p className="text-base font-extrabold moy-font-display">
                                   {role.title}
                                 </p>
