@@ -1,0 +1,118 @@
+/* ============================================================================
+ * MOY 06-C.3.1 — Laboratório de Inovação Visual (Estilos Isolados)
+ *
+ * Referências cromáticas institucionais imutáveis:
+ * - Laranja MOY: #EA731A
+ * - Azul MOY:    #082446
+ * - Marfim MOY:  #F4F1E8
+ * Escalas tonais auxiliares estudadas em OKLCH com fallback sRGB completo.
+ * ============================================================================ */
+
+.moy-lab-root {
+  --lab-navy: #082446;
+  --lab-navy-deep: #05162e;
+  --lab-navy-soft: #10335f;
+  --lab-orange: #ea731a;
+  --lab-orange-ink: #a24605; /* Contraste >= 5.2:1 sobre #F4F1E8 */
+  --lab-ivory: #f4f1e8;
+  --lab-ivory-paper: #faf8f2;
+  --lab-ivory-line: #ddd6c5;
+  --lab-ink-muted: #43556b;
+  --lab-ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@supports (color: oklch(0.5 0.1 250)) {
+  .moy-lab-root {
+    --lab-navy-deep: oklch(0.20 0.055 254);
+    --lab-navy-soft: oklch(0.31 0.075 254);
+    --lab-ivory-paper: oklch(0.978 0.008 88);
+    --lab-ivory-line: oklch(0.875 0.018 86);
+    --lab-orange-glow: oklch(0.68 0.175 48 / 0.22);
+    --lab-orange-halo: oklch(0.68 0.175 48 / 0.11);
+  }
+}
+
+.moy-lab-balance {
+  text-wrap: balance;
+}
+
+.moy-lab-pretty {
+  text-wrap: pretty;
+}
+
+.moy-lab-title-editorial {
+  font-size: clamp(2.15rem, 4.5vw, 4.1rem);
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+}
+
+.moy-lab-title-motion {
+  font-size: clamp(2rem, 3.8vw, 3.35rem);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+}
+
+.moy-lab-title-immersive {
+  font-size: clamp(2.1rem, 4.4vw, 3.9rem);
+  line-height: 1.06;
+  letter-spacing: -0.032em;
+}
+
+/* Desenho progressivo da Trajetória MOY (GPU transform/opacity/stroke) */
+@keyframes moy-lab-draw {
+  from {
+    stroke-dashoffset: 680;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes moy-lab-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.moy-lab-stroke-animate {
+  stroke-dasharray: 680;
+  stroke-dashoffset: 0;
+  animation: moy-lab-draw 1.15s var(--lab-ease-editorial) both;
+}
+
+.moy-lab-rise {
+  animation: moy-lab-rise 420ms var(--lab-ease-editorial) both;
+}
+
+/* Textura editorial ultrassutil sem ruído pesado */
+.moy-lab-grid-editorial {
+  background-image:
+    linear-gradient(to right, rgba(8, 36, 70, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(8, 36, 70, 0.035) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+
+/* Atmosfera controlada da Proposta F (estritamente derivada de #082446 e #EA731A) */
+.moy-lab-immersive-bg {
+  background-color: var(--lab-navy);
+  background-image:
+    radial-gradient(62% 54% at 78% 24%, rgba(234, 115, 26, 0.17) 0%, rgba(234, 115, 26, 0) 70%),
+    radial-gradient(50% 60% at 14% 85%, rgba(244, 241, 232, 0.07) 0%, rgba(244, 241, 232, 0) 68%),
+    linear-gradient(155deg, #0a2a52 0%, #082446 48%, #05162e 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .moy-lab-stroke-animate,
+  .moy-lab-rise {
+    animation: none !important;
+    transition: none !important;
+    stroke-dashoffset: 0 !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
