@@ -1,0 +1,159 @@
+/* MOY — Etapa 06-C.3.4.2-R — Direção Unificada: MOY Product Experience — Human Intelligence
+ * Grade editorial experimental comum às 3 seções (preparação 06-C.3.4.3).
+ * Escopo estritamente isolado sob .moy-exp2-root (zero impacto em rotas anteriores).
+ */
+
+.moy-exp2-root {
+  --moy-page-max-width: 1600px;
+  --moy-page-gutter: clamp(1rem, 4.2vw, 4rem);
+  --moy-content-width: min(100%, var(--moy-page-max-width));
+  --moy-section-space: clamp(3.25rem, 5.8vw, 5.25rem);
+  --moy-grid-gap: clamp(1.5rem, 3vw, 3.25rem);
+  --moy-control-height: 44px;
+  --moy-radius: 1.5rem;
+  --moy-motion-duration: 260ms;
+
+  font-family: var(--font-inter), Inter, system-ui, -apple-system, sans-serif;
+  color: #082446;
+  background-color: #F4F1E8;
+  overflow-x: clip;
+}
+
+/* Proibição absoluta de text-align: justify em toda a landing page */
+.moy-exp2-root p,
+.moy-exp2-root li,
+.moy-exp2-root h1,
+.moy-exp2-root h2,
+.moy-exp2-root h3,
+.moy-exp2-root h4 {
+  text-align: left;
+}
+
+.moy-exp2-root .moy-exp2-center,
+.moy-exp2-root .moy-exp2-center p,
+.moy-exp2-root .moy-exp2-center h2,
+.moy-exp2-root .moy-exp2-center h3,
+.moy-exp2-root .moy-pe-section .text-center,
+.moy-exp2-root .moy-pe-section .text-center p,
+.moy-exp2-root .moy-pe-section .text-center h2,
+.moy-exp2-root .moy-pe-section .text-center h3,
+.moy-exp2-root .moy-pe-section li.text-center,
+.moy-exp2-root .moy-pe-section li.text-center p,
+.moy-exp2-root .moy-pe-section li.text-center h3 {
+  text-align: center;
+}
+
+.moy-exp2-heading {
+  font-family: var(--font-plus-jakarta), "Plus Jakarta Sans", system-ui, sans-serif;
+}
+
+.moy-exp2-container {
+  width: 100%;
+  max-width: var(--moy-page-max-width);
+  margin-inline: auto;
+  padding-inline: var(--moy-page-gutter);
+}
+
+/* Alinha a Seção 3 (MoyProductExperienceSection) à mesma grade editorial comum */
+.moy-exp2-root .moy-pe-container {
+  max-width: var(--moy-page-max-width);
+  padding-inline: var(--moy-page-gutter);
+}
+
+/* Tipografia Hero fluida */
+.moy-exp2-h1 {
+  font-size: clamp(2.15rem, 4.2vw, 4.35rem);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+.moy-exp2-lead {
+  font-size: clamp(1rem, 1.25vw, 1.2rem);
+  line-height: 1.6;
+}
+
+.moy-exp2-h2 {
+  font-size: clamp(1.9rem, 3.3vw, 3.2rem);
+  line-height: 1.08;
+  letter-spacing: -0.028em;
+  text-wrap: balance;
+}
+
+/* Palco fotográfico editorial (45/55 no desktop, integrado no mobile) */
+.moy-exp2-photo-frame {
+  position: relative;
+  border-radius: 2rem;
+  overflow: hidden;
+  background-color: #E8E2D2;
+  box-shadow: 0 28px 64px -32px rgba(8, 36, 70, 0.28);
+}
+
+/* Cartão flutuante redesenhado do Plano Diário no Hero */
+.moy-exp2-hero-card {
+  background-color: rgba(255, 255, 255, 0.96);
+  border: 1px solid #E4DEC9;
+  border-radius: 1.25rem;
+  box-shadow: 0 20px 44px -22px rgba(8, 36, 70, 0.28);
+}
+
+@media (min-width: 1024px) {
+  .moy-exp2-hero-card {
+    margin-top: -5.5rem;
+    margin-left: 1.5rem;
+    max-width: 410px;
+  }
+}
+
+/* Trajetória horizontal da Seção 2 (Fluxo Inteligente MOY v2) */
+.moy-exp2-sf-track {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.625rem;
+}
+
+@media (min-width: 640px) {
+  .moy-exp2-sf-track {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .moy-exp2-sf-track {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+}
+
+/* Foco acessível WCAG 2.2 AA */
+.moy-exp2-root :focus-visible {
+  outline: 3px solid #082446;
+  outline-offset: 2px;
+}
+
+.moy-exp2-root .moy-exp2-btn-dark:focus-visible,
+.moy-exp2-root .moy-exp2-btn-orange:focus-visible {
+  outline: 3px solid #EA731A;
+  outline-offset: 2px;
+}
+
+@keyframes moyExp2Fade {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.moy-exp2-panel-enter {
+  animation: moyExp2Fade var(--moy-motion-duration) cubic-bezier(0.2, 0.65, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .moy-exp2-panel-enter {
+    animation: none !important;
+  }
+}
