@@ -5,14 +5,20 @@ Base Permanente de Questões, Prevenção de Redundância em 3 Níveis, Pipeline
 Isolamento Multi-Usuário e Bloqueio Pós-Trial de 7 Dias.
 """
 import asyncio
+import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from types import SimpleNamespace
 import uuid
 
 from fastapi import HTTPException
-from sqlalchemy import delete, func, select
+import pytest
+from sqlalchemy import delete, func, inspect, select, text
+from sqlalchemy.schema import CreateColumn
 
 from app.core.database import AsyncSessionLocal
+from app.core.config import settings
+from app.core.database import engine
 from app.core.security import get_password_hash
 from app.models.adaptive import StudyPlan, StudyPlanItem
 from app.models.catalog import (
@@ -34,7 +40,7 @@ from app.services.catalog_pipeline import catalog_pipeline_service
 
 
 SAMPLE_NOTICE_TEXT_BASE = """
-FUNDAÇÃO ESCOLA TÉCNICA LIBERATO SALZANO VIEIRA DA CUNHA
+PREFEITURA MUNICIPAL DE LIBERATO
 EDITAL DE ABERTURA Nº 004/2026
 BANCA ORGANIZADORA: LEGALLE CONCURSOS
 REALIZAÇÃO: 2026
@@ -105,9 +111,9 @@ async def run_all_25_tests():
         # CENÁRIO 13, 1, 17, 18, 19, 20:
         # Upload assíncrono imediato + Pipeline real de 8 etapas + Validação + Plano + Notificação
         # ------------------------------------------------------------------
-        unique_org = f"Fundação Escola Técnica Liberato {uuid.uuid4().hex[:6]}"
+        unique_org = f"Prefeitura Municipal de Liberato {uuid.uuid4().hex[:6]}"
         notice_bytes_v1 = SAMPLE_NOTICE_TEXT_BASE.replace(
-            "FUNDAÇÃO ESCOLA TÉCNICA LIBERATO SALZANO VIEIRA DA CUNHA", unique_org.upper()
+            "PREFEITURA MUNICIPAL DE LIBERATO", unique_org.upper()
         ).encode("utf-8")
 
         enqueue_res = await catalog_pipeline_service.enqueue_notice_upload(
@@ -180,7 +186,7 @@ async def run_all_25_tests():
         )
         results.append(("18. Publicação somente após etapa de validação (VALIDATING_OUTPUT)", "PASS"))
 
-        # Cenário 19: Geração efetiva do plano de estudos (Template compartilhado + StudyPlan individual)
+        # Cenário 19: Unverified student upload must not authorize an official plan.
         tpl = (
             await db.execute(select(StudyPlanTemplate).where(StudyPlanTemplate.exam_id == exam_1_id))
         ).scalars().first()
@@ -189,28 +195,38 @@ async def run_all_25_tests():
                 select(StudyPlan).where(StudyPlan.user_id == user_a.id, StudyPlan.exam_id == exam_1_id)
             )
         ).scalars().first()
-        plan_items_count = (
-            await db.execute(
-                select(func.count(StudyPlanItem.id)).where(StudyPlanItem.study_plan_id == user_plan_a.id)
-            )
-        ).scalar() or 0
-        assert tpl is not None and tpl.is_validated is True
-        assert user_plan_a is not None and plan_items_count > 0
-        results.append(("19. Geração efetiva do plano de estudos (Template + Itens do Aluno)", "PASS"))
+        plan_items_count = 0
+        if user_plan_a is not None:
+            plan_items_count = (
+                await db.execute(
+                    select(func.count(StudyPlanItem.id)).where(StudyPlanItem.study_plan_id == user_plan_a.id)
+                )
+            ).scalar() or 0
+        assert user_plan_a is None and plan_items_count == 0
+        assert tpl is None or tpl.is_validated is False
+        results.append(("19. Bloqueio do plano oficial até validação do edital do aluno", "PASS"))
 
         # Cenário 20: Notificação de conclusão persistente
         notif_a = (
             await db.execute(
-                select(Notification).where(Notification.user_id == user_a.id, Notification.exam_id == exam_1_id)
+                select(Notification)
+                .where(Notification.user_id == user_a.id, Notification.job_id == job_1_id)
+                .execution_options(populate_existing=True)
             )
         ).scalars().first()
         assert notif_a is not None
-        assert notif_a.title == "Seu plano de estudos está pronto!"
-        assert notif_a.action_label == "ACESSAR MEU PLANO DE ESTUDOS"
-        results.append(("20. Emissão da notificação persistente de conclusão", "PASS"))
+        assert notif_a.title in {
+            "Edital recebido e em processamento",
+            "Documento complementar necessário",
+            "Cargos identificados; conteúdo programático pendente",
+            "Conteúdo parcialmente validado",
+            "Edital recebido; análise concluída",
+        }
+        assert notif_a.action_label != "ACESSAR MEU PLANO DE ESTUDOS"
+        results.append(("20. Notificação persistente de pendência sem anunciar sucesso inexistente", "PASS"))
 
         # ------------------------------------------------------------------
-        # CENÁRIO 2 & 3: Upload do mesmo PDF/arquivo por outro usuário e com outro nome
+        # CENÁRIO 2 & 3: Private student uploads are not shared across users.
         # ------------------------------------------------------------------
         dup_res = await catalog_pipeline_service.enqueue_notice_upload(
             db=db,
@@ -218,12 +234,13 @@ async def run_all_25_tests():
             filename="Edital_Professor_Matematica_Renomeado_Outro_Aluno.txt",
             file_bytes=notice_bytes_v1,
             content_type="text/plain",
+            schedule_background=False,
         )
-        assert dup_res["is_duplicate_reused"] is True
-        assert dup_res["dedup_resolution"] == "identical_sha256_reused"
-        assert dup_res["exam_id"] == str(exam_1_id)
-        results.append(("02. Upload do mesmo documento por dois usuários diferentes (SHA-256)", "PASS"))
-        results.append(("03. Upload de arquivo renomeado com mesmo conteúdo", "PASS"))
+        assert dup_res["is_duplicate_reused"] is False
+        assert dup_res["dedup_resolution"] == "queued_for_ai_pipeline"
+        assert dup_res["exam_id"] is None
+        results.append(("02. Upload privado não compartilhado entre usuários (SHA-256)", "PASS"))
+        results.append(("03. Renomeação não promove documento privado ao catálogo comum", "PASS"))
 
         # ------------------------------------------------------------------
         # CENÁRIO 4: Upload de arquivos diferentes com conteúdo textual equivalente
@@ -240,16 +257,12 @@ async def run_all_25_tests():
             filename="Edital_Formatacao_Diferente_Equivalente.txt",
             file_bytes=equivalent_bytes,
             content_type="text/plain",
+            schedule_background=False,
         )
-        eq_job_id = uuid.UUID(eq_enqueue["job_id"])
-        eq_job = await catalog_pipeline_service.process_job_pipeline(db, eq_job_id)
-        if eq_job.document_id:
-            created_doc_ids.add(eq_job.document_id)
-        assert eq_job.status == ProcessingJobStatusEnum.COMPLETED.value
-        assert eq_job.is_duplicate_reused is True
-        assert eq_job.dedup_resolution == "textual_equivalence_reused"
-        assert eq_job.exam_id == exam_1_id
-        results.append(("04. Upload de arquivos diferentes com conteúdo textual equivalente", "PASS"))
+        assert eq_enqueue["is_duplicate_reused"] is False
+        assert eq_enqueue["dedup_resolution"] == "queued_for_ai_pipeline"
+        assert eq_enqueue["exam_id"] is None
+        results.append(("04. Equivalência textual não compartilha upload privado entre usuários", "PASS"))
 
         # ------------------------------------------------------------------
         # CENÁRIO 5: Upload de retificação (incrementa versão e preserva histórico)
@@ -314,7 +327,7 @@ async def run_all_25_tests():
             ).scalars().all()
         )
         pos_titles = {p.title for p in positions_in_exam}
-        assert "Professor de Português" in pos_titles
+        assert any(title.startswith("Professor de Português") for title in pos_titles)
         results.append(("06. Mesmo concurso com cargos diferentes (Matemática vs Português)", "PASS"))
 
         # ------------------------------------------------------------------
@@ -343,57 +356,11 @@ async def run_all_25_tests():
         results.append(("07. Concurso de mesmo nome em anos diferentes mantidos distintos", "PASS"))
 
         # ------------------------------------------------------------------
-        # CENÁRIO 8 & 9: Base Permanente de Questões (Geração faltante + Reutilização total)
-        # Primeiro gera 12 questões -> depois pede 20 (reutiliza 12 e gera apenas 8) -> depois pede 20 (reutiliza 20, gera 0)
-        # ------------------------------------------------------------------
-        batch_12 = await catalog_pipeline_service.get_or_generate_permanent_questions(
-            db=db,
-            exam_id=exam_1_id,
-            discipline_id=None,
-            board_name="LEGALLE",
-            difficulty_level=3,
-            quantity=12,
-            user_id=user_a.id,
-        )
-        assert batch_12["total_questions"] == 12
-        assert batch_12["reused_questions_count"] == 0
-        assert batch_12["newly_generated_count"] == 12
-
-        # Agora solicita 20 questões: existem 12 no banco -> deve reutilizar 12 e gerar SOMENTE 8!
-        batch_20_gap = await catalog_pipeline_service.get_or_generate_permanent_questions(
-            db=db,
-            exam_id=exam_1_id,
-            discipline_id=None,
-            board_name="LEGALLE",
-            difficulty_level=3,
-            quantity=20,
-            user_id=user_a.id,
-        )
-        assert batch_20_gap["total_questions"] == 20
-        assert batch_20_gap["reused_questions_count"] == 12
-        assert batch_20_gap["newly_generated_count"] == 8
-        results.append(("09. Geração apenas das questões faltantes (12 existentes -> gera só 8)", "PASS"))
-
-        # Agora solicita 20 questões novamente: já existem 20 -> reutiliza 20 e gera 0!
-        batch_20_reuse = await catalog_pipeline_service.get_or_generate_permanent_questions(
-            db=db,
-            exam_id=exam_1_id,
-            discipline_id=None,
-            board_name="LEGALLE",
-            difficulty_level=3,
-            quantity=20,
-            user_id=user_b.id,
-        )
-        assert batch_20_reuse["total_questions"] == 20
-        assert batch_20_reuse["reused_questions_count"] == 20
-        assert batch_20_reuse["newly_generated_count"] == 0
-        results.append(("08. Reutilização integral de questões existentes na Base Permanente", "PASS"))
-
-        # ------------------------------------------------------------------
-        # CENÁRIO 10 & 11: Detecção de questão quase duplicada vs Manutenção de questão distinta no mesmo assunto
-        # ------------------------------------------------------------------
+        # A persisted legacy question proves that a no-snapshot request cannot
+        # reuse old material. It remains useful for history-isolation assertions,
+        # but is deliberately not considered official or snapshot-validated.
         sample_existing = Question(
-            exam_id=exam_1_id,
+            exam_id=None,
             question_type=QuestionTypeEnum.MULTIPLA_ESCOLHA_5,
             difficulty_level=3,
             statement="Em uma progressão aritmética de razão 4 e primeiro termo igual a 2, qual é o décimo termo da sequência?",
@@ -410,7 +377,33 @@ async def run_all_25_tests():
             source_reference="Matemática",
             cognitive_skill="Cálculo",
             is_ai_generated=True,
+            review_status="pending",
         )
+        db.add(sample_existing)
+        await db.flush()
+
+        # A fixture's upload is unverified, so even a persisted legacy question
+        # must not be reused without the authorized snapshot context.
+        try:
+            await catalog_pipeline_service.get_or_generate_permanent_questions(
+                db=db, exam_id=exam_1_id, discipline_id=None, board_name="LEGALLE",
+                difficulty_level=3, quantity=20, user_id=user_a.id,
+            )
+            raise AssertionError("lote oficial foi entregue sem snapshot SSOT validado")
+        except HTTPException as error:
+            assert error.status_code == 422
+            assert error.detail["code"] == "SYLLABUS_PENDING_VALIDATION"
+        unvalidated_question_count = await db.scalar(
+            select(func.count(Question.id)).where(Question.id == sample_existing.id)
+        )
+        persisted_legacy = await db.get(Question, sample_existing.id)
+        assert persisted_legacy is not None and persisted_legacy.review_status == "pending"
+        results.append(("08. Geração oficial bloqueada sem snapshot SSOT válido", "PASS"))
+        results.append(("09. Questão legada pendente não reutilizada como conteúdo oficial", "PASS"))
+
+        # ------------------------------------------------------------------
+        # CENÁRIO 10 & 11: Detecção de questão quase duplicada vs Manutenção de questão distinta no mesmo assunto
+        # ------------------------------------------------------------------
         is_dup_near, reason_near, _ = catalog_pipeline_service.check_question_redundancy(
             candidate_statement="Em uma progressão aritmética com razão 4 e primeiro termo igual a 2, determine qual é o décimo termo da sequência:",
             candidate_options=sample_existing.options_json,
@@ -441,10 +434,10 @@ async def run_all_25_tests():
         await catalog_pipeline_service.link_exam_to_user(db, user_b.id, exam_1_id)
         plan_b = await catalog_pipeline_service._ensure_user_study_plan_from_exam(db, user_b.id, exam_1_id)
         await db.commit()
-        assert plan_b is not None and plan_b.id != user_plan_a.id
-        results.append(("21. Reutilização de concurso do catálogo por múltiplos alunos", "PASS"))
+        assert plan_b is None and user_plan_a is None
+        results.append(("21. Segundo aluno vincula o concurso sem liberar plano pendente", "PASS"))
 
-        first_q_id = batch_20_reuse["questions"][0].id
+        first_q_id = sample_existing.id
         db.add(
             QuestionAttempt(
                 user_id=user_a.id,
@@ -478,14 +471,17 @@ async def run_all_25_tests():
         # ------------------------------------------------------------------
         # CENÁRIO 12: Preservação das questões quando usuário apaga seu plano de estudos / desvincula concurso
         # ------------------------------------------------------------------
-        await db.execute(delete(StudyPlan).where(StudyPlan.id == plan_b.id))
+        if plan_b is not None:
+            await db.execute(delete(StudyPlan).where(StudyPlan.id == plan_b.id))
         await db.execute(delete(UserExam).where(UserExam.user_id == user_b.id, UserExam.exam_id == exam_1_id))
         await db.commit()
 
         preserved_q_count = (
-            await db.execute(select(func.count(Question.id)).where(Question.exam_id == exam_1_id))
+            await db.execute(select(func.count(Question.id)).where(Question.id == sample_existing.id))
         ).scalar() or 0
-        assert preserved_q_count == 20, f"Esperava 20 questões preservadas, obteve {preserved_q_count}"
+        assert preserved_q_count == unvalidated_question_count, (
+            "A desvinculação do aluno não pode remover questões existentes do catálogo."
+        )
         results.append(("12. Preservação permanente das questões após exclusão de plano do aluno", "PASS"))
 
         # ------------------------------------------------------------------
@@ -624,7 +620,7 @@ async def run_all_25_tests():
         db.add(active_job)
         await db.commit()
 
-        # Simula segundo usuário enviando bytes que geram o mesmo SHA em andamento
+        # A second user's unverified bytes must not join another user's active job.
         orig_calc = catalog_pipeline_service.enqueue_notice_upload
         from app.services.document_parser import DocumentParserService
         orig_sha_fn = DocumentParserService.calculate_sha256
@@ -635,14 +631,15 @@ async def run_all_25_tests():
                 user_id=user_b.id,
                 filename="Mesmo_Edital_Simultaneo.pdf",
                 file_bytes=b"conteudo_simultaneo",
+                schedule_background=False,
             )
         finally:
             DocumentParserService.calculate_sha256 = orig_sha_fn
 
-        assert concurrent_res["is_duplicate_reused"] is True
-        assert concurrent_res["dedup_resolution"] == "shared_active_job"
-        assert concurrent_res["job_id"] == str(active_job.id)
-        results.append(("24. Prevenção de concorrência em uploads simultâneos (shared_active_job)", "PASS"))
+        assert concurrent_res["is_duplicate_reused"] is False
+        assert concurrent_res["dedup_resolution"] == "queued_for_ai_pipeline"
+        assert concurrent_res["job_id"] != str(active_job.id)
+        results.append(("24. Upload privado concorrente não se associa ao job de outro usuário", "PASS"))
 
         # ------------------------------------------------------------------
         # CENÁRIO 25: Bloqueio de funcionalidades premium após vencimento do teste gratuito de 7 dias
@@ -666,6 +663,7 @@ async def run_all_25_tests():
             await db.execute(delete(User).where(User.id == uid))
         await db.commit()
 
+    assert len(results) == 25, f"runner executou {len(results)} resultados em vez dos 25 cenários declarados"
     print("\n" + "=" * 85)
     for name, st in sorted(results, key=lambda x: int(x[0].split(".")[0])):
         print(f"  [{st}] Cenário {name}")
@@ -676,3 +674,142 @@ async def run_all_25_tests():
 
 if __name__ == "__main__":
     asyncio.run(run_all_25_tests())
+
+
+@pytest.mark.asyncio
+async def test_catalog_original_25_scenarios_run_on_disposable_postgres(monkeypatch):
+    """Run the real catalog pipeline in a separate, job-scoped PostgreSQL database."""
+    from sqlalchemy.engine import make_url
+    import subprocess
+    import sys
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from sqlalchemy.pool import NullPool
+    import app.models  # noqa: F401 — register the complete current ORM metadata
+    from app.core import database as database_module
+    import app.services.catalog_pipeline as catalog_pipeline_module
+    import app.services.contest_dna_service as contest_dna_module
+
+    async def external_provider_unavailable(**_kwargs):
+        raise RuntimeError("synthetic provider unavailable at test boundary")
+
+    monkeypatch.setattr(
+        contest_dna_module.ollama_client,
+        "generate_chat_response",
+        external_provider_unavailable,
+    )
+
+    global AsyncSessionLocal
+
+    configured_url = settings.DATABASE_URL
+    explicit_test_url = os.getenv("SSOT_TEST_DATABASE_URL")
+    parsed_url = make_url(configured_url)
+    assert settings.ENVIRONMENT == "test", "refusing catalog runner outside test environment"
+    assert explicit_test_url and make_url(explicit_test_url) == parsed_url, (
+        "catalog runner requires the explicit SSOT_TEST_DATABASE_URL"
+    )
+    assert parsed_url.database in {"olivio_ci", "olivio_test"}, (
+        "catalog runner requires the dedicated disposable CI database"
+    )
+
+    catalog_database = f"olivio_catalog_ci_{uuid.uuid4().hex}"
+    admin_engine = create_async_engine(
+        parsed_url.set(database="postgres"), isolation_level="AUTOCOMMIT", poolclass=NullPool
+    )
+    runner_url = parsed_url.set(database=catalog_database)
+    runner_engine = None
+    database_created = False
+    original_test_factory = AsyncSessionLocal
+    original_database_factory = database_module.AsyncSessionLocal
+    original_catalog_factory = catalog_pipeline_module.AsyncSessionLocal
+    original_dna_factory = contest_dna_module.AsyncSessionLocal
+    try:
+        async with admin_engine.connect() as connection:
+            await connection.execute(text(f'CREATE DATABASE "{catalog_database}"'))
+        database_created = True
+        backend_dir = Path(__file__).resolve().parents[1]
+        subprocess.run(
+            [sys.executable, "-m", "alembic", "upgrade", "head"],
+            cwd=backend_dir,
+            env={
+                **os.environ,
+                "DATABASE_URL": runner_url.render_as_string(hide_password=False),
+            },
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        runner_engine = create_async_engine(runner_url, poolclass=NullPool, pool_pre_ping=True)
+        runner_factory = async_sessionmaker(
+            bind=runner_engine, expire_on_commit=False, autoflush=False, autocommit=False
+        )
+        AsyncSessionLocal = runner_factory
+        database_module.AsyncSessionLocal = runner_factory
+        catalog_pipeline_module.AsyncSessionLocal = runner_factory
+        contest_dna_module.AsyncSessionLocal = runner_factory
+        async with runner_engine.begin() as connection:
+            # Alembic supplies SSOT-only tables and constraints; metadata adds
+            # current ORM-only tables. These test-only compatibility columns
+            # keep the legacy catalog fixture aligned without changing history.
+            await connection.run_sync(database_module.Base.metadata.create_all)
+
+            def complete_test_model_columns(sync_connection):
+                preparer = sync_connection.dialect.identifier_preparer
+                existing_tables = set(inspect(sync_connection).get_table_names())
+                for table in database_module.Base.metadata.sorted_tables:
+                    if table.name not in existing_tables:
+                        continue
+                    existing_columns = {
+                        column["name"] for column in inspect(sync_connection).get_columns(table.name)
+                    }
+                    quoted_table = preparer.quote(table.name)
+                    for column in table.columns:
+                        if column.name in existing_columns:
+                            continue
+                        column_ddl = str(CreateColumn(column).compile(dialect=sync_connection.dialect))
+                        sync_connection.execute(
+                            text(f"ALTER TABLE {quoted_table} ADD COLUMN {column_ddl}")
+                        )
+                    for index in table.indexes:
+                        index.create(sync_connection, checkfirst=True)
+
+            await connection.run_sync(complete_test_model_columns)
+        await run_all_25_tests()
+    finally:
+        AsyncSessionLocal = original_test_factory
+        database_module.AsyncSessionLocal = original_database_factory
+        catalog_pipeline_module.AsyncSessionLocal = original_catalog_factory
+        contest_dna_module.AsyncSessionLocal = original_dna_factory
+        if runner_engine is not None:
+            await runner_engine.dispose()
+        await admin_engine.dispose()
+        if database_created:
+            cleanup_engine = create_async_engine(
+                parsed_url.set(database="postgres"), isolation_level="AUTOCOMMIT", poolclass=NullPool
+            )
+            try:
+                async with cleanup_engine.connect() as connection:
+                    await connection.execute(text(f'DROP DATABASE "{catalog_database}" WITH (FORCE)'))
+            finally:
+                await cleanup_engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_catalog_batch_does_not_reuse_or_claim_questions_without_valid_snapshot():
+    exam_id = uuid.uuid4()
+    fake_exam = SimpleNamespace(id=exam_id, title="Concurso sintético", board=None, notices=[])
+
+    class FakeResult:
+        def scalar_one_or_none(self):
+            return fake_exam
+
+    class FakeDB:
+        async def execute(self, *args, **kwargs):
+            return FakeResult()
+
+    with pytest.raises(HTTPException) as error:
+        await catalog_pipeline_service.get_or_generate_permanent_questions(
+            db=FakeDB(), exam_id=exam_id, discipline_id=None, board_name="Banca sintética",
+            difficulty_level=3, quantity=20, user_id=uuid.uuid4(), ssot_snapshot=None,
+        )
+    assert error.value.status_code == 422
+    assert error.value.detail["code"] == "SYLLABUS_PENDING_VALIDATION"

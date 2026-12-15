@@ -160,6 +160,7 @@ async def execute_agent_task(
     discipline_id = payload.discipline_id
     official_topic = None
     snapshot_id = None
+    snapshot = None
     action_mode = payload.action_mode
     if exam_id is not None:
         from app.services.ssot_engine import enforce_module_readiness
@@ -221,10 +222,28 @@ async def execute_agent_task(
             position_id=position_id,
             notice_id=notice_id,
             ssot_snapshot_id=snapshot_id,
+            ssot_snapshot=snapshot,
         )
         return result
-    except Exception as e:
+    except Exception as error:
+        from app.services.question_generator import QuestionGenerationInvalid, QuestionProviderUnavailable
+        from app.services.evidence_validation import QuestionReviewInternalError, QuestionReviewTimeout, QuestionReviewUnavailable
+        if isinstance(error, (QuestionProviderUnavailable, QuestionReviewTimeout, QuestionReviewUnavailable)):
+            raise HTTPException(status_code=503, detail={
+                "code": "QUESTION_PROVIDER_UNAVAILABLE",
+                "message": "Não foi possível validar esta questão agora. Tente novamente em alguns instantes.",
+            }) from error
+        if isinstance(error, QuestionGenerationInvalid):
+            raise HTTPException(status_code=422, detail={
+                "code": "QUESTION_VALIDATION_FAILED",
+                "message": "O conteúdo gerado não passou pela validação e não foi disponibilizado.",
+            }) from error
+        if isinstance(error, QuestionReviewInternalError):
+            raise HTTPException(status_code=500, detail={
+                "code": "QUESTION_REVIEW_INTERNAL_ERROR",
+                "message": "Não foi possível validar esta questão agora. Tente novamente mais tarde.",
+            }) from error
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Falha na orquestração dos agentes: {str(e)}",
-        )
+            detail="Não foi possível concluir esta solicitação agora.",
+        ) from error

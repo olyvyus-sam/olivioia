@@ -2,9 +2,9 @@ name: Homologação SSOT
 
 on:
   push:
-    branches: [fix/phase01a-ssot-hardening]
+    branches: [fix/phase01a-ssot-hardening, feat/phase02-evidence-validation]
   pull_request:
-    branches: [feat/branding-academic-tech-premium]
+    branches: [fix/phase01a-ssot-hardening, feat/branding-academic-tech-premium]
 
 permissions:
   contents: read
@@ -12,7 +12,7 @@ permissions:
 jobs:
   ssot-homologation:
     name: SSOT — Homologação e integração
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
 
     services:
@@ -45,7 +45,7 @@ jobs:
       - name: Instalar OCR em português e dependências
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-por
+          sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-por poppler-utils
           python -m pip install -r backend/requirements.txt aiosqlite pytesseract pdf2image Pillow
 
       - name: Executar as suítes SSOT com PostgreSQL descartável
@@ -56,11 +56,11 @@ jobs:
           DATABASE_URL: "postgresql+asyncpg://olivio_ci:ci-${{ github.run_id }}-${{ github.run_attempt }}@127.0.0.1:5432/olivio_ci"
         run: |
           export SSOT_TEST_DATABASE_URL="$DATABASE_URL"
-          python -m pytest tests/test_ssot_homologation.py tests/test_ssot_phase01_integration.py -q --tb=short
+          python -m pytest tests/test_evidence_validation.py tests/test_catalog_and_pipeline.py tests/test_ssot_homologation.py tests/test_ssot_phase01_integration.py -q --tb=short
 
   frontend-checks:
     name: Frontend — tipos, lint, testes e build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
 
     steps:
@@ -95,3 +95,29 @@ jobs:
         env:
           NEXT_TELEMETRY_DISABLED: "1"
         run: npm run build
+
+      - name: Instalar Chromium isolado para jornada móvel
+        run: |
+          npm install --prefix "$RUNNER_TEMP/olivio-playwright" --no-audit --no-fund playwright@1.66.0
+          PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/olivio-pw-browsers" \
+            "$RUNNER_TEMP/olivio-playwright/node_modules/.bin/playwright" install --with-deps chromium
+
+      - name: Jornada móvel de pendência e complemento no navegador
+        working-directory: frontend
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+          E02_BASE_URL: "http://127.0.0.1:3000"
+          PLAYWRIGHT_MODULE_PATH: ${{ runner.temp }}/olivio-playwright/node_modules/playwright
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/olivio-pw-browsers
+          PW_CHROMIUM_ARGS: "--no-sandbox --disable-dev-shm-usage --disable-gpu --renderer-process-limit=1"
+        run: |
+          set -euo pipefail
+          node node_modules/next/dist/bin/next start -p 3000 --hostname 127.0.0.1 > "$RUNNER_TEMP/olivio-next.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true; wait "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 60); do
+            if curl -fsS "$E02_BASE_URL/concursos" -o /dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS "$E02_BASE_URL/concursos" -o /dev/null
+          node tests/e02-mobile-journey.cjs

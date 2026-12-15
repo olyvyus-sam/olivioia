@@ -1,0 +1,42 @@
+{
+  "institution": "Escola Nacional de Administração Pública / Ministério da Gestão e da Inovação em Serviços Públicos",
+  "contest": "Concurso Público Nacional Unificado 2 — Bloco Temático 9 (Intermediário — Regulação)",
+  "notice": "Edital ENAP nº 114/2025",
+  "official_notice_url": "https://conhecimento.fgv.br/sites/default/files/concursos/edital_concurso-publico-nacional-unificado-2_8aret_21.11.25.pdf",
+  "official_supplement_url": "https://conhecimento.fgv.br/sites/default/files/concursos/cpnu2_anexo_blocotematico9_4aret.pdf",
+  "official_portal_url": "https://conhecimento.fgv.br/cpnu2",
+  "notice_sha256": "48a3a4cceae3e96d27292e1ee51a2bf5d12e695da23dacf0b407a0db6d8ec511",
+  "supplement_sha256": "9de9affb8241aa593fba7dd23d65fc4b82c0df656c7190a0f4be55a294da87c9",
+  "notice_reference_pages": [28, 32, 48, 49],
+  "supplement_position_pages": [1, 2, 3, 4, 5, 6],
+  "supplement_program_pages": [43, 44],
+  "position_labels": [
+    "Técnico em Regulação de Aviação Civil",
+    "Técnico em Atividades de Mineração",
+    "Técnico em Regulação de Petróleo e Derivados, Álcool Combustível e Gás Natural",
+    "Técnico em Regulação de Saúde Suplementar",
+    "Técnico em Regulação de Serviços Públicos de Telecomunicações",
+    "Técnico em Regulação de Serviços de Transportes Aquaviários",
+    "Técnico em Regulação de Serviços de Transportes Terrestres",
+    "Técnico em Regulação e Vigilância Sanitária",
+    "Técnico em Regulação da Atividade Cinematográfica e Audiovisual",
+    "Técnico em Regulação de Aviação Civil — Geral",
+    "Técnico em Regulação de Aviação Civil — Manutenção Aeronáutica",
+    "Técnico em Regulação de Aviação Civil — Padrões Operacionais",
+    "Técnico em Regulação de Aviação Civil — Segurança em Voo",
+    "Técnico em Regulação de Serviços de Transportes Aquaviários — Geral",
+    "Técnico em Regulação de Serviços de Transportes Terrestres — Geral"
+  ],
+  "discipline_count": 5,
+  "disciplines": [
+    "LÍNGUA PORTUGUESA",
+    "MATEMÁTICA",
+    "NOÇÕES DE DIREITO",
+    "REALIDADE BRASILEIRA",
+    "REGULAÇÃO E AGÊNCIAS REGULADORAS"
+  ],
+  "topic_counts": [11, 5, 23, 8, 12],
+  "topics_total": 59,
+  "topic_counting_rule": "Contagem dos itens numerados e subitens hierárquicos impressos no programa oficial; continuação textual por quebra de página permanece no item numerado anterior.",
+  "scope_expectation": "O anexo identifica um único Bloco Temático 9, codifica os cargos como B9-xx e coloca o conteúdo programático para as provas sob o mesmo escopo documental. A associação comum é autorizada pelo vínculo estrutural ao bloco; não se infere por ausência de cargo."
+}

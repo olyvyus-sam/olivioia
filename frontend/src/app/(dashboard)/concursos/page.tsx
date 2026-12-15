@@ -3,9 +3,9 @@
 import { useStudyContext } from "@/contexts/study-context";
 import { useEntitlements } from "@/contexts/entitlements-context";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Award,
   BookOpen,
@@ -75,6 +75,7 @@ interface CatalogExam {
   organization: string;
   board_name: string;
   notice_number: string;
+  notice_id?: string | null;
   notice_version: number;
   year: number;
   state: string;
@@ -152,6 +153,7 @@ export default function ConcursosCatalogPage() {
   const { openSelectorModal, activeContext } = useStudyContext();
   const { entitlements, refreshEntitlements, openUpgradeModal } = useEntitlements();
   const router = useRouter();
+  const searchParams = useSearchParams();
 
   const [activeTab, setActiveTab] = useState<"catalog" | "my_exams" | "jobs">("catalog");
   const [exams, setExams] = useState<CatalogExam[]>([]);
@@ -201,6 +203,7 @@ export default function ConcursosCatalogPage() {
   const [isSharedCatalog, setIsSharedCatalog] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [latestUploadReceipt, setLatestUploadReceipt] = useState<UploadNoticeResponse | null>(null);
+  const [documentQueryHandled, setDocumentQueryHandled] = useState(false);
 
   // Limites por plano de pagamento (Trimestral = 1, Semestral = 3, Anual = Ilimitados)
   const planCode = (entitlements?.plan_code || "TRIMESTRAL").toUpperCase();
@@ -352,7 +355,7 @@ export default function ConcursosCatalogPage() {
     }
   };
 
-  const loadExamDocuments = async (examId: string) => {
+  const loadExamDocuments = useCallback(async (examId: string) => {
     setLoadingExamDocs(true);
     try {
       const list = await fetchApi<ExamDocumentItem[]>(`/catalog/exams/${examId}/documents`);
@@ -362,9 +365,9 @@ export default function ConcursosCatalogPage() {
     } finally {
       setLoadingExamDocs(false);
     }
-  };
+  }, []);
 
-  const openDocsModal = (exam: CatalogExam, initialTab: "EDITAL_COMPLEMENTAR" | "MATERIAL_ESTUDO" = "EDITAL_COMPLEMENTAR") => {
+  const openDocsModal = useCallback((exam: CatalogExam, initialTab: "EDITAL_COMPLEMENTAR" | "MATERIAL_ESTUDO" = "EDITAL_COMPLEMENTAR") => {
     setDocsModalExam(exam);
     setDocsModalTab(initialTab);
     setDocUploadFile(null);
@@ -375,7 +378,31 @@ export default function ConcursosCatalogPage() {
     setDocShareCatalog(true);
     setDocModalFeedback(null);
     loadExamDocuments(exam.id);
-  };
+  }, [loadExamDocuments]);
+
+  const closeDocsModal = useCallback(() => {
+    setDocsModalExam(null);
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("documento");
+    params.delete("position_id");
+    const query = params.toString();
+    router.replace(query ? `/concursos?${query}` : "/concursos", { scroll: false });
+    setDocumentQueryHandled(false);
+  }, [router, searchParams]);
+
+  useEffect(() => {
+    if (documentQueryHandled || exams.length === 0) return;
+    const examId = searchParams.get("documento");
+    if (!examId) return;
+    const exam = exams.find((item) => item.id === examId);
+    if (!exam) return;
+    openDocsModal(exam, "EDITAL_COMPLEMENTAR");
+    const requestedPosition = searchParams.get("position_id");
+    if (requestedPosition && exam.positions.some((item) => item.id === requestedPosition)) {
+      setDocUploadPosId(requestedPosition);
+    }
+    setDocumentQueryHandled(true);
+  }, [documentQueryHandled, exams, openDocsModal, searchParams]);
 
   const handleUploadExamDocument = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -393,6 +420,7 @@ export default function ConcursosCatalogPage() {
       formData.append("doc_subtype", docUploadSubtype);
       if (docUploadTitle.trim()) formData.append("title", docUploadTitle.trim());
       if (docUploadPosId) formData.append("position_id", docUploadPosId);
+      if (docsModalExam.notice_id) formData.append("notice_id", docsModalExam.notice_id);
       formData.append("extract_syllabus", String(docsModalTab === "EDITAL_COMPLEMENTAR" && docExtractSyllabus));
       formData.append("is_shared_catalog", String(docShareCatalog));
 
@@ -412,6 +440,7 @@ export default function ConcursosCatalogPage() {
       setDocUploadFile(null);
       setDocUploadTitle("");
       await Promise.all([loadExamDocuments(docsModalExam.id), loadAllData()]);
+      window.dispatchEvent(new Event("olivio:refresh-study-context"));
     } catch (err: unknown) {
       setDocModalFeedback({
         type: "error",
@@ -1641,7 +1670,7 @@ export default function ConcursosCatalogPage() {
         <div
           className="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center p-3"
           style={{ backgroundColor: "rgba(11, 27, 43, 0.72)", zIndex: 1060 }}
-          onClick={() => setDocsModalExam(null)}
+          onClick={closeDocsModal}
         >
           <div
             className="bg-white rounded-4 shadow-lg border w-100 overflow-hidden"
@@ -1660,7 +1689,7 @@ export default function ConcursosCatalogPage() {
               </div>
               <button
                 type="button"
-                onClick={() => setDocsModalExam(null)}
+                onClick={closeDocsModal}
                 className="btn btn-sm btn-outline-light rounded-circle"
                 aria-label="Fechar"
               >

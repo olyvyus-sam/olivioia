@@ -37,6 +37,23 @@ _INSUFFICIENT_EVIDENCE_MSG = (
     "Não encontramos evidências históricas suficientes para identificar um padrão confiável."
 )
 
+
+def _unverified_position_metadata() -> Dict[str, Any]:
+    """Neutral placeholders: model-extracted fields have no field-level provenance."""
+    return {
+        "education_level": "não informado",
+        "requirements": "não informado",
+        "salary_raw": "não informado",
+        "vacancies_direct": 0,
+        "vacancies_cr": False,
+        "test_stages": {},
+    }
+
+
+def _candidate_appears_in_pages(value: Any, pages: List[tuple[int, str]]) -> bool:
+    candidate = _strip_accents_lower(str(value or "")).strip()
+    return bool(candidate and any(candidate in _strip_accents_lower(text) for _, text in pages))
+
 # Fontes públicas oficiais e gratuitas verificadas (sem pirataria, sem links inventados)
 _VERIFIED_PUBLIC_SOURCES: List[Dict[str, Any]] = [
     {
@@ -804,12 +821,7 @@ async def ingest_edital_document(
                         new_p = ExamPosition(
                             notice_id=latest_matched_notice.id,
                             title=disp[:240],
-                            education_level=str(raw_p.get("education_level") or "não informado")[:120],
-                            requirements=str(raw_p.get("requirements") or "Conforme edital oficial")[:1000],
-                            salary_raw=str(raw_p.get("salary") or "não informado")[:120],
-                            vacancies_direct=int(raw_p.get("vacancies_direct") or 0),
-                            vacancies_cr=bool(raw_p.get("vacancies_cr", False)),
-                            test_stages={"Prova Objetiva": True},
+                            **_unverified_position_metadata(),
                         )
                         db.add(new_p)
                         await db.flush()
@@ -902,24 +914,42 @@ async def ingest_edital_document(
         structured["positions"] = positions_raw
         structured["disciplines"] = disciplines_raw
 
-        board = await _get_or_create_board(db, structured.get("exam_board") or "Não informada")
-        org = (structured.get("organization") or "Órgão Público")[:240]
-        title = (structured.get("exam_title") or f"{org} — Edital")[:240]
-        year_val = int(structured.get("year") or datetime.now(timezone.utc).year)
+        org_candidate = structured.get("organization")
+        title_candidate = structured.get("exam_title")
+        year_candidate = str(structured.get("year") or "").strip()
+        if not _candidate_appears_in_pages(org_candidate, diag["pages"]):
+            raise ValueError("O órgão identificado não foi localizado no documento; revisão necessária.")
+        if not _candidate_appears_in_pages(title_candidate, diag["pages"]):
+            raise ValueError("O título do concurso não foi localizado no documento; revisão necessária.")
+        if not re.fullmatch(r"(?:19|20)\d{2}", year_candidate) or not _candidate_appears_in_pages(year_candidate, diag["pages"]):
+            raise ValueError("O ano do concurso não foi comprovado no documento; revisão necessária.")
+        org = str(org_candidate)[:240]
+        title = str(title_candidate)[:240]
+        year_val = int(year_candidate)
+        board_candidate = str(structured.get("exam_board") or "").strip()
+        board_evidenced = bool(board_candidate) and any(
+            board_candidate.casefold() in line.casefold()
+            and any(label in _strip_accents_lower(line) for label in (
+                "banca organizadora", "banca examinadora", "organizadora do concurso",
+                "organizadora do certame", "organizacao do concurso",
+            ))
+            for _, page in diag["pages"] for line in page.splitlines()
+        )
+        board = await _get_or_create_board(db, board_candidate) if board_evidenced else None
         raw_state = str(structured.get("state") or "").strip().upper()
         valid_ufs = {
             "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS",
             "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC",
             "SP", "SE", "TO", "BR",
         }
-        state_val = raw_state if raw_state in valid_ufs else "BR"
+        state_val = raw_state if raw_state in valid_ufs and _candidate_appears_in_pages(raw_state, diag["pages"]) else None
 
         exam = Exam(
             title=title,
             organization=org,
             year=year_val,
             state=state_val,
-            board_id=board.id,
+            board_id=board.id if board else None,
             is_active=True,
         )
         db.add(exam)
@@ -927,7 +957,11 @@ async def ingest_edital_document(
 
         notice = ExamNotice(
             exam_id=exam.id,
-            notice_number=str(structured.get("notice_number") or "Edital Oficial")[:80],
+            notice_number=(
+                str(structured.get("notice_number"))[:80]
+                if _candidate_appears_in_pages(structured.get("notice_number"), diag["pages"])
+                else "Não informado"
+            ),
             version_sequence=1,
             is_rectification=False,
             original_file_path=temp_path,
@@ -935,14 +969,7 @@ async def ingest_edital_document(
                 "source_document_id": str(doc_id),
                 "source_url": source_url,
                 "sha256": sha256,
-                "test_date": structured.get("test_date"),
-                "registration_period": structured.get("registration_period"),
-                "registration_fee": structured.get("registration_fee"),
-                "scope": structured.get("scope"),
-                "city": structured.get("city"),
-                "validity": structured.get("validity"),
-                "elimination_criteria": structured.get("elimination_criteria"),
-                "tiebreak_criteria": structured.get("tiebreak_criteria"),
+                "candidate_extraction_status": "PENDING_EVIDENCE_VALIDATION",
                 "pages_processed": diag["page_count"],
                 "empty_pages": diag["empty_pages"],
                 "needs_ocr": diag["needs_ocr"],
@@ -971,17 +998,10 @@ async def ingest_edital_document(
                 continue
             seen_keys.add(key)
 
-            stages_list = raw_pos.get("stages") or ["Prova Objetiva"]
-            stages_dict = {str(s): True for s in stages_list}
             pos_row = ExamPosition(
                 notice_id=notice.id,
                 title=display_title[:240],
-                education_level=str(raw_pos.get("education_level") or "não informado")[:120],
-                requirements=str(raw_pos.get("requirements") or "Conforme edital oficial")[:1000],
-                salary_raw=str(raw_pos.get("salary") or "não informado")[:120],
-                vacancies_direct=int(raw_pos.get("vacancies_direct") or 0),
-                vacancies_cr=bool(raw_pos.get("vacancies_cr", False)),
-                test_stages=stages_dict,
+                **_unverified_position_metadata(),
             )
             db.add(pos_row)
             await db.flush()
@@ -994,7 +1014,7 @@ async def ingest_edital_document(
                     "salary_raw": pos_row.salary_raw,
                     "vacancies_direct": pos_row.vacancies_direct,
                     "vacancies_cr": pos_row.vacancies_cr,
-                    "stages": list(stages_dict.keys()),
+                    "stages": [],
                 }
             )
 
@@ -1006,7 +1026,7 @@ async def ingest_edital_document(
             disc = Discipline(
                 notice_id=notice.id,
                 name=d_name,
-                weight=float(raw_d.get("weight") or 1.0),
+                weight=1.0,
                 order_index=idx_d,
             )
             db.add(disc)
@@ -1630,11 +1650,11 @@ async def run_dna_enrichment_pipeline(
                     "id": str(pos.id) if pos else str(position_id),
                     "title": pos.title if pos else "Cargo selecionado",
                     "education_level": pos.education_level if pos else "não informado",
-                    "requirements": pos.requirements if pos else "Conforme edital",
+                    "requirements": pos.requirements if pos else "não informado",
                     "salary_raw": pos.salary_raw if pos else "não informado",
                     "vacancies_direct": pos.vacancies_direct if pos else 0,
                     "vacancies_cr": pos.vacancies_cr if pos else False,
-                    "stages": list(pos.test_stages.keys()) if (pos and isinstance(pos.test_stages, dict)) else ["Prova Objetiva"],
+                    "stages": list(pos.test_stages.keys()) if (pos and isinstance(pos.test_stages, dict)) else [],
                 }
                 notice_summary = {
                     "exam_title": ex.title,
@@ -1642,7 +1662,7 @@ async def run_dna_enrichment_pipeline(
                     "board_name": board_name,
                     "year": ex.year,
                     "state": ex.state or "BR",
-                    "notice_number": latest_notice.notice_number if latest_notice else "Edital Oficial",
+                    "notice_number": latest_notice.notice_number if latest_notice else "Não informado",
                     **(latest_notice.parsed_metadata or {} if latest_notice else {}),
                 }
                 await db.execute(

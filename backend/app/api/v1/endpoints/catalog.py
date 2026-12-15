@@ -9,7 +9,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from pydantic import BaseModel
-from sqlalchemy import delete, func, or_, select, update
+from sqlalchemy import delete, func, or_, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -212,7 +212,8 @@ async def list_catalog_exams(
         if d.exam_id:
             docs_by_exam.setdefault(d.exam_id, []).append(d)
 
-    # Snapshots SSOT mais recentes por (exam_id, position_id) — NC-05: não usar len(disciplines) > 0
+    # Snapshots SSOT mais recentes por concurso, edital e cargo. Só esta
+    # projeção autoriza conteúdo programático no catálogo contextualizado.
     ssot_by_scope: Dict[tuple, Dict[str, Any]] = {}
     try:
         from sqlalchemy import text as _sa_text
@@ -220,18 +221,21 @@ async def list_catalog_exams(
             await db.execute(
                 _sa_text(
                     """
-                    SELECT DISTINCT ON (exam_id, position_id)
-                        exam_id, position_id, state, has_validated_syllabus
+                    SELECT DISTINCT ON (exam_id, notice_id, position_id)
+                        exam_id, notice_id, position_id, state, has_validated_syllabus,
+                        official_facts_json
                     FROM exam_ssot_snapshots
-                    ORDER BY exam_id, position_id, ssot_version DESC, created_at DESC
+                    WHERE position_id IS NOT NULL
+                    ORDER BY exam_id, notice_id, position_id, ssot_version DESC, created_at DESC
                     """
                 )
             )
         ).mappings().all()
         for _sr in _ssot_rows:
-            ssot_by_scope[(_sr["exam_id"], _sr["position_id"])] = {
+            ssot_by_scope[(_sr["exam_id"], _sr["notice_id"], _sr["position_id"])] = {
                 "state": _sr["state"],
                 "has_validated_syllabus": bool(_sr["has_validated_syllabus"]),
+                "official_facts": _sr["official_facts_json"] or {},
             }
     except Exception:
         ssot_by_scope = {}
@@ -242,65 +246,55 @@ async def list_catalog_exams(
         if not _is_exam_visible_to_user(ex, ex_docs, current_user):
             continue
 
-        b_name = ex.board.name if ex.board else "LEGALLE"
+        b_name = "Não informado"
         latest_notice = (
             sorted(ex.notices, key=lambda n: n.version_sequence, reverse=True)[0]
             if ex.notices
             else None
         )
-        notice_number = latest_notice.notice_number if latest_notice else "001/2026"
+        notice_number = latest_notice.notice_number if latest_notice else "Não informado"
         version_seq = latest_notice.version_sequence if latest_notice else 1
 
         positions_list: List[Dict[str, Any]] = []
         disciplines_list: List[Dict[str, Any]] = []
-        education_levels = set()
 
-        for n in ex.notices:
-            for p in n.positions:
+        for p in (latest_notice.positions if latest_notice else []):
+            if p.validation_status == "VALIDATED":
                 positions_list.append(
                     {
                         "id": str(p.id),
                         "title": p.title,
-                        "education_level": p.education_level,
-                        "vacancies_direct": p.vacancies_direct,
-                        "vacancies_cr": bool(p.vacancies_cr),
-                        "salary_raw": p.salary_raw,
-                    }
-                )
-                if p.education_level:
-                    education_levels.add(p.education_level)
-
-            for d in n.disciplines:
-                t_names = [t.title for t in d.topics] if d.topics else []
-                disciplines_list.append(
-                    {
-                        "id": str(d.id),
-                        "name": d.name,
-                        "weight": float(d.weight or 1.0),
-                        "topics_count": len(t_names),
-                        "topics": t_names[:15],
+                        "education_level": "Não informado",
+                        "vacancies_direct": None,
+                        "vacancies_cr": None,
+                        "salary_raw": None,
                     }
                 )
 
-        if not positions_list:
-            positions_list.append(
-                {
-                    "id": None,
-                    "title": ex.title.split("—")[-1].strip() if "—" in ex.title else "Cargo do Edital",
-                    "education_level": "Superior",
-                    "vacancies_direct": 1,
-                    "salary_raw": "Conforme edital",
-                }
-            )
-            education_levels.add("Superior")
-
-        edu_label = " / ".join(sorted(education_levels)) if education_levels else "Superior"
+        edu_label = "Não informado"
         job_info = latest_job_by_exam.get(ex.id)
         proc_status = job_info.status if job_info else ProcessingJobStatusEnum.COMPLETED.value
 
         _user_pos_id = user_exam_map[ex.id].position_id if ex.id in user_exam_map else None
-        _scoped_snap = ssot_by_scope.get((ex.id, _user_pos_id)) if _user_pos_id else None
+        _scoped_snap = (
+            ssot_by_scope.get((ex.id, latest_notice.id, _user_pos_id))
+            if latest_notice and _user_pos_id else None
+        )
         _validated_syllabus = bool(_scoped_snap and _scoped_snap["has_validated_syllabus"])
+        if _scoped_snap:
+            b_name = (_scoped_snap.get("official_facts") or {}).get("board_name") or b_name
+        if _validated_syllabus:
+            disciplines_list = [
+                {
+                    "id": discipline["id"],
+                    "name": discipline["name"],
+                    "weight": discipline.get("weight", 1.0),
+                    "topics_count": len(discipline.get("topics") or []),
+                    "topics": [topic["title"] for topic in discipline.get("topics") or []][:15],
+                }
+                for discipline in (_scoped_snap.get("official_facts") or {}).get("validated_disciplines", [])
+                if discipline.get("topics")
+            ]
         _ssot_state = (
             _scoped_snap["state"]
             if _scoped_snap
@@ -319,7 +313,7 @@ async def list_catalog_exams(
                 continue
 
         if board:
-            if catalog_pipeline_service.normalize_text(board) not in catalog_pipeline_service.normalize_text(b_name):
+            if catalog_pipeline_service.normalize_text(board) not in catalog_pipeline_service.normalize_text(b_name or ""):
                 continue
 
         if organization:
@@ -348,11 +342,17 @@ async def list_catalog_exams(
                 "organization": ex.organization,
                 "board_name": b_name,
                 "notice_number": notice_number,
+                "notice_id": str(latest_notice.id) if latest_notice else None,
                 "notice_version": version_seq,
                 "year": ex.year,
                 "state": ex.state or "BR",
                 "positions": positions_list,
-                "primary_position": positions_list[0]["title"] if positions_list else "Geral",
+                "primary_position": next(
+                    (p["title"] for p in positions_list if p["id"] == str(_user_pos_id)),
+                    "Selecione o cargo" if len(positions_list) > 1 else (
+                        positions_list[0]["title"] if positions_list else "Não informado"
+                    ),
+                ),
                 "education_level": edu_label,
                 "processing_status": proc_status,
                 "questions_count": q_counts.get(ex.id, 0),
@@ -1535,6 +1535,21 @@ async def list_public_catalog_exams(
         )
     ).all()
     q_counts = {row[0]: int(row[1]) for row in q_counts_rows if row[0]}
+    public_ssot_by_scope: Dict[tuple, Dict[str, Any]] = {}
+    public_snapshot_rows = (await db.execute(text(
+        """
+        SELECT DISTINCT ON (exam_id, notice_id, position_id)
+               exam_id, notice_id, position_id, has_validated_syllabus, official_facts_json
+        FROM exam_ssot_snapshots
+        WHERE position_id IS NOT NULL
+        ORDER BY exam_id, notice_id, position_id, ssot_version DESC, created_at DESC
+        """
+    ))).mappings().all()
+    for row in public_snapshot_rows:
+        public_ssot_by_scope[(row["exam_id"], row["notice_id"], row["position_id"])] = {
+            "has_validated_syllabus": bool(row["has_validated_syllabus"]),
+            "official_facts": row["official_facts_json"] or {},
+        }
 
     all_docs = list((await db.execute(select(Document))).scalars().all())
     docs_by_exam: Dict[uuid.UUID, List[Document]] = {}
@@ -1548,52 +1563,66 @@ async def list_public_catalog_exams(
         if ex_docs and not any((d.metadata_payload or {}).get("is_shared_catalog", True) for d in ex_docs):
             continue
 
-        b_name = ex.board.name if ex.board else "LEGALLE"
+        b_name = "Não informado"
         latest_n = (
             sorted(ex.notices, key=lambda n: n.version_sequence, reverse=True)[0]
             if ex.notices
             else None
         )
-        notice_num = latest_n.notice_number if latest_n else "001/2026"
-        n_meta = (latest_n.parsed_metadata or {}) if latest_n else {}
-        test_date_disp = n_meta.get("test_date") if n_meta.get("test_date") != "não informado" else None
+        notice_num = latest_n.notice_number if latest_n else "Não informado"
+        test_date_disp = None
 
+        validated_positions = [
+            p for p in (latest_n.positions if latest_n else [])
+            if p.validation_status == "VALIDATED"
+        ]
         positions = []
         disciplines = []
-        for n in ex.notices:
-            for p in n.positions:
-                positions.append(
+        for p in validated_positions:
+            positions.append(
+                {
+                    "title": p.title,
+                    "education_level": "Não informado",
+                    "salary_raw": None,
+                    "vacancies_direct": None,
+                }
+            )
+
+        # Public catalog has no selected student cargo. Only expose a syllabus
+        # when the current notice has exactly one validated position and its
+        # own scoped snapshot is sufficiently validated; never merge cargos.
+        if latest_n and len(validated_positions) == 1:
+            matching_position = validated_positions[0]
+            snapshot = public_ssot_by_scope.get((ex.id, latest_n.id, matching_position.id))
+            if snapshot:
+                verified_facts = snapshot.get("official_facts") or {}
+                b_name = verified_facts.get("board_name") or b_name
+                test_date_disp = (verified_facts.get("test_date_evidence") or {}).get("value")
+            if snapshot and snapshot["has_validated_syllabus"]:
+                disciplines = [
                     {
-                        "title": p.title,
-                        "education_level": p.education_level,
-                        "salary_raw": p.salary_raw,
-                        "vacancies_direct": p.vacancies_direct,
+                        "name": discipline["name"],
+                        "weight": discipline.get("weight", 1.0),
+                        "topics_count": len(discipline.get("topics") or []),
                     }
-                )
-            for d in n.disciplines:
-                disciplines.append(
-                    {
-                        "name": d.name,
-                        "weight": float(d.weight or 1.0),
-                        "topics_count": len(d.topics) if d.topics else 0,
-                    }
-                )
+                    for discipline in (verified_facts.get("validated_disciplines") or [])
+                    if discipline.get("topics")
+                ]
 
         primary_pos = (
-            positions[0]["title"]
-            if positions
-            else (ex.title.split("—")[-1].strip() if "—" in ex.title else "Cargo Oficial")
+            positions[0]["title"] if len(positions) == 1
+            else ("Selecione o cargo" if len(positions) > 1 else "Não informado")
         )
         salary_disp = (
             positions[0]["salary_raw"]
-            if positions and positions[0].get("salary_raw")
-            else n_meta.get("remuneracao")
+            if positions and positions[0].get("salary_raw") not in (None, "", "não informado")
+            else None
         )
 
         if search:
             q_norm = catalog_pipeline_service.normalize_text(search)
             haystack = catalog_pipeline_service.normalize_text(
-                f"{ex.title} {ex.organization} {b_name} {notice_num} {primary_pos}"
+                f"{ex.title} {ex.organization} {b_name or ''} {notice_num or ''} {primary_pos or ''}"
             )
             if q_norm not in haystack:
                 continue
@@ -1614,7 +1643,7 @@ async def list_public_catalog_exams(
                 "disciplines_count": len(disciplines),
                 "topics_count": sum(d["topics_count"] for d in disciplines),
                 "disciplines": disciplines,
-                "has_study_plan": len(disciplines) > 0,
+                "has_study_plan": bool(disciplines),
             }
         )
 

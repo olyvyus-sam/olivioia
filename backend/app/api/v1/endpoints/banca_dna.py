@@ -340,6 +340,15 @@ async def generate_banca_question(
         except (ValueError, TypeError):
             pass
 
+    if real_exam_id is not None or real_position_id is not None:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "QUESTION_PENDING_INDEPENDENT_REVIEW",
+                "message": "Questões vinculadas a concurso/cargo exigem a validação contextual independente.",
+            },
+        )
+
     discipline = payload.discipline or "Conhecimentos Específicos"
     topic = payload.topic or "Todo o Conteúdo da Disciplina"
     difficulty_level = payload.difficulty_level or 3

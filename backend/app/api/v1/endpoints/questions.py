@@ -1,7 +1,9 @@
 import uuid
+import re
+import unicodedata
 from typing import Annotated, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from app.api.deps import get_current_user
@@ -9,7 +11,7 @@ from app.core.database import get_db
 from app.models.document import Document
 from app.models.catalog import UserExam
 from app.models.exam import Discipline, Exam, ExamBoard, ExamNotice, Topic
-from app.models.question import Question, QuestionAttempt, QuestionTypeEnum
+from app.models.question import QUESTION_REVIEW_INDEPENDENTLY_VALIDATED, Question, QuestionAttempt, QuestionTypeEnum
 from app.models.user import User
 from app.schemas.question import (
     DisciplineSummary,
@@ -29,10 +31,37 @@ from app.services.question_generator import question_generator
 router = APIRouter()
 
 
+def _normalize_scope_text(value: str) -> str:
+    plain = unicodedata.normalize("NFKD", (value or "").casefold())
+    plain = "".join(char for char in plain if not unicodedata.combining(char))
+    return " ".join(re.findall(r"[a-z0-9]+", plain))
+
+
+def _validate_generated_question_against_topic(topic: dict, generated: dict) -> bool:
+    """Backward-compatible unit-test adapter to the shared deterministic gate."""
+    from app.services.evidence_validation import _positive_question_scope_gate, evidence_reference_matches_topic
+    return _positive_question_scope_gate(topic, generated) and evidence_reference_matches_topic(
+        str(generated.get("source_reference") or ""), topic,
+    )
+
+
+async def _generated_question_has_foreign_position_topic(
+    db: AsyncSession, snapshot: dict, generated: dict,
+) -> bool:
+    """Backward-compatible adapter to the centralized scope rule."""
+    from app.services.evidence_validation import _generated_question_has_foreign_position_topic as shared_check
+    return await shared_check(db, snapshot, generated)
+
+
 async def _assert_question_current_context(db: AsyncSession, user: User, question: Question) -> None:
     """Hide stale, private, or cross-position official questions from current practice flows."""
     if question.exam_id is None:
-        if question.ssot_snapshot_id is not None or question.discipline_id is not None or question.topic_id is not None:
+        if (
+            question.review_status != "approved"
+            or question.ssot_snapshot_id is not None
+            or question.discipline_id is not None
+            or question.topic_id is not None
+        ):
             raise HTTPException(status_code=404, detail="Questão não encontrada.")
         return
     from app.services.ssot_engine import get_enrolled_snapshot
@@ -40,6 +69,7 @@ async def _assert_question_current_context(db: AsyncSession, user: User, questio
     snapshot = await get_enrolled_snapshot(db, user.id, question.exam_id)
     if (
         snapshot is None
+        or question.review_status != QUESTION_REVIEW_INDEPENDENTLY_VALIDATED
         or question.ssot_snapshot_id is None
         or question.ssot_snapshot_id != uuid.UUID(snapshot["snapshot_id"])
         or snapshot["readiness_matrix"]["questoes_contextuais"]["allowed"] is not True
@@ -171,13 +201,18 @@ async def generate_batch_questions(
         return QuestionBatchGenerateResponse(**res)
     except HTTPException:
         raise
-    except ValueError as e:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
-    except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Erro ao gerar bateria de questões: {str(e)}",
-        )
+    except Exception as error:
+        from app.services.question_generator import QuestionGenerationInvalid, QuestionProviderUnavailable
+        from app.services.evidence_validation import QuestionReviewInternalError, QuestionReviewTimeout, QuestionReviewUnavailable
+        if isinstance(error, (QuestionProviderUnavailable, QuestionReviewTimeout, QuestionReviewUnavailable)):
+            raise HTTPException(status_code=503, detail={"code": "QUESTION_PROVIDER_UNAVAILABLE", "message": "O serviço de geração está temporariamente indisponível."})
+        if isinstance(error, QuestionReviewInternalError):
+            raise HTTPException(status_code=500, detail={"code": "QUESTION_REVIEW_INTERNAL_ERROR", "message": "Não foi possível validar as questões agora. Tente novamente mais tarde."})
+        if isinstance(error, QuestionGenerationInvalid):
+            raise HTTPException(status_code=422, detail={"code": "QUESTION_VALIDATION_FAILED", "message": "As questões não passaram pela validação e não foram disponibilizadas."})
+        if isinstance(error, ValueError):
+            raise HTTPException(status_code=404, detail=str(error))
+        raise HTTPException(status_code=500, detail="Não foi possível gerar questões para este contexto.")
 
 
 @router.post("/generate", response_model=QuestionDetailRead, status_code=status.HTTP_201_CREATED)
@@ -194,6 +229,7 @@ async def generate_question(
     discipline_id = request.discipline_id
     topic_id = None
     snapshot_id = None
+    snapshot = None
     official_topic = None
     board_name = request.board_name
     if request.exam_id is not None:
@@ -216,16 +252,53 @@ async def generate_question(
             status_code=422,
             detail={"code": "OFFICIAL_CONTEXT_REQUIRED", "message": "Conteúdo por disciplina/cargo exige o contexto validado do concurso."},
         )
-    res = await question_generator.generate_calibrated_question(
-        topic_title=request.topic_title,
-        board_name=board_name,
-        difficulty_level=request.difficulty_level,
-        question_type=request.question_type,
-        user_id=current_user.id,
-        exam_id=request.exam_id,
-        discipline_id=discipline_id,
-        official_topic=official_topic,
-    )
+    try:
+        res = await question_generator.generate_calibrated_question(
+            topic_title=request.topic_title,
+            board_name=board_name,
+            difficulty_level=request.difficulty_level,
+            question_type=request.question_type,
+            user_id=current_user.id,
+            exam_id=request.exam_id,
+            discipline_id=discipline_id,
+            official_topic=official_topic,
+        )
+    except Exception as error:
+        from app.services.question_generator import QuestionGenerationInvalid, QuestionProviderUnavailable
+        if isinstance(error, QuestionProviderUnavailable):
+            raise HTTPException(status_code=503, detail={"code": "QUESTION_PROVIDER_UNAVAILABLE", "message": "O serviço de geração está temporariamente indisponível."})
+        if isinstance(error, QuestionGenerationInvalid):
+            raise HTTPException(status_code=422, detail={"code": "QUESTION_VALIDATION_FAILED", "message": "A questão não passou pela validação e não foi disponibilizada."})
+        raise
+    if snapshot is not None:
+        from app.services.evidence_validation import (
+            OfficialQuestionValidationStatus,
+            validate_official_generated_question,
+        )
+        review = await validate_official_generated_question(db, snapshot, official_topic, res)
+        if review.status != OfficialQuestionValidationStatus.VALIDATED:
+            if review.status == OfficialQuestionValidationStatus.PENDING_INDEPENDENT_REVIEW:
+                raise HTTPException(status_code=422, detail={
+                    "code": "QUESTION_PENDING_INDEPENDENT_REVIEW",
+                    "message": "A questão exige revisão pedagógica independente e não foi disponibilizada.",
+                })
+            if review.status in (OfficialQuestionValidationStatus.TIMEOUT, OfficialQuestionValidationStatus.PROVIDER_UNAVAILABLE):
+                raise HTTPException(status_code=503, detail={
+                    "code": "QUESTION_PROVIDER_UNAVAILABLE",
+                    "message": "Não foi possível validar esta questão agora. Tente novamente em alguns instantes.",
+                })
+            if review.status == OfficialQuestionValidationStatus.INTERNAL_ERROR:
+                raise HTTPException(status_code=500, detail={
+                    "code": "QUESTION_REVIEW_INTERNAL_ERROR",
+                    "message": "Não foi possível validar esta questão agora. Tente novamente mais tarde.",
+                })
+            raise HTTPException(
+                status_code=422,
+                detail={
+                    "code": "QUESTION_VALIDATION_FAILED",
+                    "message": "A questão gerada não passou pela validação pedagógica e não foi disponibilizada.",
+                },
+            )
 
     board_id = None
     board_clean = board_name.upper().strip()
@@ -255,6 +328,7 @@ async def generate_question(
         cognitive_skill=res["cognitive_skill"],
         is_ai_generated=True,
         official_exam_name=f"Questão Autoral IA ({board_clean})",
+        review_status=QUESTION_REVIEW_INDEPENDENTLY_VALIDATED if snapshot is not None else "approved",
     )
     db.add(question)
     await db.commit()
@@ -308,12 +382,14 @@ async def list_questions(
             Question.exam_id == exam_id,
             Question.ssot_snapshot_id == snapshot_id,
             Question.topic_id.is_not(None),
+            Question.review_status == QUESTION_REVIEW_INDEPENDENTLY_VALIDATED,
         )
     else:
         # Legacy exam-bound questions without provenance are not free questions.
         stmt = stmt.where(
             Question.exam_id.is_(None), Question.ssot_snapshot_id.is_(None),
             Question.discipline_id.is_(None), Question.topic_id.is_(None),
+            Question.review_status == "approved",
         )
     if discipline_id:
         stmt = stmt.where(Question.discipline_id == discipline_id)
@@ -396,11 +472,37 @@ async def search_question_bank(
         .outerjoin(Exam, Exam.id == Question.exam_id)
         .where(Question.is_annulled == False)  # noqa: E712
     )
+    if exam_id:
+        from app.services.ssot_engine import enforce_module_readiness
+        current_snapshot = await enforce_module_readiness(
+            db, exam_id, "questoes_contextuais", user_id=current_user.id,
+        )
+        snapshot_id = uuid.UUID(current_snapshot["snapshot_id"])
+        authorized_topic_ids = [
+            uuid.UUID(topic["id"])
+            for discipline in current_snapshot["official_facts"]["validated_disciplines"]
+            for topic in discipline["topics"]
+            if topic.get("validation_status") == "VALIDATED"
+        ]
+        if not authorized_topic_ids:
+            return {"total": 0, "skip": skip, "limit": limit, "items": []}
+        base = base.where(
+            Question.exam_id == exam_id,
+            Question.ssot_snapshot_id == snapshot_id,
+            Question.topic_id.in_(authorized_topic_ids),
+            Question.review_status == QUESTION_REVIEW_INDEPENDENTLY_VALIDATED,
+        )
+    else:
+        # An unscoped search is a free-study pool. It must never become a
+        # cross-exam route for official artifacts from another cargo/version.
+        base = base.where(
+            Question.exam_id.is_(None), Question.ssot_snapshot_id.is_(None),
+            Question.discipline_id.is_(None), Question.topic_id.is_(None),
+            Question.review_status == "approved",
+        )
     if q and q.strip():
         term = f"%{q.strip()}%"
         base = base.where(Question.statement.ilike(term))
-    if exam_id:
-        base = base.where(Question.exam_id == exam_id)
     if discipline_id:
         base = base.where(Question.discipline_id == discipline_id)
     if difficulty_level:

@@ -118,6 +118,8 @@ class QuestionBatchGenerateResponse(BaseModel):
     discipline_name: Optional[str] = None
     board_name: str
     total_questions: int
+    requested_quantity: int = 0
+    shortfall: int = 0
     reused_questions_count: int = 0
     newly_generated_count: int = 0
     questions: List[QuestionDetailRead]
