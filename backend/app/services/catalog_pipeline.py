@@ -34,7 +34,7 @@ from app.models.catalog import (
 )
 from app.models.document import Document, DocumentChunk, DocumentStatusEnum
 from app.models.exam import Discipline, Exam, ExamBoard, ExamNotice, ExamPosition, Topic
-from app.models.question import Question, QuestionAttempt, QuestionTypeEnum
+from app.models.question import QUESTION_REVIEW_INDEPENDENTLY_VALIDATED, Question, QuestionAttempt, QuestionTypeEnum
 from app.schemas.question import QuestionDetailRead
 from app.services.document_parser import DocumentParserService
 from app.services.exam_notice_parser import ExamNoticeParserService
@@ -241,7 +241,7 @@ class CatalogPipelineService:
         if scoped_topics is not None:
             q_stmt = q_stmt.where(
                 Question.topic_id.in_(scoped_topics), Question.ssot_snapshot_id == snapshot_id,
-                Question.review_status == "validated",
+                Question.review_status == QUESTION_REVIEW_INDEPENDENTLY_VALIDATED,
             )
         existing_pool = list((await db.execute(q_stmt.order_by(Question.created_at.desc()))).scalars().all())
 
@@ -422,7 +422,7 @@ class CatalogPipelineService:
                         is_ai_generated=True,
                         official_exam_name=f"Questão Inédita IA ({b_name})",
                         content_hash=sig,
-                        review_status="validated" if scoped_topics is not None else "approved",
+                        review_status=QUESTION_REVIEW_INDEPENDENTLY_VALIDATED if scoped_topics is not None else "approved",
                     )
                     new_entities.append(q_entity)
 

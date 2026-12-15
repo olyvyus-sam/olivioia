@@ -588,7 +588,7 @@ async def convert_flashcard_to_question(
     """Gera 1 questão de múltipla escolha a partir de um Flashcard FSRS para validação prática imediata."""
     import json
     import re
-    from app.models.question import Question, QuestionTypeEnum
+    from app.models.question import QUESTION_REVIEW_INDEPENDENTLY_VALIDATED, Question, QuestionTypeEnum
     from app.services.ollama_client import ollama_client
 
     res = await db.execute(
@@ -707,7 +707,7 @@ async def convert_flashcard_to_question(
         source_reference=(card.source_reference or "Flashcard FSRS")[:255],
         cognitive_skill="Consolidação FSRS",
         is_ai_generated=True,
-        review_status="validated" if card.exam_id else "approved",
+        review_status=QUESTION_REVIEW_INDEPENDENTLY_VALIDATED if card.exam_id else "approved",
     )
     db.add(q)
     await db.commit()

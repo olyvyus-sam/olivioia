@@ -119,6 +119,7 @@ class GeneratedQuestionSemanticReview(BaseModel):
 
 class OfficialQuestionValidationStatus(str, Enum):
     VALIDATED = "VALIDATED"
+    PENDING_INDEPENDENT_REVIEW = "PENDING_INDEPENDENT_REVIEW"
     OUT_OF_SCOPE = "OUT_OF_SCOPE"
     INSUFFICIENT_EVIDENCE = "INSUFFICIENT_EVIDENCE"
     INCONSISTENT_ANSWER = "INCONSISTENT_ANSWER"
@@ -213,6 +214,190 @@ def validate_explicit_compound_interest_answer(generated: Dict[str, object]) -> 
             return None
         return proposed == expected
     return False
+
+
+def _independent_compound_interest_review(
+    topic: Dict[str, object], generated: Dict[str, object], pedagogical_evidence: List[Dict[str, object]],
+) -> Optional[OfficialQuestionValidationResult]:
+    """Certify only a narrow, fully checkable compound-interest MCQ family.
+
+    The official syllabus authorizes the topic; the hash/page-verified BCB
+    source grounds the concept; Decimal arithmetic checks the key. Unknown
+    distractor constructions remain pending instead of being judged by an LLM.
+    """
+    if "juros compostos" not in _normalize(str(topic.get("title") or "")):
+        return None
+    sources = [source for source in pedagogical_evidence if source.get("id") == "bcb-glossary-compound-interest-v1"]
+    if len(sources) != 1:
+        return None
+    source = sources[0]
+    reference = _normalize(str(generated.get("source_reference") or ""))
+    citation_tokens = tuple(_normalize(str(value)) for value in (
+        source.get("institution"), "BCB", source.get("id"),
+    ) if value)
+    source_page = str(source.get("source_page") or "")
+    page_cited = bool(source_page and re.search(rf"\b(?:p|pagina)\s*\.?\s*{re.escape(source_page)}\b", reference))
+    source_title = _normalize(str(source.get("title") or ""))
+    source_label_cited = bool(source_title and source_title in reference) or (
+        "bcb" in reference and "juros compostos" in reference and "verbete" in reference
+    )
+    if not page_cited or not any(token in reference for token in citation_tokens) or not source_label_cited:
+        return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.INSUFFICIENT_EVIDENCE, "pedagogical_reference_not_cited")
+
+    options = generated.get("options")
+    if not isinstance(options, list) or len(options) < 2:
+        return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.INVALID_PROVIDER_RESPONSE, "options_invalid")
+    parsed_options: list[tuple[str, str, Decimal]] = []
+    for index, option in enumerate(options):
+        if not isinstance(option, dict):
+            return None
+        letter = str(option.get("letter") or chr(65 + index)).upper()
+        text = str(option.get("text") or "")
+        amount = re.search(r"R\$\s*([\d.]+,\d{2})", text, re.IGNORECASE)
+        if not amount:
+            return None
+        try:
+            parsed_options.append((letter, text, Decimal(amount.group(1).replace(".", "").replace(",", "."))))
+        except InvalidOperation:
+            return None
+    if len({amount for _, _, amount in parsed_options}) != len(parsed_options):
+        return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.INCONSISTENT_ANSWER, "duplicate_numeric_options")
+
+    if validate_explicit_compound_interest_answer(generated) is not True:
+        return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.INCONSISTENT_ANSWER, "compound_interest_answer_mismatch")
+    statement = str(generated.get("statement") or "")
+    normalized_statement = _normalize(statement)
+    if not any(marker in normalized_statement for marker in ("montante", "valor acumulado", "saldo final")):
+        return None
+    if any(marker in normalized_statement for marker in (
+        "imposto", "tarifa", "retirada", "aporte", "depositos mensais", "taxa adicional",
+    )):
+        return None
+    principal_match = re.search(r"(?:capital|principal|valor inicial)\s*(?:de\s*)?R\$\s*([\d.]+,\d{2})", statement, re.IGNORECASE)
+    rate_match = re.search(r"(\d+(?:,\d+)?)\s*%\s*(?:ao|por)\s*m[eê]s", statement, re.IGNORECASE)
+    periods_match = re.search(r"por\s+(\d{1,3})\s+meses?\b", statement, re.IGNORECASE)
+    if not (principal_match and rate_match and periods_match):
+        return None
+    if len(principal_match.group(1)) > 20 or len(rate_match.group(1)) > 8:
+        return None
+    principal = Decimal(principal_match.group(1).replace(".", "").replace(",", "."))
+    rate = Decimal(rate_match.group(1).replace(",", ".")) / Decimal(100)
+    periods = int(periods_match.group(1))
+    if principal <= 0 or principal > Decimal("1000000000000") or rate <= 0 or rate > 10 or not 1 <= periods <= 120:
+        return None
+    expected = (principal * (Decimal(1) + rate) ** periods).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    simple = (principal * (Decimal(1) + rate * periods)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    one_period = (principal * (Decimal(1) + rate)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    key = str(generated.get("correct_option") or "").upper()
+    if sum(amount == expected for _, _, amount in parsed_options) != 1 or not any(letter == key and amount == expected for letter, _, amount in parsed_options):
+        return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.INCONSISTENT_ANSWER, "compound_interest_answer_mismatch")
+
+    def money(value: Decimal) -> str:
+        return f"{value:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+    justification = _normalize(str(generated.get("justification") or ""))
+    expected_text = _normalize(money(expected))
+    if (
+        expected_text not in justification
+        or not ("juros compostos" in justification or "capitalizacao" in justification)
+        or "saldo" not in justification
+        or "acumul" not in justification
+        or any(marker in justification for marker in ("nao e", "incorreto", "falso", "errado"))
+    ):
+        return None
+    distractors = generated.get("distractor_explanations")
+    if not isinstance(distractors, dict):
+        return None
+    for letter, _, amount in parsed_options:
+        if letter == key:
+            continue
+        explanation = _normalize(str(distractors.get(letter) or ""))
+        if money(amount) and _normalize(money(amount)) not in explanation:
+            return None
+        if amount == simple:
+            supported_pattern = "juros simples" in explanation
+        elif amount == one_period:
+            supported_pattern = "um periodo" in explanation or "apenas um periodo" in explanation
+        elif amount == principal:
+            supported_pattern = any(marker in explanation for marker in ("capital inicial", "sem juros", "sem rendimento"))
+        else:
+            supported_pattern = False
+        if not supported_pattern:
+            return None
+    return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.VALIDATED, "independent_decimal_and_source_review")
+
+
+def _independent_art37_enumeration_review(
+    topic: Dict[str, object], generated: Dict[str, object], pedagogical_evidence: List[Dict[str, object]],
+) -> Optional[OfficialQuestionValidationResult]:
+    """Certify only a complete, uniquely keyed reproduction of CF art. 37 caput."""
+    normalized_topic = _normalize(str(topic.get("title") or ""))
+    if "principios administrativos" not in normalized_topic and not re.search(r"\bart\s*37\b|\bartigo\s*37\b", normalized_topic):
+        return None
+    sources = [source for source in pedagogical_evidence if source.get("id") == "camara-constitution-art37-v1"]
+    if len(sources) != 1:
+        return None
+    source = sources[0]
+    required = {"legalidade", "impessoalidade", "moralidade", "publicidade", "eficiencia"}
+    if not required <= set(_normalize(str(source.get("excerpt") or "")).split()):
+        return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.INSUFFICIENT_EVIDENCE, "art37_source_claim_missing")
+    reference = _normalize(str(generated.get("source_reference") or ""))
+    source_title = _normalize(str(source.get("title") or ""))
+    source_title_cited = bool(source_title and source_title in reference) or "constituicao federal" in reference
+    if (
+        not re.search(r"\b(?:p|pagina)\s*\.?\s*26\b", reference)
+        or not any(token in reference for token in ("camara dos deputados", "camara", "camara constitution art37 v1"))
+        or not source_title_cited or "art 37" not in reference
+    ):
+        return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.INSUFFICIENT_EVIDENCE, "pedagogical_reference_not_cited")
+    statement = _normalize(str(generated.get("statement") or ""))
+    if (
+        not ("art 37" in statement and "principios" in statement)
+        or any(marker in statement for marker in ("nao", "exceto", "incorreta", "incorreto"))
+    ):
+        return None
+    options = generated.get("options")
+    if not isinstance(options, list) or len(options) < 2:
+        return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.INVALID_PROVIDER_RESPONSE, "options_invalid")
+    normalized_options: list[tuple[str, set[str]]] = []
+    for index, option in enumerate(options):
+        if not isinstance(option, dict):
+            return None
+        letter = str(option.get("letter") or chr(65 + index)).upper()
+        text = _normalize(str(option.get("text") or ""))
+        if not text:
+            return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.INVALID_PROVIDER_RESPONSE, "options_invalid")
+        normalized_options.append((letter, set(text.split())))
+    matching = [
+        letter for letter, words in normalized_options
+        if required <= words and words <= required | {"e"}
+    ]
+    key = str(generated.get("correct_option") or "").upper()
+    if len(matching) != 1 or matching[0] != key:
+        return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.INCONSISTENT_ANSWER, "art37_enumeration_key_mismatch")
+    justification = set(_normalize(str(generated.get("justification") or "")).split())
+    topic_terms = set(_normalize(str(topic.get("title") or "")).split())
+    normalized_justification = _normalize(str(generated.get("justification") or ""))
+    if (
+        not required <= justification or not topic_terms <= justification
+        or "art 37" not in normalized_justification
+        or any(marker in normalized_justification for marker in ("nao", "exceto", "incorreto", "falso"))
+    ):
+        return None
+    distractors = generated.get("distractor_explanations")
+    if not isinstance(distractors, dict) or set(distractors) != {letter for letter, _ in normalized_options} - {key}:
+        return None
+    for letter, words in normalized_options:
+        if letter == key:
+            continue
+        omitted = required - words
+        explanation_text = _normalize(str(distractors.get(letter) or ""))
+        explanation = set(explanation_text.split())
+        explains_omission = any(marker in explanation_text for marker in ("omitid", "substitui", "troca"))
+        contradicts_omission = any(marker in explanation_text for marker in ("nao foi omitid", "nao esta omitid"))
+        if not omitted or not (omitted & explanation) or not explains_omission or contradicts_omission:
+            return None
+    return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.VALIDATED, "independent_art37_enumeration_review")
 
 
 async def _generated_question_has_foreign_position_topic(
@@ -334,7 +519,13 @@ async def review_generated_question_semantics_result(
         if not set(review.cited_pedagogical_source_ids) <= allowed_source_ids:
             return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.INVALID_PROVIDER_RESPONSE, "pedagogical_source_citation_invalid")
         if accepted:
-            return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.VALIDATED, "supported")
+            # The generator/reviewer model is not an independent pedagogical
+            # authority. Positive model output is advisory only; publication
+            # requires deterministic verification or a separate human review.
+            return OfficialQuestionValidationResult(
+                OfficialQuestionValidationStatus.PENDING_INDEPENDENT_REVIEW,
+                "model_approval_is_not_independent_evidence",
+            )
         status = OfficialQuestionValidationStatus.INCONSISTENT_ANSWER if review.decision == GeneratedQuestionReviewDecision.CONTRADICTED else OfficialQuestionValidationStatus.INSUFFICIENT_EVIDENCE
         return OfficialQuestionValidationResult(status, "semantic_review_rejected")
     except (asyncio.TimeoutError, TimeoutError):
@@ -381,7 +572,19 @@ async def validate_official_generated_question(
         return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.OUT_OF_SCOPE, "foreign_position_topic")
     from app.services.pedagogical_reference_corpus import get_curated_pedagogical_evidence
     pedagogical_evidence = get_curated_pedagogical_evidence(str(topic.get("title") or ""))
-    return await review_generated_question_semantics_result(topic, generated, pedagogical_evidence)
+    from app.services.pedagogical_reference_corpus import pedagogical_evidence_is_intact
+    if not pedagogical_evidence or not pedagogical_evidence_is_intact(pedagogical_evidence):
+        return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.INSUFFICIENT_EVIDENCE, "pedagogical_evidence_unavailable_or_invalid")
+    for independent_check in (_independent_compound_interest_review, _independent_art37_enumeration_review):
+        deterministic = independent_check(topic, generated, pedagogical_evidence)
+        if deterministic is not None:
+            return deterministic
+    # No same-model approval can authorize publication. Unsupported question
+    # families stay out of the official bank until independent review exists.
+    return OfficialQuestionValidationResult(
+        OfficialQuestionValidationStatus.PENDING_INDEPENDENT_REVIEW,
+        "independent_pedagogical_review_required",
+    )
 
 
 def raise_for_question_validation_result(result: OfficialQuestionValidationResult) -> None:
@@ -441,6 +644,7 @@ def generated_question_has_required_fields(question: Dict[str, object], topic: D
     if not isinstance(options, list) or len(options) < 2 or not isinstance(distractors, dict):
         return False
     letters: List[str] = []
+    normalized_options: set[str] = set()
     for index, option in enumerate(options):
         if isinstance(option, dict):
             letter, value = str(option.get("letter") or chr(65 + index)).upper(), option.get("text")
@@ -448,9 +652,15 @@ def generated_question_has_required_fields(question: Dict[str, object], topic: D
             letter, value = chr(65 + index), option
         if not isinstance(value, str) or not value.strip():
             return False
+        normalized_value = _normalize(value)
+        if not normalized_value or normalized_value in normalized_options:
+            return False
+        normalized_options.add(normalized_value)
         letters.append(letter)
     correct = str(question.get("correct_option") or "").upper()
     if len(set(letters)) != len(letters) or correct not in letters:
+        return False
+    if set(distractors) != set(letters) - {correct}:
         return False
     if any(not str(distractors.get(letter) or "").strip() for letter in set(letters) - {correct}):
         return False

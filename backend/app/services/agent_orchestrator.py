@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.adaptive import Flashcard, FlashcardStateEnum, StudyPlan, StudyPlanItem
 from app.models.document import Document, DocumentChunk
 from app.models.exam import Discipline, Exam, Topic, ExamBoard
-from app.models.question import Question, QuestionTypeEnum
+from app.models.question import QUESTION_REVIEW_INDEPENDENTLY_VALIDATED, Question, QuestionTypeEnum
 from app.models.summary import StudySummary, SummaryTypeEnum
 from app.services.mcp_client import mcp_client
 from app.services.ollama_client import ollama_service
@@ -438,7 +438,7 @@ class AgentOrchestratorService:
                         cognitive_skill=q_data.get("cognitive_skill", "Interpretação e Rigor Conceitual"),
                         is_ai_generated=True,
                         official_exam_name=f"Inédita ({board_to_use})",
-                        review_status="validated" if official_mode else "approved",
+                        review_status=QUESTION_REVIEW_INDEPENDENTLY_VALIDATED if official_mode else "approved",
                     )
                     new_question_entities.append(q_entity)
                 db.add_all(new_question_entities)

@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from app.models.exam import Discipline, Exam, ExamBoard, ExamNotice, Topic
 from app.models.catalog import UserExam
-from app.models.question import Question, QuestionTypeEnum
+from app.models.question import QUESTION_REVIEW_INDEPENDENTLY_VALIDATED, Question, QuestionTypeEnum
 from app.schemas.question import QuestionDetailRead
 from app.services.ollama_client import ollama_service
 from app.services.qdrant_client import qdrant_service
@@ -1291,6 +1291,12 @@ Gere o JSON com as seguintes chaves:
         # 2. Localiza as disciplinas alvo
         official_disciplines = ssot.get("official_facts", {}).get("validated_disciplines", [])
         official_by_id = {uuid.UUID(row["id"]): row for row in official_disciplines}
+        official_topics_by_id = {
+            str(topic["id"]): topic
+            for discipline in official_disciplines
+            for topic in discipline.get("topics", [])
+            if topic.get("validation_status") == "VALIDATED"
+        }
         if discipline_id and discipline_id not in official_by_id:
             raise ValueError("A disciplina não está validada no cargo e versão atuais.")
         allowed_ids = [discipline_id] if discipline_id else list(official_by_id)
@@ -1335,6 +1341,17 @@ Gere o JSON com as seguintes chaves:
                 difficulty_level=difficulty_level,
                 index=idx,
             )
+            if top_obj is None or str(top_obj.id) not in official_topics_by_id:
+                continue
+            from app.services.evidence_validation import (
+                OfficialQuestionValidationStatus,
+                validate_official_generated_question,
+            )
+            validation = await validate_official_generated_question(
+                db, ssot, official_topics_by_id[str(top_obj.id)], q_data,
+            )
+            if validation.status != OfficialQuestionValidationStatus.VALIDATED:
+                continue
 
             q_entity = Question(
                 exam_id=exam.id,
@@ -1353,9 +1370,14 @@ Gere o JSON com as seguintes chaves:
                 cognitive_skill=q_data["cognitive_skill"],
                 is_ai_generated=True,
                 official_exam_name=f"Inédita ({b_name})",
+                review_status=QUESTION_REVIEW_INDEPENDENTLY_VALIDATED,
             )
             questions_to_save.append(q_entity)
 
+        if not questions_to_save:
+            raise QuestionGenerationInvalid(
+                "Nenhuma questão do lote passou pela validação pedagógica independente; nenhum item foi persistido."
+            )
         db.add_all(questions_to_save)
         await db.commit()
 

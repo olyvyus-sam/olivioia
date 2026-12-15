@@ -15,6 +15,11 @@ class QuestionTypeEnum(str, enum.Enum):
     DISCURSIVA = "discursiva"
 
 
+# Distinct persisted state: older "validated" rows were approved by the
+# previous model-assisted path and lack independent pedagogical proof.
+QUESTION_REVIEW_INDEPENDENTLY_VALIDATED = "independently_validated"
+
+
 class Question(Base, UUIDMixin, TimestampMixin, SSOTArtifactMixin):
     __tablename__ = "questions"
 

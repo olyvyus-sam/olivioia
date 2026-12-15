@@ -631,7 +631,7 @@ async def test_official_generation_fails_before_provider_without_curated_groundi
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("decision,expected", [("SUPPORTED", True), ("CONTRADICTED", False)])
+@pytest.mark.parametrize("decision,expected", [("SUPPORTED", False), ("CONTRADICTED", False)])
 async def test_semantic_question_review_separates_program_scope_from_pedagogical_explanation(
     monkeypatch, decision, expected,
 ):
@@ -730,7 +730,7 @@ async def test_foreign_position_topic_filter_blocks_focus_and_paraphrase_but_all
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("response,expected", [
-    ({"decision":"SUPPORTED","cited_page":3,"supported_claims":["A resposta corresponde à evidência"],"unsupported_claims":[],"rationale":"Escopo e gabarito conferem."}, True),
+    ({"decision":"SUPPORTED","cited_page":3,"supported_claims":["A resposta corresponde à evidência"],"unsupported_claims":[],"rationale":"Escopo e gabarito conferem."}, False),
     ({"decision":"SUPPORTED","cited_page":4,"supported_claims":["Suportada"],"unsupported_claims":[],"rationale":"Página divergente."}, False),
     ({"decision":"SUPPORTED","cited_page":3,"supported_claims":["Suportada"],"unsupported_claims":["Afirmativa extra"],"rationale":"Há conteúdo adicional."}, False),
 ])
@@ -758,7 +758,7 @@ async def test_independent_question_semantic_review_fails_closed_on_provider_tim
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(("response", "expected_status"), [
-    ({"decision":"SUPPORTED","cited_page":2,"supported_claims":["Cálculo confirmado"],"unsupported_claims":[],"rationale":"A fundamentação confere."}, OfficialQuestionValidationStatus.VALIDATED),
+    ({"decision":"SUPPORTED","cited_page":2,"supported_claims":["Cálculo confirmado"],"unsupported_claims":[],"rationale":"A fundamentação confere."}, OfficialQuestionValidationStatus.PENDING_INDEPENDENT_REVIEW),
     ({"decision":"CONTRADICTED","cited_page":2,"supported_claims":[],"unsupported_claims":["Gabarito incorreto"],"rationale":"O resultado contradiz a referência."}, OfficialQuestionValidationStatus.INCONSISTENT_ANSWER),
     ("não é json", OfficialQuestionValidationStatus.INVALID_PROVIDER_RESPONSE),
     (TimeoutError(), OfficialQuestionValidationStatus.TIMEOUT),
@@ -809,7 +809,7 @@ async def test_canonical_official_question_validator_is_shared_and_blocks_siblin
     individual_result = await validate_official_generated_question(FakeDB(), snapshot, topic, question)
     batch_result = await validate_official_generated_question(FakeDB(), snapshot, topic, question)
     assert individual_result == batch_result
-    assert individual_result.status == OfficialQuestionValidationStatus.VALIDATED
+    assert individual_result.status == OfficialQuestionValidationStatus.INSUFFICIENT_EVIDENCE
 
     class SiblingRows(Rows):
         def all(self):
@@ -819,12 +819,199 @@ async def test_canonical_official_question_validator_is_shared_and_blocks_siblin
     foreign_question = {**question, "statement":"Juros compostos e Direito Administrativo Sancionador: assinale a regra."}
     rejected = await validate_official_generated_question(SiblingDB(), snapshot, topic, foreign_question)
     assert rejected.status == OfficialQuestionValidationStatus.OUT_OF_SCOPE
-    assert reviewer.await_count == 2
+    reviewer.assert_not_awaited()
+
+
+def _compound_interest_candidate():
+    topic = {
+        "id": str(uuid4()), "validation_status": "VALIDATED", "title": "Juros compostos",
+        "evidence_excerpt": "Conteúdo programático: Juros compostos", "evidence_page": 2,
+        "evidence_document_id": str(uuid4()), "evidence_document_sha256": "a" * 64,
+    }
+    generated = {
+        "statement": "Um capital de R$ 10.000,00 aplicado a 2% ao mês por 2 meses em juros compostos gera qual montante?",
+        "options": [
+            {"letter": "A", "text": "R$ 10.404,00"}, {"letter": "B", "text": "R$ 10.400,00"},
+            {"letter": "C", "text": "R$ 10.200,00"}, {"letter": "D", "text": "R$ 10.000,00"},
+        ],
+        "correct_option": "A",
+        "justification": "Juros compostos: M = 10.000 × 1,02² = R$ 10.404,00, pois os juros acumulam-se no saldo.",
+        "distractor_explanations": {
+            "B": "R$ 10.400,00 corresponde ao cálculo de juros simples, não compostos.",
+            "C": "R$ 10.200,00 considera somente um período de capitalização.",
+            "D": "R$ 10.000,00 mantém apenas o capital inicial, sem juros.",
+        },
+        "source_reference": "Programa oficial sintético, página 2; Banco Central do Brasil, Glossário Simplificado de Termos Financeiros — Juros compostos, p. 40.",
+    }
+    snapshot = {"exam_id": "exam-a", "notice_id": "notice-a", "position_id": "cargo-a", "snapshot_id": "snap-a",
+        "official_facts": {"validated_disciplines": [{"topics": [dict(topic)]}]}}
+    return topic, generated, snapshot
+
+
+@pytest.mark.asyncio
+async def test_independent_numeric_question_passes_without_model_and_wrong_key_is_blocked(monkeypatch):
+    from app.services import evidence_validation as ev
+    reviewer = AsyncMock(side_effect=AssertionError("official publication must not depend on Gemini review"))
+    monkeypatch.setattr(ev, "review_generated_question_semantics_result", reviewer)
+
+    class Rows:
+        def mappings(self): return self
+        def all(self): return []
+    class FakeDB:
+        async def execute(self, *args, **kwargs): return Rows()
+
+    topic, generated, snapshot = _compound_interest_candidate()
+    approved = await ev.validate_official_generated_question(FakeDB(), snapshot, topic, generated)
+    assert approved == OfficialQuestionValidationResult(
+        OfficialQuestionValidationStatus.VALIDATED, "independent_decimal_and_source_review",
+    )
+    wrong = {
+        **generated, "correct_option": "B",
+        "justification": "Juros compostos resultam em R$ 10.400,00.",
+        "distractor_explanations": {
+            "A": "R$ 10.404,00 não é a resposta declarada pelo gerador.",
+            "C": generated["distractor_explanations"]["C"],
+            "D": generated["distractor_explanations"]["D"],
+        },
+    }
+    rejected = await ev.validate_official_generated_question(FakeDB(), snapshot, topic, wrong)
+    assert rejected.status == OfficialQuestionValidationStatus.INCONSISTENT_ANSWER
+
+    # The pedagogical corpus has a broad "matemática financeira" alias, but
+    # that alias cannot expand a broad syllabus heading into this subtopic.
+    broad_topic = {**topic, "title": "Matemática Financeira", "evidence_excerpt": "Conteúdo programático: Matemática Financeira."}
+    broad_snapshot = {
+        **snapshot,
+        "official_facts": {"validated_disciplines": [{"topics": [broad_topic]}]},
+    }
+    broad_scope = await ev.validate_official_generated_question(FakeDB(), broad_snapshot, broad_topic, generated)
+    assert broad_scope.status == OfficialQuestionValidationStatus.INSUFFICIENT_EVIDENCE
+    reviewer.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("case", ["ambiguous_admin", "unsupported_portuguese", "unclassified_distractor"])
+async def test_prior_model_approval_cases_cannot_authorize_official_delivery(monkeypatch, case):
+    from app.services import evidence_validation as ev
+    from app.services.pedagogical_reference_corpus import get_curated_pedagogical_evidence
+    reviewer = AsyncMock(return_value=OfficialQuestionValidationResult(
+        OfficialQuestionValidationStatus.VALIDATED, "model says supported",
+    ))
+    monkeypatch.setattr(ev, "review_generated_question_semantics_result", reviewer)
+    if case == "unclassified_distractor":
+        topic, generated, snapshot = _compound_interest_candidate()
+        generated["distractor_explanations"] = {
+            **generated["distractor_explanations"], "D": "Esse valor resulta de uma aproximação plausível.",
+        }
+    else:
+        title = "Administração pública" if case == "ambiguous_admin" else "Redação oficial"
+        topic = {"id": str(uuid4()), "validation_status": "VALIDATED", "title": title,
+                 "evidence_excerpt": f"Conteúdo programático: {title}", "evidence_page": 43,
+                 "evidence_document_id": str(uuid4()), "evidence_document_sha256": "a" * 64}
+        snapshot = {"exam_id": "exam-a", "notice_id": "notice-a", "position_id": "cargo-a", "snapshot_id": "snap-a",
+                    "official_facts": {"validated_disciplines": [{"topics": [dict(topic)]}]}}
+        if case == "ambiguous_admin":
+            generated = {
+                "statement": "Em publicidade institucional municipal com imagem do prefeito, qual princípio é violado?",
+                "options": [{"letter": "A", "text": "Impessoalidade"}, {"letter": "B", "text": "Moralidade"}],
+                "correct_option": "A", "justification": "A situação permite discutir impessoalidade e moralidade.",
+                "distractor_explanations": {"B": "Moralidade também pode ser discutida."},
+                "source_reference": "Programa oficial, página 43; Constituição Federal, art. 37, Câmara dos Deputados, p. 26.",
+            }
+        else:
+            generated = {
+                "statement": "Faltou recursos e tempo para concluir o projeto técnico. Qual forma está correta?",
+                "options": [{"letter": "A", "text": "Faltaram recursos e tempo."}, {"letter": "B", "text": "Faltava recursos e tempo."}],
+                "correct_option": "A", "justification": "O verbo concorda com o sujeito composto.",
+                "distractor_explanations": {"B": "A forma verbal não concorda."},
+                "source_reference": "Programa oficial, página 43; Manual de Redação da Presidência, p. 16.",
+            }
+
+    class Rows:
+        def mappings(self): return self
+        def all(self): return []
+    class FakeDB:
+        async def execute(self, *args, **kwargs): return Rows()
+
+    result = await ev.validate_official_generated_question(FakeDB(), snapshot, topic, generated)
+    assert result.status != OfficialQuestionValidationStatus.VALIDATED
+    assert result.status in {
+        OfficialQuestionValidationStatus.PENDING_INDEPENDENT_REVIEW,
+        OfficialQuestionValidationStatus.INSUFFICIENT_EVIDENCE,
+        OfficialQuestionValidationStatus.INCONSISTENT_ANSWER,
+    }
+    reviewer.assert_not_awaited()
+
+
+def test_question_structure_rejects_duplicate_choices():
+    topic = {"title": "Juros compostos", "evidence_excerpt": "Conteúdo programático: Juros compostos", "evidence_page": 2}
+    generated = {
+        "statement": "Juros compostos: pergunta", "options": [{"letter": "A", "text": "R$ 10.404,00"}, {"letter": "B", "text": "R$ 10.404,00"}],
+        "correct_option": "A", "justification": "Juros compostos, R$ 10.404,00.",
+        "distractor_explanations": {"B": "Distrator."}, "source_reference": "Programa oficial, página 2.",
+    }
+    assert not generated_question_has_required_fields(generated, topic)
+
+
+@pytest.mark.asyncio
+async def test_art37_enumeration_is_independently_certified_and_ambiguous_items_stay_pending(monkeypatch):
+    from app.services import evidence_validation as ev
+    topic = {
+        "id": str(uuid4()), "validation_status": "VALIDATED", "title": "Princípios administrativos",
+        "evidence_excerpt": "Conteúdo programático: Princípios administrativos (arts. 37 a 41).", "evidence_page": 43,
+        "evidence_document_id": str(uuid4()), "evidence_document_sha256": "c" * 64,
+    }
+    snapshot = {"exam_id": "exam-a", "notice_id": "notice-a", "position_id": "cargo-a", "snapshot_id": "snap-a",
+                "official_facts": {"validated_disciplines": [{"topics": [dict(topic)]}]}}
+    generated = {
+        "statement": "Segundo o art. 37, caput, quais princípios regem a administração pública?",
+        "options": [
+            {"letter": "A", "text": "Legalidade, impessoalidade, moralidade, publicidade e eficiência."},
+            {"letter": "B", "text": "Legalidade, pessoalidade, moralidade, publicidade e eficiência."},
+            {"letter": "C", "text": "Legalidade, impessoalidade, moralidade, publicidade e economicidade."},
+        ],
+        "correct_option": "A",
+        "justification": "Princípios administrativos do art. 37: legalidade, impessoalidade, moralidade, publicidade e eficiência.",
+        "distractor_explanations": {
+            "B": "Pessoalidade substitui impessoalidade, que é a forma exigida.",
+            "C": "Economicidade substitui eficiência, que é a forma exigida.",
+        },
+        "source_reference": "Programa sintético, p. 43; Constituição Federal, art. 37, Câmara dos Deputados, p. 26.",
+    }
+
+    class Rows:
+        def mappings(self): return self
+        def all(self): return []
+    class FakeDB:
+        async def execute(self, *args, **kwargs): return Rows()
+
+    reviewer = AsyncMock(side_effect=AssertionError("same-model approval cannot authorize delivery"))
+    monkeypatch.setattr(ev, "review_generated_question_semantics_result", reviewer)
+    accepted = await ev.validate_official_generated_question(FakeDB(), snapshot, topic, generated)
+    assert accepted.status == OfficialQuestionValidationStatus.VALIDATED
+    rejected = await ev.validate_official_generated_question(
+        FakeDB(), snapshot, topic, {
+            **generated, "correct_option": "B",
+            "distractor_explanations": {
+                "A": "Impessoalidade foi omitida da enumeração.",
+                "C": generated["distractor_explanations"]["C"],
+            },
+        },
+    )
+    assert rejected.status == OfficialQuestionValidationStatus.INCONSISTENT_ANSWER
+    bad_citation = await ev.validate_official_generated_question(
+        FakeDB(), snapshot, topic, {
+            **generated,
+            "source_reference": "Constituição inventada, art. 37, Câmara, p. 26; Programa, p. 43.",
+        },
+    )
+    assert bad_citation.status == OfficialQuestionValidationStatus.INSUFFICIENT_EVIDENCE
+    reviewer.assert_not_awaited()
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(("source_ids", "expected"), [
-    (["bcb-glossary-compound-interest-v1"], OfficialQuestionValidationStatus.VALIDATED),
+    (["bcb-glossary-compound-interest-v1"], OfficialQuestionValidationStatus.PENDING_INDEPENDENT_REVIEW),
     (["fabricated-reference"], OfficialQuestionValidationStatus.INVALID_PROVIDER_RESPONSE),
     ([], OfficialQuestionValidationStatus.INSUFFICIENT_EVIDENCE),
 ])
@@ -869,7 +1056,7 @@ async def test_curated_pedagogical_source_must_be_intact_and_cited(monkeypatch, 
     class FakeDB:
         async def execute(self, *args, **kwargs): return Rows()
 
-    result = await ev.validate_official_generated_question(FakeDB(), snapshot, topic, generated)
+    result = await ev.review_generated_question_semantics_result(topic, generated, evidence)
     assert result.status == expected
 
 

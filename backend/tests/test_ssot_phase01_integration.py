@@ -61,7 +61,13 @@ from app.api.deps import get_current_user
 from app.main import app
 from app.models.document import Document, DocumentChunk, DocumentStatusEnum
 from app.models.user import User, UserRoleEnum
-from app.models.question import Question, QuestionAttempt, QuestionTypeEnum, SimulatedExam
+from app.models.question import (
+    QUESTION_REVIEW_INDEPENDENTLY_VALIDATED,
+    Question,
+    QuestionAttempt,
+    QuestionTypeEnum,
+    SimulatedExam,
+)
 from app.services.catalog_pipeline import catalog_pipeline_service
 from app.services import document_research_agent
 from app.services import contest_dna_service
@@ -2453,23 +2459,23 @@ async def test_real_multipage_pdf_review_links_topics_to_each_position(monkeypat
             )
             cited_page = auditor_topic_fact["evidence_page"]
             expected_question = {
-                "statement": "No conteúdo programático do cargo Auditor, qual tópico específico aparece no documento complementar?",
+                "statement": "Segundo o art. 37, caput, quais princípios regem a administração pública direta e indireta?",
                 "options": [
-                    {"letter": "A", "text": "Interpretação de texto."},
-                    {"letter": "B", "text": "Auditoria financeira."},
-                    {"letter": "C", "text": "Controle externo."},
-                    {"letter": "D", "text": "Princípios administrativos."},
-                    {"letter": "E", "text": "Contabilidade pública."},
+                    {"letter": "A", "text": "Legalidade, impessoalidade, moralidade, publicidade e eficiência."},
+                    {"letter": "B", "text": "Legalidade, pessoalidade, moralidade, publicidade e eficiência."},
+                    {"letter": "C", "text": "Legalidade, impessoalidade, moralidade, publicidade e economicidade."},
+                    {"letter": "D", "text": "Legalidade, moralidade, publicidade e eficiência."},
+                    {"letter": "E", "text": "Legalidade, impessoalidade, publicidade e eficiência."},
                 ],
-                "correct_option": "D",
-                "justification": "A evidência do programa de prova do cargo Auditor lista princípios administrativos.",
+                "correct_option": "A",
+                "justification": "Os princípios administrativos do art. 37 são legalidade, impessoalidade, moralidade, publicidade e eficiência.",
                 "distractor_explanations": {
-                    "A": "É conteúdo comum, não o tópico específico perguntado.",
-                    "B": "Não é o tópico específico listado na evidência citada.",
-                    "C": "Não é o tópico específico listado na evidência citada.",
-                    "E": "Não é o tópico específico listado na evidência citada.",
+                    "B": "Pessoalidade substitui impessoalidade, que é a forma exigida.",
+                    "C": "Economicidade substitui eficiência, que é a forma exigida.",
+                    "D": "Impessoalidade foi omitida da enumeração.",
+                    "E": "Moralidade foi omitida da enumeração.",
                 },
-                "source_reference": f"{auditor_topic_fact['evidence_document_title']}, página {cited_page}; Constituição Federal, art. 37.",
+                "source_reference": f"{auditor_topic_fact['evidence_document_title']}, página {cited_page}; Constituição Federal, art. 37, Câmara dos Deputados, página 26.",
                 "cognitive_skill": "Localização de evidência documental",
             }
             plausible_but_wrong_question = {
@@ -2487,10 +2493,6 @@ async def test_real_multipage_pdf_review_links_topics_to_each_position(monkeypat
             }
             model_provider = AsyncMock(side_effect=[
                     json.dumps(expected_question, ensure_ascii=False),
-                    json.dumps({"decision": "SUPPORTED", "cited_page": cited_page,
-                                "cited_pedagogical_source_ids": ["camara-constitution-art37-v1"],
-                                "supported_claims": ["Princípios administrativos consta do programa"],
-                                "unsupported_claims": [], "rationale": "A resposta está limitada ao tópico comprovado."}),
                     json.dumps(plausible_but_wrong_question, ensure_ascii=False),
                 ])
             monkeypatch.setattr(ollama_service, "generate_chat_response", model_provider)
@@ -2551,14 +2553,46 @@ async def test_real_multipage_pdf_review_links_topics_to_each_position(monkeypat
                 assert question_response.status_code == 201, question_response.text
                 question_a = question_response.json()
                 assert question_a["id"]
-                assert model_provider.await_count == 2
+                assert model_provider.await_count == 1
                 assert "Princípios administrativos" in model_provider.await_args_list[0].kwargs["user_prompt"]
-                assert question_a["correct_option"] == "D"
-                assert "Princípios administrativos" in question_a["options"][3]["text"]
+                assert question_a["correct_option"] == "A"
+                assert "impessoalidade" in question_a["options"][0]["text"].casefold()
                 assert "princípios administrativos" in question_a["justification"].casefold()
                 assert question_a["source_reference"] == expected_question["source_reference"]
                 for foreign_position_topic in ("Planejamento governamental", "Gestão de políticas públicas"):
                     assert foreign_position_topic not in json.dumps(question_a, ensure_ascii=False)
+                official_search = await client.get(
+                    "/api/v1/questions/search", params={"exam_id": str(exam_id)},
+                )
+                assert official_search.status_code == 200, official_search.text
+                assert [row["id"] for row in official_search.json()["items"]] == [question_a["id"]]
+                free_search = await client.get(
+                    "/api/v1/questions/search", params={"q": question_a["statement"][:30]},
+                )
+                assert free_search.status_code == 200, free_search.text
+                assert question_a["id"] not in {row["id"] for row in free_search.json()["items"]}
+                persisted_question_for_search = await db.get(Question, uuid.UUID(question_a["id"]))
+                from app.api.v1.endpoints.simulated_exams import _load_questions_with_disciplines
+                current_simulation_pool = await _load_questions_with_disciplines(
+                    db, [question_a["id"]], exam_id=exam_id,
+                    snapshot_id=uuid.UUID(auditor_snapshot["snapshot_id"]),
+                )
+                assert [str(item.id) for item in current_simulation_pool] == [question_a["id"]]
+                persisted_question_for_search.review_status = "validated"
+                await db.flush()
+                assert await _load_questions_with_disciplines(
+                    db, [question_a["id"]], exam_id=exam_id,
+                    snapshot_id=uuid.UUID(auditor_snapshot["snapshot_id"]),
+                ) == []
+                blocked_search = await client.get(
+                    "/api/v1/questions/search", params={"exam_id": str(exam_id)},
+                )
+                assert blocked_search.status_code == 200, blocked_search.text
+                assert question_a["id"] not in {row["id"] for row in blocked_search.json()["items"]}
+                blocked_detail = await client.get(f"/api/v1/questions/{question_a['id']}")
+                assert blocked_detail.status_code == 404, blocked_detail.text
+                persisted_question_for_search.review_status = QUESTION_REVIEW_INDEPENDENTLY_VALIDATED
+                await db.flush()
 
                 rejected_question = await client.post("/api/v1/questions/generate", json={
                     "exam_id": str(exam_id), "position_id": str(auditor_position.id),
@@ -2568,7 +2602,7 @@ async def test_real_multipage_pdf_review_links_topics_to_each_position(monkeypat
                 })
                 assert rejected_question.status_code == 422, rejected_question.text
                 assert rejected_question.json()["detail"]["code"] == "QUESTION_VALIDATION_FAILED"
-                assert model_provider.await_count == 3
+                assert model_provider.await_count == 2
                 assert await db.scalar(select(func.count()).select_from(Question).where(
                     Question.exam_id == exam_id,
                     Question.ssot_snapshot_id == uuid.UUID(auditor_snapshot["snapshot_id"]),

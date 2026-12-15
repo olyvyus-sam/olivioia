@@ -52,3 +52,14 @@ Após respostas estruturadas inválidas, referências abreviadas e falta do nome
 ### Conclusão conservadora
 
 O corpus independente, hashes/páginas, verificação determinística de fonte e adjudicação externa à resposta do Gemini estão documentados. A amostra contém três questões aceitas independentemente (duas de Matemática, uma de Administração) e bloqueios/rejeições verificáveis, inclusive um caso em que Gemini havia aprovado material posteriormente rejeitado de forma independente. **T30/NC-09 permanece parcial:** a etapa automática final ainda é revisada pelo Gemini configurado, e a amostra demonstra que essa revisão pode aceitar uma questão ambígua ou com fundamentação insuficiente. A correção do prompt reduz esses casos, mas não constitui uma verificação pedagógica determinística independente.
+
+## Adendo — uso da amostra na regressão independente (15/12/2026)
+
+Não foram realizadas novas chamadas ao Gemini. Os resultados originais acima permanecem a evidência de geração real e adjudicação independente.
+
+- admin-1, antes retornado VALIDATED pelo Gemini, agora é reproduzido como candidato ambíguo e permanece sem aprovação independente; não passa pela família fechada de enumeração do art. 37.
+- portuguese-1, antes retornado VALIDATED pelo Gemini, é reproduzido sem evidência pedagógica capaz de provar a regra de concordância; permanece pendente/bloqueado.
+- O caso matemático de gabarito R$ 1.200,00 para capital R$ 1.000,00, 10% ao mês e dois meses é rejeitado pelo oráculo Decimal, mesmo se o gerador apontar A.
+- Saída SUPPORTED do mesmo modelo, sem verificação determinística independente, é sempre pendente e não pode ser persistida como questão oficial.
+- Positivos determinísticos são cobertos por fixture controlada, com cálculo Decimal completo e questão de enumeração constitucional com fonte, página e hash. A integração PostgreSQL exercita geração pela rota, validação, gravação e recuperação somente com esse tipo de prova.
+- O verificador não infere correção semântica universal: questões de Matemática fora do formato estrito e demais disciplinas/formatos dependem de revisão independente. Como não há fila de aprovação humana, permanecem indisponíveis. Itens anteriormente aprovados pelo Gemini não são promovidos automaticamente pelo status legado validated.

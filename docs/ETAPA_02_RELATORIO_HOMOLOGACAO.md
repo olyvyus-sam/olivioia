@@ -502,3 +502,28 @@ Em retomada dirigida, foram realizadas oito chamadas adicionais ao `gemini-flash
 - **Mudanças restritas:** prompt de geração oficial reforçado para citação literal de títulos/páginas, âncora do tópico, alternativa única, fatos sustentados pela fonte, explicações limitadas ao trecho e JSON estrutural conciso sob 512 tokens. Teste unitário verifica essas instruções. `py_compile` aprovado; pytest local impedido antes da coleta por `ModuleNotFoundError: aiosqlite` no ambiente Python isolado. O teste e regressão final devem ser confirmados pelo CI do novo SHA.
 - A amostra cumulativa contém três itens aceitos independentemente (dois de Matemática e um de Administração), além de recusas/bloqueios. Duas respostas anteriormente aprovadas pelo revisor Gemini foram recusadas independentemente por ambiguidade/fundamentação insuficiente.
 - **Estado conservador inalterado: 31/32 cenários. T30/NC-09 permanecem parciais.** A revisão automática utiliza o mesmo modelo Gemini e o próprio histórico mostra que sua aprovação isolada não é evidência independente suficiente. O prompt reduz riscos, mas não substitui a implementação de uma verificação pedagógica determinística para além dos cálculos/fatos atualmente cobertos. Sem esta garantia, não declarar Etapa 02 pronta para auditoria.
+
+## Adendo de fechamento arquitetural T30 / NC-09 — 15/12/2026
+
+### Mecanismo e alcance
+
+- A decisão de publicação foi removida da autoridade do revisor Gemini. Um resultado SUPPORTED do modelo é somente consultivo e mapeia para PENDING_INDEPENDENT_REVIEW. O fluxo canônico não chama novamente o modelo para aprovar um candidato: determina aprovação independente, rejeição ou pendência antes da persistência.
+- Aprovação automática restrita a questões objetivas de duas famílias verificáveis:
+  1. Juros compostos com depósito único, valor/rate/prazo explícitos e limitados, sem fluxo adicional; Decimal calcula o montante; há exatamente uma alternativa numérica correta; cada distrator corresponde a um erro conhecido e sua explicação identifica esse erro; citação do programa e do verbete BCB corresponde a página/título da fonte local com hash verificado.
+  2. Questão de enumeração do art. 37, caput: a evidência curricular autoriza o assunto; o PDF da Câmara, hash e p. 26 são verificados; somente uma alternativa contém os cinco princípios; justificativa reproduz a enumeração; cada distrator omite/substitui um princípio e explica o erro.
+- Casos de Administração fora da enumeração fechada, Português, interpretação de conceitos jurídicos, alternativas com distratores não classificáveis, respostas discursivas e qualquer situação não coberta permanecem pendentes. Não existe fila de aprovação humana nesta versão; portanto, esses itens não são gravados nem disponibilizados. Esta é uma limitação funcional deliberada de fail-closed.
+- A persistência aprovada usa estado novo review_status=independently_validated, sem migration. O estado legado validated, que não distingue o revisor Gemini da prova independente, não é mais elegível em detalhe, busca, catálogo, simulados ou sessões. Dados de questões e histórico de tentativas não são apagados.
+- Gates foram aplicados à geração individual, lote/catálogo, agente, flashcard, sessão, gerador de lote do serviço, banco permanente e recuperação. Geradores Banca DNA sem suporte à prova independente recusam contexto oficial; estudo livre permanece separado. Questões históricas seguem preservadas como histórico e não viram conteúdo oficial atual.
+
+### Evidências de teste
+
+- Testes novos em backend/tests/test_evidence_validation.py reproduzem o item administrativo ambíguo e a questão de Português sem sustentação da amostra anterior, resposta numérica errada, distrator não comprovável, citação inventada, saída malformada, duplicidade e retorno Gemini SUPPORTED que não autoriza publicação. Incluem positivos determinísticos de cálculo e enumeração.
+- O teste PostgreSQL existente em backend/tests/test_ssot_phase01_integration.py foi ajustado para executar o caminho real da rota: questão de enumeração comprovada → status independentemente_validated → persistência → recuperação na busca contextual; busca livre não a inclui; a troca temporária para o status legado validated impede busca e detalhe; a restauração do novo estado reabilita o item. O mesmo teste conserva a geração negativa e a asserção de ausência de gravação.
+- Comandos locais efetivamente executados: /opt/codex-venv/bin/python -m py_compile sobre todos os módulos/testes alterados; /opt/codex-venv/bin/python -m pytest /tmp/test_olivio_e02_independent_gate.py -q (10 passed); git diff --check. A tentativa do pytest oficial a partir de backend/tests falhou antes da coleta por ausência de aiosqlite no venv; não foi instalado pacote. Assim, a integração PostgreSQL é contabilizada somente após CI do SHA entregue.
+- Não houve nova chamada Gemini. A amostra real já documentada permanece a origem de dois falsos positivos Gemini e dos resultados positivos/negativos adjudicados independentemente. Os testes são regressões de controles e não afirmam uma reavaliação automática do JSON completo original que não foi registrado.
+
+### Estado de aceitação
+
+- O bloqueio independente e os caminhos positivo/negativo estão implementados; T30/NC-09 aguardam o workflow do novo SHA para confirmar a execução PostgreSQL integrada.
+- Contagem conservadora registrada neste commit: 31/32 até CI verde; nenhum cenário adicional é elevado por planejamento ou por testes ainda não executados.
+- SHA/URL do CI definitivo serão registrados na descrição do PR #3 após conclusão do workflow, para evitar um commit exclusivamente documental que altere novamente o SHA testado.

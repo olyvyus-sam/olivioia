@@ -11,7 +11,7 @@ from app.core.database import get_db
 from app.models.document import Document
 from app.models.catalog import UserExam
 from app.models.exam import Discipline, Exam, ExamBoard, ExamNotice, Topic
-from app.models.question import Question, QuestionAttempt, QuestionTypeEnum
+from app.models.question import QUESTION_REVIEW_INDEPENDENTLY_VALIDATED, Question, QuestionAttempt, QuestionTypeEnum
 from app.models.user import User
 from app.schemas.question import (
     DisciplineSummary,
@@ -56,7 +56,12 @@ async def _generated_question_has_foreign_position_topic(
 async def _assert_question_current_context(db: AsyncSession, user: User, question: Question) -> None:
     """Hide stale, private, or cross-position official questions from current practice flows."""
     if question.exam_id is None:
-        if question.ssot_snapshot_id is not None or question.discipline_id is not None or question.topic_id is not None:
+        if (
+            question.review_status != "approved"
+            or question.ssot_snapshot_id is not None
+            or question.discipline_id is not None
+            or question.topic_id is not None
+        ):
             raise HTTPException(status_code=404, detail="Questão não encontrada.")
         return
     from app.services.ssot_engine import get_enrolled_snapshot
@@ -64,7 +69,7 @@ async def _assert_question_current_context(db: AsyncSession, user: User, questio
     snapshot = await get_enrolled_snapshot(db, user.id, question.exam_id)
     if (
         snapshot is None
-        or question.review_status != "validated"
+        or question.review_status != QUESTION_REVIEW_INDEPENDENTLY_VALIDATED
         or question.ssot_snapshot_id is None
         or question.ssot_snapshot_id != uuid.UUID(snapshot["snapshot_id"])
         or snapshot["readiness_matrix"]["questoes_contextuais"]["allowed"] is not True
@@ -272,6 +277,11 @@ async def generate_question(
         )
         review = await validate_official_generated_question(db, snapshot, official_topic, res)
         if review.status != OfficialQuestionValidationStatus.VALIDATED:
+            if review.status == OfficialQuestionValidationStatus.PENDING_INDEPENDENT_REVIEW:
+                raise HTTPException(status_code=422, detail={
+                    "code": "QUESTION_PENDING_INDEPENDENT_REVIEW",
+                    "message": "A questão exige revisão pedagógica independente e não foi disponibilizada.",
+                })
             if review.status in (OfficialQuestionValidationStatus.TIMEOUT, OfficialQuestionValidationStatus.PROVIDER_UNAVAILABLE):
                 raise HTTPException(status_code=503, detail={
                     "code": "QUESTION_PROVIDER_UNAVAILABLE",
@@ -318,7 +328,7 @@ async def generate_question(
         cognitive_skill=res["cognitive_skill"],
         is_ai_generated=True,
         official_exam_name=f"Questão Autoral IA ({board_clean})",
-        review_status="validated" if snapshot is not None else "approved",
+        review_status=QUESTION_REVIEW_INDEPENDENTLY_VALIDATED if snapshot is not None else "approved",
     )
     db.add(question)
     await db.commit()
@@ -372,13 +382,14 @@ async def list_questions(
             Question.exam_id == exam_id,
             Question.ssot_snapshot_id == snapshot_id,
             Question.topic_id.is_not(None),
-            Question.review_status == "validated",
+            Question.review_status == QUESTION_REVIEW_INDEPENDENTLY_VALIDATED,
         )
     else:
         # Legacy exam-bound questions without provenance are not free questions.
         stmt = stmt.where(
             Question.exam_id.is_(None), Question.ssot_snapshot_id.is_(None),
             Question.discipline_id.is_(None), Question.topic_id.is_(None),
+            Question.review_status == "approved",
         )
     if discipline_id:
         stmt = stmt.where(Question.discipline_id == discipline_id)
@@ -461,11 +472,37 @@ async def search_question_bank(
         .outerjoin(Exam, Exam.id == Question.exam_id)
         .where(Question.is_annulled == False)  # noqa: E712
     )
+    if exam_id:
+        from app.services.ssot_engine import enforce_module_readiness
+        current_snapshot = await enforce_module_readiness(
+            db, exam_id, "questoes_contextuais", user_id=current_user.id,
+        )
+        snapshot_id = uuid.UUID(current_snapshot["snapshot_id"])
+        authorized_topic_ids = [
+            uuid.UUID(topic["id"])
+            for discipline in current_snapshot["official_facts"]["validated_disciplines"]
+            for topic in discipline["topics"]
+            if topic.get("validation_status") == "VALIDATED"
+        ]
+        if not authorized_topic_ids:
+            return {"total": 0, "skip": skip, "limit": limit, "items": []}
+        base = base.where(
+            Question.exam_id == exam_id,
+            Question.ssot_snapshot_id == snapshot_id,
+            Question.topic_id.in_(authorized_topic_ids),
+            Question.review_status == QUESTION_REVIEW_INDEPENDENTLY_VALIDATED,
+        )
+    else:
+        # An unscoped search is a free-study pool. It must never become a
+        # cross-exam route for official artifacts from another cargo/version.
+        base = base.where(
+            Question.exam_id.is_(None), Question.ssot_snapshot_id.is_(None),
+            Question.discipline_id.is_(None), Question.topic_id.is_(None),
+            Question.review_status == "approved",
+        )
     if q and q.strip():
         term = f"%{q.strip()}%"
         base = base.where(Question.statement.ilike(term))
-    if exam_id:
-        base = base.where(Question.exam_id == exam_id)
     if discipline_id:
         base = base.where(Question.discipline_id == discipline_id)
     if difficulty_level:
