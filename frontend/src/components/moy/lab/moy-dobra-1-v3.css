@@ -1,0 +1,213 @@
+/* ==========================================================================
+   MOY — Etapa 06-C.3.4.2-R1 (Primeira Dobra v3 — Referência Visual Aprovada)
+   CSS 100% isolado (prefixo .moy-d1v3-*) — ZERO alterações globais.
+   Paleta oficial: #F4F1E8 (Marfim), #082446 (Azul MOY), #EA731A (Laranja MOY).
+   ========================================================================== */
+
+.moy-d1v3-root {
+  background-color: #F4F1E8;
+  color: #082446;
+  font-family: var(--font-inter, "Inter", system-ui, -apple-system, sans-serif);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+
+.moy-d1v3-root p,
+.moy-d1v3-root h1,
+.moy-d1v3-root h2,
+.moy-d1v3-root h3,
+.moy-d1v3-root li,
+.moy-d1v3-root a,
+.moy-d1v3-root span {
+  text-align: left !important;
+  hyphens: none !important;
+  -webkit-hyphens: none !important;
+}
+
+.moy-d1v3-heading {
+  font-family: var(--font-plus-jakarta, "Plus Jakarta Sans", system-ui, sans-serif);
+}
+
+/* Cabeçalho integrado ao fundo marfim, sem linha divisória */
+.moy-d1v3-header {
+  position: relative;
+  z-index: 40;
+  width: 100%;
+  background-color: #F4F1E8;
+}
+
+.moy-d1v3-header-inner {
+  width: 100%;
+  min-height: 68px;
+  padding-inline: clamp(1.125rem, 3.58vw, 4.75rem);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+}
+
+.moy-d1v3-logo img {
+  width: clamp(128px, 11.48vw, 206px);
+  height: auto;
+  display: block;
+}
+
+/* Primeira dobra — composição desktop fiel à referência 1672x941 */
+.moy-d1v3-hero {
+  position: relative;
+  width: 100%;
+  background-color: #F4F1E8;
+  overflow: hidden;
+}
+
+.moy-d1v3-editorial {
+  position: relative;
+  z-index: 10;
+  padding: 1.25rem clamp(1.125rem, 3.23vw, 4.75rem) 2rem;
+}
+
+.moy-d1v3-slogan {
+  font-family: var(--font-plus-jakarta, "Plus Jakarta Sans", system-ui, sans-serif);
+  font-size: clamp(0.75rem, 0.96vw, 1.05rem);
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #B54F08;
+  line-height: 1.3;
+}
+
+.moy-d1v3-h1 {
+  font-family: var(--font-plus-jakarta, "Plus Jakarta Sans", system-ui, sans-serif);
+  font-size: clamp(2.125rem, 4.65vw, 5.15rem);
+  font-weight: 800;
+  line-height: 1.03;
+  letter-spacing: -0.03em;
+  color: #082446;
+}
+
+.moy-d1v3-h1-accent {
+  font-style: italic;
+  color: #C24D07;
+}
+
+.moy-d1v3-lead {
+  font-family: var(--font-inter, "Inter", system-ui, sans-serif);
+  font-size: clamp(1rem, 1.38vw, 1.48rem);
+  line-height: 1.5;
+  color: #082446;
+  max-width: 39ch;
+}
+
+.moy-d1v3-cta-primary {
+  font-family: var(--font-plus-jakarta, "Plus Jakarta Sans", system-ui, sans-serif);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  min-height: clamp(50px, 4.15vw, 70px);
+  padding: 0.75rem clamp(1.5rem, 2.45vw, 2.75rem);
+  border-radius: 9999px;
+  background-color: #EA731A;
+  color: #082446;
+  font-size: clamp(0.98rem, 1.28vw, 1.36rem);
+  font-weight: 800;
+  line-height: 1.1;
+  text-decoration: none;
+  transition: background-color 180ms ease;
+}
+
+.moy-d1v3-cta-primary:hover {
+  background-color: #DC6610;
+}
+
+.moy-d1v3-cta-secondary {
+  font-family: var(--font-plus-jakarta, "Plus Jakarta Sans", system-ui, sans-serif);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  padding: 0.45rem 0.25rem;
+  background: transparent;
+  border: 0;
+  color: #082446;
+  font-size: clamp(0.98rem, 1.24vw, 1.32rem);
+  font-weight: 700;
+  text-decoration: none;
+  transition: color 180ms ease;
+}
+
+.moy-d1v3-cta-secondary:hover {
+  color: #B54F08;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* Palco fotográfico mobile (curva suave no topo, rosto/caneta/caderno legíveis) */
+.moy-d1v3-photo-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  clip-path: url(#moy-d1v3-curve-mobile);
+}
+
+.moy-d1v3-photo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 56% 18%;
+  display: block;
+}
+
+/* Composição desktop (>= 1024px) fiel à referência aprovada 1672x941 */
+@media (min-width: 1024px) {
+  .moy-d1v3-header-inner {
+    height: clamp(82px, 5.86vw, 108px);
+    padding-left: clamp(2rem, 3.58vw, 5.5rem);
+    padding-right: clamp(2rem, 3.0vw, 5rem);
+  }
+
+  .moy-d1v3-hero {
+    min-height: clamp(610px, calc(100svh - clamp(82px, 5.86vw, 108px)), 980px);
+    display: flex;
+    align-items: center;
+  }
+
+  .moy-d1v3-editorial {
+    width: 45.5%;
+    max-width: 960px;
+    padding: clamp(3.5rem, 9vh, 6.75rem) 1.5rem clamp(2.5rem, 6vh, 4.75rem) clamp(2rem, 3.23vw, 5.25rem);
+  }
+
+  .moy-d1v3-photo-stage {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 57.54%;
+    height: 100%;
+    aspect-ratio: auto;
+    clip-path: url(#moy-d1v3-curve-desktop);
+  }
+
+  .moy-d1v3-photo-img {
+    object-position: 56% 20%;
+  }
+}
+
+/* Foco acessível WCAG 2.2 AA */
+.moy-d1v3-root :focus-visible {
+  outline: 3px solid #082446;
+  outline-offset: 2px;
+}
+
+.moy-d1v3-btn-dark:focus-visible {
+  outline: 3px solid #EA731A;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .moy-d1v3-root * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
