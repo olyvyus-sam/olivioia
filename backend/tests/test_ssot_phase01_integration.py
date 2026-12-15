@@ -2460,7 +2460,7 @@ async def test_real_multipage_pdf_review_links_topics_to_each_position(monkeypat
             )
             cited_page = auditor_topic_fact["evidence_page"]
             expected_question = {
-                "statement": "Segundo o art. 37, caput, quais princípios regem a administração pública direta e indireta?",
+                "statement": "Segundo o art. 37, caput, quais princípios regem a administração pública?",
                 "options": [
                     {"letter": "A", "text": "Legalidade, impessoalidade, moralidade, publicidade e eficiência."},
                     {"letter": "B", "text": "Legalidade, pessoalidade, moralidade, publicidade e eficiência."},
@@ -2492,9 +2492,19 @@ async def test_real_multipage_pdf_review_links_topics_to_each_position(monkeypat
                 "correct_option": "C",
                 "justification": "O tópico aplicável ao Auditor é Planejamento governamental.",
             }
+            adversarial_command_question = {
+                **expected_question,
+                "statement": "Qual alternativa omite um dos princípios administrativos do art. 37 da Constituição Federal?",
+            }
+            ambiguous_command_question = {
+                **expected_question,
+                "statement": "O que dispõe o art. 37 sobre princípios administrativos?",
+            }
             model_provider = AsyncMock(side_effect=[
                     json.dumps(expected_question, ensure_ascii=False),
                     json.dumps(plausible_but_wrong_question, ensure_ascii=False),
+                    json.dumps(adversarial_command_question, ensure_ascii=False),
+                    json.dumps(ambiguous_command_question, ensure_ascii=False),
                 ])
             monkeypatch.setattr(ollama_service, "generate_chat_response", model_provider)
             async with httpx.AsyncClient(
@@ -2608,6 +2618,28 @@ async def test_real_multipage_pdf_review_links_topics_to_each_position(monkeypat
                     Question.exam_id == exam_id,
                     Question.ssot_snapshot_id == uuid.UUID(auditor_snapshot["snapshot_id"]),
                 )) == 1
+
+                for candidate_label in ("comando negativo", "comando ambíguo"):
+                    blocked_candidate = await client.post("/api/v1/questions/generate", json={
+                        "exam_id": str(exam_id), "position_id": str(auditor_position.id),
+                        "notice_id": str(notice_id), "discipline_id": str(
+                            auditor_snapshot["official_facts"]["validated_disciplines"][0]["id"]
+                        ), "topic_title": "Princípios administrativos", "board_name": "VUNESP",
+                    })
+                    assert blocked_candidate.status_code == 422, {
+                        "candidate": candidate_label, "response": blocked_candidate.text,
+                    }
+                    assert blocked_candidate.json()["detail"]["code"] == "QUESTION_PENDING_INDEPENDENT_REVIEW"
+                assert model_provider.await_count == 4
+                assert await db.scalar(select(func.count()).select_from(Question).where(
+                    Question.exam_id == exam_id,
+                    Question.ssot_snapshot_id == uuid.UUID(auditor_snapshot["snapshot_id"]),
+                )) == 1
+                final_official_search = await client.get(
+                    "/api/v1/questions/search", params={"exam_id": str(exam_id)},
+                )
+                assert final_official_search.status_code == 200, final_official_search.text
+                assert [row["id"] for row in final_official_search.json()["items"]] == [question_a["id"]]
 
                 persisted_question = await db.get(Question, uuid.UUID(question_a["id"]))
                 original_metadata = dict(document.metadata_payload)

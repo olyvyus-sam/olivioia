@@ -267,7 +267,16 @@ def _independent_compound_interest_review(
         return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.INCONSISTENT_ANSWER, "compound_interest_answer_mismatch")
     statement = str(generated.get("statement") or "")
     normalized_statement = _normalize(statement)
-    if not any(marker in normalized_statement for marker in ("montante", "valor acumulado", "saldo final")):
+    # This oracle computes one quantity: the accumulated compound amount.
+    # Do not certify a numerically correct amount when the command requests
+    # interest, principal, multiple outputs, or an unsupported paraphrase.
+    amount_only_commands = (
+        r".*\bgera qual montante$",
+        r".*\bqual (?:sera|e) o montante(?: final)?$",
+        r".*\bqual (?:sera|e) o (?:valor acumulado|saldo final)$",
+        r".*\b(?:calcule|determine|informe) o (?:montante(?: final)?|valor acumulado|saldo final)$",
+    )
+    if not any(re.fullmatch(pattern, normalized_statement) for pattern in amount_only_commands):
         return None
     if any(marker in normalized_statement for marker in (
         "imposto", "tarifa", "retirada", "aporte", "depositos mensais", "taxa adicional",
@@ -351,22 +360,32 @@ def _independent_art37_enumeration_review(
     ):
         return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.INSUFFICIENT_EVIDENCE, "pedagogical_reference_not_cited")
     statement = _normalize(str(generated.get("statement") or ""))
-    if (
-        not ("art 37" in statement and "principios" in statement)
-        or any(marker in statement for marker in ("nao", "exceto", "incorreta", "incorreto"))
-    ):
+    # Certify only affirmative commands whose expected answer is exactly the
+    # complete Art. 37 caput enumeration. Negative, exception, comparative,
+    # multi-part, and otherwise ambiguous commands stay pending.
+    supported_commands = (
+        r"qual alternativa enumera todos os principios administrativos do art 37 da constituicao federal",
+        r"segundo o art 37 caput quais principios regem a administracao publica",
+    )
+    if not any(re.fullmatch(pattern, statement) for pattern in supported_commands):
         return None
     options = generated.get("options")
     if not isinstance(options, list) or len(options) < 2:
         return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.INVALID_PROVIDER_RESPONSE, "options_invalid")
     normalized_options: list[tuple[str, set[str]]] = []
+    option_labels: set[str] = set()
+    option_texts: set[str] = set()
     for index, option in enumerate(options):
         if not isinstance(option, dict):
-            return None
+            return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.INVALID_PROVIDER_RESPONSE, "options_invalid")
         letter = str(option.get("letter") or chr(65 + index)).upper()
         text = _normalize(str(option.get("text") or ""))
         if not text:
             return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.INVALID_PROVIDER_RESPONSE, "options_invalid")
+        if letter in option_labels or text in option_texts:
+            return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.INVALID_PROVIDER_RESPONSE, "duplicate_option_identifier_or_text")
+        option_labels.add(letter)
+        option_texts.add(text)
         normalized_options.append((letter, set(text.split())))
     matching = [
         letter for letter, words in normalized_options
@@ -385,7 +404,11 @@ def _independent_art37_enumeration_review(
     ):
         return None
     distractors = generated.get("distractor_explanations")
-    if not isinstance(distractors, dict) or set(distractors) != {letter for letter, _ in normalized_options} - {key}:
+    if (
+        not isinstance(distractors, dict)
+        or set(distractors) != {letter for letter, _ in normalized_options} - {key}
+        or sum(letter == key for letter, _ in normalized_options) != 1
+    ):
         return None
     for letter, words in normalized_options:
         if letter == key:
@@ -393,8 +416,10 @@ def _independent_art37_enumeration_review(
         omitted = required - words
         explanation_text = _normalize(str(distractors.get(letter) or ""))
         explanation = set(explanation_text.split())
-        explains_omission = any(marker in explanation_text for marker in ("omitid", "substitui", "troca"))
-        contradicts_omission = any(marker in explanation_text for marker in ("nao foi omitid", "nao esta omitid"))
+        explains_omission = any(term.startswith(("omit", "substitu", "troca", "ausent", "falt")) for term in explanation)
+        contradicts_omission = bool(
+            {"nao", "completa", "integral", "correta", "correto"} & explanation
+        )
         if not omitted or not (omitted & explanation) or not explains_omission or contradicts_omission:
             return None
     return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.VALIDATED, "independent_art37_enumeration_review")

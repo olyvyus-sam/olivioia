@@ -492,6 +492,14 @@ O checkpoint e o relatório foram publicados em commit documental descendente do
 - Contagem conservadora: **31/32 cenários integralmente demonstrados**; T30 permanece parcial. Não declarar pronta para auditoria independente. Pytest local impedido por `aiosqlite` ausente; regressão executada no CI isolado. `py_compile`, `node --check` e `git diff --check` passaram localmente.
 - PR #3 permanece draft. Após o commit documental, confirmar CI do novo SHA e atualizar a descrição do PR sem substituir o registro histórico.
 
+### Correção adversarial final T30 / NC-09 — 15/12/2026
+
+- Reproduzida a falha O.SAM no helper publicado: com A contendo os cinco princípios e o comando perguntando qual opção os omitia, o helper retornou `VALIDATED`; o caminho canônico usava o resultado do helper para decidir publicação.
+- A aprovação do art. 37 agora exige correspondência exata com dois comandos afirmativos suportados. Omissão, exclusão, exceção, erro, ausência, contradição, ambiguidade ou comando fora dessa família permanecem pendentes; não há aprovação por Gemini.
+- Verificados gabarito e alternativa completa únicos, rótulos e textos distintos, justificativa coerente, explicações correspondentes às omissões/substituições e evidência documental. A família matemática agora só aprova quando o comando solicita uma única grandeza: montante/saldo acumulado.
+- Reprodução pré-correção falhou conforme esperado mostrando `VALIDATED` para o comando adversarial. Pós-correção: **109 testes do módulo de evidências aprovados** (inclui 21 casos focados), `py_compile` e `git diff --check` aprovados. A integração PostgreSQL foi ampliada para positivo recuperável, comando negativo e comando ambíguo em 422, mantendo somente a questão positiva persistida; aguarda CI deste SHA.
+- Nenhuma chamada Gemini. Casos não reconhecidos e outras modalidades sem oráculo determinístico permanecem pendentes e indisponíveis.
+
 ### Fechamento dirigido T30/NC-09 — revisão pedagógica (14/12/2026)
 
 - Código afetado: `backend/app/services/question_generator.py`; teste de prompt em `backend/tests/test_evidence_validation.py`. Prompt oficial agora exige fonte literal para todas as alegações, alternativa única, objeto JSON estruturado, citação programática/pedagógica exata e âncora explícita do tópico. Teto permanece 512 tokens; sem fallback ou mudança de custo.

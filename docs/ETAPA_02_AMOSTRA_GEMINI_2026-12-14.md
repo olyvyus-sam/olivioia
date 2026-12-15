@@ -71,3 +71,7 @@ Nenhuma chamada nova foi feita ao Gemini. O CI 49436144117 revelou que a fixture
 ### Resultado do CI após correção
 
 No SHA `4e9f56fefa709c309aafbc113419256c94ce40fe`, o workflow [49501220636](https://github.com/olyvyus-sam/olivioia/actions/runs/49501220636) passou com 182 testes backend e 6 frontend, sem falhas ou ignorados. A questão de art. 37 passou pelo pipeline de validação independente, persistência e recuperação em PostgreSQL; a candidata negativa permaneceu bloqueada. A evidência Gemini permanece a amostra anterior, sem chamadas adicionais. Isso fecha T30/NC-09 para as famílias determinísticas suportadas, mantendo todos os demais casos não demonstráveis em estado pendente.
+
+### Regressão de comando art. 37 — 15/12/2026
+
+A auditoria O.SAM reproduziu aprovação indevida da resposta completa quando o comando pedia a alternativa com omissão. A regra foi restringida por reconhecimento positivo do comando, coerência resposta/gabarito/distratores e unicidade das opções; perguntas de exceção ou não reconhecidas ficam pendentes. O oráculo financeiro também restringe aprovação à grandeza montante. Foram aprovados 21 casos focados e os 109 testes de `test_evidence_validation.py`; integração PostgreSQL e regressão completa aguardam o CI do novo SHA. Nenhuma chamada Gemini foi realizada.

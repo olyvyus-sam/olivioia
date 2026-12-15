@@ -956,6 +956,7 @@ def test_question_structure_rejects_duplicate_choices():
 @pytest.mark.asyncio
 async def test_art37_enumeration_is_independently_certified_and_ambiguous_items_stay_pending(monkeypatch):
     from app.services import evidence_validation as ev
+    from app.services.pedagogical_reference_corpus import get_curated_pedagogical_evidence
     topic = {
         "id": str(uuid4()), "validation_status": "VALIDATED", "title": "Princípios administrativos",
         "evidence_excerpt": "Conteúdo programático: Princípios administrativos (arts. 37 a 41).", "evidence_page": 43,
@@ -967,13 +968,13 @@ async def test_art37_enumeration_is_independently_certified_and_ambiguous_items_
         "statement": "Segundo o art. 37, caput, quais princípios regem a administração pública?",
         "options": [
             {"letter": "A", "text": "Legalidade, impessoalidade, moralidade, publicidade e eficiência."},
-            {"letter": "B", "text": "Legalidade, pessoalidade, moralidade, publicidade e eficiência."},
+            {"letter": "B", "text": "Legalidade, impessoalidade, moralidade e publicidade."},
             {"letter": "C", "text": "Legalidade, impessoalidade, moralidade, publicidade e economicidade."},
         ],
         "correct_option": "A",
         "justification": "Princípios administrativos do art. 37: legalidade, impessoalidade, moralidade, publicidade e eficiência.",
         "distractor_explanations": {
-            "B": "Pessoalidade substitui impessoalidade, que é a forma exigida.",
+            "B": "A eficiência foi omitida na alternativa B, embora esteja prevista no art. 37.",
             "C": "Economicidade substitui eficiência, que é a forma exigida.",
         },
         "source_reference": "Programa sintético, p. 43; Constituição Federal, art. 37, Câmara dos Deputados, p. 26.",
@@ -989,6 +990,21 @@ async def test_art37_enumeration_is_independently_certified_and_ambiguous_items_
     monkeypatch.setattr(ev, "review_generated_question_semantics_result", reviewer)
     accepted = await ev.validate_official_generated_question(FakeDB(), snapshot, topic, generated)
     assert accepted.status == OfficialQuestionValidationStatus.VALIDATED
+    exact_positive_prompt = {
+        **generated,
+        "statement": "Qual alternativa enumera todos os princípios administrativos do art. 37 da Constituição Federal?",
+        "options": generated["options"][:2],
+        "distractor_explanations": {"B": generated["distractor_explanations"]["B"]},
+    }
+    exact_positive = ev._independent_art37_enumeration_review(
+        topic, exact_positive_prompt, get_curated_pedagogical_evidence(topic["title"]),
+    )
+    assert exact_positive is not None
+    assert exact_positive.status == OfficialQuestionValidationStatus.VALIDATED
+    canonical_exact_positive = await ev.validate_official_generated_question(
+        FakeDB(), snapshot, topic, exact_positive_prompt,
+    )
+    assert canonical_exact_positive.status == OfficialQuestionValidationStatus.VALIDATED
     rejected = await ev.validate_official_generated_question(
         FakeDB(), snapshot, topic, {
             **generated, "correct_option": "B",
@@ -1007,6 +1023,134 @@ async def test_art37_enumeration_is_independently_certified_and_ambiguous_items_
     )
     assert bad_citation.status == OfficialQuestionValidationStatus.INSUFFICIENT_EVIDENCE
     reviewer.assert_not_awaited()
+
+    # The auditor's counterexample must fail both the helper and the canonical
+    # pre-persistence path, even though the selected option is the complete list.
+    pedagogical = get_curated_pedagogical_evidence(topic["title"])
+    adversarial = {
+        **exact_positive_prompt,
+        "statement": "Qual alternativa omite um dos princípios administrativos do art. 37 da Constituição Federal?",
+    }
+    direct_adversarial = ev._independent_art37_enumeration_review(topic, adversarial, pedagogical)
+    canonical_adversarial = await ev.validate_official_generated_question(
+        FakeDB(), snapshot, topic, adversarial,
+    )
+    assert direct_adversarial is None or direct_adversarial.status != OfficialQuestionValidationStatus.VALIDATED
+    assert canonical_adversarial.status != OfficialQuestionValidationStatus.VALIDATED
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("statement", [
+    "Qual alternativa deixa de apresentar um dos princípios administrativos do art. 37?",
+    "Qual alternativa apresenta uma relação incompleta dos princípios administrativos do art. 37?",
+    "Qual alternativa exclui um dos princípios administrativos do art. 37?",
+    "Identifique a alternativa errada sobre os princípios administrativos do art. 37.",
+    "Identifique a alternativa incompatível com os princípios do art. 37.",
+    "Assinale a exceção relativa aos princípios administrativos do art. 37.",
+    "Todas estão corretas, salvo uma, sobre os princípios administrativos do art. 37.",
+    "Qual princípio está ausente da lista do art. 37?",
+    "Qual alternativa contém uma omissão na lista do art. 37?",
+    "Qual alternativa enumera todos os princípios do art. 37 e omite um deles?",
+    "O que dispõe o art. 37 sobre princípios administrativos?",
+])
+async def test_art37_only_recognized_positive_commands_can_be_independently_certified(monkeypatch, statement):
+    from app.services import evidence_validation as ev
+    from app.services.pedagogical_reference_corpus import get_curated_pedagogical_evidence
+    topic = {
+        "id": str(uuid4()), "validation_status": "VALIDATED", "title": "Princípios administrativos",
+        "evidence_excerpt": "Conteúdo programático: Princípios administrativos (arts. 37 a 41).", "evidence_page": 43,
+        "evidence_document_id": str(uuid4()), "evidence_document_sha256": "c" * 64,
+        "evidence_document_title": "Programa sintético",
+    }
+    snapshot = {"exam_id": "exam-a", "notice_id": "notice-a", "position_id": "cargo-a", "snapshot_id": "snap-a",
+                "official_facts": {"validated_disciplines": [{"topics": [dict(topic)]}]}}
+    generated = {
+        "statement": "Qual alternativa enumera todos os princípios administrativos do art. 37 da Constituição Federal?",
+        "options": [
+            {"letter": "A", "text": "Legalidade, impessoalidade, moralidade, publicidade e eficiência."},
+            {"letter": "B", "text": "Legalidade, impessoalidade, moralidade e publicidade."},
+        ],
+        "correct_option": "A",
+        "justification": "Princípios administrativos do art. 37: legalidade, impessoalidade, moralidade, publicidade e eficiência.",
+        "distractor_explanations": {"B": "A eficiência foi omitida na alternativa B, embora esteja prevista no art. 37."},
+        "source_reference": "Programa sintético, p. 43; Constituição Federal, art. 37, Câmara dos Deputados, p. 26.",
+    }
+
+    class Rows:
+        def mappings(self): return self
+        def all(self): return []
+    class FakeDB:
+        async def execute(self, *args, **kwargs): return Rows()
+
+    reviewer = AsyncMock(return_value=OfficialQuestionValidationResult(
+        OfficialQuestionValidationStatus.VALIDATED, "same-model approval is not authority",
+    ))
+    monkeypatch.setattr(ev, "review_generated_question_semantics_result", reviewer)
+    candidate = {**generated, "statement": statement}
+    evidence = get_curated_pedagogical_evidence(topic["title"])
+    direct = ev._independent_art37_enumeration_review(topic, candidate, evidence)
+    canonical = await ev.validate_official_generated_question(FakeDB(), snapshot, topic, candidate)
+    assert direct is None or direct.status != OfficialQuestionValidationStatus.VALIDATED
+    assert canonical.status != OfficialQuestionValidationStatus.VALIDATED
+    reviewer.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("mutation", ["duplicate_options", "duplicate_letters", "contradictory_justification", "mismatched_distractor_explanation"])
+async def test_art37_rejects_non_unique_or_incoherent_question_structure(monkeypatch, mutation):
+    from app.services import evidence_validation as ev
+    from app.services.pedagogical_reference_corpus import get_curated_pedagogical_evidence
+    topic = {
+        "id": str(uuid4()), "validation_status": "VALIDATED", "title": "Princípios administrativos",
+        "evidence_excerpt": "Conteúdo programático: Princípios administrativos (arts. 37 a 41).", "evidence_page": 43,
+        "evidence_document_id": str(uuid4()), "evidence_document_sha256": "c" * 64,
+        "evidence_document_title": "Programa sintético",
+    }
+    generated = {
+        "statement": "Qual alternativa enumera todos os princípios administrativos do art. 37 da Constituição Federal?",
+        "options": [
+            {"letter": "A", "text": "Legalidade, impessoalidade, moralidade, publicidade e eficiência."},
+            {"letter": "B", "text": "Legalidade, impessoalidade, moralidade e publicidade."},
+        ],
+        "correct_option": "A",
+        "justification": "Princípios administrativos do art. 37: legalidade, impessoalidade, moralidade, publicidade e eficiência.",
+        "distractor_explanations": {"B": "A eficiência foi omitida na alternativa B, embora esteja prevista no art. 37."},
+        "source_reference": "Programa sintético, p. 43; Constituição Federal, art. 37, Câmara dos Deputados, p. 26.",
+    }
+    if mutation == "duplicate_options":
+        generated["options"] = [generated["options"][0], {"letter": "B", "text": generated["options"][0]["text"]}]
+    elif mutation == "duplicate_letters":
+        generated["options"] = [generated["options"][0], {"letter": "A", "text": generated["options"][1]["text"]}]
+    elif mutation == "contradictory_justification":
+        generated["justification"] = "A alternativa A não enumera corretamente os princípios administrativos do art. 37: legalidade, impessoalidade, moralidade, publicidade e eficiência."
+    elif mutation == "mismatched_distractor_explanation":
+        generated["distractor_explanations"] = {"B": "A impessoalidade foi omitida na alternativa B, embora esteja prevista no art. 37."}
+    result = ev._independent_art37_enumeration_review(
+        topic, generated, get_curated_pedagogical_evidence(topic["title"]),
+    )
+    assert result is None or result.status != OfficialQuestionValidationStatus.VALIDATED
+
+
+@pytest.mark.parametrize("requested_quantity", [
+    "qual valor dos juros acumulados?",
+    "qual é o capital inicial?",
+    "gera qual montante e qual o valor dos juros acumulados?",
+])
+def test_compound_interest_gate_requires_the_requested_quantity_to_be_the_compound_amount(requested_quantity):
+    from app.services import evidence_validation as ev
+    from app.services.pedagogical_reference_corpus import get_curated_pedagogical_evidence
+    topic, generated, _ = _compound_interest_candidate()
+    evidence = get_curated_pedagogical_evidence(topic["title"])
+    assert ev._independent_compound_interest_review(topic, generated, evidence).status == OfficialQuestionValidationStatus.VALIDATED
+    ambiguous = {
+        **generated,
+        "statement": generated["statement"].replace("gera qual montante?", requested_quantity),
+    }
+    # The key is numerically correct for the montante, but not the requested
+    # juros/capital or a complete response to a command asking two quantities.
+    assert validate_explicit_compound_interest_answer(ambiguous) is True
+    result = ev._independent_compound_interest_review(topic, ambiguous, evidence)
+    assert result is None or result.status != OfficialQuestionValidationStatus.VALIDATED
 
 
 @pytest.mark.asyncio
