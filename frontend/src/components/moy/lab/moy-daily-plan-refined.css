@@ -1,0 +1,190 @@
+/* MOY — Etapa 06-C.3.4.1 — Refinamento editorial e espacial do Plano Diário MOY (Versão B)
+ * Escopo estritamente isolado sob .moy-dp2-section (zero conflito com Versão A ou seções 1 e 2).
+ */
+
+.moy-dp2-section {
+  background-color: #F4F1E8;
+  color: #082446;
+  font-family: var(--font-inter), Inter, system-ui, -apple-system, sans-serif;
+  overflow-x: clip;
+}
+
+.moy-dp2-container {
+  width: 100%;
+  max-width: 1440px;
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 4.8vw, 4.25rem);
+}
+
+.moy-dp2-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "intro"
+    "sheet"
+    "action";
+  gap: 1.75rem;
+  align-items: start;
+}
+
+.moy-dp2-area-intro {
+  grid-area: intro;
+  min-width: 0;
+}
+
+.moy-dp2-area-sheet {
+  grid-area: sheet;
+  min-width: 0;
+}
+
+.moy-dp2-area-action {
+  grid-area: action;
+  min-width: 0;
+}
+
+@media (min-width: 1024px) {
+  .moy-dp2-grid {
+    grid-template-columns: minmax(0, 41fr) minmax(0, 59fr);
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      "intro sheet"
+      "action sheet";
+    column-gap: clamp(2.5rem, 3.8vw, 4rem);
+    row-gap: 1.5rem;
+    align-items: start;
+  }
+
+  .moy-dp2-area-action {
+    align-self: end;
+  }
+}
+
+/* Seletor de tempo: 6 colunas no mobile (3 em cima + 2 em baixo sem órfão) e 5 colunas em linha única no desktop/tablet */
+.moy-dp2-time-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.moy-dp2-time-grid > button:nth-child(-n + 3) {
+  grid-column: span 2 / span 2;
+}
+
+.moy-dp2-time-grid > button:nth-child(n + 4) {
+  grid-column: span 3 / span 3;
+}
+
+@media (min-width: 560px) {
+  .moy-dp2-time-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .moy-dp2-time-grid > button:nth-child(-n + 3),
+  .moy-dp2-time-grid > button:nth-child(n + 4) {
+    grid-column: auto;
+  }
+}
+
+/* Tipografia escalonada e refinada */
+.moy-dp2-heading {
+  font-family: var(--font-plus-jakarta), "Plus Jakarta Sans", system-ui, sans-serif;
+}
+
+.moy-dp2-h2 {
+  font-size: clamp(2.15rem, 3.2vw, 3.125rem);
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+}
+
+.moy-dp2-lead {
+  font-size: clamp(1.0625rem, 1.15vw, 1.1875rem);
+  line-height: 1.6;
+}
+
+.moy-dp2-panel-title {
+  font-size: clamp(1.375rem, 1.55vw, 1.5625rem);
+  line-height: 1.2;
+}
+
+.moy-dp2-subject {
+  font-size: clamp(1.0625rem, 1.18vw, 1.1875rem);
+  line-height: 1.28;
+}
+
+.moy-dp2-topic {
+  font-size: clamp(0.9375rem, 1.02vw, 1.03125rem);
+  line-height: 1.38;
+}
+
+.moy-dp2-aux {
+  font-size: clamp(0.875rem, 0.96vw, 0.9375rem);
+  line-height: 1.48;
+}
+
+.moy-dp2-btn-text {
+  font-size: clamp(0.875rem, 0.95vw, 0.9375rem);
+}
+
+.moy-dp2-sheet {
+  background-color: #FFFFFF;
+  border: 1px solid #E4DEC9;
+  box-shadow: 0 22px 48px -28px rgba(8, 36, 70, 0.16);
+}
+
+.moy-dp2-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+@media (min-width: 640px) {
+  .moy-dp2-card-row {
+    display: grid;
+    grid-template-columns: 2.125rem minmax(0, 1fr) auto;
+    column-gap: 0.875rem;
+    align-items: center;
+  }
+}
+
+.moy-dp2-section :focus-visible {
+  outline: 3px solid #082446;
+  outline-offset: 2px;
+}
+
+.moy-dp2-section .moy-dp2-cta-primary:focus-visible,
+.moy-dp2-section .moy-dp2-time-active:focus-visible {
+  outline: 3px solid #EA731A;
+  outline-offset: 2px;
+}
+
+@keyframes moyDp2Reveal {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.moy-dp2-animate-in {
+  animation: moyDp2Reveal 340ms cubic-bezier(0.2, 0.65, 0.3, 1) both;
+}
+
+.moy-dp2-panel-reveal {
+  animation: moyDp2Reveal 200ms cubic-bezier(0.2, 0.65, 0.3, 1) both;
+}
+
+.moy-dp2-bar-segment {
+  transition: width 280ms cubic-bezier(0.2, 0.65, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .moy-dp2-animate-in,
+  .moy-dp2-panel-reveal {
+    animation: none !important;
+  }
+  .moy-dp2-bar-segment {
+    transition: none !important;
+  }
+}
