@@ -11,12 +11,13 @@
 - O oráculo usa `Decimal` e comparação de fórmula sem normalização destrutiva. Divergência bloqueia; texto explicativo não certificado permanece `PENDING_INDEPENDENT_PEDAGOGICAL_REVIEW`.
 - A amostra real permanece pendente: falta confirmação do titular, no Console Groq, de que a organização/conta está no plano gratuito e a digitação oculta da nova chave dedicada no terminal do servidor. Não solicite nem envie a chave neste chat.
 - Não se declara gratuidade ou custo zero por ausência de cobrança observada. A tarifa, o tier da conta e o faturamento precisam ser conferidos na Console antes da chamada.
+- Testes locais finais: **39 aprovados, 0 reprovados, 0 ignorados**, sem acesso à rede Groq; `py_compile` e `git diff --check` aprovados. Uma execução inicial do pytest na pasta geral `tests/` foi impedida pelo `conftest.py` do backend devido à ausência de `aiosqlite`; a suíte MATH-01 foi isolada no próprio pacote para não inicializar essa infraestrutura.
 
 ## Execução local
 
 ```bash
 cd /tmp/olivio-math-groq-lab/backend
-PYTHONPATH=. /opt/codex-venv/bin/python -m pytest -q tests/test_math_lab.py
+PYTHONPATH=. /opt/codex-venv/bin/python -m pytest --confcutdir=app/services/math_lab -q app/services/math_lab/test_math_lab.py
 ```
 
 Execução real controlada (sequencial; primeiro confirmação explícita `FREE`, depois prompt `getpass`; resultados escritos fora do Git):
@@ -31,3 +32,4 @@ As chamadas reais não foram executadas nesta entrega. O primeiro acesso é `GET
 ## Limitações
 
 O oráculo cobre determinística e restritivamente os cálculos e a estrutura, mas não certifica de forma universal prosa pedagógica livre, validade conceitual em áreas não numéricas nem qualidade semântica de distratores. Esses casos não podem ser promovidos automaticamente: exigem avaliação independente. A integração permanece desligada por padrão e não está ligada à aplicação.
+
