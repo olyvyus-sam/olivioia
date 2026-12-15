@@ -27,6 +27,7 @@ import {
   formatMinutesHuman,
   getSmartFlowRole,
   isDocumentaryBlockingNavigation,
+  SMART_FLOW_AUTO_ADVANCE_MS,
   SMART_FLOW_DURATIONS,
   SMART_FLOW_ROLES,
   SMART_FLOW_STEPS,
@@ -40,13 +41,13 @@ import "./moy-smart-flow.css";
 export interface MoySmartFlowSectionProps {
   /** Identificador de âncora da segunda seção (padrão: "como-funciona") */
   id?: string;
-  /** Intervalo de avanço automático em ms (padrão: 6000 ms, faixa recomendada 5–7 s) */
+  /** Intervalo de avanço automático em ms (padrão centralizado: SMART_FLOW_AUTO_ADVANCE_MS = 4500 ms) */
   autoAdvanceMs?: number;
 }
 
 export function MoySmartFlowSection({
   id = "como-funciona",
-  autoAdvanceMs = 6000,
+  autoAdvanceMs = SMART_FLOW_AUTO_ADVANCE_MS,
 }: MoySmartFlowSectionProps) {
   const [activeStep, setActiveStep] = useState<number>(0);
   const [selectedRoleId, setSelectedRoleId] = useState<SmartFlowRoleId>("analista-adm");
@@ -119,7 +120,7 @@ export function MoySmartFlowSection({
   const isPlaying =
     inView && tabVisible && !paused && !reducedMotion && !docOpen && !completed;
 
-  // Avanço automático controlado (5–7s), sem loop ao final da Etapa 06
+  // Avanço automático controlado (SMART_FLOW_AUTO_ADVANCE_MS = 4500 ms), sem loop ao final da Etapa 06
   useEffect(() => {
     if (!isPlaying) return;
     const timer = window.setTimeout(() => {
@@ -299,6 +300,7 @@ export function MoySmartFlowSection({
       data-moy-smart-flow="true"
       data-active-step={activeStep}
       data-autoplay-state={autoplayStateLabel}
+      data-auto-advance-ms={autoAdvanceMs}
       data-in-view={inView ? "true" : "false"}
       data-selected-role={selectedRoleId}
       data-selected-duration={selectedDuration}

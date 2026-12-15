@@ -10,6 +10,9 @@
 export type SmartFlowRoleId = "analista-adm" | "tecnico-jud" | "auditor-fiscal";
 export type SmartFlowDurationMinutes = 30 | 60 | 120 | 180;
 
+/** Intervalo padrão de avanço automático entre etapas do Fluxo Inteligente MOY (ms). */
+export const SMART_FLOW_AUTO_ADVANCE_MS = 4500;
+
 export type DocumentaryScenarioState =
   | "complement_needed"
   | "locate_document"
