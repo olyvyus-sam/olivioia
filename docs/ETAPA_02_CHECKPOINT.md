@@ -474,6 +474,14 @@ O checkpoint e o relatório foram publicados em commit documental descendente do
 - Regressão determinística `test_art37_enumeration_is_independently_certified_and_ambiguous_items_stay_pending`: **1 passed**. A tentativa local da integração não foi coletada: o guard exige PostgreSQL `127.0.0.1/olivio_ci` com usuário `olivio_ci`; o handover disponível fornece `olivio-test-pg/olivio_ssot_test_isolated` com outro usuário. O guard foi preservado; a integração deverá ser comprovada pelo runner PostgreSQL do CI.
 - Não houve chamadas novas ao Gemini. A amostra e adjudicações existentes permanecem sem alteração. O estado conservador segue **31/32** até o CI do novo SHA concluir; não declarar T30 fechado antecipadamente.
 
+### Resultado final do T30 / NC-09 — CI 49501220636
+
+- Código funcional no SHA remoto `4e9f56fefa709c309aafbc113419256c94ce40fe`; workflow [49501220636](https://github.com/olyvyus-sam/olivioia/actions/runs/49501220636) aprovado. Backend: **182 passed, 0 failed, 0 skipped** (20 warnings); frontend: **6 passed**, TypeScript, lint, build e jornada Playwright aprovados.
+- A rota e a persistência PostgreSQL aprovaram a questão do art. 37 somente após verificação independente determinística; busca contextual recuperou o item, enquanto status legado e candidata fora do escopo foram bloqueados. A regressão unitária independente também passou localmente (1 passed).
+- Em conjunto com as saídas reais Gemini já registradas e adjudicadas independentemente, isto comprova a separação entre gerador, evidência pedagógica e gate de publicação. Não houve nova chamada ao modelo.
+- Matriz atualizada: **32/32 cenários demonstrados** no escopo implementado, incluindo T30. Limitação preservada: somente juros compostos no formato determinístico documentado e enumeração do art. 37 recebem aprovação automática; demais modalidades ficam pendentes e indisponíveis até revisão independente real. Não existe aprovação humana simulada.
+- O teste PostgreSQL local não foi executado porque o guard exige identidade/endpoint de teste distintos do banco descartável disponibilizado; o CI isolado executou e aprovou a integração real. O CI é a evidência autoritativa dessa execução.
+
 ### Estado posterior à recuperação operacional — 2026-12-14
 
 - Código publicado: SHA `93ee8f0883c85dc361aebe4c6977bd8a8a17053f`, branch `feat/phase02-evidence-validation`, checkout isolado `.etapa01b.ZgnUAuSL`. Alterações do checkout raiz preservadas.

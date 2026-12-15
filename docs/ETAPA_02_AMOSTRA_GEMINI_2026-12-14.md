@@ -67,3 +67,7 @@ Não foram realizadas novas chamadas ao Gemini. Os resultados originais acima pe
 ### Registro incremental do teste integrado — 15/12/2026
 
 Nenhuma chamada nova foi feita ao Gemini. O CI 49436144117 revelou que a fixture positiva de integração era pedagogicamente incompleta, embora esperasse publicação. Ela foi substituída por uma questão controlada do art. 37 que coincide com a fonte da Câmara já validada no corpus: enumeração dos cinco princípios, chave única, distrator com explicação verificável e citação da página 26. O teste unitário determinístico existente passou (1 passed). A confirmação da rota real, persistência e recuperação depende do workflow PostgreSQL no novo SHA; a execução local foi corretamente bloqueada pelo guard, pois a instância disponível não corresponde ao endpoint/usuário de teste aceitos. A amostra Gemini documentada acima não foi reclassificada nem repetida.
+
+### Resultado do CI após correção
+
+No SHA `4e9f56fefa709c309aafbc113419256c94ce40fe`, o workflow [49501220636](https://github.com/olyvyus-sam/olivioia/actions/runs/49501220636) passou com 182 testes backend e 6 frontend, sem falhas ou ignorados. A questão de art. 37 passou pelo pipeline de validação independente, persistência e recuperação em PostgreSQL; a candidata negativa permaneceu bloqueada. A evidência Gemini permanece a amostra anterior, sem chamadas adicionais. Isso fecha T30/NC-09 para as famílias determinísticas suportadas, mantendo todos os demais casos não demonstráveis em estado pendente.
