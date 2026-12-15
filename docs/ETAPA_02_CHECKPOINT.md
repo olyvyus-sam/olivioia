@@ -467,6 +467,13 @@ O checkpoint e o relatório foram publicados em commit documental descendente do
 - Reutilizada a amostra Gemini existente; nenhuma chamada nova ao modelo. Itens ambíguos/insuficientes tornam-se não publicáveis; itens reais sem JSON completo não foram reavaliados pelo novo verificador. Modalidades automáticas limitam-se às duas famílias listadas; interpretação jurídica ampla, Português, discursivas e outras sem prova determinística exigem revisão independente, atualmente bloqueada (não há fila de aprovação humana).
 - Contagem conservadora ainda 31/32 até execução verde da integração PostgreSQL no CI. Próxima ação: revisar diff/segredos, commit e push autorizados na branch existente; confirmar testes no SHA remoto e só então elevar T30/NC-09 se a integração positiva/negativa passar.
 
+### Ajuste incremental de fixture T30/NC-09 — 15/12/2026
+
+- A execução do CI 49436144117 encontrou uma falha em `test_external_program_upload_research_ssot_and_generation_real_path`: a rota respondeu 422 porque a questão sintética positiva continha apenas o título do tópico, um distrator sem explicação pedagógica suficiente e referência incompleta. A falha era legítima sob a validação independente existente.
+- Corrigida somente a fixture do provedor nesse teste para apresentar a enumeração verificável do art. 37, alternativa correta única, explicação do distrator baseada na omissão/substituição e citação da Constituição Federal/Câmara, sem alterar critérios ou validador. A integração segue o pipeline de persistência e recuperação da aplicação.
+- Regressão determinística `test_art37_enumeration_is_independently_certified_and_ambiguous_items_stay_pending`: **1 passed**. A tentativa local da integração não foi coletada: o guard exige PostgreSQL `127.0.0.1/olivio_ci` com usuário `olivio_ci`; o handover disponível fornece `olivio-test-pg/olivio_ssot_test_isolated` com outro usuário. O guard foi preservado; a integração deverá ser comprovada pelo runner PostgreSQL do CI.
+- Não houve chamadas novas ao Gemini. A amostra e adjudicações existentes permanecem sem alteração. O estado conservador segue **31/32** até o CI do novo SHA concluir; não declarar T30 fechado antecipadamente.
+
 ### Estado posterior à recuperação operacional — 2026-12-14
 
 - Código publicado: SHA `93ee8f0883c85dc361aebe4c6977bd8a8a17053f`, branch `feat/phase02-evidence-validation`, checkout isolado `.etapa01b.ZgnUAuSL`. Alterações do checkout raiz preservadas.

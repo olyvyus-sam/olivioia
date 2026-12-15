@@ -477,18 +477,19 @@ async def test_external_program_upload_research_ssot_and_generation_real_path(mo
             assert dna_a_payload["curated_materials"] == []
             async def generate_supported_question(**kwargs):
                 topic = kwargs["official_topic"]
-                title = topic["title"]
                 page = topic["evidence_page"]
                 return {
-                    "statement": f"Qual tópico está explicitamente incluído no programa do cargo Auditor?",
+                    "statement": "Segundo o art. 37, caput, quais princípios regem a administração pública?",
                     "options": [
-                        {"letter": "A", "text": title},
-                        {"letter": "B", "text": "Tema não indicado no trecho"},
+                        {"letter": "A", "text": "Legalidade, impessoalidade, moralidade, publicidade e eficiência."},
+                        {"letter": "B", "text": "Legalidade, pessoalidade, moralidade, publicidade e eficiência."},
                     ],
                     "correct_option": "A",
-                    "justification": f"O trecho oficial vinculado inclui {title}.",
-                    "distractor_explanations": {"B": "O trecho oficial não sustenta esta alternativa."},
-                "source_reference": f"{topic.get('evidence_document_title') or 'Programa oficial'}, página {page}; Constituição Federal, art. 37.",
+                    "justification": "O art. 37 inclui legalidade, impessoalidade, moralidade, publicidade e eficiência, conforme o tópico de princípios administrativos.",
+                    "distractor_explanations": {
+                        "B": "Pessoalidade substitui impessoalidade, que foi omitida nesta alternativa."
+                    },
+                    "source_reference": f"{topic.get('evidence_document_title') or 'Programa oficial'}, página {page}; Constituição Federal, art. 37, Câmara dos Deputados, página 26.",
                     "cognitive_skill": "Aplicação",
                 }
 
