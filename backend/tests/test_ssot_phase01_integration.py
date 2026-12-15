@@ -482,12 +482,12 @@ async def test_external_program_upload_research_ssot_and_generation_real_path(mo
                     "statement": "Segundo o art. 37, caput, quais princípios regem a administração pública?",
                     "options": [
                         {"letter": "A", "text": "Legalidade, impessoalidade, moralidade, publicidade e eficiência."},
-                        {"letter": "B", "text": "Legalidade, pessoalidade, moralidade, publicidade e eficiência."},
+                        {"letter": "B", "text": "Legalidade, impessoalidade, moralidade e publicidade."},
                     ],
                     "correct_option": "A",
-                    "justification": "O art. 37 inclui legalidade, impessoalidade, moralidade, publicidade e eficiência, conforme o tópico de princípios administrativos.",
+                    "justification": "Alternativa A: os princípios administrativos do art. 37, caput, são legalidade, impessoalidade, moralidade, publicidade e eficiência.",
                     "distractor_explanations": {
-                        "B": "Pessoalidade substitui impessoalidade, que foi omitida nesta alternativa."
+                        "B": "Alternativa B omite do rol do art. 37, caput, estes itens: eficiencia."
                     },
                     "source_reference": f"{topic.get('evidence_document_title') or 'Programa oficial'}, página {page}; Constituição Federal, art. 37, Câmara dos Deputados, página 26.",
                     "cognitive_skill": "Aplicação",
@@ -2463,18 +2463,12 @@ async def test_real_multipage_pdf_review_links_topics_to_each_position(monkeypat
                 "statement": "Segundo o art. 37, caput, quais princípios regem a administração pública?",
                 "options": [
                     {"letter": "A", "text": "Legalidade, impessoalidade, moralidade, publicidade e eficiência."},
-                    {"letter": "B", "text": "Legalidade, pessoalidade, moralidade, publicidade e eficiência."},
-                    {"letter": "C", "text": "Legalidade, impessoalidade, moralidade, publicidade e economicidade."},
-                    {"letter": "D", "text": "Legalidade, moralidade, publicidade e eficiência."},
-                    {"letter": "E", "text": "Legalidade, impessoalidade, publicidade e eficiência."},
+                    {"letter": "B", "text": "Legalidade, impessoalidade, moralidade e publicidade."},
                 ],
                 "correct_option": "A",
-                "justification": "Os princípios administrativos do art. 37 são legalidade, impessoalidade, moralidade, publicidade e eficiência.",
+                "justification": "Alternativa A: os princípios administrativos do art. 37, caput, são legalidade, impessoalidade, moralidade, publicidade e eficiência.",
                 "distractor_explanations": {
-                    "B": "Pessoalidade substitui impessoalidade, que é a forma exigida.",
-                    "C": "Economicidade substitui eficiência, que é a forma exigida.",
-                    "D": "Impessoalidade foi omitida da enumeração.",
-                    "E": "Moralidade foi omitida da enumeração.",
+                    "B": "Alternativa B omite do rol do art. 37, caput, estes itens: eficiencia.",
                 },
                 "source_reference": f"{auditor_topic_fact['evidence_document_title']}, página {cited_page}; Constituição Federal, art. 37, Câmara dos Deputados, página 26.",
                 "cognitive_skill": "Localização de evidência documental",
@@ -2500,11 +2494,16 @@ async def test_real_multipage_pdf_review_links_topics_to_each_position(monkeypat
                 **expected_question,
                 "statement": "O que dispõe o art. 37 sobre princípios administrativos?",
             }
+            contradictory_justification_question = {
+                **expected_question,
+                "justification": "Princípios administrativos do art. 37: legalidade, impessoalidade, moralidade, publicidade e eficiência. A resposta certa é a alternativa B.",
+            }
             model_provider = AsyncMock(side_effect=[
                     json.dumps(expected_question, ensure_ascii=False),
                     json.dumps(plausible_but_wrong_question, ensure_ascii=False),
                     json.dumps(adversarial_command_question, ensure_ascii=False),
                     json.dumps(ambiguous_command_question, ensure_ascii=False),
+                    json.dumps(contradictory_justification_question, ensure_ascii=False),
                 ])
             monkeypatch.setattr(ollama_service, "generate_chat_response", model_provider)
             async with httpx.AsyncClient(
@@ -2568,7 +2567,7 @@ async def test_real_multipage_pdf_review_links_topics_to_each_position(monkeypat
                 assert "Princípios administrativos" in model_provider.await_args_list[0].kwargs["user_prompt"]
                 assert question_a["correct_option"] == "A"
                 assert "impessoalidade" in question_a["options"][0]["text"].casefold()
-                assert "princípios administrativos" in question_a["justification"].casefold()
+                assert question_a["justification"] == expected_question["justification"]
                 assert question_a["source_reference"] == expected_question["source_reference"]
                 for foreign_position_topic in ("Planejamento governamental", "Gestão de políticas públicas"):
                     assert foreign_position_topic not in json.dumps(question_a, ensure_ascii=False)
@@ -2640,6 +2639,26 @@ async def test_real_multipage_pdf_review_links_topics_to_each_position(monkeypat
                 )
                 assert final_official_search.status_code == 200, final_official_search.text
                 assert [row["id"] for row in final_official_search.json()["items"]] == [question_a["id"]]
+
+                contradictory_response = await client.post("/api/v1/questions/generate", json={
+                    "exam_id": str(exam_id), "position_id": str(auditor_position.id),
+                    "notice_id": str(notice_id), "discipline_id": str(
+                        auditor_snapshot["official_facts"]["validated_disciplines"][0]["id"]
+                    ), "topic_title": "Princípios administrativos", "board_name": "VUNESP",
+                })
+                assert contradictory_response.status_code == 422, contradictory_response.text
+                assert contradictory_response.json()["detail"]["code"] == "QUESTION_PENDING_INDEPENDENT_REVIEW"
+                assert model_provider.await_count == 5
+                assert await db.scalar(select(func.count()).select_from(Question).where(
+                    Question.exam_id == exam_id,
+                    Question.ssot_snapshot_id == uuid.UUID(auditor_snapshot["snapshot_id"]),
+                )) == 1
+                persisted_positive = await db.get(Question, uuid.UUID(question_a["id"]))
+                assert persisted_positive.justification == expected_question["justification"]
+                assert persisted_positive.correct_option == "A"
+                assert [row["id"] for row in (await client.get(
+                    "/api/v1/questions/search", params={"exam_id": str(exam_id)},
+                )).json()["items"]] == [question_a["id"]]
 
                 persisted_question = await db.get(Question, uuid.UUID(question_a["id"]))
                 original_metadata = dict(document.metadata_payload)

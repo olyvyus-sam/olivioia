@@ -244,10 +244,15 @@ def _independent_compound_interest_review(
     if not page_cited or not any(token in reference for token in citation_tokens) or not source_label_cited:
         return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.INSUFFICIENT_EVIDENCE, "pedagogical_reference_not_cited")
 
+    def money(value: Decimal) -> str:
+        return f"{value:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
     options = generated.get("options")
     if not isinstance(options, list) or len(options) < 2:
         return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.INVALID_PROVIDER_RESPONSE, "options_invalid")
     parsed_options: list[tuple[str, str, Decimal]] = []
+    option_labels: set[str] = set()
+    option_texts: set[str] = set()
     for index, option in enumerate(options):
         if not isinstance(option, dict):
             return None
@@ -257,9 +262,20 @@ def _independent_compound_interest_review(
         if not amount:
             return None
         try:
-            parsed_options.append((letter, text, Decimal(amount.group(1).replace(".", "").replace(",", "."))))
+            parsed_amount = Decimal(amount.group(1).replace(".", "").replace(",", "."))
         except InvalidOperation:
             return None
+        if (
+            not re.fullmatch(r"[A-Z]", letter)
+            or letter in option_labels
+            or text.strip() != f"R$ {money(parsed_amount)}"
+        ):
+            return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.INVALID_PROVIDER_RESPONSE, "option_not_canonical_or_unique")
+        if text.strip() in option_texts:
+            return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.INVALID_PROVIDER_RESPONSE, "duplicate_option_text")
+        option_labels.add(letter)
+        option_texts.add(text.strip())
+        parsed_options.append((letter, text, parsed_amount))
     if len({amount for _, _, amount in parsed_options}) != len(parsed_options):
         return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.INCONSISTENT_ANSWER, "duplicate_numeric_options")
 
@@ -294,44 +310,41 @@ def _independent_compound_interest_review(
     periods = int(periods_match.group(1))
     if principal <= 0 or principal > Decimal("1000000000000") or rate <= 0 or rate > 10 or not 1 <= periods <= 120:
         return None
-    expected = (principal * (Decimal(1) + rate) ** periods).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-    simple = (principal * (Decimal(1) + rate * periods)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-    one_period = (principal * (Decimal(1) + rate)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    try:
+        expected = (principal * (Decimal(1) + rate) ** periods).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        simple = (principal * (Decimal(1) + rate * periods)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        one_period = (principal * (Decimal(1) + rate)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    except (InvalidOperation, OverflowError):
+        return None
     key = str(generated.get("correct_option") or "").upper()
     if sum(amount == expected for _, _, amount in parsed_options) != 1 or not any(letter == key and amount == expected for letter, _, amount in parsed_options):
         return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.INCONSISTENT_ANSWER, "compound_interest_answer_mismatch")
 
-    def money(value: Decimal) -> str:
-        return f"{value:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
-
-    justification = _normalize(str(generated.get("justification") or ""))
-    expected_text = _normalize(money(expected))
-    if (
-        expected_text not in justification
-        or not ("juros compostos" in justification or "capitalizacao" in justification)
-        or "saldo" not in justification
-        or "acumul" not in justification
-        or any(marker in justification for marker in ("nao e", "incorreto", "falso", "errado"))
-    ):
+    rate_percent = format((rate * Decimal(100)).normalize(), "f").replace(".", ",")
+    canonical_justification = (
+        f"M = C × (1 + i)^n = R$ {money(principal)} × (1 + {rate_percent}%)^{periods} "
+        f"= R$ {money(expected)}; os juros são capitalizados a cada período."
+    )
+    if _normalize(str(generated.get("justification") or "")) != _normalize(canonical_justification):
         return None
     distractors = generated.get("distractor_explanations")
-    if not isinstance(distractors, dict):
+    if not isinstance(distractors, dict) or set(distractors) != option_labels - {key}:
         return None
     for letter, _, amount in parsed_options:
         if letter == key:
             continue
-        explanation = _normalize(str(distractors.get(letter) or ""))
-        if money(amount) and _normalize(money(amount)) not in explanation:
-            return None
         if amount == simple:
-            supported_pattern = "juros simples" in explanation
+            canonical_explanation = (
+                f"R$ {money(amount)} corresponde ao cálculo de juros simples C × (1 + i × n), "
+                "não ao montante composto."
+            )
         elif amount == one_period:
-            supported_pattern = "um periodo" in explanation or "apenas um periodo" in explanation
+            canonical_explanation = f"R$ {money(amount)} considera apenas 1 período de capitalização."
         elif amount == principal:
-            supported_pattern = any(marker in explanation for marker in ("capital inicial", "sem juros", "sem rendimento"))
+            canonical_explanation = f"R$ {money(amount)} repete o capital inicial, sem rendimento."
         else:
-            supported_pattern = False
-        if not supported_pattern:
+            return None
+        if _normalize(str(distractors.get(letter) or "")) != _normalize(canonical_explanation):
             return None
     return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.VALIDATED, "independent_decimal_and_source_review")
 
@@ -375,6 +388,7 @@ def _independent_art37_enumeration_review(
     normalized_options: list[tuple[str, set[str]]] = []
     option_labels: set[str] = set()
     option_texts: set[str] = set()
+    ordered_principles = ("legalidade", "impessoalidade", "moralidade", "publicidade", "eficiencia")
     for index, option in enumerate(options):
         if not isinstance(option, dict):
             return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.INVALID_PROVIDER_RESPONSE, "options_invalid")
@@ -384,9 +398,16 @@ def _independent_art37_enumeration_review(
             return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.INVALID_PROVIDER_RESPONSE, "options_invalid")
         if letter in option_labels or text in option_texts:
             return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.INVALID_PROVIDER_RESPONSE, "duplicate_option_identifier_or_text")
+        if not re.fullmatch(r"[a-z]", letter.lower()):
+            return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.INVALID_PROVIDER_RESPONSE, "option_identifier_invalid")
+        option_tokens = text.split()
+        if any(token not in required | {"e"} for token in option_tokens):
+            return None
+        if any(option_tokens.count(principle) != 1 for principle in required if principle in option_tokens):
+            return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.INVALID_PROVIDER_RESPONSE, "duplicate_principle_in_option")
         option_labels.add(letter)
         option_texts.add(text)
-        normalized_options.append((letter, set(text.split())))
+        normalized_options.append((letter, set(option_tokens)))
     matching = [
         letter for letter, words in normalized_options
         if required <= words and words <= required | {"e"}
@@ -394,14 +415,11 @@ def _independent_art37_enumeration_review(
     key = str(generated.get("correct_option") or "").upper()
     if len(matching) != 1 or matching[0] != key:
         return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.INCONSISTENT_ANSWER, "art37_enumeration_key_mismatch")
-    justification = set(_normalize(str(generated.get("justification") or "")).split())
-    topic_terms = set(_normalize(str(topic.get("title") or "")).split())
-    normalized_justification = _normalize(str(generated.get("justification") or ""))
-    if (
-        not required <= justification or not topic_terms <= justification
-        or "art 37" not in normalized_justification
-        or any(marker in normalized_justification for marker in ("nao", "exceto", "incorreto", "falso"))
-    ):
+    principles_pt = "legalidade, impessoalidade, moralidade, publicidade e eficiência"
+    canonical_justification = (
+        f"Alternativa {key}: os princípios administrativos do art. 37, caput, são {principles_pt}."
+    )
+    if _normalize(str(generated.get("justification") or "")) != _normalize(canonical_justification):
         return None
     distractors = generated.get("distractor_explanations")
     if (
@@ -414,13 +432,18 @@ def _independent_art37_enumeration_review(
         if letter == key:
             continue
         omitted = required - words
-        explanation_text = _normalize(str(distractors.get(letter) or ""))
-        explanation = set(explanation_text.split())
-        explains_omission = any(term.startswith(("omit", "substitu", "troca", "ausent", "falt")) for term in explanation)
-        contradicts_omission = bool(
-            {"nao", "completa", "integral", "correta", "correto"} & explanation
+        if not omitted or words - required - {"e"}:
+            return None
+        omitted_pt = [principle for principle in ordered_principles if principle in omitted]
+        omitted_display = ", ".join(omitted_pt[:-1])
+        if len(omitted_pt) > 1:
+            omitted_display += f" e {omitted_pt[-1]}"
+        elif omitted_pt:
+            omitted_display = omitted_pt[0]
+        canonical_explanation = (
+            f"Alternativa {letter} omite do rol do art. 37, caput, estes itens: {omitted_display}."
         )
-        if not omitted or not (omitted & explanation) or not explains_omission or contradicts_omission:
+        if _normalize(str(distractors.get(letter) or "")) != _normalize(canonical_explanation):
             return None
     return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.VALIDATED, "independent_art37_enumeration_review")
 

@@ -500,6 +500,14 @@ O checkpoint e o relatório foram publicados em commit documental descendente do
 - Reprodução pré-correção falhou conforme esperado mostrando `VALIDATED` para o comando adversarial. Pós-correção: **109 testes do módulo de evidências aprovados** (inclui 21 casos focados), `py_compile` e `git diff --check` aprovados. A integração PostgreSQL foi ampliada para positivo recuperável, comando negativo e comando ambíguo em 422, mantendo somente a questão positiva persistida; aguarda CI deste SHA.
 - Nenhuma chamada Gemini. Casos não reconhecidos e outras modalidades sem oráculo determinístico permanecem pendentes e indisponíveis.
 
+### Correção de integridade das justificativas T30 / NC-09 — 15/12/2026
+
+- Referência: auditoria O.SAM no SHA `dadff27f0b208ee23738669799cad005ca7b2b6d`. A reprodução exata manteve a questão positiva e a chave A, alterando somente a justificativa para concluir incorretamente que B era correta; helper e caminho canônico agora não podem validá-la.
+- Nas duas únicas famílias automáticas atuais, a validação compara a justificativa e cada explicação de distrator com um texto determinístico integral derivado dos fatos verificados. Não reescreve a saída do modelo: qualquer texto diferente, adicional ou contraditório fica pendente e não é persistido como aprovado.
+- Art. 37 verifica comando, alternativa única, lista e omissões exatas. Juros compostos exige opção monetária canônica, fórmula, capital, taxa, períodos, montante arredondado e explicação determinística individual dos três distratores conhecidos; demais valores permanecem pendentes.
+- Testes locais focados: **23 passed** (`test_evidence_validation.py -k 'art37 or compound_interest'`, `--noconftest`); `py_compile` e `git diff --check` passaram. A primeira tentativa focada encontrou uma referência de fixture obsoleta à alternativa C e uma tentativa de aceitação positiva sem a âncora de escopo; ambas foram corrigidas antes da execução aprovada. O pytest normal permanece indisponível localmente porque `aiosqlite` não está instalado no venv; a integração PostgreSQL será validada no CI isolado. CI do commit que reúne código, testes e este registro é a próxima ação.
+- Foram adicionados os casos NEG-01–NEG-12, a reprodução O.SAM no teste canônico e o caso de rota/PostgreSQL que deve manter somente a questão positiva pesquisável. Sem novas chamadas Gemini.
+
 ### Fechamento dirigido T30/NC-09 — revisão pedagógica (14/12/2026)
 
 - Código afetado: `backend/app/services/question_generator.py`; teste de prompt em `backend/tests/test_evidence_validation.py`. Prompt oficial agora exige fonte literal para todas as alegações, alternativa única, objeto JSON estruturado, citação programática/pedagógica exata e âncora explícita do tópico. Teto permanece 512 tokens; sem fallback ou mudança de custo.

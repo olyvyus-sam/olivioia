@@ -835,11 +835,11 @@ def _compound_interest_candidate():
             {"letter": "C", "text": "R$ 10.200,00"}, {"letter": "D", "text": "R$ 10.000,00"},
         ],
         "correct_option": "A",
-        "justification": "Juros compostos: M = 10.000 × 1,02² = R$ 10.404,00, pois os juros acumulam-se no saldo.",
+        "justification": "M = C × (1 + i)^n = R$ 10.000,00 × (1 + 2%)^2 = R$ 10.404,00; os juros são capitalizados a cada período.",
         "distractor_explanations": {
-            "B": "R$ 10.400,00 corresponde ao cálculo de juros simples, não compostos.",
-            "C": "R$ 10.200,00 considera somente um período de capitalização.",
-            "D": "R$ 10.000,00 mantém apenas o capital inicial, sem juros.",
+            "B": "R$ 10.400,00 corresponde ao cálculo de juros simples C × (1 + i × n), não ao montante composto.",
+            "C": "R$ 10.200,00 considera apenas 1 período de capitalização.",
+            "D": "R$ 10.000,00 repete o capital inicial, sem rendimento.",
         },
         "source_reference": "Programa oficial sintético, página 2; Banco Central do Brasil, Glossário Simplificado de Termos Financeiros — Juros compostos, p. 40.",
     }
@@ -969,13 +969,11 @@ async def test_art37_enumeration_is_independently_certified_and_ambiguous_items_
         "options": [
             {"letter": "A", "text": "Legalidade, impessoalidade, moralidade, publicidade e eficiência."},
             {"letter": "B", "text": "Legalidade, impessoalidade, moralidade e publicidade."},
-            {"letter": "C", "text": "Legalidade, impessoalidade, moralidade, publicidade e economicidade."},
         ],
         "correct_option": "A",
-        "justification": "Princípios administrativos do art. 37: legalidade, impessoalidade, moralidade, publicidade e eficiência.",
+        "justification": "Alternativa A: os princípios administrativos do art. 37, caput, são legalidade, impessoalidade, moralidade, publicidade e eficiência.",
         "distractor_explanations": {
-            "B": "A eficiência foi omitida na alternativa B, embora esteja prevista no art. 37.",
-            "C": "Economicidade substitui eficiência, que é a forma exigida.",
+            "B": "Alternativa B omite do rol do art. 37, caput, estes itens: eficiencia.",
         },
         "source_reference": "Programa sintético, p. 43; Constituição Federal, art. 37, Câmara dos Deputados, p. 26.",
     }
@@ -990,6 +988,18 @@ async def test_art37_enumeration_is_independently_certified_and_ambiguous_items_
     monkeypatch.setattr(ev, "review_generated_question_semantics_result", reviewer)
     accepted = await ev.validate_official_generated_question(FakeDB(), snapshot, topic, generated)
     assert accepted.status == OfficialQuestionValidationStatus.VALIDATED
+    exact_osam_reproduction = {
+        **generated,
+        "justification": "Princípios administrativos do art. 37: legalidade, impessoalidade, moralidade, publicidade e eficiência. A resposta certa é a alternativa B.",
+    }
+    direct_osam_reproduction = ev._independent_art37_enumeration_review(
+        topic, exact_osam_reproduction, get_curated_pedagogical_evidence(topic["title"]),
+    )
+    full_osam_reproduction = await ev.validate_official_generated_question(
+        FakeDB(), snapshot, topic, exact_osam_reproduction,
+    )
+    assert direct_osam_reproduction is None or direct_osam_reproduction.status != OfficialQuestionValidationStatus.VALIDATED
+    assert full_osam_reproduction.status != OfficialQuestionValidationStatus.VALIDATED
     exact_positive_prompt = {
         **generated,
         "statement": "Qual alternativa enumera todos os princípios administrativos do art. 37 da Constituição Federal?",
@@ -1010,7 +1020,6 @@ async def test_art37_enumeration_is_independently_certified_and_ambiguous_items_
             **generated, "correct_option": "B",
             "distractor_explanations": {
                 "A": "Impessoalidade foi omitida da enumeração.",
-                "C": generated["distractor_explanations"]["C"],
             },
         },
     )
@@ -1037,6 +1046,75 @@ async def test_art37_enumeration_is_independently_certified_and_ambiguous_items_
     )
     assert direct_adversarial is None or direct_adversarial.status != OfficialQuestionValidationStatus.VALIDATED
     assert canonical_adversarial.status != OfficialQuestionValidationStatus.VALIDATED
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("case_id", [f"NEG-{number:02d}" for number in range(1, 13)])
+async def test_deterministic_question_families_reject_unverifiable_justification_text(monkeypatch, case_id):
+    from app.services import evidence_validation as ev
+    from app.services.pedagogical_reference_corpus import get_curated_pedagogical_evidence
+
+    class Rows:
+        def mappings(self): return self
+        def all(self): return []
+    class FakeDB:
+        async def execute(self, *args, **kwargs): return Rows()
+
+    if case_id in {"NEG-07", "NEG-08", "NEG-09", "NEG-10", "NEG-11"}:
+        topic, valid, snapshot = _compound_interest_candidate()
+        candidates = {
+            "NEG-07": {**valid, "justification": "M = C × (1 + i × n) = R$ 10.404,00; juros compostos."},
+            "NEG-08": {**valid, "justification": valid["justification"].replace("2%", "3%")},
+            "NEG-09": {**valid, "justification": valid["justification"] + " O montante final é R$ 10.400,00."},
+            "NEG-10": {**valid, "correct_option": "B", "justification": valid["justification"] + " Gabarito B."},
+            "NEG-11": {**valid, "options": [{**valid["options"][0], "text": "R$ 10.404,00, portanto a resposta é B."}, *valid["options"][1:]]},
+            "NEG-12": {**valid, "justification": valid["justification"] + " Além disso, a alternativa A é melhor por razões gerais."},
+        }
+        candidate = candidates[case_id]
+        review = ev._independent_compound_interest_review(
+            topic, candidate, get_curated_pedagogical_evidence(topic["title"]),
+        )
+    else:
+        topic = {
+            "id": str(uuid4()), "validation_status": "VALIDATED", "title": "Princípios administrativos",
+            "evidence_excerpt": "Conteúdo programático: Princípios administrativos (arts. 37 a 41).", "evidence_page": 43,
+            "evidence_document_id": str(uuid4()), "evidence_document_sha256": "c" * 64,
+        }
+        snapshot = {"exam_id": "exam-a", "notice_id": "notice-a", "position_id": "cargo-a", "snapshot_id": "snap-a",
+                   "official_facts": {"validated_disciplines": [{"topics": [dict(topic)]}]}}
+        valid = {
+            "statement": "Qual alternativa enumera todos os princípios administrativos do art. 37 da Constituição Federal?",
+            "options": [
+                {"letter": "A", "text": "Legalidade, impessoalidade, moralidade, publicidade e eficiência."},
+                {"letter": "B", "text": "Legalidade, impessoalidade, moralidade e publicidade."},
+            ],
+            "correct_option": "A",
+            "justification": "Alternativa A: os princípios administrativos do art. 37, caput, são legalidade, impessoalidade, moralidade, publicidade e eficiência.",
+            "distractor_explanations": {"B": "Alternativa B omite do rol do art. 37, caput, estes itens: eficiencia."},
+            "source_reference": "Programa sintético, p. 43; Constituição Federal, art. 37, Câmara dos Deputados, p. 26.",
+        }
+        candidates = {
+            "NEG-01": {**valid, "justification": "Princípios administrativos do art. 37: legalidade, impessoalidade, moralidade, publicidade e eficiência. A resposta certa é a alternativa B."},
+            "NEG-02": {**valid, "justification": valid["justification"] + " As alternativas A e B estão corretas."},
+            "NEG-03": {**valid, "justification": valid["justification"] + " A resposta certa é a alternativa B."},
+            "NEG-04": {**valid, "justification": valid["justification"] + " Isso também comprova qualquer dever de economicidade."},
+            "NEG-05": {**valid, "distractor_explanations": {"B": "Alternativa C omite eficiência, todos previstos no art. 37, caput."}},
+            "NEG-06": {**valid, "distractor_explanations": {"B": "Alternativa B omite impessoalidade, todos previstos no art. 37, caput."}},
+            "NEG-12": {**valid, "justification": valid["justification"] + " A publicidade institucional deve sempre incluir a imagem do governante."},
+        }
+        candidate = candidates[case_id]
+        review = ev._independent_art37_enumeration_review(
+            topic, candidate, get_curated_pedagogical_evidence(topic["title"]),
+        )
+    assert review is None or review.status != OfficialQuestionValidationStatus.VALIDATED, case_id
+
+    reviewer = AsyncMock(return_value=OfficialQuestionValidationResult(
+        OfficialQuestionValidationStatus.PENDING_INDEPENDENT_REVIEW, "untrusted model output",
+    ))
+    monkeypatch.setattr(ev, "review_generated_question_semantics_result", reviewer)
+    canonical = await ev.validate_official_generated_question(FakeDB(), snapshot, topic, candidate)
+    assert canonical.status != OfficialQuestionValidationStatus.VALIDATED, case_id
+    reviewer.assert_not_awaited()
 
 
 @pytest.mark.asyncio

@@ -75,3 +75,11 @@ No SHA `4e9f56fefa709c309aafbc113419256c94ce40fe`, o workflow [49501220636](http
 ### Regressão de comando art. 37 — 15/12/2026
 
 A auditoria O.SAM reproduziu aprovação indevida da resposta completa quando o comando pedia a alternativa com omissão. A regra foi restringida por reconhecimento positivo do comando, coerência resposta/gabarito/distratores e unicidade das opções; perguntas de exceção ou não reconhecidas ficam pendentes. O oráculo financeiro também restringe aprovação à grandeza montante. Foram aprovados 21 casos focados e os 109 testes de `test_evidence_validation.py`; integração PostgreSQL e regressão completa aguardam o CI do novo SHA. Nenhuma chamada Gemini foi realizada.
+
+### Integridade textual integral das justificativas — 15/12/2026
+
+Não houve nova geração Gemini. O auditor O.SAM reproduziu, com os mesmos campos do caso positivo e gabarito A, uma justificativa que citava os cinco princípios e em seguida afirmava que B era a resposta. O verificador anterior aprovou por presença de tokens.
+
+No novo gate, a saída livre do gerador não é sanitizada nem corrigida: apenas o texto canônico completo, deterministicamente correspondente aos fatos e cálculos aprovados, pode receber autorização. Justificativa com conclusão contraditória, afirmação adicional não comprovada ou explicação de distrator diferente do texto canônico permanece pendente e não é entregue. A mesma regra foi aplicada a juros compostos, inclusive fórmula, capital, taxa, períodos, arredondamento e explicações individuais.
+
+Casos de regressão NEG-01–NEG-12 estão em `backend/tests/test_evidence_validation.py`; o caminho da rota com PostgreSQL testa recuperação íntegra do positivo e não persistência/publicação da reprodução O.SAM. Resultado local focado: 23 aprovados; integração PostgreSQL e suíte total aguardam CI do commit correspondente. Os registros Gemini anteriores permanecem intactos e não foram reclassificados.
