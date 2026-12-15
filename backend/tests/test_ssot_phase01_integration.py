@@ -2365,6 +2365,8 @@ async def test_real_multipage_pdf_review_links_topics_to_each_position(monkeypat
         "Cargo: Auditor",
         "Disciplina: Língua Portuguesa",
         "Tópicos: Interpretação de texto; Princípios administrativos",
+        "Disciplina: Matemática Financeira",
+        "Tópicos: Juros compostos",
         "Fim do conteúdo programático",
     ])
     monkeypatch.setattr(
@@ -2440,7 +2442,9 @@ async def test_real_multipage_pdf_review_links_topics_to_each_position(monkeypat
                 for topic in discipline["topics"]
             }
             assert analyst_topics == {"Interpretação de texto", "Planejamento governamental"}
-            assert auditor_topics == {"Interpretação de texto", "Princípios administrativos"}
+            assert auditor_topics == {
+                "Interpretação de texto", "Princípios administrativos", "Juros compostos",
+            }
             assert document.official_verification_status == "verified"
 
             # Continue the real HTTP flow through selection, contextual plan and
@@ -2498,12 +2502,48 @@ async def test_real_multipage_pdf_review_links_topics_to_each_position(monkeypat
                 **expected_question,
                 "justification": "Princípios administrativos do art. 37: legalidade, impessoalidade, moralidade, publicidade e eficiência. A resposta certa é a alternativa B.",
             }
+            math_topic_fact = next(
+                topic for discipline in auditor_snapshot["official_facts"]["validated_disciplines"]
+                for topic in discipline["topics"] if topic["title"] == "Juros compostos"
+            )
+            math_question = {
+                "statement": "Um capital de R$ 10.000,00 aplicado a 2% ao mês por 2 meses em juros compostos gera qual montante?",
+                "options": [
+                    {"letter": "A", "text": "R$ 10.404,00"},
+                    {"letter": "B", "text": "R$ 10.400,00"},
+                    {"letter": "C", "text": "R$ 10.200,00"},
+                    {"letter": "D", "text": "R$ 10.000,00"},
+                ],
+                "correct_option": "A",
+                "justification": "M = C × (1 + i)^n = R$ 10.000,00 × (1 + 2%)^2 = R$ 10.404,00; os juros são capitalizados a cada período.",
+                "distractor_explanations": {
+                    "B": "R$ 10.400,00 corresponde ao cálculo de juros simples C × (1 + i × n), não ao montante composto.",
+                    "C": "R$ 10.200,00 considera apenas 1 período de capitalização.",
+                    "D": "R$ 10.000,00 repete o capital inicial, sem rendimento.",
+                },
+                "source_reference": (
+                    f"{math_topic_fact['evidence_document_title']}, página {math_topic_fact['evidence_page']}; "
+                    "Banco Central do Brasil, Glossário Simplificado de Termos Financeiros — Juros compostos, p. 40."
+                ),
+                "cognitive_skill": "Aplicação de juros compostos",
+            }
+            math_wrong_plus_minus = {
+                **math_question,
+                "justification": math_question["justification"].replace("1 + i", "1 - i", 1),
+            }
+            math_missing_percent = {
+                **math_question,
+                "justification": math_question["justification"].replace("2%", "2", 1),
+            }
             model_provider = AsyncMock(side_effect=[
                     json.dumps(expected_question, ensure_ascii=False),
                     json.dumps(plausible_but_wrong_question, ensure_ascii=False),
                     json.dumps(adversarial_command_question, ensure_ascii=False),
                     json.dumps(ambiguous_command_question, ensure_ascii=False),
                     json.dumps(contradictory_justification_question, ensure_ascii=False),
+                    json.dumps(math_question, ensure_ascii=False),
+                    json.dumps(math_wrong_plus_minus, ensure_ascii=False),
+                    json.dumps(math_missing_percent, ensure_ascii=False),
                 ])
             monkeypatch.setattr(ollama_service, "generate_chat_response", model_provider)
             async with httpx.AsyncClient(
@@ -2656,9 +2696,52 @@ async def test_real_multipage_pdf_review_links_topics_to_each_position(monkeypat
                 persisted_positive = await db.get(Question, uuid.UUID(question_a["id"]))
                 assert persisted_positive.justification == expected_question["justification"]
                 assert persisted_positive.correct_option == "A"
+
+                math_response = await client.post("/api/v1/questions/generate", json={
+                    "exam_id": str(exam_id), "position_id": str(auditor_position.id),
+                    "notice_id": str(notice_id), "discipline_id": str(
+                        next(d["id"] for d in auditor_snapshot["official_facts"]["validated_disciplines"]
+                             if any(t["title"] == "Juros compostos" for t in d["topics"]))
+                    ), "topic_title": "Juros compostos", "board_name": "VUNESP",
+                })
+                assert math_response.status_code == 201, math_response.text
+                math_saved = math_response.json()
+                assert math_saved["correct_option"] == "A"
+                assert math_saved["justification"] == math_question["justification"]
+                assert model_provider.await_count == 6
+                retrieved_math = await client.get(f"/api/v1/questions/{math_saved['id']}")
+                assert retrieved_math.status_code == 200
+                assert retrieved_math.json()["justification"] == math_question["justification"]
+
+                for adversarial_math, case_id in (
+                    (math_wrong_plus_minus, "NEG-M01"),
+                    (math_missing_percent, "NEG-M02"),
+                ):
+                    rejected_math = await client.post("/api/v1/questions/generate", json={
+                        "exam_id": str(exam_id), "position_id": str(auditor_position.id),
+                        "notice_id": str(notice_id), "discipline_id": str(
+                            next(d["id"] for d in auditor_snapshot["official_facts"]["validated_disciplines"]
+                                 if any(t["title"] == "Juros compostos" for t in d["topics"]))
+                        ), "topic_title": "Juros compostos", "board_name": "VUNESP",
+                    })
+                    assert adversarial_math["justification"] != math_question["justification"], case_id
+                    assert rejected_math.status_code == 422, {case_id: rejected_math.text}
+                    assert rejected_math.json()["detail"]["code"] == "QUESTION_PENDING_INDEPENDENT_REVIEW"
+                assert model_provider.await_count == 8
+                assert await db.scalar(select(func.count()).select_from(Question).where(
+                    Question.exam_id == exam_id,
+                    Question.ssot_snapshot_id == uuid.UUID(auditor_snapshot["snapshot_id"]),
+                )) == 2
+                math_search = await client.get(
+                    "/api/v1/questions/search", params={"exam_id": str(exam_id)},
+                )
+                assert math_search.status_code == 200
+                assert {row["id"] for row in math_search.json()["items"]} == {
+                    question_a["id"], math_saved["id"],
+                }
                 assert [row["id"] for row in (await client.get(
                     "/api/v1/questions/search", params={"exam_id": str(exam_id)},
-                )).json()["items"]] == [question_a["id"]]
+                )).json()["items"] if row["id"] == question_a["id"]] == [question_a["id"]]
 
                 persisted_question = await db.get(Question, uuid.UUID(question_a["id"]))
                 original_metadata = dict(document.metadata_payload)

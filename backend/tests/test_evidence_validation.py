@@ -890,6 +890,85 @@ async def test_independent_numeric_question_passes_without_model_and_wrong_key_i
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("case_id", [f"NEG-M{number:02d}" for number in range(1, 13)])
+async def test_compound_interest_gate_preserves_math_operators_and_units(monkeypatch, case_id):
+    from app.services import evidence_validation as ev
+    from app.services.pedagogical_reference_corpus import get_curated_pedagogical_evidence
+
+    class Rows:
+        def mappings(self): return self
+        def all(self): return []
+    class FakeDB:
+        async def execute(self, *args, **kwargs): return Rows()
+
+    topic, valid, snapshot = _compound_interest_candidate()
+    candidate = {**valid, "options": [dict(option) for option in valid["options"]],
+                 "distractor_explanations": dict(valid["distractor_explanations"])}
+    justification = valid["justification"]
+    if case_id == "NEG-M01":
+        candidate["justification"] = justification.replace("1 + i", "1 - i", 1)
+    elif case_id == "NEG-M02":
+        candidate["justification"] = justification.replace("2%", "2", 1)
+    elif case_id == "NEG-M03":
+        candidate["justification"] = justification.replace("× (1 + 2%)", "÷ (1 + 2%)", 1)
+    elif case_id == "NEG-M04":
+        candidate["justification"] = justification.replace("(1 + i)^n", "(1 + i)n", 1)
+    elif case_id == "NEG-M05":
+        candidate["justification"] = justification.replace("^2 =", "^3 =", 1)
+    elif case_id == "NEG-M06":
+        candidate["justification"] = justification.replace("(1 + i)^n", "1 + i^n", 1)
+    elif case_id == "NEG-M07":
+        candidate["justification"] = justification.replace("R$ 10.000,00", "R$ 10,000.00", 1)
+    elif case_id == "NEG-M08":
+        candidate["justification"] = justification.replace("R$ 10.000,00", "R$ -10.000,00", 1)
+    elif case_id == "NEG-M09":
+        candidate["justification"] = justification.replace(" = ", " ≠ ", 1)
+    elif case_id == "NEG-M10":
+        candidate["justification"] = justification.replace("(1 + i)^n", "(1 + i × n)", 1)
+    elif case_id == "NEG-M11":
+        candidate["distractor_explanations"]["B"] = valid["distractor_explanations"]["B"].replace(
+            "C × (1 + i × n)", "C ÷ (1 + i × n)", 1,
+        )
+    elif case_id == "NEG-M12":
+        candidate["statement"] = valid["statement"].replace("ao mês", "ao ano", 1)
+
+    if case_id == "NEG-M11":
+        assert candidate["distractor_explanations"] != valid["distractor_explanations"]
+        assert candidate["justification"] == valid["justification"]
+    elif case_id == "NEG-M12":
+        assert candidate["statement"] != valid["statement"]
+        assert candidate["justification"] == valid["justification"]
+    else:
+        assert candidate["justification"] != valid["justification"]
+        assert candidate["statement"] == valid["statement"]
+
+    evidence = get_curated_pedagogical_evidence(topic["title"])
+    direct = ev._independent_compound_interest_review(topic, candidate, evidence)
+    assert direct is None or direct.status != OfficialQuestionValidationStatus.VALIDATED, case_id
+    reviewer = AsyncMock(side_effect=AssertionError("math approval must not call a model"))
+    monkeypatch.setattr(ev, "review_generated_question_semantics_result", reviewer)
+    canonical = await ev.validate_official_generated_question(FakeDB(), snapshot, topic, candidate)
+    assert canonical.status != OfficialQuestionValidationStatus.VALIDATED, case_id
+    reviewer.assert_not_awaited()
+
+
+@pytest.mark.parametrize("variant", ["middle_dot", "asterisk", "superscript", "percent_spacing"])
+def test_compound_interest_math_comparator_accepts_only_safe_typographic_variants(variant):
+    from app.services import evidence_validation as ev
+
+    _, generated, _ = _compound_interest_candidate()
+    expected = generated["justification"]
+    variations = {
+        "middle_dot": expected.replace("×", "·"),
+        "asterisk": expected.replace("×", "*"),
+        "superscript": expected.replace("^2", "²"),
+        "percent_spacing": expected.replace("2%", "2 %"),
+    }
+    assert ev._canonical_mathematical_text_matches(variations[variant], expected)
+    assert ev._canonical_mathematical_text_matches("x − y", "x - y")
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("case", ["ambiguous_admin", "unsupported_portuguese", "unclassified_distractor"])
 async def test_prior_model_approval_cases_cannot_authorize_official_delivery(monkeypatch, case):
     from app.services import evidence_validation as ev

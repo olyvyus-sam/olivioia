@@ -19,6 +19,46 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
+_MATH_TEXT_TOKEN = re.compile(
+    r"R\$|[A-Za-zÀ-ÖØ-öø-ÿ]+|\d+(?:[.,]\d+)*|[()+\-−×·*÷/^=≠<>≤≥%⁰¹²³⁴⁵⁶⁷⁸⁹]"
+)
+_MATH_TYPOGRAPHIC_EQUIVALENTS = {
+    "×": ("*",), "·": ("*",), "*": ("*",),
+    "÷": ("/",), "/": ("/",),
+    "−": ("-",), "-": ("-",),
+    "⁰": ("^", "0"), "¹": ("^", "1"), "²": ("^", "2"),
+    "³": ("^", "3"), "⁴": ("^", "4"), "⁵": ("^", "5"),
+    "⁶": ("^", "6"), "⁷": ("^", "7"), "⁸": ("^", "8"),
+    "⁹": ("^", "9"),
+}
+
+
+def _mathematical_text_tokens(value: str) -> tuple[str, ...]:
+    """Tokenize math while preserving operators, grouping, values, and units.
+
+    Only explicitly equivalent multiplication/division/minus glyphs and
+    superscript digits are normalized. Numeric separators and comparison
+    operators remain literal so ambiguous or changed expressions fail closed.
+    """
+    tokens = []
+    for raw in _MATH_TEXT_TOKEN.findall(value or ""):
+        if raw == "R$":
+            tokens.append(raw)
+        elif raw[0].isalpha():
+            tokens.append(_normalize(raw))
+        else:
+            tokens.extend(_MATH_TYPOGRAPHIC_EQUIVALENTS.get(raw, (raw,)))
+    return tuple(tokens)
+
+
+def _canonical_mathematical_text_matches(candidate: str, expected: str) -> bool:
+    """Require canonical prose and a lossless mathematical token match."""
+    return (
+        _normalize(candidate) == _normalize(expected)
+        and _mathematical_text_tokens(candidate) == _mathematical_text_tokens(expected)
+    )
+
+
 class EvidenceDecision(str, Enum):
     SUPPORTED = "SUPPORTED"
     PARTIALLY_SUPPORTED = "PARTIALLY_SUPPORTED"
@@ -325,7 +365,9 @@ def _independent_compound_interest_review(
         f"M = C × (1 + i)^n = R$ {money(principal)} × (1 + {rate_percent}%)^{periods} "
         f"= R$ {money(expected)}; os juros são capitalizados a cada período."
     )
-    if _normalize(str(generated.get("justification") or "")) != _normalize(canonical_justification):
+    if not _canonical_mathematical_text_matches(
+        str(generated.get("justification") or ""), canonical_justification,
+    ):
         return None
     distractors = generated.get("distractor_explanations")
     if not isinstance(distractors, dict) or set(distractors) != option_labels - {key}:
@@ -344,7 +386,9 @@ def _independent_compound_interest_review(
             canonical_explanation = f"R$ {money(amount)} repete o capital inicial, sem rendimento."
         else:
             return None
-        if _normalize(str(distractors.get(letter) or "")) != _normalize(canonical_explanation):
+        if not _canonical_mathematical_text_matches(
+            str(distractors.get(letter) or ""), canonical_explanation,
+        ):
             return None
     return OfficialQuestionValidationResult(OfficialQuestionValidationStatus.VALIDATED, "independent_decimal_and_source_review")
 
