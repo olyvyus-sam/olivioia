@@ -2711,7 +2711,17 @@ async def test_real_multipage_pdf_review_links_topics_to_each_position(monkeypat
                 assert model_provider.await_count == 6
                 retrieved_math = await client.get(f"/api/v1/questions/{math_saved['id']}")
                 assert retrieved_math.status_code == 200
-                assert retrieved_math.json()["justification"] == math_question["justification"]
+                assert retrieved_math.json()["id"] == math_saved["id"]
+                assert "justification" not in retrieved_math.json()  # The question endpoint must not expose the answer.
+                math_attempt = await client.post(
+                    f"/api/v1/questions/{math_saved['id']}/attempt",
+                    json={"selected_option": "B", "time_spent_seconds": 12},
+                )
+                assert math_attempt.status_code == 200, math_attempt.text
+                assert math_attempt.json()["correct_option"] == "A"
+                assert math_attempt.json()["justification"] == math_question["justification"]
+                persisted_math = await db.get(Question, uuid.UUID(math_saved["id"]))
+                assert persisted_math.justification == math_question["justification"]
 
                 for adversarial_math, case_id in (
                     (math_wrong_plus_minus, "NEG-M01"),
