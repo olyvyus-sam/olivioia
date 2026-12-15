@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import argparse
 import getpass
 import os
 from pathlib import Path
@@ -12,7 +13,7 @@ from .experiment import run_experiment
 from .provider import GroqMathProvider, ProviderFailure
 
 
-async def _main() -> int:
+async def _main(*, check_model_only: bool = False) -> int:
     try:
         config = GroqMathLabConfig.from_env()
         config.validate_for_run(free_tier_confirmed=False)
@@ -34,6 +35,11 @@ async def _main() -> int:
     try:
         async with GroqMathProvider(api_key=key, config=config, ledger=ledger,
                                     free_tier_confirmed=True) as provider:
+            if check_model_only:
+                result = await provider.check_model()
+                print(f"Conexão autenticada; modelo={result['model']}; latência_ms={result['latency_ms']:.0f}; "
+                      f"limites_observados={result['rate_limits']}")
+                return 0
             summary = await run_experiment(provider, output_path)
     except ProviderFailure as exc:
         print(f"Execução interrompida: {exc.code} — {exc}")
@@ -47,7 +53,11 @@ async def _main() -> int:
 
 
 def main() -> None:
-    raise SystemExit(asyncio.run(_main()))
+    parser = argparse.ArgumentParser(description="Laboratório experimental GroqCloud MATH-01")
+    parser.add_argument("--check-model-only", action="store_true",
+                        help="faz apenas um GET autenticado de disponibilidade; não gera questões")
+    args = parser.parse_args()
+    raise SystemExit(asyncio.run(_main(check_model_only=args.check_model_only)))
 
 
 if __name__ == "__main__":

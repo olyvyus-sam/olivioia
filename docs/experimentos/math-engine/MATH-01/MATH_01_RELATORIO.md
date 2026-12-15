@@ -27,9 +27,10 @@ cd /tmp/olivio-math-groq-lab/backend
 MOY_GROQ_ENABLED=true PYTHONPATH=. /opt/codex-venv/bin/python -m app.services.math_lab.cli
 ```
 
+Para validar somente autenticação/disponibilidade do modelo, sem inferência, use `... -m app.services.math_lab.cli --check-model-only`. Isso consome uma requisição de leitura da API e não inicia o corpus.
+
 As chamadas reais não foram executadas nesta entrega. O primeiro acesso é `GET` do modelo; em seguida uma chamada matemática, e apenas após resposta válida o runner prossegue sequencialmente no corpus, com 30 segundos entre inferências e limites locais.
 
 ## Limitações
 
 O oráculo cobre determinística e restritivamente os cálculos e a estrutura, mas não certifica de forma universal prosa pedagógica livre, validade conceitual em áreas não numéricas nem qualidade semântica de distratores. Esses casos não podem ser promovidos automaticamente: exigem avaliação independente. A integração permanece desligada por padrão e não está ligada à aplicação.
-
