@@ -1,0 +1,238 @@
+/* ==========================================================================
+   MOY — Etapa 06-C.3.4.2-R2 (MOY GUIDED EXPERIENCE — Segunda Dobra)
+   CSS 100% autossuficiente e isolado (prefixo .moy-ge-*).
+   ZERO dependência de variáveis no <main> ou elementos ancestrais.
+   ZERO alterações em globals.css ou rotas anteriores.
+   Sequência cromática: Marfim (#F4F1E8) -> Azul Claro (#EDF3F9) -> Azul-Marinho (#082446).
+   ========================================================================== */
+
+.moy-ge-section {
+  --ge-max-width: 1600px;
+  --ge-gutter: clamp(1.25rem, 3.6vw, 4.75rem);
+  --ge-bg: #EDF3F9;
+  --ge-navy: #082446;
+  --ge-orange: #EA731A;
+  --ge-orange-text: #B54F08;
+  --ge-orange-accent: #C24D07;
+  --ge-surface: #FFFFFF;
+
+  position: relative;
+  width: 100%;
+  background-color: var(--ge-bg);
+  color: var(--ge-navy);
+  font-family: var(--font-inter, "Inter", system-ui, -apple-system, sans-serif);
+  padding-block: clamp(3.5rem, 6.5vw, 6.25rem);
+  overflow-x: clip;
+}
+
+.moy-ge-section p,
+.moy-ge-section h2,
+.moy-ge-section h3,
+.moy-ge-section h4,
+.moy-ge-section li,
+.moy-ge-section span,
+.moy-ge-section button {
+  text-align: left;
+  hyphens: none;
+  -webkit-hyphens: none;
+}
+
+.moy-ge-heading {
+  font-family: var(--font-plus-jakarta, "Plus Jakarta Sans", system-ui, sans-serif);
+}
+
+.moy-ge-container {
+  width: 100%;
+  max-width: var(--ge-max-width);
+  margin-inline: auto;
+  padding-inline: var(--ge-gutter);
+  box-sizing: border-box;
+}
+
+.moy-ge-h2 {
+  font-family: var(--font-plus-jakarta, "Plus Jakarta Sans", system-ui, sans-serif);
+  font-size: clamp(2.125rem, 3.45vw, 3.65rem);
+  font-weight: 800;
+  line-height: 1.07;
+  letter-spacing: -0.028em;
+  color: var(--ge-navy);
+  text-wrap: balance;
+}
+
+.moy-ge-h2-accent {
+  font-style: italic;
+  color: var(--ge-orange-accent);
+}
+
+.moy-ge-lead {
+  font-size: clamp(1.05rem, 1.25vw, 1.25rem);
+  line-height: 1.55;
+  color: #243B55;
+  max-width: 40ch;
+  text-wrap: pretty;
+}
+
+/* Grade editorial assimétrica 40/60 no desktop */
+.moy-ge-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.75rem;
+}
+
+@media (min-width: 1024px) {
+  .moy-ge-grid {
+    grid-template-columns: minmax(0, 40fr) minmax(0, 60fr);
+    gap: clamp(3rem, 4.6vw, 5.25rem);
+    align-items: start;
+  }
+}
+
+/* Trajetória vertical editorial (somente desktop >= 1024px; mobile exibe pill + demo primeiro) */
+.moy-ge-journey {
+  position: relative;
+  display: none;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding-left: 0;
+  margin: 0;
+  list-style: none;
+}
+
+@media (min-width: 1024px) {
+  .moy-ge-journey {
+    display: flex;
+  }
+}
+
+.moy-ge-journey-rail {
+  position: absolute;
+  left: 17px;
+  top: 22px;
+  bottom: 22px;
+  width: 2px;
+  background-color: #CBD9E8;
+  border-radius: 999px;
+  pointer-events: none;
+}
+
+.moy-ge-journey-rail-fill {
+  width: 100%;
+  background-color: var(--ge-orange);
+  border-radius: 999px;
+  transition: height 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.moy-ge-step-btn {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 0.7rem 0.75rem 0.7rem 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 1rem;
+  transition: opacity 200ms ease, transform 200ms ease;
+}
+
+.moy-ge-step-btn:hover .moy-ge-step-title {
+  color: var(--ge-navy);
+}
+
+.moy-ge-step-marker {
+  width: 36px;
+  height: 36px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-family: var(--font-plus-jakarta, "Plus Jakarta Sans", system-ui, sans-serif);
+  font-size: 0.8125rem;
+  font-weight: 800;
+  transition: background-color 220ms ease, color 220ms ease, box-shadow 220ms ease, border-color 220ms ease;
+}
+
+.moy-ge-step-marker[data-state="active"] {
+  background-color: var(--ge-orange);
+  color: #FFFFFF;
+  box-shadow: 0 0 0 5px rgba(234, 115, 26, 0.18);
+}
+
+.moy-ge-step-marker[data-state="done"] {
+  background-color: var(--ge-navy);
+  color: #FFFFFF;
+}
+
+.moy-ge-step-marker[data-state="upcoming"] {
+  background-color: #FFFFFF;
+  color: #4A607A;
+  border: 1.5px solid #C5D4E5;
+}
+
+/* Superfície branca protagonista da demonstração do produto */
+.moy-ge-stage {
+  background-color: var(--ge-surface);
+  border-radius: 28px;
+  border: 1px solid rgba(8, 36, 70, 0.08);
+  box-shadow: 0 28px 64px -32px rgba(8, 36, 70, 0.16), 0 4px 16px -6px rgba(8, 36, 70, 0.05);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.moy-ge-stage-body {
+  padding: clamp(1.35rem, 2.8vw, 2.75rem);
+  min-height: 410px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.moy-ge-stage-footer {
+  padding: 1rem clamp(1.35rem, 2.8vw, 2.75rem);
+  border-top: 1px solid #E9EFF6;
+  background-color: #FAFBFD;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+@keyframes moyGeEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.moy-ge-enter {
+  animation: moyGeEnter 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Foco acessível WCAG 2.2 AA */
+.moy-ge-section :focus-visible {
+  outline: 3px solid #082446;
+  outline-offset: 2px;
+}
+
+.moy-ge-btn-dark:focus-visible {
+  outline: 3px solid #EA731A;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .moy-ge-enter,
+  .moy-ge-journey-rail-fill,
+  .moy-ge-step-marker {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
+}
