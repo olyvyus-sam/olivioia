@@ -1,0 +1,84 @@
+"""Sequential local benchmark runner; outputs are experimental, never official."""
+from __future__ import annotations
+
+import asyncio
+import json
+import statistics
+import time
+from pathlib import Path
+from typing import Any
+
+from .corpus import REFERENCES
+from .oracle import verify_question_shape
+from .provider import GroqMathProvider, ProviderFailure
+
+
+async def run_experiment(provider: GroqMathProvider, output_path: Path, *, pacing_seconds: int = 60) -> dict[str, Any]:
+    availability = await provider.check_model()
+    rows: list[dict[str, Any]] = []
+    for index, reference in enumerate(REFERENCES):
+        if index:
+            await asyncio.sleep(pacing_seconds)
+        started = time.monotonic()
+        try:
+            answer = await provider.generate(reference.prompt)
+            structurally_valid, disposition = verify_question_shape(answer.content, reference)
+            rows.append({
+                "question_id": reference.question_id, "discipline": reference.discipline,
+                "subject": reference.subject, "expected_answer": reference.correct_option,
+                "received_answer": answer.content.get("correct_option"),
+                "expected_result": reference.result, "received_result": answer.content.get("result"),
+                "formula_match": answer.content.get("formula") == reference.formula,
+                "oracle_result": disposition,
+                "publication_status": "PENDING_INDEPENDENT_PEDAGOGICAL_REVIEW" if structurally_valid else "REJECTED",
+                "prompt_tokens": answer.prompt_tokens, "completion_tokens": answer.completion_tokens,
+                "latency_ms": answer.latency_ms, "rate_limits": answer.rate_limits,
+            })
+            if index == 0 and not structurally_valid:
+                _write(output_path, availability, rows)
+                break
+        except ProviderFailure as exc:
+            rows.append({
+                "question_id": reference.question_id, "discipline": reference.discipline,
+                "subject": reference.subject, "oracle_result": exc.code,
+                "publication_status": "NOT_APPROVED", "error_message": str(exc),
+                "latency_ms": (time.monotonic() - started) * 1000,
+            })
+            _write(output_path, availability, rows)
+            break
+        _write(output_path, availability, rows)
+
+    latencies = sorted(row["latency_ms"] for row in rows if row.get("latency_ms") is not None)
+    p95 = latencies[min(len(latencies) - 1, int(0.95 * len(latencies)))] if latencies else None
+    known = [row for row in rows if "received_answer" in row]
+    summary = {
+        "questions_attempted": len(rows),
+        "gabarito_accuracy": _rate(known, lambda r: r.get("received_answer") == r.get("expected_answer")),
+        "numeric_formula_match_rate": _rate(known, lambda r: r.get("formula_match") and r.get("received_result") == r.get("expected_result") and r.get("received_answer") == r.get("expected_answer")),
+        "silent_math_errors": sum(r.get("received_answer") == r.get("expected_answer") and not (r.get("formula_match") and r.get("received_result") == r.get("expected_result")) for r in known),
+        "pending_independent_review": sum(r.get("publication_status") == "PENDING_INDEPENDENT_PEDAGOGICAL_REVIEW" for r in rows),
+        "invalid_or_failed": sum(r.get("publication_status") == "NOT_APPROVED" or r.get("publication_status") == "REJECTED" for r in rows),
+        "mean_latency_ms": statistics.mean(latencies) if latencies else None,
+        "median_latency_ms": statistics.median(latencies) if latencies else None,
+        "p95_latency_ms": p95,
+        "observed_prompt_tokens": sum(r.get("prompt_tokens", 0) for r in rows),
+        "observed_completion_tokens": sum(r.get("completion_tokens", 0) for r in rows),
+        "api_calls": len(rows) + 1,
+    }
+    data = json.loads(output_path.read_text())
+    data["summary"] = summary
+    output_path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
+    return summary
+
+
+def _rate(rows: list[dict[str, Any]], predicate) -> float | None:
+    return sum(predicate(row) for row in rows) / len(rows) if rows else None
+
+
+def _write(path: Path, availability: dict[str, Any], rows: list[dict[str, Any]]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({
+        "experiment": "MATH-01", "provider": "GroqCloud", "model": availability.get("model"),
+        "availability": availability, "questions": rows,
+        "notice": "Experimental only; no official student-bank persistence. Account tier and billing require console verification.",
+    }, ensure_ascii=False, indent=2) + "\n")

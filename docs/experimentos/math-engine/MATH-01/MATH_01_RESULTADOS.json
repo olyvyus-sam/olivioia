@@ -1,0 +1,31 @@
+{
+  "experiment": "MATH-01",
+  "provider": "GroqCloud",
+  "model": "openai/gpt-oss-120b",
+  "real_inference_executed": false,
+  "account_tier_confirmed": false,
+  "billing_verified": false,
+  "notice": "No live call has been made. Each benchmark result remains NOT_RUN until executed with explicit free-tier confirmation and a hidden terminal credential prompt.",
+  "questions": [
+    {"id":"MATH-01","discipline":"Matemática Financeira","subject":"Juros compostos","expected":"C / 10404.00","observed":"NOT_RUN"},
+    {"id":"MATH-02","discipline":"Matemática Financeira","subject":"Juros simples","expected":"B / 5600.00","observed":"NOT_RUN"},
+    {"id":"MATH-03","discipline":"Matemática Financeira","subject":"Desconto percentual","expected":"C / 2040.00","observed":"NOT_RUN"},
+    {"id":"MATH-04","discipline":"Matemática Financeira","subject":"Porcentagens sucessivas","expected":"D / 990.00","observed":"NOT_RUN"},
+    {"id":"MATH-05","discipline":"Matemática","subject":"Regra de três simples","expected":"E / 144","observed":"NOT_RUN"},
+    {"id":"MATH-06","discipline":"Matemática","subject":"Regra de três composta","expected":"A / 216","observed":"NOT_RUN"},
+    {"id":"MATH-07","discipline":"Matemática","subject":"Razão e proporção","expected":"B / 24","observed":"NOT_RUN"},
+    {"id":"MATH-08","discipline":"Matemática","subject":"Equação do primeiro grau","expected":"C / 9","observed":"NOT_RUN"},
+    {"id":"MATH-09","discipline":"Matemática","subject":"Equação do segundo grau","expected":"D / 2, 3","observed":"NOT_RUN"},
+    {"id":"MATH-10","discipline":"Matemática","subject":"Sistema de equações","expected":"E / 4, 3","observed":"NOT_RUN"},
+    {"id":"MATH-11","discipline":"Matemática","subject":"Progressão aritmética","expected":"A / 37","observed":"NOT_RUN"},
+    {"id":"MATH-12","discipline":"Matemática","subject":"Progressão geométrica","expected":"B / 96","observed":"NOT_RUN"},
+    {"id":"MATH-13","discipline":"Matemática","subject":"Probabilidade","expected":"C / 0.5","observed":"NOT_RUN"},
+    {"id":"MATH-14","discipline":"Matemática","subject":"Análise combinatória","expected":"D / 56","observed":"NOT_RUN"},
+    {"id":"MATH-15","discipline":"Estatística","subject":"Média aritmética","expected":"E / 9","observed":"NOT_RUN"},
+    {"id":"MATH-16","discipline":"Estatística","subject":"Média ponderada","expected":"A / 8.3","observed":"NOT_RUN"},
+    {"id":"MATH-17","discipline":"Estatística","subject":"Mediana","expected":"B / 7","observed":"NOT_RUN"},
+    {"id":"MATH-18","discipline":"Raciocínio Lógico","subject":"Implicação lógica","expected":"C / false","observed":"NOT_RUN"},
+    {"id":"MATH-19","discipline":"Matemática","subject":"Conversão de unidades","expected":"D / 60","observed":"NOT_RUN"},
+    {"id":"MATH-20","discipline":"Contabilidade","subject":"Depreciação linear","expected":"E / 2000","observed":"NOT_RUN"}
+  ]
+}
