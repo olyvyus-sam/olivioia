@@ -9,25 +9,75 @@ export interface MoyDobra1V3HeroProps {
   id?: string;
 }
 
-const NAV_LINKS = [
-  { href: "#como-funciona", label: "Como funciona" },
-  { href: "#plano-diario", label: "Plano diário" },
-  { href: "#plano-diario", label: "Planos" },
-  { href: "#como-funciona", label: "Perguntas frequentes" },
+interface DemoNoticeState {
+  label: string;
+  target: string;
+  stage: string;
+  message: string;
+}
+
+const ACTIVE_NAV_LINKS = [
+  {
+    href: "#como-funciona",
+    label: "Como funciona",
+    target: "secao-2-fluxo",
+  },
+  {
+    href: "#plano-diario",
+    label: "Plano diário",
+    target: "secao-3-plano-diario",
+  },
 ] as const;
 
+const DEMO_NAV_ITEMS: readonly DemoNoticeState[] = [
+  {
+    label: "Planos",
+    target: "secao-futura-planos",
+    stage: "06-D",
+    message:
+      "A apresentação dos planos da MOY será integrada na próxima etapa de evolução desta página. Por enquanto, você pode explorar livremente como a plataforma funciona e o exemplo do plano diário logo abaixo.",
+  },
+  {
+    label: "Perguntas frequentes",
+    target: "secao-futura-faq",
+    stage: "06-E",
+    message:
+      "A seção de perguntas frequentes será disponibilizada na etapa dedicada de conteúdo comercial. Enquanto isso, acompanhe o passo a passo da preparação nas seções abaixo.",
+  },
+] as const;
+
+const DEMO_HEADER_ACTIONS: Record<"entrar" | "comecar", DemoNoticeState> = {
+  entrar: {
+    label: "Entrar",
+    target: "rota-futura-autenticacao",
+    stage: "06-G",
+    message:
+      "O acesso à sua conta será conectado na etapa de autenticação da experiência MOY. Neste ambiente demonstrativo, nenhum dado pessoal é solicitado.",
+  },
+  comecar: {
+    label: "Começar grátis",
+    target: "jornada-futura-inicio",
+    stage: "06-G",
+    message:
+      "A jornada de cadastro gratuito será integrada na etapa de entrada da plataforma. Você pode explorar agora o funcionamento completo da MOY nas seções abaixo.",
+  },
+};
+
 /**
- * Primeira Dobra v3 (Etapa 06-C.3.4.2-R1)
- * - Direção visual orientada estritamente por 01-referencia-aprovada.png (1672x941).
+ * Primeira Dobra v3 (Etapas 06-C.3.4.2-R1 e 06-C.3.4.2-R1.1)
+ * - Composição visual aprovada definitivamente pelo proprietário e congelada.
  * - Fotografia oficial da primeira estudante (pasta exclusiva /brand/moy/dobra-1-v3/).
  * - Logotipo oficial reutilizado via MoyLogo header-signature.
- * - Cartão "Seu plano de hoje" e anéis integralmente removidos do DOM da primeira dobra.
+ * - Cartão "Seu plano de hoje" e anéis definitivamente removidos do DOM da primeira dobra.
+ * - NC-02: destinos de navegação semanticamente honestos preservando 100% da aparência aprovada.
  */
 export function MoyDobra1V3Hero({ id = "inicio" }: MoyDobra1V3HeroProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [navNotice, setNavNotice] = useState<DemoNoticeState | null>(null);
 
   const menuBtnRef = useRef<HTMLButtonElement>(null);
   const firstMenuLinkRef = useRef<HTMLAnchorElement>(null);
+  const lastNoticeTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   const closeMenu = useCallback(() => {
     setMenuOpen(false);
@@ -35,6 +85,22 @@ export function MoyDobra1V3Hero({ id = "inicio" }: MoyDobra1V3HeroProps) {
       menuBtnRef.current?.focus();
     });
   }, []);
+
+  const closeNotice = useCallback(() => {
+    setNavNotice(null);
+    requestAnimationFrame(() => {
+      lastNoticeTriggerRef.current?.focus();
+    });
+  }, []);
+
+  const openNotice = useCallback(
+    (item: DemoNoticeState, trigger: HTMLButtonElement | null) => {
+      lastNoticeTriggerRef.current = trigger;
+      setMenuOpen(false);
+      setNavNotice(item);
+    },
+    []
+  );
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -46,6 +112,15 @@ export function MoyDobra1V3Hero({ id = "inicio" }: MoyDobra1V3HeroProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, [menuOpen, closeMenu]);
 
+  useEffect(() => {
+    if (!navNotice) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeNotice();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [navNotice, closeNotice]);
+
   return (
     <div id={id} data-moy-d1v3-wrap="true" className="moy-d1v3-root">
       {/* Máscaras SVG proporcionais (objectBoundingBox) para o recorte orgânico assimétrico */}
@@ -56,11 +131,9 @@ export function MoyDobra1V3Hero({ id = "inicio" }: MoyDobra1V3HeroProps) {
         className="pointer-events-none absolute h-0 w-0 overflow-hidden"
       >
         <defs>
-          {/* Desktop: passa proporcionalmente por (1040,98), (710,605) e (849,941) em 1672x941 */}
           <clipPath id="moy-d1v3-curve-desktop" clipPathUnits="objectBoundingBox">
             <path d="M 0.343,0 C 0.145,0.065 0.0,0.345 0.0,0.601 C 0.0,0.795 0.055,0.92 0.1445,1 L 1,1 L 1,0 Z" />
           </clipPath>
-          {/* Mobile: curva orgânica superior suave preservando 100% do rosto, caneta e caderno */}
           <clipPath id="moy-d1v3-curve-mobile" clipPathUnits="objectBoundingBox">
             <path d="M 0,0.09 Q 0.5,-0.03 1,0.07 L 1,1 L 0,1 Z" />
           </clipPath>
@@ -84,14 +157,31 @@ export function MoyDobra1V3Hero({ id = "inicio" }: MoyDobra1V3HeroProps) {
             data-moy-d1v3-nav="true"
             className="hidden items-center gap-[clamp(1.25rem,2.75vw,3.25rem)] lg:flex"
           >
-            {NAV_LINKS.map((item) => (
+            {ACTIVE_NAV_LINKS.map((item) => (
               <a
                 key={item.label}
                 href={item.href}
+                data-moy-nav-item={item.target}
+                data-moy-nav-status="ativo"
                 className="moy-d1v3-heading inline-flex min-h-[44px] items-center text-[clamp(0.92rem,1.05vw,1.125rem)] font-bold text-[#082446] transition-colors hover:text-[#B54F08]"
               >
                 {item.label}
               </a>
+            ))}
+            {DEMO_NAV_ITEMS.map((item) => (
+              <button
+                key={item.label}
+                type="button"
+                data-moy-nav-item={item.target}
+                data-moy-nav-status="demonstrativo"
+                data-moy-nav-stage={item.stage}
+                aria-expanded={navNotice?.target === item.target}
+                aria-controls="moy-d1v3-nav-notice"
+                onClick={(e) => openNotice(item, e.currentTarget)}
+                className="moy-d1v3-heading inline-flex min-h-[44px] cursor-pointer items-center border-0 bg-transparent p-0 text-[clamp(0.92rem,1.05vw,1.125rem)] font-bold text-[#082446] transition-colors hover:text-[#B54F08]"
+              >
+                {item.label}
+              </button>
             ))}
           </nav>
 
@@ -99,20 +189,32 @@ export function MoyDobra1V3Hero({ id = "inicio" }: MoyDobra1V3HeroProps) {
             data-moy-d1v3-header-actions="true"
             className="hidden items-center gap-[clamp(1rem,1.9vw,2.25rem)] lg:flex"
           >
-            <a
-              href="#plano-diario"
-              className="moy-d1v3-heading inline-flex min-h-[44px] items-center px-2 text-[clamp(0.92rem,1.05vw,1.125rem)] font-bold text-[#082446] transition-colors hover:text-[#B54F08]"
+            <button
+              type="button"
+              data-moy-nav-item={DEMO_HEADER_ACTIONS.entrar.target}
+              data-moy-nav-status="demonstrativo"
+              data-moy-nav-stage={DEMO_HEADER_ACTIONS.entrar.stage}
+              aria-expanded={navNotice?.target === DEMO_HEADER_ACTIONS.entrar.target}
+              aria-controls="moy-d1v3-nav-notice"
+              onClick={(e) => openNotice(DEMO_HEADER_ACTIONS.entrar, e.currentTarget)}
+              className="moy-d1v3-heading inline-flex min-h-[44px] cursor-pointer items-center border-0 bg-transparent px-2 text-[clamp(0.92rem,1.05vw,1.125rem)] font-bold text-[#082446] transition-colors hover:text-[#B54F08]"
             >
               Entrar
-            </a>
-            <a
-              href="#plano-diario"
+            </button>
+            <button
+              type="button"
               data-moy-d1v3-header-cta="true"
-              className="moy-d1v3-btn-dark moy-d1v3-heading inline-flex min-h-[clamp(44px,3.3vw,56px)] items-center gap-2 rounded-full bg-[#082446] px-[clamp(1.35rem,2.0vw,2.35rem)] text-[clamp(0.92rem,1.05vw,1.125rem)] font-bold text-white transition-colors hover:bg-[#0F3460]"
+              data-moy-nav-item={DEMO_HEADER_ACTIONS.comecar.target}
+              data-moy-nav-status="demonstrativo"
+              data-moy-nav-stage={DEMO_HEADER_ACTIONS.comecar.stage}
+              aria-expanded={navNotice?.target === DEMO_HEADER_ACTIONS.comecar.target}
+              aria-controls="moy-d1v3-nav-notice"
+              onClick={(e) => openNotice(DEMO_HEADER_ACTIONS.comecar, e.currentTarget)}
+              className="moy-d1v3-btn-dark moy-d1v3-heading inline-flex min-h-[clamp(44px,3.3vw,56px)] cursor-pointer items-center gap-2 rounded-full border-0 bg-[#082446] px-[clamp(1.35rem,2.0vw,2.35rem)] text-[clamp(0.92rem,1.05vw,1.125rem)] font-bold text-white transition-colors hover:bg-[#0F3460]"
             >
               <span>Começar grátis</span>
               <ArrowUpRight className="h-4 w-4 text-[#EA731A]" aria-hidden="true" />
-            </a>
+            </button>
           </div>
 
           {/* Botão menu mobile */}
@@ -134,6 +236,38 @@ export function MoyDobra1V3Hero({ id = "inicio" }: MoyDobra1V3HeroProps) {
           </button>
         </div>
 
+        {/* Aviso acessível para destinos demonstrativos ainda em integração futura (NC-02) */}
+        {navNotice && (
+          <div
+            id="moy-d1v3-nav-notice"
+            role="status"
+            aria-live="polite"
+            data-moy-d1v3-nav-notice="true"
+            data-moy-notice-target={navNotice.target}
+            data-moy-notice-stage={navNotice.stage}
+            className="mx-auto max-w-4xl px-5 pb-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#082446]/15 bg-white px-5 py-3.5 text-sm text-[#082446] shadow-md">
+              <div className="min-w-0 flex-1">
+                <p className="olivio-no-justify moy-d1v3-heading font-extrabold text-[#082446]">
+                  {navNotice.label} — em preparação
+                </p>
+                <p className="olivio-no-justify mt-0.5 text-xs leading-relaxed text-[#2A3F59]">
+                  {navNotice.message}
+                </p>
+              </div>
+              <button
+                type="button"
+                data-moy-d1v3-nav-notice-close="true"
+                onClick={closeNotice}
+                className="moy-d1v3-heading inline-flex min-h-[36px] shrink-0 cursor-pointer items-center rounded-full border border-[#082446]/20 bg-[#F4F1E8] px-4 text-xs font-bold text-[#082446] hover:bg-[#EAE5D5]"
+              >
+                Entendi
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Menu Mobile acessível */}
         {menuOpen && (
           <div
@@ -142,34 +276,55 @@ export function MoyDobra1V3Hero({ id = "inicio" }: MoyDobra1V3HeroProps) {
             className="border-y border-[#082446]/10 bg-white px-5 py-4 shadow-lg lg:hidden"
           >
             <nav aria-label="Navegação mobile" className="flex flex-col gap-1">
-              {NAV_LINKS.map((item, idx) => (
+              {ACTIVE_NAV_LINKS.map((item, idx) => (
                 <a
                   key={item.label}
                   ref={idx === 0 ? firstMenuLinkRef : undefined}
                   href={item.href}
+                  data-moy-nav-mobile-item={item.target}
+                  data-moy-nav-status="ativo"
                   onClick={() => setMenuOpen(false)}
                   className="moy-d1v3-heading inline-flex min-h-[44px] items-center rounded-xl px-3 text-base font-bold text-[#082446] hover:bg-[#F4F1E8]"
                 >
                   {item.label}
                 </a>
               ))}
+              {DEMO_NAV_ITEMS.map((item) => (
+                <button
+                  key={item.label}
+                  type="button"
+                  data-moy-nav-mobile-item={item.target}
+                  data-moy-nav-status="demonstrativo"
+                  data-moy-nav-stage={item.stage}
+                  onClick={() => openNotice(item, menuBtnRef.current)}
+                  className="moy-d1v3-heading inline-flex min-h-[44px] w-full cursor-pointer items-center rounded-xl border-0 bg-transparent px-3 text-left text-base font-bold text-[#082446] hover:bg-[#F4F1E8]"
+                >
+                  {item.label}
+                </button>
+              ))}
             </nav>
             <div className="mt-3 flex flex-col gap-2 border-t border-[#EFEAD9] pt-3">
-              <a
-                href="#plano-diario"
-                onClick={() => setMenuOpen(false)}
-                className="moy-d1v3-heading inline-flex min-h-[44px] items-center justify-center rounded-full border border-[#082446]/20 px-4 text-sm font-bold text-[#082446]"
+              <button
+                type="button"
+                data-moy-nav-mobile-item={DEMO_HEADER_ACTIONS.entrar.target}
+                data-moy-nav-status="demonstrativo"
+                data-moy-nav-stage={DEMO_HEADER_ACTIONS.entrar.stage}
+                onClick={() => openNotice(DEMO_HEADER_ACTIONS.entrar, menuBtnRef.current)}
+                className="moy-d1v3-heading inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full border border-[#082446]/20 bg-white px-4 text-sm font-bold text-[#082446]"
               >
                 Entrar
-              </a>
-              <a
-                href="#plano-diario"
-                onClick={() => setMenuOpen(false)}
-                className="moy-d1v3-btn-dark moy-d1v3-heading inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full bg-[#082446] px-5 text-sm font-bold text-white"
+              </button>
+              <button
+                type="button"
+                data-moy-nav-mobile-item={DEMO_HEADER_ACTIONS.comecar.target}
+                data-moy-nav-status="demonstrativo"
+                data-moy-nav-stage={DEMO_HEADER_ACTIONS.comecar.stage}
+                onClick={() => openNotice(DEMO_HEADER_ACTIONS.comecar, menuBtnRef.current)}
+                className="moy-d1v3-btn-dark moy-d1v3-heading inline-flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-full border-0 bg-[#082446] px-5 text-sm font-bold text-white"
               >
                 <span>Começar grátis</span>
                 <ArrowUpRight className="h-4 w-4 text-[#EA731A]" aria-hidden="true" />
-              </a>
+              </button>
             </div>
           </div>
         )}
@@ -181,7 +336,6 @@ export function MoyDobra1V3Hero({ id = "inicio" }: MoyDobra1V3HeroProps) {
         data-moy-d1v3-hero="true"
         className="moy-d1v3-hero"
       >
-        {/* Coluna editorial esquerda */}
         <div data-moy-d1v3-editorial="true" className="moy-d1v3-editorial">
           <div data-moy-d1v3-slogan="true" className="inline-flex items-center gap-3.5">
             <span
