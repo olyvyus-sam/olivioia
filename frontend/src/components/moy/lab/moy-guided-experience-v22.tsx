@@ -541,47 +541,47 @@ export function MoyGuidedExperienceV22({
                   data-moy-ge22-slide="0"
                   className="moy-ge22-slide-panel"
                 >
-                  <div className="rounded-2xl bg-[#F6F9FD] p-3.5 sm:p-5 lg:rounded-3xl">
-                    <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-3.5">
-                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#082446] p-2.5 text-white shadow-sm lg:h-13 lg:w-13 lg:p-3">
-                        <FileText className="h-6 w-6 text-[#EA731A]" aria-hidden="true" />
+                  <div className="rounded-2xl bg-[#F6F9FD] p-3.5 sm:p-5 lg:rounded-3xl lg:p-6">
+                    <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-4">
+                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#082446] text-white shadow-sm lg:h-14 lg:w-14">
+                        <FileText className="h-6 w-6 text-[#EA731A] lg:h-7 lg:w-7" aria-hidden="true" />
                       </div>
                       <div className="min-w-0 flex-1">
                         <span className="moy-ge22-heading text-xs font-extrabold uppercase tracking-[0.12em] text-[#B54F08] sm:text-sm">
                           Leitura estruturada do edital
                         </span>
-                        <h3 className="moy-ge22-heading mt-0.5 text-[1.3125rem] font-extrabold leading-tight text-[#082446] sm:text-[1.5rem] xl:text-[1.75rem]">
+                        <h3 className="moy-ge22-heading mt-0.5 text-[1.3125rem] font-extrabold leading-tight text-[#082446] sm:text-[1.5rem] lg:mt-1 xl:text-[1.75rem]">
                           Edital de Abertura — Concurso Público
                         </h3>
                       </div>
                     </div>
 
-                    <p className="olivio-no-justify mt-3 text-[0.95rem] leading-relaxed text-[#243B55] sm:text-base xl:text-[1.0625rem]">
+                    <p className="olivio-no-justify mt-3 text-[0.95rem] leading-relaxed text-[#243B55] sm:text-base lg:mt-4 xl:text-[1.0625rem]">
                       A MOY lê o edital oficial, identifica os cargos disponíveis e organiza
                       automaticamente cada disciplina prevista na sua prova.
                     </p>
 
-                    <div className="mt-3.5 grid grid-cols-1 gap-2.5 sm:mt-4 sm:grid-cols-2 sm:gap-3">
-                      <div className="rounded-xl bg-white px-3.5 py-3 shadow-sm lg:rounded-2xl lg:px-4 lg:py-3.5">
+                    <div className="mt-3.5 grid grid-cols-1 gap-2.5 sm:mt-4 sm:grid-cols-2 sm:gap-3 lg:mt-5">
+                      <div className="rounded-xl bg-white px-3.5 py-3 shadow-sm lg:rounded-2xl lg:px-5 lg:py-4">
                         <span className="block text-[0.8125rem] font-bold text-[#4A607A] sm:text-sm">
                           Cargos encontrados
                         </span>
-                        <span className="moy-ge22-heading mt-0.5 block text-base font-extrabold text-[#082446] xl:text-lg">
+                        <span className="moy-ge22-heading mt-0.5 block text-base font-extrabold text-[#082446] lg:mt-1 xl:text-lg">
                           3 cargos identificados
                         </span>
                       </div>
-                      <div className="rounded-xl bg-white px-3.5 py-3 shadow-sm lg:rounded-2xl lg:px-4 lg:py-3.5">
+                      <div className="rounded-xl bg-white px-3.5 py-3 shadow-sm lg:rounded-2xl lg:px-5 lg:py-4">
                         <span className="block text-[0.8125rem] font-bold text-[#4A607A] sm:text-sm">
                           Conteúdo programático
                         </span>
-                        <span className="moy-ge22-heading mt-0.5 block text-base font-extrabold text-[#082446] xl:text-lg">
+                        <span className="moy-ge22-heading mt-0.5 block text-base font-extrabold text-[#082446] lg:mt-1 xl:text-lg">
                           Disciplinas e assuntos mapeados
                         </span>
                       </div>
                     </div>
                   </div>
 
-                  <div className="mt-3.5">
+                  <div className="mt-3.5 lg:mt-4">
                     <button
                       ref={docTriggerRef}
                       type="button"
@@ -591,7 +591,7 @@ export function MoyGuidedExperienceV22({
                         setDocFlowActive(true);
                         setDocState("complementary_detected");
                       }}
-                      className="moy-ge22-heading inline-flex min-h-[44px] w-full cursor-pointer items-center justify-start gap-2 rounded-2xl border border-[#082446]/15 bg-[#FAF8F2] px-4 py-2.5 text-sm font-bold leading-snug text-[#082446] transition-colors hover:border-[#EA731A] hover:bg-[#FFF7EF] sm:w-auto sm:rounded-full lg:py-2 xl:text-base"
+                      className="moy-ge22-heading inline-flex min-h-[44px] w-full cursor-pointer items-center justify-start gap-2 rounded-2xl border border-[#082446]/15 bg-[#FAF8F2] px-4 py-2.5 text-sm font-bold leading-snug text-[#082446] transition-colors hover:border-[#EA731A] hover:bg-[#FFF7EF] sm:w-auto sm:rounded-full lg:min-h-[46px] lg:gap-2.5 lg:px-5 lg:py-2 xl:text-base"
                     >
                       <FileSearch className="h-5 w-5 shrink-0 text-[#EA731A]" aria-hidden="true" />
                       <span>E se o edital não trouxer tudo que preciso estudar?</span>
@@ -689,7 +689,7 @@ export function MoyGuidedExperienceV22({
                           key={subj.name}
                           className="flex flex-col items-start justify-between gap-2.5 rounded-2xl bg-[#F7FAFD] px-3.5 py-3 lg:flex-row lg:flex-wrap lg:items-center lg:gap-3 lg:px-4 lg:py-3.5"
                         >
-                          <div className="flex w-full min-w-0 flex-1 items-start gap-3 lg:items-center">
+                          <div className="flex w-full min-w-0 flex-1 items-start gap-3 lg:w-auto lg:items-center">
                             <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-[#082446] shadow-sm lg:h-10 lg:w-10">
                               <BookOpen className="h-4 w-4 text-[#EA731A] lg:h-5 lg:w-5" aria-hidden="true" />
                             </span>
