@@ -9,7 +9,7 @@ from pathlib import Path
 
 MODEL_ID = "openai/gpt-oss-120b"
 CHAT_COMPLETIONS_URL = "https://api.groq.com/openai/v1/chat/completions"
-MODEL_URL = "https://api.groq.com/openai/v1/models/openai/gpt-oss-120b"
+MODELS_URL = "https://api.groq.com/openai/v1/models"
 ALLOWED_MODELS = frozenset({MODEL_ID})
 
 
@@ -76,12 +76,26 @@ class GroqMathLabConfig:
             ledger_path=default_path,
         )
 
-    def validate_for_run(self, *, free_tier_confirmed: bool) -> None:
+    def validate_static(self) -> None:
         if not self.enabled:
             raise MathLabPolicyError("Groq lab is disabled; set MOY_GROQ_ENABLED=true for an explicit run")
         if self.allow_paid:
             raise MathLabPolicyError("Paid provider usage is prohibited by this lab")
-        if not free_tier_confirmed:
-            raise MathLabPolicyError("Free-tier confirmation is required before network access")
         if self.model not in ALLOWED_MODELS:
             raise MathLabPolicyError("Model is not in the experimental allowlist")
+        bounded = (
+            (self.timeout_seconds, 1, 45),
+            (self.max_requests_per_minute, 1, 10),
+            (self.max_requests_per_day, 1, 50),
+            (self.max_tokens_per_minute, 1, 8_000),
+            (self.max_tokens_per_day, 1, 100_000),
+            (self.max_requests_per_run, 1, 25),
+            (self.max_completion_tokens, 64, 2_048),
+        )
+        if any(not low <= value <= high for value, low, high in bounded):
+            raise MathLabPolicyError("A configured laboratory limit is outside the approved range")
+
+    def validate_for_run(self, *, free_tier_confirmed: bool) -> None:
+        self.validate_static()
+        if not free_tier_confirmed:
+            raise MathLabPolicyError("Free-tier confirmation is required before network access")

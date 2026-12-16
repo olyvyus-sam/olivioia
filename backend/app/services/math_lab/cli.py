@@ -5,6 +5,7 @@ import asyncio
 import argparse
 import getpass
 import os
+import sys
 from pathlib import Path
 
 from .budget import BudgetLedger
@@ -13,23 +14,34 @@ from .experiment import run_experiment
 from .provider import GroqMathProvider, ProviderFailure
 
 
+def _interactive_terminal_available() -> bool:
+    return bool(sys.stdin.isatty() and sys.stdout.isatty())
+
+
 async def _main(*, check_model_only: bool = False) -> int:
     try:
         config = GroqMathLabConfig.from_env()
-        config.validate_for_run(free_tier_confirmed=False)
+        config.validate_static()
     except MathLabPolicyError as exc:
         print(f"Laboratório bloqueado: {exc}")
+        return 2
+    if not _interactive_terminal_available():
+        print("É necessário um terminal interativo; execução cancelada sem ler credenciais.")
         return 2
     tier = input("Confirme que a conta Groq exibida no Console está no plano Free. Digite FREE: ").strip()
     if tier != "FREE":
         print("Execução cancelada; nenhuma requisição foi feita.")
+        return 2
+    try:
+        config.validate_for_run(free_tier_confirmed=True)
+    except MathLabPolicyError as exc:
+        print(f"Laboratório bloqueado: {exc}")
         return 2
     # getpass prevents terminal echo and shell history; value is never persisted or printed.
     key = getpass.getpass("Nova chave dedicada de homologação Groq (entrada oculta): ")
     if not key:
         print("Credencial ausente; nenhuma requisição foi feita.")
         return 2
-    config.validate_for_run(free_tier_confirmed=True)
     ledger = BudgetLedger(config)
     output_path = Path(os.getenv("MATH01_RESULTS_PATH", "/tmp/moy-math-groq-lab/MATH_01_RESULTADOS.json"))
     try:

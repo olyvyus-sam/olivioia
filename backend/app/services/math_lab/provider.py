@@ -10,7 +10,7 @@ from uuid import uuid4
 import httpx
 
 from .budget import BudgetExceeded, BudgetLedger, ProviderBlocked
-from .config import CHAT_COMPLETIONS_URL, MODEL_ID, MODEL_URL, GroqMathLabConfig
+from .config import CHAT_COMPLETIONS_URL, MODEL_ID, MODELS_URL, GroqMathLabConfig
 
 
 class MathProvider(Protocol):
@@ -148,17 +148,19 @@ class GroqMathProvider:
 
     async def check_model(self) -> dict[str, Any]:
         started = time.monotonic()
-        response = await self._request("GET", MODEL_URL)
+        response = await self._request("GET", MODELS_URL)
         try:
             data = response.json()
         except (ValueError, json.JSONDecodeError):
             raise ProviderFailure("invalid_json", "Model availability response was invalid") from None
-        if data.get("id") != MODEL_ID:
+        available_models = data.get("data", []) if isinstance(data, dict) else []
+        model = next((entry for entry in available_models if entry.get("id") == MODEL_ID), None)
+        if model is None:
             raise ProviderFailure("model_mismatch", "Provider model identity did not match allowlist")
         return {
             "available": True,
-            "model": data.get("id"),
-            "owned_by": data.get("owned_by"),
+            "model": model.get("id"),
+            "owned_by": model.get("owned_by"),
             "http_status": response.status_code,
             "latency_ms": (time.monotonic() - started) * 1000,
             "rate_limits": {key: response.headers[key] for key in _SAFE_LIMIT_HEADERS if key in response.headers},

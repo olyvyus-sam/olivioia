@@ -8,7 +8,7 @@ import pytest
 
 from app.services.math_lab.budget import BudgetExceeded, BudgetLedger
 from app.services.math_lab.config import (
-    CHAT_COMPLETIONS_URL, MODEL_ID, MODEL_URL, GroqMathLabConfig, MathLabPolicyError,
+    CHAT_COMPLETIONS_URL, MODEL_ID, MODELS_URL, GroqMathLabConfig, MathLabPolicyError,
 )
 from app.services.math_lab.corpus import REFERENCES
 from app.services.math_lab.oracle import calculate_compound_interest, compute_corpus_reference, verify_question_shape
@@ -22,9 +22,9 @@ def config(tmp_path: Path, **kwargs) -> GroqMathLabConfig:
 
 
 def model_response(request: httpx.Request) -> httpx.Response:
-    assert request.url == httpx.URL(MODEL_URL)
+    assert request.url == httpx.URL(MODELS_URL)
     assert request.headers.get("authorization") == "Bearer secret-test-only"
-    return httpx.Response(200, json={"id": MODEL_ID, "owned_by": "openai"}, headers={"x-ratelimit-limit-requests": "50"})
+    return httpx.Response(200, json={"data": [{"id": MODEL_ID, "owned_by": "openai"}]}, headers={"x-ratelimit-limit-requests": "50"})
 
 
 def completion(content: dict | str | None = None, *, status: int = 200, finish: str = "stop") -> httpx.Response:
@@ -127,6 +127,137 @@ def test_integration_requires_enabled_and_explicit_free_confirmation(tmp_path):
     enabled = config(tmp_path)
     with pytest.raises(MathLabPolicyError, match="confirmation"):
         GroqMathProvider(api_key="dummy", config=enabled, ledger=BudgetLedger(enabled), free_tier_confirmed=False)
+
+
+def test_cli_original_ordering_failure_is_reproduced_and_static_validation_is_separate(tmp_path):
+    cfg = config(tmp_path)
+    cfg.validate_static()
+    # This is exactly the pre-fix CLI call made before asking the operator.
+    with pytest.raises(MathLabPolicyError, match="Free-tier confirmation"):
+        cfg.validate_for_run(free_tier_confirmed=False)
+    cfg.validate_for_run(free_tier_confirmed=True)
+
+
+def _run_cli_with_mock_provider(monkeypatch, tmp_path, *, tier="FREE", key="fake-key", check_only=True,
+                                enabled=True, model=MODEL_ID, allow_paid=False, runner=None):
+    import asyncio
+    from app.services.math_lab import cli
+
+    cfg = config(tmp_path, enabled=enabled, model=model, allow_paid=allow_paid)
+    monkeypatch.setattr(cli.GroqMathLabConfig, "from_env", staticmethod(lambda: cfg))
+    monkeypatch.setattr(cli, "_interactive_terminal_available", lambda: True)
+    events = []
+    monkeypatch.setattr("builtins.input", lambda _: (events.append("free_confirmation"), tier)[1])
+    monkeypatch.setattr(cli.getpass, "getpass", lambda _: (events.append("hidden_key_prompt"), key)[1])
+    requests = []
+    clients = []
+
+    def transport_handler(request):
+        events.append("http_request")
+        requests.append(request)
+        assert request.headers.get("authorization") == "Bearer fake-key"
+        return httpx.Response(200, json={"data": [{"id": MODEL_ID, "owned_by": "openai"}]})
+
+    original_provider = cli.GroqMathProvider
+    def provider_factory(**kwargs):
+        events.append("provider_constructed")
+        client = httpx.AsyncClient(transport=httpx.MockTransport(transport_handler), follow_redirects=False)
+        clients.append(client)
+        return original_provider(**kwargs, client=client)
+    monkeypatch.setattr(cli, "GroqMathProvider", provider_factory)
+    if runner is not None:
+        monkeypatch.setattr(cli, "run_experiment", runner)
+
+    async def invoke():
+        try:
+            return await cli._main(check_model_only=check_only), requests, events
+        finally:
+            for client in clients:
+                await client.aclose()
+    return asyncio.run(invoke())
+
+
+def test_cli_check_model_only_authenticates_once_without_inference(monkeypatch, tmp_path, capsys, caplog):
+    async def forbidden_runner(*_args, **_kwargs):
+        raise AssertionError("check-only must not start inference")
+    code, requests, events = _run_cli_with_mock_provider(monkeypatch, tmp_path, check_only=True, runner=forbidden_runner)
+    captured = capsys.readouterr()
+    assert code == 0
+    assert len(requests) == 1
+    assert requests[0].method == "GET"
+    assert requests[0].url == httpx.URL(MODELS_URL)
+    assert "fake-key" not in captured.out + captured.err + caplog.text
+    assert "openai/gpt-oss-120b" in captured.out
+    assert events == ["free_confirmation", "hidden_key_prompt", "provider_constructed", "http_request"]
+
+
+def test_cli_valid_initialization_uses_confirmation_then_hidden_key(monkeypatch, tmp_path):
+    async def simulated_run(provider_instance, _path):
+        assert (await provider_instance.check_model())["available"]
+        return {"questions_attempted": 0, "api_calls": 1, "observed_prompt_tokens": 0, "observed_completion_tokens": 0}
+    code, requests, events = _run_cli_with_mock_provider(monkeypatch, tmp_path, check_only=False, runner=simulated_run)
+    assert code == 0
+    assert len(requests) == 1 and requests[0].method == "GET"
+    assert events == ["free_confirmation", "hidden_key_prompt", "provider_constructed", "http_request"]
+
+
+@pytest.mark.parametrize("options,expected_code", [
+    ({"tier": "free", "key": "fake-key"}, 2),
+    ({"tier": "FREE", "key": ""}, 2),
+    ({"tier": "FREE", "key": "fake-key", "enabled": False}, 2),
+    ({"tier": "FREE", "key": "fake-key", "model": "unapproved/model"}, 2),
+    ({"tier": "FREE", "key": "fake-key", "allow_paid": True}, 2),
+])
+def test_cli_rejects_bad_confirmation_credential_or_policy_before_network(
+    monkeypatch, tmp_path, capsys, options, expected_code
+):
+    code, requests, events = _run_cli_with_mock_provider(monkeypatch, tmp_path, **options)
+    assert code == expected_code
+    assert requests == []
+    if options.get("tier") != "FREE":
+        assert "hidden_key_prompt" not in events
+        assert "provider_constructed" not in events
+    if options.get("key") == "":
+        assert events == ["free_confirmation", "hidden_key_prompt"]
+    if not options.get("enabled", True) or options.get("model", MODEL_ID) != MODEL_ID or options.get("allow_paid", False):
+        assert events == []
+
+
+def test_cli_main_parses_check_only_flag(monkeypatch):
+    import sys
+    from app.services.math_lab import cli
+    observed = []
+    async def fake_main(*, check_model_only=False):
+        observed.append(check_model_only)
+        return 0
+    monkeypatch.setattr(cli, "_main", fake_main)
+    monkeypatch.setattr(sys, "argv", ["math-lab", "--check-model-only"])
+    with pytest.raises(SystemExit) as exited:
+        cli.main()
+    assert exited.value.code == 0
+    assert observed == [True]
+
+
+def test_cli_fails_closed_without_tty_before_any_credential_input(monkeypatch, tmp_path):
+    import asyncio
+    from app.services.math_lab import cli
+    cfg = config(tmp_path)
+    monkeypatch.setattr(cli.GroqMathLabConfig, "from_env", staticmethod(lambda: cfg))
+    monkeypatch.setattr(cli, "_interactive_terminal_available", lambda: False)
+    monkeypatch.setattr(cli.getpass, "getpass", lambda _: pytest.fail("must not request key without a tty"))
+    monkeypatch.setattr("builtins.input", lambda _: pytest.fail("must fail before prompts without a tty"))
+    assert asyncio.run(cli._main(check_model_only=True)) == 2
+
+
+def test_model_catalog_lookup_matches_slash_identifier_without_ambiguous_path_routing(tmp_path):
+    instance = provider(tmp_path, lambda request: httpx.Response(200, json={"data": [
+        {"id": "other/model"}, {"id": MODEL_ID, "owned_by": "openai"}
+    ]}))
+    import asyncio
+    result = asyncio.run(instance.check_model())
+    asyncio.run(instance._client.aclose())
+    assert result["model"] == "openai/gpt-oss-120b"
+    assert httpx.URL(MODELS_URL).path == "/openai/v1/models"
 
 
 @pytest.mark.asyncio
