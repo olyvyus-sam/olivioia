@@ -655,13 +655,7 @@
   }
 }
 
-@media (max-width: 379px) {
-  .moy-ge23-footer-actions-layer [data-moy-sf-prev] span,
-  .moy-ge23-footer-actions-layer [data-moy-sf-prev-end] span,
-  .moy-ge23-footer-actions-layer [data-moy-sf-next] span {
-    display: none;
-  }
-}
+
 
 @media (min-width: 412px) and (max-width: 767px) {
   .moy-ge23-section {
@@ -682,5 +676,100 @@
 @media (prefers-reduced-motion: reduce) {
   .moy-ge23-slide-panel[data-active="true"] {
     animation: none !important;
+  }
+}
+
+
+/* ==========================================================================
+   ETAPA 06-C.3.4.2-R2.5 — CONTROLES MOBILE (<= 767px) E LINGUAGEM RESPONSIVA
+   Desktop (>= 1200px) preservado pixel a pixel.
+   ========================================================================== */
+.moy-ge23-next-end {
+  display: none;
+}
+
+.moy-ge23-copy-mobile {
+  display: none;
+}
+
+@media (max-width: 1199px) {
+  .moy-ge23-copy-desktop {
+    display: none;
+  }
+  .moy-ge23-copy-mobile {
+    display: inline;
+  }
+}
+
+@media (max-width: 767px) {
+  .moy-ge23-footer-actions-layer {
+    display: grid;
+    grid-template-columns: 46px minmax(0, 1fr) 46px;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    max-width: 340px;
+    margin-inline: auto;
+  }
+
+  .moy-ge23-footer-actions-layer [data-moy-sf-prev],
+  .moy-ge23-footer-actions-layer [data-moy-sf-prev-end],
+  .moy-ge23-footer-actions-layer [data-moy-sf-next],
+  .moy-ge23-footer-actions-layer [data-moy-sf-next-end] {
+    width: 46px;
+    height: 46px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+  }
+
+  .moy-ge23-footer-actions-layer [data-moy-sf-prev] span,
+  .moy-ge23-footer-actions-layer [data-moy-sf-prev-end] span,
+  .moy-ge23-footer-actions-layer [data-moy-sf-next] span {
+    display: none;
+  }
+
+  .moy-ge23-footer-actions-layer [data-moy-sf-prev] svg,
+  .moy-ge23-footer-actions-layer [data-moy-sf-prev-end] svg,
+  .moy-ge23-footer-actions-layer [data-moy-sf-next] svg,
+  .moy-ge23-footer-actions-layer [data-moy-sf-next-end] svg {
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+  }
+
+  .moy-ge23-next-end {
+    display: inline-flex !important;
+  }
+
+  .moy-ge23-footer-actions-layer [data-moy-sf-toggle-play],
+  .moy-ge23-footer-actions-layer [data-moy-sf-restart] {
+    width: 100%;
+    height: 46px;
+    min-height: 46px;
+    padding: 0 16px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-size: 0.9375rem;
+    line-height: 1;
+    white-space: nowrap;
+    box-sizing: border-box;
+  }
+
+  .moy-ge23-footer-actions-layer [data-moy-sf-toggle-play] svg,
+  .moy-ge23-footer-actions-layer [data-moy-sf-restart] svg {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+  }
+
+  .moy-ge23-restart-suffix {
+    display: none;
   }
 }

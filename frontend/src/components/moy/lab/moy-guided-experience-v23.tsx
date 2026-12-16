@@ -577,8 +577,14 @@ export function MoyGuidedExperienceV23({
                       Selecione o cargo da sua prova
                     </h3>
                     <p className="olivio-no-justify mt-1.5 text-base leading-relaxed text-[#344C66] xl:text-[1.0625rem]">
-                      Cada cargo atualiza as disciplinas, o plano diário e a coluna de evolução
-                      ao lado.
+                      <span className="moy-ge23-copy-desktop">
+                        Cada cargo atualiza as disciplinas, o plano diário e a coluna de evolução
+                        ao lado.
+                      </span>
+                      <span className="moy-ge23-copy-mobile">
+                        Ao escolher seu cargo, você verá as disciplinas, o plano diário e o
+                        acompanhamento da sua evolução.
+                      </span>
                     </p>
 
                     <div className="mt-4 grid grid-cols-1 gap-3">
@@ -1037,6 +1043,7 @@ export function MoyGuidedExperienceV23({
                     <button
                       type="button"
                       data-moy-sf-prev-end="true"
+                      aria-label="Etapa anterior"
                       tabIndex={completed || activeStep >= 4 ? 0 : -1}
                       onClick={() => {
                         setIsPlaying(false);
@@ -1055,12 +1062,24 @@ export function MoyGuidedExperienceV23({
                     <button
                       type="button"
                       data-moy-sf-restart="true"
+                      aria-label="Recomeçar jornada"
                       tabIndex={completed || activeStep >= 4 ? 0 : -1}
                       onClick={handleRestart}
                       className="moy-ge23-btn-dark moy-ge23-heading inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border-0 bg-[#082446] px-5 text-base font-bold text-white hover:bg-[#0F3460]"
                     >
                       <RotateCcw className="h-4 w-4 text-[#EA731A]" aria-hidden="true" />
-                      <span>Recomeçar jornada</span>
+                      <span>Recomeçar<span className="moy-ge23-restart-suffix"> jornada</span></span>
+                    </button>
+
+                    <button
+                      type="button"
+                      data-moy-sf-next-end="true"
+                      aria-label="Próxima etapa"
+                      disabled
+                      tabIndex={-1}
+                      className="moy-ge23-next-end moy-ge23-heading inline-flex min-h-[44px] items-center justify-center rounded-full border border-[#082446]/15 bg-white text-[#082446] disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <ChevronRight className="h-4 w-4" aria-hidden="true" />
                     </button>
                   </div>
 
@@ -1072,6 +1091,7 @@ export function MoyGuidedExperienceV23({
                     <button
                       type="button"
                       data-moy-sf-prev="true"
+                      aria-label="Etapa anterior"
                       tabIndex={completed || activeStep >= 4 ? -1 : 0}
                       disabled={activeStep === 0}
                       onClick={() => {
@@ -1087,6 +1107,7 @@ export function MoyGuidedExperienceV23({
                     <button
                       type="button"
                       data-moy-sf-toggle-play="true"
+                      aria-label={isPlaying ? "Pausar demonstração" : "Continuar demonstração"}
                       tabIndex={completed || activeStep >= 4 ? -1 : 0}
                       onClick={handleTogglePlay}
                       className="moy-ge23-btn-dark moy-ge23-heading inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border-0 bg-[#082446] px-5 text-base font-bold text-white hover:bg-[#0F3460]"
@@ -1107,6 +1128,7 @@ export function MoyGuidedExperienceV23({
                     <button
                       type="button"
                       data-moy-sf-next="true"
+                      aria-label="Próxima etapa"
                       tabIndex={completed || activeStep >= 4 ? -1 : 0}
                       onClick={() => {
                         const nextIdx = Math.min(4, activeStep + 1);
