@@ -136,6 +136,26 @@ export function MoyGuidedExperienceV23({
 
   const [docFlowActive, setDocFlowActive] = useState<boolean>(false);
   const [docState, setDocState] = useState<DocScenarioState>("complementary_detected");
+  const [isHighTextZoom, setIsHighTextZoom] = useState(false);
+
+  useEffect(() => {
+    const checkZoom = () => {
+      const fs = parseFloat(window.getComputedStyle(document.documentElement).fontSize || "16");
+      setIsHighTextZoom(Number.isFinite(fs) && fs >= 21);
+    };
+    checkZoom();
+    const ro = new ResizeObserver(checkZoom);
+    ro.observe(document.documentElement);
+    const mo = new MutationObserver(checkZoom);
+    mo.observe(document.head, { childList: true, subtree: true, characterData: true });
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["style", "class"] });
+    window.addEventListener("resize", checkZoom);
+    return () => {
+      ro.disconnect();
+      mo.disconnect();
+      window.removeEventListener("resize", checkZoom);
+    };
+  }, []);
   const [blockNotice, setBlockNotice] = useState<string | null>(null);
 
   const [reducedMotion, setReducedMotion] = useState<boolean>(false);
@@ -333,6 +353,7 @@ export function MoyGuidedExperienceV23({
       data-auto-advance-ms={SMART_FLOW_AUTO_ADVANCE_MS}
       data-doc-flow={docFlowActive ? "active" : "inactive"}
       data-doc-state={docState}
+      data-text-zoom={isHighTextZoom ? "high" : "normal"}
       data-doc-plan-unlocked={planUnlocked ? "true" : "false"}
       data-ring-anim-runs={ringAnimRuns}
       className="moy-ge23-section"

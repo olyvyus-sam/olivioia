@@ -681,8 +681,8 @@
 
 
 /* ==========================================================================
-   ETAPA 06-C.3.4.2-R2.5 — CONTROLES MOBILE (<= 767px) E LINGUAGEM RESPONSIVA
-   Desktop (>= 1200px) preservado pixel a pixel.
+   ETAPA 06-C.3.4.2-R2.5 / R2.5.2 — CONTROLES MOBILE, LINGUAGEM RESPONSIVA E
+   REFLOW INTEGRAL EM 100% / 150% / 200% (DESKTOP >= 1200px CONGELADO PIXEL A PIXEL)
    ========================================================================== */
 .moy-ge23-next-end {
   display: none;
@@ -701,13 +701,70 @@
   }
 }
 
+/* NC-01, NC-02, NC-03, NC-05: Zerar padding UA de listas e proteger textos/selos no mobile/tablet */
+@media (max-width: 1023px) {
+  .moy-ge23-section ol,
+  .moy-ge23-section ul {
+    padding-left: 0 !important;
+    margin-left: 0;
+    list-style: none;
+  }
+
+  .moy-ge23-stage-header {
+    padding: 14px 16px !important;
+  }
+
+  .moy-ge23-stage-header span,
+  .moy-ge23-section .whitespace-nowrap {
+    white-space: normal !important;
+    max-width: 100%;
+    overflow-wrap: break-word;
+  }
+
+  .moy-ge23-section h2,
+  .moy-ge23-section h3,
+  .moy-ge23-section h4,
+  .moy-ge23-section p,
+  .moy-ge23-section li,
+  .moy-ge23-section span {
+    max-width: 100%;
+    overflow-wrap: break-word;
+  }
+
+  [data-moy-ge23-slide="4"] ol > li {
+    padding: 14px !important;
+    gap: 10px !important;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  [data-moy-ge23-slide="4"] ol > li > div:first-child {
+    min-width: 0 !important;
+    width: 100%;
+    align-items: flex-start;
+  }
+
+  [data-moy-ge23-slide="4"] ol > li > div:first-child > div {
+    min-width: 0;
+    flex: 1 1 0%;
+  }
+
+  /* Evitar cortes em botoes de cargo e duracao em larguras reduzidas */
+  [data-moy-ge23-slide="1"] [data-moy-sf-role],
+  [data-moy-ge23-slide="3"] [data-moy-sf-duration] {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+}
+
+/* NC-04: Controles mobile em escala normal (<= 767px) — 1 unica linha simetrica em TODOS os 5 slides */
 @media (max-width: 767px) {
   .moy-ge23-footer-actions-layer {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: 46px minmax(0, 1fr) 46px;
     align-items: center;
-    justify-content: center;
-    gap: 10px;
+    gap: 8px;
     width: 100%;
     max-width: 340px;
     margin-inline: auto;
@@ -717,7 +774,6 @@
   .moy-ge23-footer-actions-layer [data-moy-sf-prev-end],
   .moy-ge23-footer-actions-layer [data-moy-sf-next],
   .moy-ge23-footer-actions-layer [data-moy-sf-next-end] {
-    flex: 0 0 46px;
     width: 46px;
     height: 46px;
     min-width: 44px;
@@ -750,20 +806,19 @@
 
   .moy-ge23-footer-actions-layer [data-moy-sf-toggle-play],
   .moy-ge23-footer-actions-layer [data-moy-sf-restart] {
-    flex: 1 1 auto;
-    min-width: max-content;
+    width: 100%;
+    min-width: 0;
     max-width: 100%;
     height: auto;
     min-height: 46px;
-    padding: 10px 16px !important;
+    padding: 10px 12px !important;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
     font-size: 0.9375rem;
     line-height: 1.25;
-    white-space: normal;
-    overflow-wrap: break-word;
+    white-space: nowrap;
     box-sizing: border-box;
   }
 
@@ -776,5 +831,142 @@
 
   .moy-ge23-restart-suffix {
     display: none;
+  }
+}
+
+/* ==========================================================================
+   REORGANIZACAO DELIBERADA EM AMPLIACAO TEXTUAL (150% e 200%):
+   19.9rem = 318.4px a 100% (NAO dispara em >= 320px a 100%),
+   mas dispara automaticamente em 320-430px a 150% (477px) e 200% (636px)!
+   ========================================================================== */
+@media (max-width: 767px) {
+  .moy-ge23-section[data-text-zoom="high"] {
+    --ge23-gutter: 12px;
+    --ge23-pad-x: 12px;
+    --ge23-pad-y: 12px;
+  }
+
+  /* NC-04: Controles em 2 linhas simetricas (L1: principal; L2: Anterior + Proxima) */
+  .moy-ge23-section[data-text-zoom="high"] .moy-ge23-footer-actions-layer {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+    max-width: 100% !important;
+  }
+
+  .moy-ge23-section[data-text-zoom="high"] .moy-ge23-footer-actions-layer [data-moy-sf-toggle-play],
+  .moy-ge23-section[data-text-zoom="high"] .moy-ge23-footer-actions-layer [data-moy-sf-restart] {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    padding: 10px 14px !important;
+    white-space: normal !important;
+    overflow-wrap: break-word;
+  }
+
+  .moy-ge23-section[data-text-zoom="high"] .moy-ge23-footer-actions-layer [data-moy-sf-prev],
+  .moy-ge23-section[data-text-zoom="high"] .moy-ge23-footer-actions-layer [data-moy-sf-prev-end] {
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: end;
+  }
+
+  .moy-ge23-section[data-text-zoom="high"] .moy-ge23-footer-actions-layer [data-moy-sf-next],
+  .moy-ge23-section[data-text-zoom="high"] .moy-ge23-footer-actions-layer [data-moy-sf-next-end] {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: start;
+  }
+
+  /* NC-01 & NC-02: Cartoes Slide 05 — numero em linha propria liberando 100% da largura ao texto */
+  .moy-ge23-section[data-text-zoom="high"] [data-moy-ge23-slide="4"] ol > li {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    padding: 12px !important;
+    gap: 10px !important;
+  }
+
+  .moy-ge23-section[data-text-zoom="high"] [data-moy-ge23-slide="4"] ol > li > div:first-child {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 8px !important;
+    width: 100% !important;
+  }
+
+  .moy-ge23-section[data-text-zoom="high"] [data-moy-ge23-slide="4"] ol > li > div:first-child > span:first-child {
+    width: 34px !important;
+    height: 34px !important;
+    font-size: 0.75rem !important;
+  }
+
+  .moy-ge23-section[data-text-zoom="high"] [data-moy-ge23-slide="4"] ol > li h4,
+  .moy-ge23-section[data-text-zoom="high"] [data-moy-ge23-slide="4"] ol > li p {
+    width: 100%;
+    max-width: 100%;
+    overflow-wrap: break-word;
+    white-space: normal !important;
+    box-sizing: border-box;
+  }
+
+  .moy-ge23-section[data-text-zoom="high"] [data-moy-ge23-slide="4"] [data-moy-ge23-plan-minutes] {
+    width: auto;
+    max-width: 100%;
+    white-space: normal !important;
+    padding: 6px 14px !important;
+  }
+
+  /* Slides 01..04 e Bloco A/C sob ampliacao elevada */
+  .moy-ge23-section[data-text-zoom="high"] .moy-ge23-mobile-stepper {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+
+  .moy-ge23-section[data-text-zoom="high"] [data-moy-ge23-slide="2"] ul > li > div:first-child {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 8px !important;
+    width: 100% !important;
+  }
+
+  .moy-ge23-section[data-text-zoom="high"] [data-moy-ge23-slide="2"] ul > li > div:first-child > span:first-child {
+    width: 36px !important;
+    height: 36px !important;
+  }
+
+  .moy-ge23-section[data-text-zoom="high"] [data-moy-ge23-slide="2"] ul > li > div:first-child > div {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .moy-ge23-section[data-text-zoom="high"] [data-moy-ge23-slide="0"] > div,
+  .moy-ge23-section[data-text-zoom="high"] [data-moy-ge23-slide="2"] ul > li,
+  .moy-ge23-section[data-text-zoom="high"] [data-moy-ge23-slide="3"] > div > div {
+    padding: 12px !important;
+  }
+
+  .moy-ge23-section[data-text-zoom="high"] [data-moy-ge23-slide="1"] [data-moy-sf-role] {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    padding: 12px !important;
+    gap: 8px !important;
+  }
+
+  .moy-ge23-section[data-text-zoom="high"] [data-moy-ge23-slide="3"] .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  .moy-ge23-section[data-text-zoom="high"] .moy-ge23-evolution-body,
+  .moy-ge23-section[data-text-zoom="high"] .moy-ge23-evolution-footer {
+    padding-inline: 12px !important;
+  }
+
+  .moy-ge23-section[data-text-zoom="high"] h2,
+  .moy-ge23-section[data-text-zoom="high"] h3,
+  .moy-ge23-section[data-text-zoom="high"] h4,
+  .moy-ge23-section[data-text-zoom="high"] p,
+  .moy-ge23-section[data-text-zoom="high"] span,
+  .moy-ge23-section[data-text-zoom="high"] button {
+    overflow-wrap: break-word;
   }
 }
