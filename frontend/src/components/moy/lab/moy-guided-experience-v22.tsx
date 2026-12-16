@@ -591,7 +591,7 @@ export function MoyGuidedExperienceV22({
                         setDocFlowActive(true);
                         setDocState("complementary_detected");
                       }}
-                      className="moy-ge22-heading inline-flex min-h-[44px] w-full cursor-pointer items-center justify-start gap-2 rounded-2xl border border-[#082446]/15 bg-[#FAF8F2] px-4 py-2.5 text-sm font-bold leading-snug text-[#082446] transition-colors hover:border-[#EA731A] hover:bg-[#FFF7EF] sm:w-auto sm:rounded-full xl:text-base"
+                      className="moy-ge22-heading inline-flex min-h-[44px] w-full cursor-pointer items-center justify-start gap-2 rounded-2xl border border-[#082446]/15 bg-[#FAF8F2] px-4 py-2.5 text-sm font-bold leading-snug text-[#082446] transition-colors hover:border-[#EA731A] hover:bg-[#FFF7EF] sm:w-auto sm:rounded-full lg:py-2 xl:text-base"
                     >
                       <FileSearch className="h-5 w-5 shrink-0 text-[#EA731A]" aria-hidden="true" />
                       <span>E se o edital não trouxer tudo que preciso estudar?</span>
@@ -687,7 +687,7 @@ export function MoyGuidedExperienceV22({
                       {selectedRole.subjects.map((subj, idx) => (
                         <li
                           key={subj.name}
-                          className="flex flex-col items-start justify-between gap-2.5 rounded-2xl bg-[#F7FAFD] px-3.5 py-3 lg:flex-row lg:items-center lg:gap-3 lg:px-4 lg:py-3.5"
+                          className="flex flex-col items-start justify-between gap-2.5 rounded-2xl bg-[#F7FAFD] px-3.5 py-3 lg:flex-row lg:flex-wrap lg:items-center lg:gap-3 lg:px-4 lg:py-3.5"
                         >
                           <div className="flex w-full min-w-0 flex-1 items-start gap-3 lg:items-center">
                             <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-[#082446] shadow-sm lg:h-10 lg:w-10">
