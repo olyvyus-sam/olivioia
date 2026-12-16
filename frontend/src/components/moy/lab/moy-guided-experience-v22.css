@@ -1,16 +1,13 @@
 /* ==========================================================================
-   MOY — Etapa 06-C.3.4.2-R2.3 (MOY GUIDED EXPERIENCE 2.2)
-   Preservação 100% pixel-a-pixel do desktop aprovado (2.1) em >= 1024px / >= 1200px.
-   Refinamento Mobile-First (< 1024px):
-   - Zero truncamento (nenhum text-overflow: ellipsis ou nowrap em textos educacionais)
-   - Margens externas e paddings internos otimizados (320px: 16px, 360-390px: 16-20px, 412-430px: 20-24px)
-   - Controles horizontais com alvos >= 44x44px e dots centralizados
-   - Navegação direta em barra horizontal de 5 marcadores (sem botão órfão)
-   - Três módulos soltos e independentes na rolagem natural
+   MOY — Etapa 06-C.3.4.2-R2.2 (MOY GUIDED EXPERIENCE 2.1)
+   Refinamento Geométrico, Ampliação da Área Útil (max-width: 2400px),
+   Distribuição 30fr / 40fr / 30fr, Harmonização Exata das Alturas Desktop,
+   Dimensionamento Intrínseco (sem alturas artificiais) e 3 Módulos Soltos no Mobile.
    CSS 100% autossuficiente e isolado (prefixo .moy-ge22-*).
    ========================================================================== */
 
 .moy-ge22-section {
+  /* Escala consistente de espaçamentos (8/12/16/20/24/32/40/48px) */
   --ge22-sp-1: 8px;
   --ge22-sp-2: 12px;
   --ge22-sp-3: 16px;
@@ -20,16 +17,18 @@
   --ge22-sp-7: 40px;
   --ge22-sp-8: 48px;
 
+  /* Variáveis estruturais locais reutilizáveis */
   --ge22-max-width: 2400px;
-  --ge22-gutter: 16px;
+  --ge22-gutter: clamp(1.25rem, 3vw, 4.5rem);
   --ge22-col-gap: clamp(1.5rem, 2vw, 2.75rem);
-  --ge22-pad-x: 16px;
-  --ge22-pad-y: 16px;
-  --ge22-radius-lg: 22px;
-  --ge22-radius-md: 16px;
+  --ge22-pad-x: clamp(1.25rem, 1.8vw, 2rem);
+  --ge22-pad-y: clamp(1.25rem, 1.8vw, 1.75rem);
+  --ge22-radius-lg: 24px;
+  --ge22-radius-md: 18px;
   --ge22-footer-min-h: 72px;
   --ge22-ctrl-h: 44px;
 
+  /* Paleta institucional oficial MOY */
   --ge22-bg: #EDF3F9;
   --ge22-navy: #082446;
   --ge22-orange: #EA731A;
@@ -42,31 +41,8 @@
   background-color: var(--ge22-bg);
   color: var(--ge22-navy);
   font-family: var(--font-inter, "Inter", system-ui, -apple-system, sans-serif);
-  padding-block: clamp(2.25rem, 4vw, 4.25rem);
+  padding-block: clamp(2.5rem, 4vw, 4.25rem);
   overflow-x: clip;
-}
-
-@media (min-width: 412px) {
-  .moy-ge22-section {
-    --ge22-gutter: 20px;
-    --ge22-pad-x: 18px;
-  }
-}
-
-@media (min-width: 768px) {
-  .moy-ge22-section {
-    --ge22-gutter: clamp(1.25rem, 3vw, 4.5rem);
-    --ge22-pad-x: clamp(1.25rem, 1.8vw, 2rem);
-    --ge22-pad-y: clamp(1.25rem, 1.8vw, 1.75rem);
-    --ge22-radius-lg: 24px;
-    --ge22-radius-md: 18px;
-  }
-}
-
-@media (min-width: 1024px) {
-  .moy-ge22-section {
-    padding-block: clamp(2.5rem, 4vw, 4.25rem);
-  }
 }
 
 .moy-ge22-section p,
@@ -85,6 +61,7 @@
   font-family: var(--font-plus-jakarta, "Plus Jakarta Sans", system-ui, sans-serif);
 }
 
+/* Container fluido com limite ampliado (2400px) -> 88%–94% de área útil inclusive em 2560px / zoom 75% */
 .moy-ge22-container {
   width: 100%;
   max-width: var(--ge22-max-width);
@@ -93,22 +70,15 @@
   box-sizing: border-box;
 }
 
-/* Tipografia editorial: mobile 30-36px, desktop idêntico à v2.1 (48-64px) */
+/* Tipografia editorial ampliada (48px–64px em desktop) */
 .moy-ge22-h2 {
   font-family: var(--font-plus-jakarta, "Plus Jakarta Sans", system-ui, sans-serif);
-  font-size: clamp(1.9375rem, 6.5vw, 2.25rem);
+  font-size: clamp(2.125rem, 2.85vw, 3.85rem);
   font-weight: 800;
-  line-height: 1.08;
+  line-height: 1.06;
   letter-spacing: -0.028em;
   color: var(--ge22-navy);
   margin: 0;
-}
-
-@media (min-width: 1024px) {
-  .moy-ge22-h2 {
-    font-size: clamp(2.125rem, 2.85vw, 3.85rem);
-    line-height: 1.06;
-  }
 }
 
 .moy-ge22-h2-accent {
@@ -124,26 +94,22 @@
 }
 
 .moy-ge22-lead {
-  font-size: clamp(1rem, 1.15vw, 1.3125rem);
+  font-size: clamp(1.0625rem, 1.15vw, 1.3125rem);
   line-height: 1.48;
   color: #243B55;
   max-width: 44ch;
   margin-top: var(--ge22-sp-3);
 }
 
-@media (min-width: 1024px) {
-  .moy-ge22-lead {
-    font-size: clamp(1.0625rem, 1.15vw, 1.3125rem);
-  }
-}
-
 /* ==========================================================================
-   MOBILE & TABLET VERTICAL (< 1024px): TRÊS MÓDULOS SOLTOS E INDEPENDENTES
+   MOBILE & TABLET VERTICAL (< 1024px):
+   TRÊS MÓDULOS SOLTOS E COMPLETAMENTE INDEPENDENTES NO FLUXO NORMAL
+   (Sem min-height herdado, sem sticky/fixed, sem scroll aninhado!)
    ========================================================================== */
 .moy-ge22-grid {
   display: flex;
   flex-direction: column;
-  gap: var(--ge22-sp-5);
+  gap: var(--ge22-sp-6);
 }
 
 .moy-ge22-module {
@@ -153,6 +119,7 @@
   overflow: visible;
 }
 
+/* Tablet horizontal (1024px–1199px): 2 colunas (Editorial + Carrossel) e Evolução em faixa inferior */
 @media (min-width: 1024px) and (max-width: 1199px) {
   .moy-ge22-grid {
     display: grid;
@@ -167,7 +134,7 @@
   }
 }
 
-/* DESKTOP (>= 1200px) — 100% IDÊNTICO À v2.1 APROVADA */
+/* Desktop (>= 1200px): Grade tripartida 30fr / 40fr / 30fr, altura intrínseca harmonizada */
 @media (min-width: 1200px) {
   .moy-ge22-grid {
     display: grid;
@@ -179,7 +146,7 @@
 }
 
 /* ==========================================================================
-   COLUNA 1 (30fr) — EDITORIAL + TRAJETÓRIA DESKTOP
+   COLUNA 1 (30fr) — EDITORIAL ABERTA COM ALINHAMENTO SUPERIOR E INFERIOR EXATO
    ========================================================================== */
 .moy-ge22-col-left {
   display: flex;
@@ -192,6 +159,7 @@
   }
 }
 
+/* Trajetória vertical de 5 etapas (>= 1024px; abaixo disso, mobile usa pill + botões de acesso rápido) */
 .moy-ge22-journey {
   position: relative;
   display: none;
@@ -271,6 +239,7 @@
   border: 1.5px solid #C5D4E5;
 }
 
+/* Descrição contextual inferior: margin-top: auto alinha a base da Coluna 1 exatamente com Colunas 2 e 3! */
 .moy-ge22-desc-stack {
   display: none;
   grid-template-columns: minmax(0, 1fr);
@@ -308,42 +277,9 @@
   pointer-events: none;
 }
 
-/* Barra horizontal compacta de 5 marcadores exclusiva para mobile (< 1024px) — Opção A */
-.moy-ge22-mobile-nav {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: 16px;
-}
-
-@media (min-width: 1024px) {
-  .moy-ge22-mobile-nav {
-    display: none;
-  }
-}
-
-.moy-ge22-mobile-stepper {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.moy-ge22-mobile-step-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  min-width: 44px;
-  border-radius: 12px;
-  font-family: var(--font-plus-jakarta, "Plus Jakarta Sans", system-ui, sans-serif);
-  font-size: 0.9375rem;
-  font-weight: 800;
-  cursor: pointer;
-  transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease;
-}
-
 /* ==========================================================================
-   COLUNA 2 (40fr) — CARROSSEL CENTRAL
+   COLUNA 2 (40fr) — CARROSSEL CENTRAL COM ALTURA INTRÍNSECA ESTÁVEL (GRID 1/1)
+   Zero min-height artificial! O maior slide real define a altura natural.
    ========================================================================== */
 .moy-ge22-stage {
   background-color: var(--ge22-surface);
@@ -367,7 +303,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--ge22-sp-1) var(--ge22-sp-2);
+  gap: var(--ge22-sp-2);
 }
 
 @media (min-width: 1200px) {
@@ -379,14 +315,8 @@
 .moy-ge22-slides-stack {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  padding: var(--ge22-sp-1) var(--ge22-pad-x) var(--ge22-sp-4);
+  padding: var(--ge22-sp-1) var(--ge22-pad-x) var(--ge22-sp-5);
   flex: 1 1 auto;
-}
-
-@media (min-width: 1024px) {
-  .moy-ge22-slides-stack {
-    padding: var(--ge22-sp-1) var(--ge22-pad-x) var(--ge22-sp-5);
-  }
 }
 
 .moy-ge22-slide-panel {
@@ -414,58 +344,32 @@
   z-index: 1;
 }
 
-/* Rodapé do carrossel: Mobile = dots centralizados + controles horizontais limpos; Desktop = idêntico à v2.1 */
 .moy-ge22-stage-footer {
   min-height: var(--ge22-footer-min-h);
-  padding: 14px var(--ge22-pad-x);
+  padding: var(--ge22-sp-3) var(--ge22-pad-x);
   border-top: 1px solid #E9EFF6;
   background-color: #FAFBFD;
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: 12px;
+  justify-content: space-between;
+  gap: var(--ge22-sp-2);
   box-sizing: border-box;
 }
 
-@media (min-width: 1024px) {
-  .moy-ge22-stage-footer {
-    padding: var(--ge22-sp-3) var(--ge22-pad-x);
-    flex-direction: row;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: var(--ge22-sp-2);
-  }
-}
-
+/* Overlay 1/1 nos botões do rodapé -> 0px de salto ao alternar Pausar/Próxima <-> Recomeçar */
 .moy-ge22-footer-actions-stack {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: center;
-  width: 100%;
-}
-
-@media (min-width: 1024px) {
-  .moy-ge22-footer-actions-stack {
-    width: auto;
-  }
 }
 
 .moy-ge22-footer-actions-layer {
   grid-area: 1 / 1;
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
-}
-
-@media (min-width: 1024px) {
-  .moy-ge22-footer-actions-layer {
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: var(--ge22-sp-1);
-  }
+  gap: var(--ge22-sp-1);
 }
 
 .moy-ge22-footer-actions-layer[data-active="false"] {
@@ -475,7 +379,7 @@
 }
 
 /* ==========================================================================
-   COLUNA 3 (30fr) — SUA EVOLUÇÃO PERMANENTE
+   COLUNA 3 (30fr) — SUA EVOLUÇÃO PERMANENTE COM RODAPÉ HARMONIZADO
    ========================================================================== */
 .moy-ge22-evolution {
   background-color: rgba(255, 255, 255, 0.82);
@@ -511,7 +415,7 @@
   align-content: space-evenly;
 }
 
-@media (min-width: 900px) and (max-width: 1199px) {
+@media (min-width: 640px) and (max-width: 1199px) {
   .moy-ge22-evolution-list {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--ge22-sp-4);
@@ -546,5 +450,195 @@
   .moy-ge22-step-marker {
     transition-duration: 0.01ms !important;
     transform: none !important;
+  }
+}
+
+/* ==========================================================================
+   ETAPA 06-C.3.4.2-R2.3 — REFINAMENTO MOBILE & TABLET (< 1200px)
+   Desktop (>= 1200px) permanece 100% intocado e pixel-a-pixel idêntico à v2.1.
+   ========================================================================== */
+
+.moy-ge22-mobile-nav {
+  display: none;
+}
+
+@media (max-width: 1199px) {
+  /* Nunca truncar disciplinas, assuntos ou atividades em tablet/mobile (< 1200px) */
+  .moy-ge22-section .truncate {
+    overflow: visible !important;
+    text-overflow: clip !important;
+    white-space: normal !important;
+  }
+}
+
+@media (max-width: 899px) {
+  .moy-ge22-evolution-list {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+@media (max-width: 1023px) {
+  .moy-ge22-section {
+    --ge22-gutter: 16px;
+    --ge22-pad-x: 16px;
+    --ge22-pad-y: 16px;
+    padding-block: 2.25rem;
+  }
+
+  .moy-ge22-h2 {
+    font-size: clamp(1.9375rem, 6.5vw, 2.25rem);
+    line-height: 1.08;
+  }
+
+  .moy-ge22-grid {
+    gap: 24px;
+  }
+
+  /* Barra horizontal de 5 marcadores (Opção A) no mobile — sem botão órfão */
+  .moy-ge22-mobile-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 16px;
+  }
+
+  .moy-ge22-mobile-stepper {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .moy-ge22-mobile-step-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    min-width: 44px;
+    border-radius: 12px;
+    font-family: var(--font-plus-jakarta, "Plus Jakarta Sans", system-ui, sans-serif);
+    font-size: 0.9375rem;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  /* Evitar duplicidade de "Etapa 01 de 05" no cabeçalho mobile */
+  [data-moy-ge22-step-badge="true"] {
+    display: none !important;
+  }
+
+  /* Slide 03: empilhamento limpo no mobile para leitura integral */
+  [data-moy-ge22-slide="2"] ul > li {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 14px;
+  }
+
+  /* Slide 04: leitura integral de disciplina, atividade e minutos no mobile */
+  [data-moy-ge22-slide="3"] ul > li {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 6px;
+    padding-top: 10px;
+    border-top: 1px solid #E4ECF5;
+  }
+  [data-moy-ge22-slide="3"] ul > li:first-child {
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  /* Slide 05: hierarquia editorial mobile (nº + disciplina + minutos + descrição integral) */
+  [data-moy-ge22-slide="4"] ol > li {
+    padding: 14px;
+    gap: 8px;
+  }
+  [data-moy-ge22-slide="4"] ol > li > div:first-child {
+    min-width: 175px;
+    align-items: flex-start;
+  }
+
+  /* Rodapé mobile: dots centralizados + controles horizontais limpos (>= 44x44px) */
+  .moy-ge22-stage-footer {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 14px 16px;
+  }
+
+  .moy-ge22-footer-actions-stack {
+    width: 100%;
+  }
+
+  .moy-ge22-footer-actions-layer {
+    flex-wrap: nowrap;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .moy-ge22-footer-actions-layer button {
+    padding-inline: 12px;
+    font-size: 0.875rem;
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+@media (max-width: 399px) {
+  [data-moy-ge22-slide="1"] [data-moy-sf-role] {
+    padding: 12px;
+    gap: 10px;
+  }
+  [data-moy-ge22-slide="1"] [data-moy-sf-role] > span:first-child {
+    width: 36px;
+    height: 36px;
+  }
+  [data-moy-ge22-slide="1"] [data-moy-sf-role] span {
+    font-size: 0.9375rem;
+  }
+  [data-moy-ge22-slide="4"] ol > li {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  [data-moy-ge22-slide="4"] ol > li > div:first-child {
+    width: 100%;
+    min-width: 0;
+  }
+  [data-moy-ge22-slide="4"] ol > li h4 {
+    font-size: 1rem;
+  }
+  [data-moy-ge22-slide="4"] ol > li p {
+    font-size: 0.9375rem;
+  }
+}
+
+@media (max-width: 359px) {
+  [data-moy-ge22-slide="1"] [data-moy-sf-role] > span:first-child {
+    display: none;
+  }
+  [data-moy-ge22-slide="4"] ol > li {
+    padding: 12px;
+  }
+  [data-moy-ge22-slide="4"] ol > li > div:first-child {
+    gap: 8px;
+  }
+  [data-moy-ge22-slide="4"] ol > li > div:first-child > span:first-child {
+    width: 28px;
+    height: 28px;
+    font-size: 0.75rem;
+  }
+}
+
+@media (max-width: 379px) {
+  .moy-ge22-footer-actions-layer [data-moy-sf-prev] span,
+  .moy-ge22-footer-actions-layer [data-moy-sf-prev-end] span,
+  .moy-ge22-footer-actions-layer [data-moy-sf-next] span {
+    display: none;
+  }
+}
+
+@media (min-width: 412px) and (max-width: 767px) {
+  .moy-ge22-section {
+    --ge22-gutter: 20px;
+    --ge22-pad-x: 18px;
   }
 }
