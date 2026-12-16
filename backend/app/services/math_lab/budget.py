@@ -1,6 +1,7 @@
 """Durable local request/token budget; no credentials or prompts are stored."""
 from __future__ import annotations
 
+import json
 import os
 import sqlite3
 import time
@@ -73,6 +74,15 @@ class BudgetLedger:
                     retry_after REAL
                 )
             """)
+            # Additive local-ledger evolution: preserve existing reservations and history.
+            columns = {row["name"] for row in connection.execute("PRAGMA table_info(requests)")}
+            for name, declaration in (
+                ("error_type", "TEXT"), ("error_code", "TEXT"), ("error_param", "TEXT"),
+                ("error_message", "TEXT"), ("provider_request_id", "TEXT"),
+                ("rate_limits_json", "TEXT"),
+            ):
+                if name not in columns:
+                    connection.execute(f"ALTER TABLE requests ADD COLUMN {name} {declaration}")
             connection.execute("""
                 CREATE TABLE IF NOT EXISTS policy_events (
                     event_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -150,13 +160,22 @@ class BudgetLedger:
         actual_tokens: int | None = None,
         latency_ms: float | None = None,
         retry_after: float | None = None,
+        diagnostics: dict | None = None,
     ) -> None:
-        charged = reservation.reserved_tokens if actual_tokens is None else max(0, int(actual_tokens))
+        # Unknown usage remains NULL. The reservation is still counted conservatively
+        # by reserve()/summary(), but is never presented as provider-reported usage.
+        charged = None if actual_tokens is None else max(0, int(actual_tokens))
+        details = diagnostics or {}
         with self._session() as connection:
             connection.execute(
-                "UPDATE requests SET actual_tokens=?, status=?, http_status=?, latency_ms=?, retry_after=? "
+                "UPDATE requests SET actual_tokens=?, status=?, http_status=?, latency_ms=?, retry_after=?, "
+                "error_type=?, error_code=?, error_param=?, error_message=?, provider_request_id=?, rate_limits_json=? "
                 "WHERE request_id=?",
-                (charged, status, http_status, latency_ms, retry_after, reservation.request_id),
+                (charged, status, http_status, latency_ms, retry_after,
+                 details.get("error_type"), details.get("error_code"), details.get("error_param"),
+                 details.get("error_message"), details.get("request_id"),
+                 json.dumps(details.get("rate_limit_headers", {}), ensure_ascii=False, sort_keys=True),
+                 reservation.request_id),
             )
 
     def block_after_payment_required(self) -> None:
@@ -202,7 +221,14 @@ class BudgetLedger:
                 {
                     "request_id": row["request_id"], "status": row["status"],
                     "http_status": row["http_status"], "latency_ms": row["latency_ms"],
-                    "tokens": row["actual_tokens"], "retry_after_seconds": row["retry_after"],
+                    "actual_tokens": row["actual_tokens"], "reserved_tokens": row["reserved_tokens"],
+                    "budget_tokens_counted": row["actual_tokens"] if row["actual_tokens"] is not None else row["reserved_tokens"],
+                    "consumption_unknown": row["actual_tokens"] is None,
+                    "retry_after_seconds": row["retry_after"],
+                    "error_type": row["error_type"], "error_code": row["error_code"],
+                    "error_param": row["error_param"], "error_message": row["error_message"],
+                    "provider_request_id": row["provider_request_id"],
+                    "rate_limit_headers": json.loads(row["rate_limits_json"] or "{}"),
                     "model": row["model"],
                 }
                 for row in rows

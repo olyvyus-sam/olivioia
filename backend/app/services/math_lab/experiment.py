@@ -64,7 +64,9 @@ async def run_single_question(provider: GroqMathProvider, output_path: Path) -> 
             "api_inference_calls": 0 if exc.code in {"budget_exceeded", "provider_blocked", "circuit_open"} else 1,
             "validation_status": exc.code, "auto_approved": False,
             "latency_ms": (time.monotonic() - started) * 1000,
+            "http_status": exc.http_status,
             "retry_after_seconds": exc.retry_after,
+            "diagnostics": exc.diagnostics,
             "notice": "Provider failure is sanitized; no answer persisted.",
         }
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -101,6 +103,7 @@ async def run_experiment(provider: GroqMathProvider, output_path: Path, *, pacin
                 "question_id": reference.question_id, "discipline": reference.discipline,
                 "subject": reference.subject, "oracle_result": exc.code,
                 "publication_status": "NOT_APPROVED", "error_message": str(exc),
+                "http_status": exc.http_status, "diagnostics": exc.diagnostics,
                 "latency_ms": (time.monotonic() - started) * 1000,
             })
             _write(output_path, availability, rows)

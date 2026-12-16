@@ -117,6 +117,167 @@ async def test_model_availability_and_positive_payload_are_handled_without_loggi
 
 
 @pytest.mark.asyncio
+async def test_gpt_oss_payload_is_compatible_and_keeps_strict_json_schema(tmp_path):
+    captured = []
+    def handler(request):
+        captured.append(json.loads(request.content))
+        return completion()
+    instance = provider(tmp_path, handler)
+    await instance.generate(REFERENCES[0].prompt)
+    body = captured[0]
+    assert "reasoning_format" not in body
+    assert body["include_reasoning"] is False
+    assert body["reasoning_effort"] == "low"
+    assert "store" not in body  # Groq Chat Completions marks this parameter unsupported.
+    assert body["temperature"] == 0
+    assert body["max_completion_tokens"] > 0
+    assert body["n"] == 1
+    fmt = body["response_format"]
+    schema = fmt["json_schema"]
+    assert fmt["type"] == "json_schema" and schema["strict"] is True
+    top = schema["schema"]
+    assert top["additionalProperties"] is False
+    assert set(top["required"]) == set(top["properties"])
+    nested = top["properties"]["distractor_explanations"]
+    assert nested["additionalProperties"] is False
+    assert set(nested["required"]) == set(nested["properties"]) == {"A", "B", "D", "E"}
+    await instance._client.aclose()
+
+
+@pytest.mark.asyncio
+async def test_http_400_diagnostic_is_allowlisted_sanitized_and_not_retried(tmp_path):
+    calls = []
+    leaked = "gsk_fake_test"
+    body = {"error": {
+        "type": "invalid_request_error", "code": "json_schema_invalid", "param": "response_format",
+        "message": f"Unsupported field; Bearer {leaked}", "failed_generation": f"private {leaked}",
+    }}
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(400, json=body, headers={
+            "x-request-id": "req-sim-123", "retry-after": "3",
+            "x-ratelimit-limit-requests": "10", "authorization": f"Bearer {leaked}",
+            "x-private-debug": "do-not-record",
+        })
+    instance = provider(tmp_path, handler)
+    with pytest.raises(ProviderFailure) as caught:
+        await instance.generate(REFERENCES[0].prompt)
+    failure = caught.value
+    assert failure.code == "provider_error" and failure.http_status == 400
+    assert failure.diagnostics == {
+        "http_status": 400, "rate_limit_headers": {"retry-after": "3", "x-ratelimit-limit-requests": "10"},
+        "request_id": "req-sim-123", "retry_after": "3", "error_type": "invalid_request_error",
+        "error_code": "json_schema_invalid", "error_param": "response_format",
+        "error_message": "Unsupported field; Bearer [REDACTED]",
+    }
+    assert leaked not in str(failure) + json.dumps(failure.diagnostics)
+    assert "failed_generation" not in json.dumps(failure.diagnostics)
+    assert len(calls) == 1
+    details = instance.ledger.summary()["request_details"][0]
+    assert details["http_status"] == 400 and details["error_code"] == "json_schema_invalid"
+    assert details["actual_tokens"] is None and details["consumption_unknown"] is True
+    assert details["provider_request_id"] == "req-sim-123"
+    await instance._client.aclose()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status,code", [(401, "authentication"), (403, "permission"), (429, "rate_limited"), (500, "provider_error")])
+async def test_http_status_diagnostics_are_typed_and_never_retried(tmp_path, status, code):
+    calls = []
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(status, json={"error": {
+            "type": "provider_error", "code": f"status_{status}", "param": "model",
+            "message": "sanitized provider response", "failed_generation": "must not be retained",
+        }}, headers={"x-groq-request-id": "req-status", "retry-after": "8"})
+    instance = provider(tmp_path, handler)
+    with pytest.raises(ProviderFailure) as caught:
+        await instance.generate(REFERENCES[0].prompt)
+    assert caught.value.code == code
+    assert caught.value.http_status == status
+    assert caught.value.diagnostics["error_code"] == f"status_{status}"
+    assert caught.value.diagnostics["request_id"] == "req-status"
+    assert len(calls) == 1
+    if status == 429:
+        assert caught.value.retry_after == 8
+    await instance._client.aclose()
+
+
+@pytest.mark.asyncio
+async def test_post_without_usage_keeps_actual_null_and_reservation_for_budget(tmp_path):
+    cfg = config(tmp_path, max_tokens_per_minute=150, max_tokens_per_day=1000)
+    ledger = BudgetLedger(cfg)
+    instance = GroqMathProvider(api_key="secret-test-only", config=cfg, ledger=ledger,
+                               free_tier_confirmed=True,
+                               client=httpx.AsyncClient(transport=httpx.MockTransport(
+                                   lambda request: httpx.Response(200, json={"ok": True}))))
+    response = await instance._request("POST", CHAT_COMPLETIONS_URL, json_body={"messages": []})
+    assert response.status_code == 200
+    detail = ledger.summary()["request_details"][0]
+    assert detail["actual_tokens"] is None
+    assert detail["consumption_unknown"] is True
+    assert detail["reserved_tokens"] == 150
+    assert detail["budget_tokens_counted"] == 150
+    with pytest.raises(ProviderFailure) as caught:
+        await instance._request("POST", CHAT_COMPLETIONS_URL, json_body={"messages": []})
+    assert caught.value.code == "budget_exceeded"
+    await instance._client.aclose()
+
+
+@pytest.mark.asyncio
+async def test_usage_from_successful_response_replaces_reservation_with_actual_tokens(tmp_path):
+    response_body = json.loads(completion().text)
+    response_body["usage"] = {"prompt_tokens": 37, "completion_tokens": 19}
+    instance = provider(tmp_path, lambda request: httpx.Response(200, json=response_body))
+    response = await instance._request("POST", CHAT_COMPLETIONS_URL, json_body={"messages": []})
+    assert response.status_code == 200
+    detail = instance.ledger.summary()["request_details"][0]
+    assert detail["actual_tokens"] == 56
+    assert detail["consumption_unknown"] is False
+    assert detail["budget_tokens_counted"] == 56
+    await instance._client.aclose()
+
+
+def test_pilot_result_serializes_diagnostics_without_credential_or_raw_response(tmp_path):
+    from app.services.math_lab.experiment import run_single_question
+    import asyncio
+    async def failed_provider(self, _prompt):
+        raise ProviderFailure("provider_error", "Groq returned HTTP 400: safe", http_status=400,
+                              diagnostics={"http_status": 400, "error_code": "bad_schema"})
+    class StubProvider:
+        config = type("Config", (), {"model": MODEL_ID})()
+        generate = failed_provider
+    output = tmp_path / "result.json"
+    result = asyncio.run(run_single_question(StubProvider(), output))
+    serialized = output.read_text()
+    assert result["http_status"] == 400
+    assert result["diagnostics"]["error_code"] == "bad_schema"
+    assert "Authorization" not in serialized and "failed_generation" not in serialized
+    assert "fake-key" not in serialized
+
+
+@pytest.mark.asyncio
+async def test_successful_math_pilot_and_incorrect_math_are_distinguished(tmp_path):
+    from app.services.math_lab.experiment import run_single_question
+    good = provider(tmp_path / "good", lambda request: completion())
+    good_result = await run_single_question(good, tmp_path / "good.json")
+    assert good_result["real_inference_executed"] is True
+    assert good_result["question"]["independent_calculation"] == "10404.00"
+    assert good_result["question"]["validation_status"] == "pending_independent_pedagogical_review"
+    await good._client.aclose()
+
+    bad_content = json.loads(completion().json()["choices"][0]["message"]["content"])
+    bad_content["result"] = "10400.00"
+    bad = provider(tmp_path / "bad", lambda request: completion(bad_content))
+    bad_result = await run_single_question(bad, tmp_path / "bad.json")
+    assert bad_result["real_inference_executed"] is True
+    assert bad_result["question"]["validation_status"] == "result_mismatch"
+    assert bad_result["question"]["publication_status"] == "REJECTED"
+    assert bad_result["question"]["auto_approved"] is False
+    await bad._client.aclose()
+
+
+@pytest.mark.asyncio
 async def test_neg01_missing_credential_fails_before_network(tmp_path):
     cfg = config(tmp_path)
     with pytest.raises(ProviderFailure, match="credential"):
@@ -346,14 +507,17 @@ async def test_neg05_timeout_is_sanitized(tmp_path):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("raw,finish", [("{bad", "stop"), ("{}", "stop"), ("{}", "length")])
-async def test_neg06_and_neg07_invalid_or_incomplete_provider_content(tmp_path, raw, finish):
+@pytest.mark.parametrize("raw,finish,code", [
+    ("{bad", "stop", "invalid_json"), ("{}", "stop", "invalid_response"),
+    ("{}", "length", "invalid_response"),
+])
+async def test_neg06_and_neg07_invalid_or_incomplete_provider_content(tmp_path, raw, finish, code):
     def handler(request):
         return completion(raw, finish=finish)
     instance = provider(tmp_path, handler)
     with pytest.raises(ProviderFailure) as error:
         await instance.generate(REFERENCES[0].prompt)
-    assert error.value.code == "invalid_response"
+    assert error.value.code == code
     await instance._client.aclose()
 
 
