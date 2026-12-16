@@ -36,10 +36,17 @@ class ProviderResult:
 
 
 _SAFE_LIMIT_HEADERS = (
+    "retry-after",
     "x-ratelimit-limit-requests", "x-ratelimit-limit-tokens",
     "x-ratelimit-remaining-requests", "x-ratelimit-remaining-tokens",
     "x-ratelimit-reset-requests", "x-ratelimit-reset-tokens",
-)
+    "ratelimit-limit", "ratelimit-remaining", "ratelimit-reset", "ratelimit-policy", )
+
+
+def _reported_rate_headers(headers: httpx.Headers) -> dict[str, str]:
+    allowed = {name.lower() for name in _SAFE_LIMIT_HEADERS}
+    return {name.lower(): value for name, value in headers.items()
+            if name.lower() in allowed or (name.lower().startswith("x-") and "ratelimit" in name.lower())}
 
 
 class GroqMathProvider:
@@ -163,7 +170,7 @@ class GroqMathProvider:
             "owned_by": model.get("owned_by"),
             "http_status": response.status_code,
             "latency_ms": (time.monotonic() - started) * 1000,
-            "rate_limits": {key: response.headers[key] for key in _SAFE_LIMIT_HEADERS if key in response.headers},
+            "rate_limits": _reported_rate_headers(response.headers),
         }
 
     async def generate(self, prompt: str) -> ProviderResult:
@@ -228,4 +235,4 @@ class GroqMathProvider:
         # Replace conservative reservation with provider usage; budget ledger remains fail-closed.
         # The response itself is returned only to the local experiment, never to app routes.
         return ProviderResult(content, self.config.model, prompt_tokens, completion_tokens, latency,
-                              {key: response.headers[key] for key in _SAFE_LIMIT_HEADERS if key in response.headers})
+                              _reported_rate_headers(response.headers))

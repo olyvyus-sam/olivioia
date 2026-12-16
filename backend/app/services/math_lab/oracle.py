@@ -73,9 +73,22 @@ def _quadratic_roots(b: int, c: int) -> str:
 
 def verify_numeric_claim(value: str, expected: str, tolerance: Decimal = Decimal("0")) -> bool:
     try:
-        return abs(Decimal(value.replace(",", ".")) - Decimal(expected)) <= tolerance
+        return abs(_parse_decimal(value) - Decimal(expected)) <= tolerance
     except (InvalidOperation, ValueError):
         return False
+
+
+def _parse_decimal(value: str) -> Decimal:
+    text = re.sub(r"\s+", "", value.strip())
+    if text.startswith("R$"):
+        text = text[2:]
+    if re.fullmatch(r"-?\d{1,3}(?:\.\d{3})+,\d{2}", text):
+        return Decimal(text.replace(".", "").replace(",", "."))
+    if re.fullmatch(r"-?\d+,\d{1,2}", text):
+        return Decimal(text.replace(",", "."))
+    if re.fullmatch(r"-?\d+(?:\.\d+)?", text):
+        return Decimal(text)
+    raise ValueError("Ambiguous or unsupported numeric representation")
 
 
 def verify_question_shape(content: dict[str, Any], reference: Reference) -> tuple[bool, str]:
@@ -93,13 +106,9 @@ def verify_question_shape(content: dict[str, Any], reference: Reference) -> tupl
         return False, "answer_key_mismatch"
     if not verify_numeric_claim(str(content["result"]), reference.result, reference.numeric_tolerance):
         return False, "result_mismatch"
-    actual_formula = _canonical_math(str(content["formula"]))
-    expected_formula = _canonical_math(reference.formula)
-    if actual_formula != expected_formula:
+    if not math_expression_matches(str(content["formula"]), reference.formula):
         return False, "formula_mismatch"
-    actual_substitution = _canonical_math(str(content["substitution"]))
-    expected_substitution = _canonical_math(reference.substitution)
-    if actual_substitution != expected_substitution:
+    if not math_expression_matches(str(content["substitution"]), reference.substitution):
         return False, "substitution_mismatch"
     if not isinstance(content["steps"], list) or not content["steps"]:
         return False, "missing_steps"
@@ -119,3 +128,7 @@ def verify_question_shape(content: dict[str, Any], reference: Reference) -> tupl
 def _canonical_math(expression: str) -> str:
     """Allow only whitespace and known typographic glyph variants; preserve every operator."""
     return re.sub(r"\s+", "", expression).replace("×", "*").replace("−", "-")
+
+
+def math_expression_matches(candidate: str, expected: str) -> bool:
+    return _canonical_math(candidate) == _canonical_math(expected)

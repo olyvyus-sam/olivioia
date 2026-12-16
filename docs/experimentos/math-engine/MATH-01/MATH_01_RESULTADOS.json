@@ -3,8 +3,17 @@
   "provider": "GroqCloud",
   "model": "openai/gpt-oss-120b",
   "real_inference_executed": false,
-  "account_tier_confirmed": false,
+  "account_tier_confirmed": true,
+  "account_tier_confirmation_source": "declared by owner in chat on 2026-12-16; not independently inspected in Groq Console",
   "billing_verified": false,
+  "model_connectivity": {
+    "executed_by_owner": true,
+    "status": "authenticated",
+    "model": "openai/gpt-oss-120b",
+    "latency_ms": 536,
+    "get_models_rate_limit_headers": {},
+    "inference_executed": false
+  },
   "notice": "No live call has been made. Each benchmark result remains NOT_RUN until executed with explicit free-tier confirmation and a hidden terminal credential prompt.",
   "questions": [
     {"id":"MATH-01","discipline":"Matemática Financeira","subject":"Juros compostos","expected":"C / 10404.00","observed":"NOT_RUN"},

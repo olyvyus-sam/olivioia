@@ -9,8 +9,67 @@ from pathlib import Path
 from typing import Any
 
 from .corpus import REFERENCES
-from .oracle import verify_question_shape
+from .oracle import compute_corpus_reference, math_expression_matches, verify_numeric_claim, verify_question_shape
 from .provider import GroqMathProvider, ProviderFailure
+
+
+async def run_single_question(provider: GroqMathProvider, output_path: Path) -> dict[str, Any]:
+    """Run only the pre-registered MATH-01 compound-interest item; exactly one inference call."""
+    reference = REFERENCES[0]
+    started = time.monotonic()
+    try:
+        answer = await provider.generate(reference.prompt)
+        structurally_valid, disposition = verify_question_shape(answer.content, reference)
+        independently_calculated = compute_corpus_reference(reference.question_id)
+        result = {
+            "experiment": "MATH-01.2-pilot",
+            "provider": "GroqCloud",
+            "model": answer.model,
+            "real_inference_executed": True,
+            "questions_attempted": 1,
+            "api_inference_calls": 1,
+            "question": {
+                "id": reference.question_id,
+                "discipline": reference.discipline,
+                "subject": reference.subject,
+                "expected_option": reference.correct_option,
+                "received_option": answer.content.get("correct_option"),
+                "expected_result": reference.result,
+                "independent_calculation": independently_calculated,
+                "received_result": answer.content.get("result"),
+                "formula_expected": reference.formula,
+                "formula_received": answer.content.get("formula"),
+                "formula_match": math_expression_matches(str(answer.content.get("formula", "")), reference.formula),
+                "substitution_match": math_expression_matches(str(answer.content.get("substitution", "")), reference.substitution),
+                "answer_key_match": answer.content.get("correct_option") == reference.correct_option,
+                "result_match": verify_numeric_claim(str(answer.content.get("result", "")), independently_calculated),
+                "validation_status": disposition,
+                "auto_approved": False,
+                "publication_status": (
+                    "PENDING_INDEPENDENT_PEDAGOGICAL_REVIEW" if structurally_valid else "REJECTED"
+                ),
+                "pedagogical_response": answer.content,
+                "prompt_tokens": answer.prompt_tokens,
+                "completion_tokens": answer.completion_tokens,
+                "total_tokens": answer.prompt_tokens + answer.completion_tokens,
+                "latency_ms": answer.latency_ms,
+                "inference_rate_limit_headers": answer.rate_limits,
+            },
+            "notice": "Single experimental inference only; never persisted to the official question bank.",
+        }
+    except ProviderFailure as exc:
+        result = {
+            "experiment": "MATH-01.2-pilot", "provider": "GroqCloud", "model": provider.config.model,
+            "real_inference_executed": False, "questions_attempted": 1,
+            "api_inference_calls": 0 if exc.code in {"budget_exceeded", "provider_blocked", "circuit_open"} else 1,
+            "validation_status": exc.code, "auto_approved": False,
+            "latency_ms": (time.monotonic() - started) * 1000,
+            "retry_after_seconds": exc.retry_after,
+            "notice": "Provider failure is sanitized; no answer persisted.",
+        }
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
+    return result
 
 
 async def run_experiment(provider: GroqMathProvider, output_path: Path, *, pacing_seconds: int = 60) -> dict[str, Any]:

@@ -10,7 +10,7 @@ from pathlib import Path
 
 from .budget import BudgetLedger
 from .config import GroqMathLabConfig, MathLabPolicyError
-from .experiment import run_experiment
+from .experiment import run_experiment, run_single_question
 from .provider import GroqMathProvider, ProviderFailure
 
 
@@ -18,7 +18,7 @@ def _interactive_terminal_available() -> bool:
     return bool(sys.stdin.isatty() and sys.stdout.isatty())
 
 
-async def _main(*, check_model_only: bool = False) -> int:
+async def _main(*, check_model_only: bool = False, pilot: bool = False) -> int:
     try:
         config = GroqMathLabConfig.from_env()
         config.validate_static()
@@ -52,6 +52,15 @@ async def _main(*, check_model_only: bool = False) -> int:
                 print(f"Conexão autenticada; modelo={result['model']}; latência_ms={result['latency_ms']:.0f}; "
                       f"limites_observados={result['rate_limits']}")
                 return 0
+            if pilot:
+                pilot_result = await run_single_question(provider, output_path)
+                row = pilot_result.get("question", {})
+                print(f"Piloto concluído; questões=1; chamadas de inferência=1; "
+                      f"tokens={row.get('total_tokens', 'indisponível')}; "
+                      f"latência_ms={row.get('latency_ms', pilot_result.get('latency_ms', 0)):.0f}; "
+                      f"validação={pilot_result.get('validation_status', row.get('validation_status'))}; "
+                      f"rate_limits={row.get('inference_rate_limit_headers', {})}")
+                return 0 if pilot_result.get("real_inference_executed") else 1
             summary = await run_experiment(provider, output_path)
     except ProviderFailure as exc:
         print(f"Execução interrompida: {exc.code} — {exc}")
@@ -66,10 +75,13 @@ async def _main(*, check_model_only: bool = False) -> int:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Laboratório experimental GroqCloud MATH-01")
-    parser.add_argument("--check-model-only", action="store_true",
-                        help="faz apenas um GET autenticado de disponibilidade; não gera questões")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--check-model-only", action="store_true",
+                       help="faz apenas um GET autenticado de disponibilidade; não gera questões")
+    modes.add_argument("--pilot", action="store_true",
+                       help="faz exatamente uma inferência da questão piloto MATH-01; não executa o corpus")
     args = parser.parse_args()
-    raise SystemExit(asyncio.run(_main(check_model_only=args.check_model_only)))
+    raise SystemExit(asyncio.run(_main(check_model_only=args.check_model_only, pilot=args.pilot)))
 
 
 if __name__ == "__main__":

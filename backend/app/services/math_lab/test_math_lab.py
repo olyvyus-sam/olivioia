@@ -11,7 +11,7 @@ from app.services.math_lab.config import (
     CHAT_COMPLETIONS_URL, MODEL_ID, MODELS_URL, GroqMathLabConfig, MathLabPolicyError,
 )
 from app.services.math_lab.corpus import REFERENCES
-from app.services.math_lab.oracle import calculate_compound_interest, compute_corpus_reference, verify_question_shape
+from app.services.math_lab.oracle import calculate_compound_interest, compute_corpus_reference, verify_numeric_claim, verify_question_shape
 from app.services.math_lab.provider import GroqMathProvider, ProviderFailure
 
 
@@ -27,7 +27,7 @@ def model_response(request: httpx.Request) -> httpx.Response:
     return httpx.Response(200, json={"data": [{"id": MODEL_ID, "owned_by": "openai"}]}, headers={"x-ratelimit-limit-requests": "50"})
 
 
-def completion(content: dict | str | None = None, *, status: int = 200, finish: str = "stop") -> httpx.Response:
+def completion(content: dict | str | None = None, *, status: int = 200, finish: str = "stop", headers: dict | None = None) -> httpx.Response:
     if content is None:
         content = {
             "discipline": "Matemática Financeira", "subject": "Juros compostos", "data_used": ["10000", "0.02", "2"],
@@ -37,8 +37,8 @@ def completion(content: dict | str | None = None, *, status: int = 200, finish: 
             "common_errors": ["Somar taxas sem capitalização"],
         }
     raw = content if isinstance(content, str) else json.dumps(content)
-    return httpx.Response(status, json={"model": MODEL_ID, "choices": [{"finish_reason": finish, "message": {"content": raw}}],
-                                         "usage": {"prompt_tokens": 10, "completion_tokens": 20}})
+    return httpx.Response(status, headers=headers, json={"model": MODEL_ID, "choices": [{"finish_reason": finish, "message": {"content": raw}}],
+                                                         "usage": {"prompt_tokens": 10, "completion_tokens": 20}})
 
 
 def provider(tmp_path: Path, handler, **cfg) -> GroqMathProvider:
@@ -58,6 +58,9 @@ def test_reference_math_and_initial_question_are_independent():
     assert all(question.options[question.correct_option] for question in REFERENCES)
     assert all(compute_corpus_reference(question.question_id) == question.result for question in REFERENCES)
     assert all(len(set(question.options.values())) == 5 for question in REFERENCES)
+    assert verify_numeric_claim("R$ 10.404,00", "10404.00")
+    assert verify_numeric_claim("10.404,00", "10404.00")
+    assert not verify_numeric_claim("10.404", "10404.00")
 
 
 def test_valid_numeric_payload_is_not_mistaken_for_full_pedagogical_approval():
@@ -138,12 +141,13 @@ def test_cli_original_ordering_failure_is_reproduced_and_static_validation_is_se
     cfg.validate_for_run(free_tier_confirmed=True)
 
 
-def _run_cli_with_mock_provider(monkeypatch, tmp_path, *, tier="FREE", key="fake-key", check_only=True,
+def _run_cli_with_mock_provider(monkeypatch, tmp_path, *, tier="FREE", key="fake-key", check_only=True, pilot=False,
                                 enabled=True, model=MODEL_ID, allow_paid=False, runner=None):
     import asyncio
     from app.services.math_lab import cli
 
     cfg = config(tmp_path, enabled=enabled, model=model, allow_paid=allow_paid)
+    monkeypatch.setenv("MATH01_RESULTS_PATH", str(tmp_path / "MATH_01_RESULTADOS.json"))
     monkeypatch.setattr(cli.GroqMathLabConfig, "from_env", staticmethod(lambda: cfg))
     monkeypatch.setattr(cli, "_interactive_terminal_available", lambda: True)
     events = []
@@ -156,7 +160,9 @@ def _run_cli_with_mock_provider(monkeypatch, tmp_path, *, tier="FREE", key="fake
         events.append("http_request")
         requests.append(request)
         assert request.headers.get("authorization") == "Bearer fake-key"
-        return httpx.Response(200, json={"data": [{"id": MODEL_ID, "owned_by": "openai"}]})
+        if request.method == "GET":
+            return httpx.Response(200, json={"data": [{"id": MODEL_ID, "owned_by": "openai"}]})
+        return completion(headers={"x-ratelimit-limit-requests": "100", "x-ratelimit-remaining-tokens": "7990"})
 
     original_provider = cli.GroqMathProvider
     def provider_factory(**kwargs):
@@ -170,7 +176,7 @@ def _run_cli_with_mock_provider(monkeypatch, tmp_path, *, tier="FREE", key="fake
 
     async def invoke():
         try:
-            return await cli._main(check_model_only=check_only), requests, events
+            return await cli._main(check_model_only=check_only, pilot=pilot), requests, events
         finally:
             for client in clients:
                 await client.aclose()
@@ -227,15 +233,61 @@ def test_cli_main_parses_check_only_flag(monkeypatch):
     import sys
     from app.services.math_lab import cli
     observed = []
-    async def fake_main(*, check_model_only=False):
-        observed.append(check_model_only)
+    async def fake_main(*, check_model_only=False, pilot=False):
+        observed.append((check_model_only, pilot))
         return 0
     monkeypatch.setattr(cli, "_main", fake_main)
     monkeypatch.setattr(sys, "argv", ["math-lab", "--check-model-only"])
     with pytest.raises(SystemExit) as exited:
         cli.main()
     assert exited.value.code == 0
-    assert observed == [True]
+    assert observed == [(True, False)]
+
+
+def test_cli_main_parses_pilot_flag(monkeypatch):
+    import sys
+    from app.services.math_lab import cli
+    observed = []
+    async def fake_main(*, check_model_only=False, pilot=False):
+        observed.append((check_model_only, pilot))
+        return 0
+    monkeypatch.setattr(cli, "_main", fake_main)
+    monkeypatch.setattr(sys, "argv", ["math-lab", "--pilot"])
+    with pytest.raises(SystemExit) as exited:
+        cli.main()
+    assert exited.value.code == 0
+    assert observed == [(False, True)]
+
+
+def test_cli_pilot_executes_exactly_one_inference_and_records_headers_tokens_and_oracle(
+    monkeypatch, tmp_path, capsys
+):
+    code, requests, events = _run_cli_with_mock_provider(
+        monkeypatch, tmp_path, check_only=False, pilot=True
+    )
+    result_path = tmp_path / "MATH_01_RESULTADOS.json"
+    data = json.loads(result_path.read_text())
+    assert code == 0
+    assert len(requests) == 1 and requests[0].method == "POST"
+    assert requests[0].url == httpx.URL(CHAT_COMPLETIONS_URL)
+    assert events == ["free_confirmation", "hidden_key_prompt", "provider_constructed", "http_request"]
+    assert data["questions_attempted"] == 1
+    assert data["api_inference_calls"] == 1
+    assert data["question"]["total_tokens"] == 30
+    assert data["question"]["independent_calculation"] == "10404.00"
+    assert data["question"]["validation_status"] == "pending_independent_pedagogical_review"
+    assert data["question"]["inference_rate_limit_headers"]["x-ratelimit-limit-requests"] == "100"
+    assert data["question"]["auto_approved"] is False
+    assert "Piloto concluído" in capsys.readouterr().out
+
+
+def test_model_catalog_can_authenticate_without_inference_rate_headers(tmp_path):
+    instance = provider(tmp_path, lambda request: httpx.Response(200, json={"data": [{"id": MODEL_ID}]}))
+    import asyncio
+    result = asyncio.run(instance.check_model())
+    asyncio.run(instance._client.aclose())
+    assert result["available"] is True
+    assert result["rate_limits"] == {}
 
 
 def test_cli_fails_closed_without_tty_before_any_credential_input(monkeypatch, tmp_path):
