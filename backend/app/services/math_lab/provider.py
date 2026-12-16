@@ -29,12 +29,30 @@ class ProviderFailure(RuntimeError):
         self.diagnostics = diagnostics or {}
 
 
+_USAGE_MISSING = object()
+
+
+def _validated_usage_tokens(usage: Any = _USAGE_MISSING) -> tuple[int, int] | None:
+    """Return provider-confirmed counts, None if the whole usage object is absent."""
+    if usage is _USAGE_MISSING:
+        return None
+    if not isinstance(usage, dict):
+        raise ValueError("usage must be an object")
+    counts = []
+    for name in ("prompt_tokens", "completion_tokens"):
+        value = usage.get(name, _USAGE_MISSING)
+        if type(value) is not int or value < 0:
+            raise ValueError("usage token counts must be native non-negative integers")
+        counts.append(value)
+    return counts[0], counts[1]
+
+
 @dataclass(frozen=True)
 class ProviderResult:
     content: dict[str, Any]
     model: str
-    prompt_tokens: int
-    completion_tokens: int
+    prompt_tokens: int | None
+    completion_tokens: int | None
     latency_ms: float
     rate_limits: dict[str, str]
 
@@ -196,15 +214,20 @@ class GroqMathProvider:
                 diagnostics["error_type"] = "invalid_json"
                 raise ProviderFailure("invalid_json", "Groq returned invalid JSON", http_status=http_status,
                                       diagnostics=diagnostics) from None
-            usage = decoded.get("usage") if isinstance(decoded, dict) else None
-            if isinstance(usage, dict) and method == "POST":
+            if method == "POST":
                 try:
-                    actual_tokens = int(usage["prompt_tokens"]) + int(usage["completion_tokens"])
-                except (KeyError, TypeError, ValueError):
+                    usage_counts = _validated_usage_tokens(
+                        decoded["usage"] if isinstance(decoded, dict) and "usage" in decoded else _USAGE_MISSING
+                    )
+                except ValueError:
                     status = "invalid_usage"
                     diagnostics["error_type"] = "invalid_usage"
-                    raise ProviderFailure("invalid_response", "Groq usage metadata was invalid",
+                    diagnostics["error_param"] = "usage"
+                    raise ProviderFailure("invalid_usage", "Groq usage metadata was invalid",
                                           http_status=http_status, diagnostics=diagnostics) from None
+                if usage_counts is not None:
+                    actual_tokens = sum(usage_counts)
+                response.extensions["math_lab_usage_tokens"] = usage_counts
             status = "success"
             return response
         except httpx.TimeoutException:
@@ -296,17 +319,17 @@ class GroqMathProvider:
                 raise ProviderFailure("invalid_json", "Groq returned invalid structured JSON",
                                       http_status=response.status_code,
                                       diagnostics=_response_diagnostics(response)) from None
-            usage = payload["usage"]
             if choice.get("finish_reason") != "stop":
                 raise ValueError("incomplete completion")
             if payload.get("model", "").split(":")[0] != self.config.model:
                 raise ValueError("unexpected model")
             if not isinstance(content, dict) or set(content) != set(schema["required"]):
                 raise ValueError("incomplete output")
-            prompt_tokens = int(usage["prompt_tokens"])
-            completion_tokens = int(usage["completion_tokens"])
-            if prompt_tokens < 0 or completion_tokens < 0:
-                raise ValueError("invalid token count")
+            usage_counts = response.extensions.get("math_lab_usage_tokens")
+            if usage_counts is None:
+                prompt_tokens = completion_tokens = None
+            else:
+                prompt_tokens, completion_tokens = usage_counts
         except (ValueError, KeyError, IndexError, TypeError):
             diagnostics = _response_diagnostics(response)
             diagnostics["error_type"] = "structured_contract"

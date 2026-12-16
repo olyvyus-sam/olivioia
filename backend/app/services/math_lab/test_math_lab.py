@@ -218,10 +218,98 @@ async def test_post_without_usage_keeps_actual_null_and_reservation_for_budget(t
     assert detail["consumption_unknown"] is True
     assert detail["reserved_tokens"] == 150
     assert detail["budget_tokens_counted"] == 150
+    assert detail["status"] == "success"
     with pytest.raises(ProviderFailure) as caught:
         await instance._request("POST", CHAT_COMPLETIONS_URL, json_body={"messages": []})
     assert caught.value.code == "budget_exceeded"
     await instance._client.aclose()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("usage", [
+    {"prompt_tokens": -50, "completion_tokens": 19},  # O.SAM reproduction
+    {"prompt_tokens": 10, "completion_tokens": -1},
+    {"prompt_tokens": True, "completion_tokens": 19},
+    {"prompt_tokens": 10, "completion_tokens": False},
+    {"prompt_tokens": "10", "completion_tokens": 19},
+    {"prompt_tokens": 10, "completion_tokens": "19"},
+    {"prompt_tokens": 10.5, "completion_tokens": 19},
+    {"prompt_tokens": 10, "completion_tokens": 19.5},
+    {"prompt_tokens": None, "completion_tokens": 19},
+    {"prompt_tokens": 10, "completion_tokens": None},
+    {"completion_tokens": 19},
+    {"prompt_tokens": 10},
+    None,
+    [],
+])
+async def test_present_invalid_usage_fails_closed_and_preserves_reservation(tmp_path, usage):
+    from app.services.math_lab.experiment import run_single_question
+    response_body = json.loads(completion().text)
+    response_body["usage"] = usage
+    instance = provider(tmp_path, lambda request: httpx.Response(200, json=response_body))
+    failed_pilot = await run_single_question(instance, tmp_path / "invalid-usage.json")
+    assert failed_pilot["validation_status"] == "invalid_usage"
+    assert failed_pilot["auto_approved"] is False
+    assert failed_pilot["http_status"] == 200
+    detail = instance.ledger.summary()["request_details"][0]
+    assert detail["status"] == "invalid_usage"
+    assert detail["error_type"] == "invalid_usage" and detail["error_param"] == "usage"
+    assert detail["actual_tokens"] is None
+    assert detail["consumption_unknown"] is True
+    assert detail["reserved_tokens"] > 0
+    assert detail["budget_tokens_counted"] == detail["reserved_tokens"]
+    assert len(instance.ledger.summary()["request_details"]) == 1
+    await instance._client.aclose()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("usage,expected", [
+    ({"prompt_tokens": 0, "completion_tokens": 0}, 0),
+    ({"prompt_tokens": 10, "completion_tokens": 19}, 29),
+])
+async def test_zero_and_native_integer_usage_are_recorded_as_confirmed(tmp_path, usage, expected):
+    response_body = json.loads(completion().text)
+    response_body["usage"] = usage
+    instance = provider(tmp_path, lambda request: httpx.Response(200, json=response_body))
+    result = await instance.generate(REFERENCES[0].prompt)
+    assert (result.prompt_tokens, result.completion_tokens) == (usage["prompt_tokens"], usage["completion_tokens"])
+    detail = instance.ledger.summary()["request_details"][0]
+    assert detail["status"] == "success"
+    assert detail["actual_tokens"] == expected
+    assert detail["consumption_unknown"] is False
+    assert detail["budget_tokens_counted"] == expected
+    await instance._client.aclose()
+
+
+@pytest.mark.asyncio
+async def test_absent_usage_keeps_response_usable_but_token_consumption_unknown(tmp_path):
+    from app.services.math_lab.experiment import run_single_question
+    response_body = json.loads(completion().text)
+    response_body.pop("usage")
+    instance = provider(tmp_path, lambda request: httpx.Response(200, json=response_body))
+    result = await run_single_question(instance, tmp_path / "usage-absent.json")
+    assert result["real_inference_executed"] is True
+    assert result["question"]["pedagogical_response"]["correct_option"] == "C"
+    assert result["question"]["prompt_tokens"] is None and result["question"]["completion_tokens"] is None
+    assert result["question"]["total_tokens"] is None
+    detail = instance.ledger.summary()["request_details"][0]
+    assert detail["status"] == "success"
+    assert detail["actual_tokens"] is None and detail["consumption_unknown"] is True
+    assert detail["budget_tokens_counted"] == detail["reserved_tokens"]
+    await instance._client.aclose()
+
+
+@pytest.mark.parametrize("invalid", [-1, True, 3.5, "12"])
+def test_ledger_rejects_invalid_actual_tokens_without_clobbering_reservation(tmp_path, invalid):
+    ledger = BudgetLedger(config(tmp_path))
+    reservation = ledger.reserve(run_id="r", estimated_tokens=1861, model=MODEL_ID)
+    with pytest.raises(ValueError, match="native non-negative integer"):
+        ledger.finish(reservation, status="success", actual_tokens=invalid)
+    detail = ledger.summary()["request_details"][0]
+    assert detail["status"] == "reserved"
+    assert detail["actual_tokens"] is None
+    assert detail["consumption_unknown"] is True
+    assert detail["budget_tokens_counted"] == 1861
 
 
 @pytest.mark.asyncio

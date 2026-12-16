@@ -69,7 +69,8 @@ async def _main(*, check_model_only: bool = False, pilot: bool = False) -> int:
         key = ""
     print(f"Experimento finalizado; arquivo sanitizado: {output_path}")
     print(f"Resumo: tentadas={summary['questions_attempted']}, chamadas={summary['api_calls']}, "
-          f"tokens observados={summary['observed_prompt_tokens'] + summary['observed_completion_tokens']}")
+          f"tokens observados={summary['observed_prompt_tokens'] + summary['observed_completion_tokens']}, "
+              f"consumo desconhecido em {summary.get('usage_unknown_requests', 0)} respostas")
     return 0
 
 

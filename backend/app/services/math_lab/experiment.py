@@ -51,7 +51,10 @@ async def run_single_question(provider: GroqMathProvider, output_path: Path) -> 
                 "pedagogical_response": answer.content,
                 "prompt_tokens": answer.prompt_tokens,
                 "completion_tokens": answer.completion_tokens,
-                "total_tokens": answer.prompt_tokens + answer.completion_tokens,
+                "total_tokens": (
+                    answer.prompt_tokens + answer.completion_tokens
+                    if answer.prompt_tokens is not None and answer.completion_tokens is not None else None
+                ),
                 "latency_ms": answer.latency_ms,
                 "inference_rate_limit_headers": answer.rate_limits,
             },
@@ -123,8 +126,12 @@ async def run_experiment(provider: GroqMathProvider, output_path: Path, *, pacin
         "mean_latency_ms": statistics.mean(latencies) if latencies else None,
         "median_latency_ms": statistics.median(latencies) if latencies else None,
         "p95_latency_ms": p95,
-        "observed_prompt_tokens": sum(r.get("prompt_tokens", 0) for r in rows),
-        "observed_completion_tokens": sum(r.get("completion_tokens", 0) for r in rows),
+        "observed_prompt_tokens": sum(r.get("prompt_tokens") or 0 for r in rows),
+        "observed_completion_tokens": sum(r.get("completion_tokens") or 0 for r in rows),
+        "usage_unknown_requests": sum(
+            "received_answer" in row and (row.get("prompt_tokens") is None or row.get("completion_tokens") is None)
+            for row in rows
+        ),
         "api_calls": len(rows) + 1,
     }
     data = json.loads(output_path.read_text())

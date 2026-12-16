@@ -164,7 +164,9 @@ class BudgetLedger:
     ) -> None:
         # Unknown usage remains NULL. The reservation is still counted conservatively
         # by reserve()/summary(), but is never presented as provider-reported usage.
-        charged = None if actual_tokens is None else max(0, int(actual_tokens))
+        if actual_tokens is not None and (type(actual_tokens) is not int or actual_tokens < 0):
+            raise ValueError("actual_tokens must be NULL or a native non-negative integer")
+        charged = actual_tokens
         details = diagnostics or {}
         with self._session() as connection:
             connection.execute(
