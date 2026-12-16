@@ -11,8 +11,12 @@ from app.services.math_lab.config import (
     CHAT_COMPLETIONS_URL, MODEL_ID, MODELS_URL, GroqMathLabConfig, MathLabPolicyError,
 )
 from app.services.math_lab.corpus import REFERENCES
-from app.services.math_lab.oracle import calculate_compound_interest, compute_corpus_reference, verify_numeric_claim, verify_question_shape
-from app.services.math_lab.provider import GroqMathProvider, ProviderFailure
+from app.services.math_lab.oracle import (
+    calculate_compound_interest, compute_corpus_reference, evaluate_arithmetic_claim,
+    evaluate_question, math_expression_matches, normalize_classification,
+    verify_numeric_claim, verify_question_shape,
+)
+from app.services.math_lab.provider import GroqMathProvider, ProviderFailure, ProviderResult
 
 
 def config(tmp_path: Path, **kwargs) -> GroqMathLabConfig:
@@ -61,6 +65,9 @@ def test_reference_math_and_initial_question_are_independent():
     assert verify_numeric_claim("R$ 10.404,00", "10404.00")
     assert verify_numeric_claim("10.404,00", "10404.00")
     assert not verify_numeric_claim("10.404", "10404.00")
+    assert "Confira individualmente cada expressão e resultado" in first.prompt
+    assert "Diferencie juros acumulados de montante" in first.prompt
+    assert "Não invente a origem de um distrator" in first.prompt
 
 
 def test_valid_numeric_payload_is_not_mistaken_for_full_pedagogical_approval():
@@ -680,3 +687,127 @@ def test_experimental_outputs_are_not_autopublished_even_when_numeric_oracle_pas
     passed, disposition = verify_question_shape(payload, REFERENCES[0])
     assert passed
     assert disposition == "pending_independent_pedagogical_review"
+
+
+def _pilot_original_content() -> tuple[dict, Path]:
+    repo_root = Path(__file__).resolve().parents[4]
+    path = repo_root / "docs/experimentos/math-engine/MATH-01/evidencias/MATH_01_PILOTO_ORIGINAL.json"
+    return json.loads(path.read_text(encoding="utf-8"))["question"]["pedagogical_response"], path
+
+
+def test_positive_scope_and_math_notation_equivalences_are_narrow():
+    ref = REFERENCES[0]
+    assert normalize_classification("  JUROS   COMPOSTOS ") == normalize_classification("Juros Compostos")
+    assert normalize_classification("Juros simples") != normalize_classification("Juros compostos")
+    assert normalize_classification("Cafe\u0301") == normalize_classification("Café")
+    assert math_expression_matches("M = C \\times (1 + i)^{n}", ref.formula)
+    assert math_expression_matches("M=C\\cdot(1+i)^n", ref.formula)
+    assert math_expression_matches("M = C × (1 + i)^n", ref.formula)
+    assert math_expression_matches("M = 10.000 \\times (1 + 0,02)^{2}", ref.substitution,
+                                   allow_result_assignment=True)
+    assert math_expression_matches("10000*(1+2%)^2", ref.substitution)
+    assert math_expression_matches("10000*(1+0.020)^2", ref.substitution)
+    assert not math_expression_matches("M=C*(1-i)^n", ref.formula)
+    assert not math_expression_matches("10000*(1+2)^2", ref.substitution)
+    assert evaluate_arithmetic_claim("1.234*2") is None
+
+
+@pytest.mark.parametrize("case,mutate,expected_issue", [
+    ("NEG-01 simple instead of compound", lambda p: p.update(subject="Juros simples"), "scope_mismatch"),
+    ("NEG-02 addition changed to subtraction", lambda p: p.update(formula="M=C*(1-i)^n"), "formula_mismatch"),
+    ("NEG-03 exponent changed", lambda p: p.update(formula="M=C*(1+i)^3"), "formula_mismatch"),
+    ("NEG-04 percent removed", lambda p: p.update(substitution="10000*(1+2)^2"), "substitution_mismatch"),
+    ("NEG-05 rate changed to 0.2", lambda p: p.update(substitution="10000*(1+0.2)^2"), "substitution_mismatch"),
+    ("NEG-06 capital changed", lambda p: p.update(substitution="10001*(1+0.02)^2"), "substitution_mismatch"),
+    ("NEG-07 grouping changed", lambda p: p.update(substitution="10000*1+(0.02)^2"), "substitution_mismatch"),
+    ("NEG-08 correct result with wrong formula", lambda p: p.update(formula="M=C*(1-i)^n"), "formula_mismatch"),
+    ("NEG-09 incompatible time unit", lambda p: p.update(substitution="10000*(1+0.02)^2 meses"), "substitution_mismatch"),
+    ("NEG-10 ambiguous/incompatible separator", lambda p: p.update(substitution="10000*(1+1.234)^2"), "substitution_mismatch"),
+    ("NEG-12 valid expression assigned to wrong option", lambda p: p["distractor_explanations"].update(D="(10000*1.02+10000*0.02)"), "distractor_calculation_mismatch"),
+    ("NEG-13 confuses interest and amount", lambda p: p.update(result="404.00"), "result_mismatch"),
+    ("NEG-14 wrong requested magnitude", lambda p: p.update(formula="J=C*((1+i)^n-1)"), "formula_mismatch"),
+    ("NEG-15 outside approved grammar", lambda p: p.update(formula="__import__('os')"), "formula_mismatch"),
+])
+def test_math014_adversarial_core_cases_fail_closed(case, mutate, expected_issue):
+    content = json.loads(completion().json()["choices"][0]["message"]["content"])
+    mutate(content)
+    diagnostics = evaluate_question(content, REFERENCES[0])
+    assert expected_issue in diagnostics["validation_issues"], case
+    assert diagnostics["auto_approved"] is False
+    assert diagnostics["publication_eligibility"] == "BLOCKED"
+
+
+def test_neg11_actual_groq_distractor_d_is_calculated_and_blocked():
+    content, _ = _pilot_original_content()
+    diagnostics = evaluate_question(content, REFERENCES[0])
+    assert diagnostics["main_math_correct"] is True
+    assert diagnostics["distractor_calculation_status"] == "INCONSISTENT"
+    assert diagnostics["distractor_calculation_issues"] == [{
+        "option": "D",
+        "claim": "10.000 × 1,02 + 10.000 × 0,02",
+        "calculated_value": "10400.00",
+        "expected_option_value": "10440.00",
+        "reason": "calculation_does_not_match_option",
+    }]
+    assert diagnostics["publication_eligibility"] == "BLOCKED"
+    assert diagnostics["auto_approved"] is False
+
+
+def test_positive_compound_interest_controls_remain_pending_not_rejected():
+    content = json.loads(completion().json()["choices"][0]["message"]["content"])
+    content["subject"] = "  JUROS   COMPOSTOS "
+    content["formula"] = "M = C \\times (1 + i)^{n}"
+    content["substitution"] = "M = 10.000 \\times (1 + 0,02)^{2}"
+    diagnostics = evaluate_question(content, REFERENCES[0])
+    assert all(diagnostics[field] for field in (
+        "scope_match", "formula_match", "substitution_match", "answer_key_match", "result_match", "main_math_correct"
+    ))
+    assert diagnostics["distractor_calculation_status"] == "NO_CHECKABLE_CLAIMS"
+    assert diagnostics["auto_approved"] is False
+    assert diagnostics["publication_eligibility"] == "PENDING_INDEPENDENT_REVIEW"
+
+
+def test_offline_reprocessing_preserves_source_and_flags_real_groq_inconsistency(tmp_path):
+    from app.services.math_lab.reprocess_pilot import reprocess_pilot_file
+    _, source = _pilot_original_content()
+    original_bytes = source.read_bytes()
+    output = tmp_path / "reprocessed.json"
+    result = reprocess_pilot_file(source, output)
+    assert source.read_bytes() == original_bytes
+    assert result["source_sha256"] == "d70443a6d3fb0ddc07903b8957674053c2569dfb75a6a7310afbd818e5dd02a8"
+    diagnostics = result["evaluation"]
+    assert diagnostics["scope_match"] is True
+    assert diagnostics["formula_match"] is True
+    assert diagnostics["substitution_match"] is True
+    assert diagnostics["answer_key_match"] is True
+    assert diagnostics["result_match"] is True
+    assert diagnostics["main_math_correct"] is True
+    assert diagnostics["distractor_calculation_status"] == "INCONSISTENT"
+    assert diagnostics["auto_approved"] is False
+    assert diagnostics["publication_eligibility"] == "BLOCKED"
+    assert output.exists()
+
+
+@pytest.mark.asyncio
+async def test_neg16_pilot_and_full_battery_share_validation_for_same_response(tmp_path):
+    from app.services.math_lab.experiment import run_experiment, run_single_question
+    content, _ = _pilot_original_content()
+
+    class OfflineProvider:
+        config = type("Config", (), {"model": MODEL_ID})()
+        async def check_model(self):
+            return {"available": True, "model": MODEL_ID}
+        async def generate(self, _prompt):
+            return ProviderResult(content, MODEL_ID, 434, 628, 1905.0, {})
+
+    pilot = await run_single_question(OfflineProvider(), tmp_path / "pilot.json")
+    battery = await run_experiment(OfflineProvider(), tmp_path / "battery.json", pacing_seconds=0)
+    pilot_question = pilot["question"]
+    battery_question = json.loads((tmp_path / "battery.json").read_text())["questions"][0]
+    for field in ("scope_match", "formula_match", "substitution_match", "answer_key_match", "result_match",
+                  "main_math_correct", "distractor_calculation_status", "validation_status", "publication_eligibility"):
+        assert pilot_question[field] == battery_question[field]
+    assert pilot_question["publication_status"] == "REJECTED"
+    assert battery_question["publication_status"] == "REJECTED"
+    assert battery["questions_attempted"] == 1
+    assert battery["distractor_calculation_failures"] == 1

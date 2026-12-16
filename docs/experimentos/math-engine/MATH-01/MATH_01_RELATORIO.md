@@ -1,6 +1,6 @@
 # MATH-01 — Laboratório GroqCloud
 
-**Estado:** implementação experimental local; nenhuma inferência real executada.
+**Estado:** laboratório experimental isolado; uma inferência real única MATH-01 foi executada pelo proprietário e reprocessada offline. A bateria de 20 questões não foi executada.
 **Branch/base:** `feat/moy-math-engine-groq-lab`, derivada de `fix/phase01a-ssot-hardening` (`2916f2b940730510efa0246f94c04e467bf4e2f5`).
 **Escopo:** adaptador isolado para `openai/gpt-oss-120b`; sem rotas públicas, persistência oficial, Gemini, frontend ou mudança de produção.
 
@@ -46,3 +46,23 @@ As chamadas reais não foram executadas nesta entrega. O primeiro acesso é `GET
 ## Limitações
 
 O oráculo cobre determinística e restritivamente os cálculos e a estrutura, mas não certifica de forma universal prosa pedagógica livre, validade conceitual em áreas não numéricas nem qualidade semântica de distratores. Esses casos não podem ser promovidos automaticamente: exigem avaliação independente. A integração permanece desligada por padrão e não está ligada à aplicação.
+
+## Aditivo MATH-01.4 — reprocessamento offline e integridade do distrator
+
+O JSON original da única inferência do piloto foi preservado, marcado somente leitura no checkout e copiado para [`evidencias/MATH_01_PILOTO_ORIGINAL.json`](evidencias/MATH_01_PILOTO_ORIGINAL.json). SHA-256: `d70443a6d3fb0ddc07903b8957674053c2569dfb75a6a7310afbd818e5dd02a8`. O arquivo em `/tmp/moy-math-groq-lab/MATH_01_RESULTADOS.json` manteve o mesmo hash. Nenhuma chamada a provedor foi feita no reprocessamento.
+
+O comparador de expressões agora opera em gramática estreita, preservando operadores, potências, parênteses, percentuais, variáveis, valores e unidades. Aceita somente equivalências explícitas: `\\times`, `\\cdot`, `×` e `*`; expoentes entre chaves ou sem chaves; espaços; decimal brasileiro quando a referência independente desambigua; e prefixo `M=` apenas na substituição. Separadores sem contexto resolutivo ficam sem correspondência. Não usa `eval`, `exec`, bibliotecas simbólicas ou chamadas de IA.
+
+O avaliador compartilhado mede separadamente escopo, fórmula, substituição, gabarito e resultado; os dois runners (`run_single_question` e `run_experiment`) usam essa mesma fonte de verdade. O avaliador de cálculos dos distratores usa `Decimal` em parser aritmético limitado. Para a alternativa D original, calculou `10.000 × 1,02 + 10.000 × 0,02 = 10.400,00`, enquanto D vale `10.440,00`; a contradição bloqueia publicação. O resultado reprocessado está em [`evidencias/MATH_01_4_REPROCESS.json`](evidencias/MATH_01_4_REPROCESS.json), SHA-256 `83a19ac5c8ef9e7570c593d495ff0b5087beb9de4186b5e5d19984f03f1c25b9`.
+
+| Dimensão | Resultado offline | Elegibilidade |
+|---|---|---|
+| Escopo “Juros Compostos” | Correspondência após normalização classificatória exata | Confirmado |
+| Fórmula | Correspondência após equivalência tipográfica | Confirmada |
+| Substituição | Correspondência após notação brasileira e prefixo `M=` permitido | Confirmada |
+| Gabarito e montante | C e `10.404,00` conferem com a referência | Confirmados |
+| Cálculos atribuídos aos distratores | A, B e E coerentes; D calcula 10.400,00 em alternativa de 10.440,00 | Inconsistente |
+| Completude pedagógica | Campos presentes; prosa não é certificada integralmente pelo parser | Revisão independente necessária |
+| Aprovação/publicação | Não aprovada | Bloqueada |
+
+Regressão do laboratório: **103 aprovados, 0 falhas, 0 ignorados**; compilação dos módulos e `git diff --check` aprovados. Inclui os 84 testes anteriores e 19 novos testes/casos parametrizados. Sem dependências adicionadas e sem alteração do piloto original.

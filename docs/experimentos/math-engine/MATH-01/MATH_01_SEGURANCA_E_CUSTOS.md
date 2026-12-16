@@ -12,3 +12,10 @@
 - Documentação oficial consultada em 2026-12-15: [limites](https://console.groq.com/docs/rate-limits), [modelo GPT-OSS 120B](https://console.groq.com/docs/model/openai/gpt-oss-120b), [API](https://console.groq.com/docs/api-reference), [erros](https://console.groq.com/docs/errors). A documentação de limites distingue cotas por modelo e indica que as cotas exatas da conta devem ser verificadas no Console. Não se afirma custo zero sem confirmação de tier e faturamento.
 - A página do modelo consultada também exibe preços do plano Developer (US$ 0,33/MTok de entrada e US$ 0,71/MTok de saída); isso não comprova nem descreve cobrança da conta Free do proprietário. Sem inferência real, tokens consumidos e custo faturado permanecem não medidos.
 - Nenhuma chamada real foi feita; consumo real e custo faturado são desconhecidos.
+
+## MATH-01.4
+
+- Não houve chamada Groq ou Gemini. A única entrada do reprocessamento foi o JSON original do piloto, verificado por SHA-256; o artefato de saída foi gravado em arquivo separado. O hash do original permaneceu inalterado (`d70443a6d3fb0ddc07903b8957674053c2569dfb75a6a7310afbd818e5dd02a8`).
+- O parser de expressões aceita uma gramática aritmética pequena, limitada por tamanho e quantidade de tokens, com `Decimal`, sem avaliação de código Python e sem dependências adicionais. Sintaxe/unidades não reconhecidas não liberam publicação.
+- A resposta principal não é suficiente para publicação: cálculo incompatível encontrado na justificativa do distrator D bloqueia a elegibilidade. Texto livre permanece sob revisão pedagógica independente.
+- Consumo adicional: zero requisições e zero tokens de provedor. O custo faturado do piloto anterior não pode ser inferido por este reprocessamento.

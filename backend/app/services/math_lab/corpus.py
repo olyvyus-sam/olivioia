@@ -26,7 +26,11 @@ REFERENCES = (
         question_id="MATH-01", discipline="Matemática Financeira", subject="Juros compostos",
         prompt=("Um capital de R$ 10.000,00 foi aplicado durante dois meses, sob o regime de juros compostos, "
                 "à taxa de 2% ao mês. Determine o montante final.\nA) R$ 10.200,00\nB) R$ 10.400,00\n"
-                "C) R$ 10.404,00\nD) R$ 10.440,00\nE) R$ 12.000,00"),
+                "C) R$ 10.404,00\nD) R$ 10.440,00\nE) R$ 12.000,00\n"
+                "Resolva a questão sem presumir o gabarito. Confira individualmente cada expressão e resultado "
+                "que atribuir a uma alternativa; a conta apresentada deve produzir exatamente o valor daquela opção. "
+                "Diferencie juros acumulados de montante. Não invente a origem de um distrator: se não puder "
+                "determinar com segurança como o valor foi obtido, declare essa limitação e não fabrique um cálculo."),
         options={"A": "R$ 10.200,00", "B": "R$ 10.400,00", "C": "R$ 10.404,00", "D": "R$ 10.440,00", "E": "R$ 12.000,00"},
         correct_option="C", result="10404.00", formula="M=C*(1+i)^n",
         substitution="10000*(1+0.02)^2", expected_steps=("M=C*(1+i)^n", "10000*(1+0.02)^2", "10404.00"),

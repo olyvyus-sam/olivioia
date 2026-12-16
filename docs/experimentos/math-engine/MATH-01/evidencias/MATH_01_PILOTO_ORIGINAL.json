@@ -1,0 +1,70 @@
+{
+  "experiment": "MATH-01.2-pilot",
+  "provider": "GroqCloud",
+  "model": "openai/gpt-oss-120b",
+  "real_inference_executed": true,
+  "questions_attempted": 1,
+  "api_inference_calls": 1,
+  "question": {
+    "id": "MATH-01",
+    "discipline": "Matemática Financeira",
+    "subject": "Juros compostos",
+    "expected_option": "C",
+    "received_option": "C",
+    "expected_result": "10404.00",
+    "independent_calculation": "10404.00",
+    "received_result": "R$ 10.404,00",
+    "formula_expected": "M=C*(1+i)^n",
+    "formula_received": "M = C \\times (1 + i)^{n}",
+    "formula_match": false,
+    "substitution_match": false,
+    "answer_key_match": true,
+    "result_match": true,
+    "validation_status": "scope_mismatch",
+    "auto_approved": false,
+    "publication_status": "REJECTED",
+    "pedagogical_response": {
+      "discipline": "Matemática Financeira",
+      "subject": "Juros Compostos",
+      "data_used": [
+        "Capital inicial (C) = R$ 10.000,00",
+        "Taxa de juros (i) = 2% ao mês = 0,02",
+        "Tempo (n) = 2 meses"
+      ],
+      "formula": "M = C \\times (1 + i)^{n}",
+      "substitution": "M = 10.000 \\times (1 + 0,02)^{2}",
+      "steps": [
+        "Calcular (1 + i): 1 + 0,02 = 1,02",
+        "Elevar ao expoente n: (1,02)^{2} = 1,02 \\times 1,02 = 1,0404",
+        "Multiplicar pelo capital: 10.000 \\times 1,0404 = 10.404"
+      ],
+      "result": "R$ 10.404,00",
+      "correct_option": "C",
+      "pedagogical_explanation": "Em juros compostos o montante é obtido multiplicando‑se o capital inicial pelo fator de acumulação (1 + taxa) elevado ao número de períodos. Cada período (mês) aplica a taxa sobre o saldo já atualizado, por isso o fator é elevado ao quadrado para dois meses.",
+      "distractor_explanations": {
+        "A": "Corresponde ao cálculo de juros simples para um mês (10.000 × 0,02 = 200). Falta aplicar o segundo mês.",
+        "B": "Corresponde ao cálculo de juros simples para dois meses (10.000 × 0,02 × 2 = 400). Não considera o efeito dos juros sobre juros.",
+        "D": "Resultado de aplicar a taxa de 2% apenas uma vez e depois somar 2% do valor original novamente (10.000 × 1,02 + 10.000 × 0,02). Não segue a fórmula de juros compostos.",
+        "E": "Representa um aumento de 20% (10.000 × 1,20). A taxa informada é de 2% ao mês, não 20% ao período."
+      },
+      "common_errors": [
+        "Confundir juros compostos com juros simples, somando apenas juros lineares.",
+        "Esquecer de elevar o fator (1 + i) ao número total de períodos.",
+        "Utilizar a taxa em forma percentual (2) ao invés de decimal (0,02)."
+      ]
+    },
+    "prompt_tokens": 434,
+    "completion_tokens": 628,
+    "total_tokens": 1062,
+    "latency_ms": 1905.0500658340752,
+    "inference_rate_limit_headers": {
+      "x-ratelimit-limit-requests": "100",
+      "x-ratelimit-limit-tokens": "8000",
+      "x-ratelimit-remaining-requests": "99",
+      "x-ratelimit-remaining-tokens": "7387",
+      "x-ratelimit-reset-requests": "14m24s",
+      "x-ratelimit-reset-tokens": "4.597s"
+    }
+  },
+  "notice": "Single experimental inference only; never persisted to the official question bank."
+}

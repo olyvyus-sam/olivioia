@@ -23,4 +23,18 @@
 | 19 Conversão | 3.600 m / 60 s = 60 m/s; D | Unidade e resultado | Revisão semântica |
 | 20 Depreciação linear | (12.000−2.000)/5=2.000 ao ano; E | Fórmula/resultado/unidade | Revisão semântica |
 
-Todos os gabaritos foram preparados antes de qualquer inferência. Resultado do provedor: `NOT_RUN`; não há observações reais a comparar. Uma correspondência numérica estrutural resulta somente em estado pendente pedagógico, nunca publicação automática.
+Todos os gabaritos foram preparados antes de qualquer inferência. O único item com observação real é MATH-01, executado pelo proprietário e registrado em evidência separada; MATH-02 a MATH-20 permanecem `NOT_RUN`. Uma correspondência numérica estrutural resulta somente em estado pendente pedagógico, nunca publicação automática.
+
+## Aditivo MATH-01.4 — reprocessamento independente do piloto
+
+| Campo/controle | Esperado | Observado no JSON original | Resultado |
+|---|---|---|---|
+| Disciplina/assunto | Matemática Financeira / Juros compostos | Mesmo assunto com capitalização diferente | `scope_match=true` por NFC, espaços colapsados e casefold exato; “simples” continua distinto |
+| Fórmula | `M=C*(1+i)^n` | `M = C \\times (1 + i)^{n}` | `formula_match=true`; equivalência tipográfica restrita |
+| Substituição | `10000*(1+0.02)^2` | `M = 10.000 \\times (1 + 0,02)^{2}` | `substitution_match=true`; referência resolve formato brasileiro e prefixo M permitido |
+| Resposta principal | 10.404,00 / C | R$ 10.404,00 / C | `result_match=true`, `answer_key_match=true` |
+| Expressão do distrator D | Deve corresponder a R$ 10.440,00 | Calcula R$ 10.400,00 | Falha determinística: `distractor_calculation_mismatch` |
+| Texto pedagógico | Explicações completas, coerentes e sustentadas | Campos presentes, mas afirmações em prosa não certificadas integralmente | Revisão independente pendente |
+| Publicação | Só após consistência suficiente | Nenhuma promoção automática | `auto_approved=false`; `publication_eligibility=BLOCKED` |
+
+Testes permanentes: 16 negativos MATH-01.4 (NEG-01–NEG-16), incluindo a saída Groq real, expressão atribuída à letra errada, grandeza confundida, separador ambíguo e igualdade entre fluxo piloto e bateria; controles positivos de variações notacionais e brasileiras. Execução final: 103 aprovados, 0 falhas, 0 ignorados.

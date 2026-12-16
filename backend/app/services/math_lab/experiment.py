@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from .corpus import REFERENCES
-from .oracle import compute_corpus_reference, math_expression_matches, verify_numeric_claim, verify_question_shape
+from .oracle import compute_corpus_reference, evaluate_question
 from .provider import GroqMathProvider, ProviderFailure
 
 
@@ -19,7 +19,8 @@ async def run_single_question(provider: GroqMathProvider, output_path: Path) -> 
     started = time.monotonic()
     try:
         answer = await provider.generate(reference.prompt)
-        structurally_valid, disposition = verify_question_shape(answer.content, reference)
+        diagnostics = evaluate_question(answer.content, reference)
+        disposition = diagnostics["validation_status"]
         independently_calculated = compute_corpus_reference(reference.question_id)
         result = {
             "experiment": "MATH-01.2-pilot",
@@ -39,15 +40,10 @@ async def run_single_question(provider: GroqMathProvider, output_path: Path) -> 
                 "received_result": answer.content.get("result"),
                 "formula_expected": reference.formula,
                 "formula_received": answer.content.get("formula"),
-                "formula_match": math_expression_matches(str(answer.content.get("formula", "")), reference.formula),
-                "substitution_match": math_expression_matches(str(answer.content.get("substitution", "")), reference.substitution),
-                "answer_key_match": answer.content.get("correct_option") == reference.correct_option,
-                "result_match": verify_numeric_claim(str(answer.content.get("result", "")), independently_calculated),
+                **diagnostics,
                 "validation_status": disposition,
-                "auto_approved": False,
-                "publication_status": (
-                    "PENDING_INDEPENDENT_PEDAGOGICAL_REVIEW" if structurally_valid else "REJECTED"
-                ),
+                "publication_status": "PENDING_INDEPENDENT_PEDAGOGICAL_REVIEW"
+                if diagnostics["publication_eligibility"] != "BLOCKED" else "REJECTED",
                 "pedagogical_response": answer.content,
                 "prompt_tokens": answer.prompt_tokens,
                 "completion_tokens": answer.completion_tokens,
@@ -86,19 +82,21 @@ async def run_experiment(provider: GroqMathProvider, output_path: Path, *, pacin
         started = time.monotonic()
         try:
             answer = await provider.generate(reference.prompt)
-            structurally_valid, disposition = verify_question_shape(answer.content, reference)
+            diagnostics = evaluate_question(answer.content, reference)
+            disposition = diagnostics["validation_status"]
             rows.append({
                 "question_id": reference.question_id, "discipline": reference.discipline,
                 "subject": reference.subject, "expected_answer": reference.correct_option,
                 "received_answer": answer.content.get("correct_option"),
                 "expected_result": reference.result, "received_result": answer.content.get("result"),
-                "formula_match": answer.content.get("formula") == reference.formula,
+                **diagnostics,
                 "oracle_result": disposition,
-                "publication_status": "PENDING_INDEPENDENT_PEDAGOGICAL_REVIEW" if structurally_valid else "REJECTED",
+                "publication_status": "PENDING_INDEPENDENT_PEDAGOGICAL_REVIEW"
+                if diagnostics["publication_eligibility"] != "BLOCKED" else "REJECTED",
                 "prompt_tokens": answer.prompt_tokens, "completion_tokens": answer.completion_tokens,
                 "latency_ms": answer.latency_ms, "rate_limits": answer.rate_limits,
             })
-            if index == 0 and not structurally_valid:
+            if index == 0 and diagnostics["publication_eligibility"] == "BLOCKED":
                 _write(output_path, availability, rows)
                 break
         except ProviderFailure as exc:
@@ -119,8 +117,13 @@ async def run_experiment(provider: GroqMathProvider, output_path: Path, *, pacin
     summary = {
         "questions_attempted": len(rows),
         "gabarito_accuracy": _rate(known, lambda r: r.get("received_answer") == r.get("expected_answer")),
-        "numeric_formula_match_rate": _rate(known, lambda r: r.get("formula_match") and r.get("received_result") == r.get("expected_result") and r.get("received_answer") == r.get("expected_answer")),
-        "silent_math_errors": sum(r.get("received_answer") == r.get("expected_answer") and not (r.get("formula_match") and r.get("received_result") == r.get("expected_result")) for r in known),
+        "numeric_formula_match_rate": _rate(known, lambda r: r.get("main_math_correct") is True),
+        "silent_math_errors": sum(
+            r.get("received_answer") == r.get("expected_answer")
+            and (r.get("main_math_correct") is not True or r.get("distractor_calculation_status") == "INCONSISTENT")
+            for r in known
+        ),
+        "distractor_calculation_failures": sum(r.get("distractor_calculation_status") == "INCONSISTENT" for r in known),
         "pending_independent_review": sum(r.get("publication_status") == "PENDING_INDEPENDENT_PEDAGOGICAL_REVIEW" for r in rows),
         "invalid_or_failed": sum(r.get("publication_status") == "NOT_APPROVED" or r.get("publication_status") == "REJECTED" for r in rows),
         "mean_latency_ms": statistics.mean(latencies) if latencies else None,

@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP, localcontext
 from fractions import Fraction
 from itertools import combinations
 from math import isqrt
 import re
 from statistics import mean, median
+import unicodedata
 from typing import Any
 
 
@@ -78,6 +79,314 @@ def verify_numeric_claim(value: str, expected: str, tolerance: Decimal = Decimal
         return False
 
 
+def normalize_classification(value: Any) -> str | None:
+    """Normalize only classificatory text; do not use fuzzy matching for scope."""
+    if not isinstance(value, str):
+        return None
+    return " ".join(unicodedata.normalize("NFC", value).split()).casefold()
+
+
+_BR_GROUPED = re.compile(r"\d{1,3}(?:\.\d{3})+(?:,\d+)?\Z")
+_US_GROUPED = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?\Z")
+_SIMPLE_DECIMAL = re.compile(r"\d+(?:[.,]\d+)?\Z")
+
+
+def _number_candidates(raw: str, *, canonical: bool = False) -> set[Decimal]:
+    """Parse a bounded numeric token. Candidate punctuation can have multiple meanings."""
+    if canonical:
+        if not _SIMPLE_DECIMAL.fullmatch(raw):
+            return set()
+        try:
+            return {Decimal(raw.replace(",", "."))}
+        except InvalidOperation:
+            return set()
+    if _BR_GROUPED.fullmatch(raw):
+        grouped = Decimal(raw.replace(".", "").replace(",", "."))
+        # A three-digit fractional part can also be a decimal; the registered reference
+        # must disambiguate it in math_expression_matches().
+        if "," not in raw and re.search(r"\.\d{3}\Z", raw):
+            return {grouped, Decimal(raw.replace(",", "."))}
+        return {grouped}
+    if _US_GROUPED.fullmatch(raw):
+        return {Decimal(raw.replace(",", ""))}
+    if not _SIMPLE_DECIMAL.fullmatch(raw):
+        return set()
+    if "," in raw:
+        fractional = raw.rsplit(",", 1)[1]
+        if len(fractional) > 2:
+            return set()
+        raw = raw.replace(",", ".")
+    try:
+        return {Decimal(raw)}
+    except InvalidOperation:
+        return set()
+
+
+_NUMBER_TOKEN = re.compile(
+    r"(?:\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:[.,]\d+)?)"
+)
+
+
+def _math_tokens(expression: str) -> list[tuple[str, str]] | None:
+    if not isinstance(expression, str) or len(expression) > 512:
+        return None
+    text = unicodedata.normalize("NFC", expression).strip()
+    text = text.replace(r"\times", "*").replace(r"\cdot", "*")
+    text = text.replace("×", "*").replace("·", "*").replace("−", "-")
+    text = re.sub(r"\^\s*\{\s*([A-Za-z]|\d+)\s*\}", r"^\1", text)
+    if "\\" in text or "{" in text or "}" in text:
+        return None
+    tokens: list[tuple[str, str]] = []
+    index = 0
+    while index < len(text):
+        if text[index].isspace():
+            index += 1
+            continue
+        number = _NUMBER_TOKEN.match(text, index)
+        if number:
+            tokens.append(("number", number.group(0)))
+            index = number.end()
+        elif text[index].isalpha():
+            end = index + 1
+            while end < len(text) and text[end].isalpha():
+                end += 1
+            tokens.append(("identifier", text[index:end]))
+            index = end
+        elif text[index] in "+-*/^=()%":
+            tokens.append(("operator", text[index]))
+            index += 1
+        else:
+            return None
+        if len(tokens) > 128:
+            return None
+    return tokens
+
+
+def math_expression_matches(
+    candidate: str, expected: str, *, allow_result_assignment: bool = False
+) -> bool:
+    """Match a narrow expression grammar, preserving operators and grouping."""
+    actual = _math_tokens(candidate)
+    reference = _math_tokens(expected)
+    if actual is None or reference is None:
+        return False
+    if allow_result_assignment and len(actual) >= 3 and actual[:2] == [("identifier", "M"), ("operator", "=")]:
+        actual = actual[2:]
+    normalized_actual: list[tuple[str, Any]] = []
+    normalized_reference: list[tuple[str, Any]] = []
+
+    def normalize(tokens: list[tuple[str, str]], *, canonical: bool) -> list[tuple[str, Any]] | None:
+        output: list[tuple[str, Any]] = []
+        pos = 0
+        while pos < len(tokens):
+            kind, value = tokens[pos]
+            if kind == "number":
+                choices = _number_candidates(value, canonical=canonical)
+                is_percent = pos + 1 < len(tokens) and tokens[pos + 1] == ("operator", "%")
+                if is_percent:
+                    choices = {choice / Decimal(100) for choice in choices}
+                    pos += 1
+                if not choices:
+                    return None
+                output.append(("number", choices if not canonical else next(iter(choices))))
+            elif kind == "operator" and value == "%":
+                return None
+            else:
+                output.append((kind, value))
+            pos += 1
+        return output
+
+    normalized_actual = normalize(actual, canonical=False)
+    normalized_reference = normalize(reference, canonical=True)
+    if normalized_actual is None or normalized_reference is None or len(normalized_actual) != len(normalized_reference):
+        return False
+    for (actual_kind, actual_value), (expected_kind, expected_value) in zip(normalized_actual, normalized_reference):
+        if actual_kind != expected_kind:
+            return False
+        if actual_kind == "number":
+            # The pre-registered reference is the explicit context that can resolve
+            # a locale separator; an unmatched interpretation fails closed.
+            if expected_value not in actual_value:
+                return False
+        elif actual_value != expected_value:
+            return False
+    return True
+
+
+class _DecimalExpressionParser:
+    """Small Decimal-only evaluator. It accepts arithmetic syntax, never Python code."""
+    def __init__(self, tokens: list[tuple[str, str]]):
+        self.tokens = tokens
+        self.index = 0
+
+    def peek(self, value: str | None = None) -> bool:
+        return self.index < len(self.tokens) and (value is None or self.tokens[self.index] == ("operator", value))
+
+    def take(self, value: str | None = None) -> tuple[str, str]:
+        if not self.peek(value):
+            raise ValueError("unexpected token")
+        token = self.tokens[self.index]
+        self.index += 1
+        return token
+
+    def expression(self) -> Decimal:
+        result = self.term()
+        while self.peek("+") or self.peek("-"):
+            operator = self.take()[1]
+            right = self.term()
+            result = result + right if operator == "+" else result - right
+        return result
+
+    def term(self) -> Decimal:
+        result = self.power()
+        while self.peek("*") or self.peek("/"):
+            operator = self.take()[1]
+            right = self.power()
+            if operator == "/" and right == 0:
+                raise ValueError("division by zero")
+            result = result * right if operator == "*" else result / right
+        return result
+
+    def power(self) -> Decimal:
+        result = self.unary()
+        if self.peek("^"):
+            self.take("^")
+            exponent = self.unary()
+            if exponent != exponent.to_integral_value() or abs(exponent) > 12:
+                raise ValueError("unsupported exponent")
+            result = result ** int(exponent)
+        return result
+
+    def unary(self) -> Decimal:
+        if self.peek("+"):
+            self.take("+")
+            return self.unary()
+        if self.peek("-"):
+            self.take("-")
+            return -self.unary()
+        if self.peek("("):
+            self.take("(")
+            value = self.expression()
+            self.take(")")
+            return value
+        kind, value = self.take()
+        if kind != "number":
+            raise ValueError("number expected")
+        if len(value) > 32:
+            raise ValueError("numeric token exceeds the safe bound")
+        parsed = _number_candidates(value)
+        if len(parsed) != 1:
+            # In a Portuguese currency context, an explicitly grouped thousands
+            # token is interpreted only when the expression also uses decimal comma.
+            br_decimal_present = any(k == "number" and "," in v for k, v in self.tokens)
+            if br_decimal_present and _BR_GROUPED.fullmatch(value):
+                return Decimal(value.replace(".", "").replace(",", "."))
+            raise ValueError("ambiguous number format")
+        return next(iter(parsed))
+
+
+def evaluate_arithmetic_claim(expression: str) -> Decimal | bool | None:
+    """Evaluate bounded numeric claims for distractor auditing, or return None if unsupported."""
+    tokens = _math_tokens(expression)
+    if tokens is None or not tokens or any(kind == "identifier" for kind, _ in tokens):
+        return None
+    # Percent suffixes are exact arithmetic scaling; unsupported units/currency stay pending.
+    normalized: list[tuple[str, str]] = []
+    i = 0
+    while i < len(tokens):
+        kind, value = tokens[i]
+        if kind == "number" and i + 1 < len(tokens) and tokens[i + 1] == ("operator", "%"):
+            parsed = _number_candidates(value)
+            if len(parsed) != 1:
+                return None
+            normalized.append(("number", str(next(iter(parsed)) / Decimal(100))))
+            i += 2
+            continue
+        if kind == "operator" and value == "%":
+            return None
+        normalized.append((kind, value))
+        i += 1
+    equals = [i for i, token in enumerate(normalized) if token == ("operator", "=")]
+    try:
+        with localcontext() as context:
+            context.prec = 64
+            if equals:
+                if len(equals) != 1:
+                    return None
+                split = equals[0]
+                left = _DecimalExpressionParser(normalized[:split]).expression()
+                right = _DecimalExpressionParser(normalized[split + 1:]).expression()
+                if not _parser_consumed_all(normalized[:split]) or not _parser_consumed_all(normalized[split + 1:]):
+                    return None
+                return left == right
+            parser = _DecimalExpressionParser(normalized)
+            result = parser.expression()
+            if parser.index != len(normalized) or not result.is_finite() or abs(result) > Decimal("1e50"):
+                return None
+            return result
+    except (ArithmeticError, InvalidOperation, ValueError, IndexError):
+        return None
+
+
+def _parser_consumed_all(tokens: list[tuple[str, str]]) -> bool:
+    parser = _DecimalExpressionParser(tokens)
+    parser.expression()
+    return parser.index == len(tokens)
+
+
+def _parenthetical_math_claims(text: str) -> list[str]:
+    claims: list[str] = []
+    depth = 0
+    start = 0
+    for index, char in enumerate(text):
+        if char == "(":
+            if depth == 0:
+                start = index + 1
+            depth += 1
+        elif char == ")" and depth:
+            depth -= 1
+            if depth == 0:
+                claim = text[start:index].strip()
+                if re.search(r"\d", claim) and re.search(r"(?:[+*/^=×·]|\\times|\\cdot)", claim):
+                    claims.append(claim)
+    return claims
+
+
+def verify_distractor_calculations(content: dict[str, Any], reference: Reference) -> dict[str, Any]:
+    explanations = content.get("distractor_explanations")
+    if not isinstance(explanations, dict):
+        return {"status": "INSUFFICIENT", "issues": []}
+    issues: list[dict[str, str]] = []
+    checked: list[dict[str, str]] = []
+    for letter, explanation in explanations.items():
+        if not isinstance(explanation, str):
+            return {"status": "INSUFFICIENT", "issues": issues}
+        for claim in _parenthetical_math_claims(explanation):
+            result = evaluate_arithmetic_claim(claim)
+            if result is None:
+                return {"status": "INSUFFICIENT", "issues": issues, "checked": checked}
+            if isinstance(result, bool):
+                checked.append({"option": letter, "claim": claim, "result": "consistent" if result else "contradictory"})
+                if not result:
+                    issues.append({"option": letter, "claim": claim, "reason": "equation_is_false"})
+                continue
+            if letter not in reference.options:
+                return {"status": "INSUFFICIENT", "issues": issues, "checked": checked}
+            try:
+                option_value = _parse_decimal(reference.options[letter])
+            except (ValueError, InvalidOperation):
+                return {"status": "INSUFFICIENT", "issues": issues, "checked": checked}
+            is_option_value = result == option_value
+            checked.append({"option": letter, "claim": claim, "result": str(result), "matches_option": str(is_option_value).lower()})
+            if not is_option_value:
+                issues.append({
+                    "option": letter, "claim": claim, "calculated_value": str(result),
+                    "expected_option_value": str(option_value), "reason": "calculation_does_not_match_option",
+                })
+    return {"status": "INCONSISTENT" if issues else ("VERIFIED_CLAIMS" if checked else "NO_CHECKABLE_CLAIMS"),
+            "issues": issues, "checked": checked}
+
+
 def _parse_decimal(value: str) -> Decimal:
     text = re.sub(r"\s+", "", value.strip())
     if text.startswith("R$"):
@@ -92,43 +401,84 @@ def _parse_decimal(value: str) -> Decimal:
 
 
 def verify_question_shape(content: dict[str, Any], reference: Reference) -> tuple[bool, str]:
+    diagnostics = evaluate_question(content, reference)
+    status = diagnostics["validation_status"]
+    return status == "pending_independent_pedagogical_review", status
+
+
+def evaluate_question(content: dict[str, Any], reference: Reference) -> dict[str, Any]:
+    """One diagnostic source shared by the pilot and the full local battery."""
     required = {"discipline", "subject", "data_used", "formula", "substitution", "steps", "result",
                 "correct_option", "pedagogical_explanation", "distractor_explanations", "common_errors"}
     if set(content) != required:
-        return False, "invalid_or_incomplete_schema"
-    if content["discipline"] != reference.discipline or content["subject"] != reference.subject:
-        return False, "scope_mismatch"
-    if set(reference.options) != set("ABCDE") or len(set(reference.options.values())) != 5:
-        return False, "reference_options_invalid"
-    if not isinstance(content["data_used"], list) or not content["data_used"]:
-        return False, "missing_or_invalid_data"
-    if content["correct_option"] != reference.correct_option:
-        return False, "answer_key_mismatch"
-    if not verify_numeric_claim(str(content["result"]), reference.result, reference.numeric_tolerance):
-        return False, "result_mismatch"
-    if not math_expression_matches(str(content["formula"]), reference.formula):
-        return False, "formula_mismatch"
-    if not math_expression_matches(str(content["substitution"]), reference.substitution):
-        return False, "substitution_mismatch"
-    if not isinstance(content["steps"], list) or not content["steps"]:
-        return False, "missing_steps"
-    if not isinstance(content["pedagogical_explanation"], str) or not content["pedagogical_explanation"].strip():
-        return False, "missing_explanation"
+        return {"validation_status": "invalid_or_incomplete_schema", "scope_match": False,
+                "formula_match": False, "substitution_match": False, "answer_key_match": False,
+                "result_match": False, "main_math_correct": False,
+                "distractor_calculation_status": "INSUFFICIENT", "distractor_calculation_issues": [],
+                "pedagogical_completeness": "INCOMPLETE", "auto_approved": False,
+                "publication_eligibility": "BLOCKED"}
+
+    scope_match = (
+        normalize_classification(content.get("discipline")) == normalize_classification(reference.discipline)
+        and normalize_classification(content.get("subject")) == normalize_classification(reference.subject)
+    )
+    formula_match = math_expression_matches(str(content.get("formula", "")), reference.formula)
+    substitution_match = math_expression_matches(
+        str(content.get("substitution", "")), reference.substitution, allow_result_assignment=True
+    )
+    answer_key_match = content.get("correct_option") == reference.correct_option
+    result_match = verify_numeric_claim(str(content.get("result", "")), reference.result, reference.numeric_tolerance)
     expected_distractors = set(reference.options) - {reference.correct_option}
-    explanations = content["distractor_explanations"]
-    if not isinstance(explanations, dict) or set(explanations) != expected_distractors:
-        return False, "distractor_coverage_mismatch"
-    if any(not isinstance(v, str) or not v.strip() for v in explanations.values()):
-        return False, "missing_distractor_explanation"
-    # The narrow oracle does not certify free-form pedagogy. It explicitly holds for a separate
-    # human/independent review rather than treating model agreement or keywords as proof.
-    return True, "pending_independent_pedagogical_review"
-
-
-def _canonical_math(expression: str) -> str:
-    """Allow only whitespace and known typographic glyph variants; preserve every operator."""
-    return re.sub(r"\s+", "", expression).replace("×", "*").replace("−", "-")
-
-
-def math_expression_matches(candidate: str, expected: str) -> bool:
-    return _canonical_math(candidate) == _canonical_math(expected)
+    explanations = content.get("distractor_explanations")
+    reference_options_valid = set(reference.options) == set("ABCDE") and len(set(reference.options.values())) == 5
+    data_valid = isinstance(content.get("data_used"), list) and bool(content["data_used"])
+    steps_valid = isinstance(content.get("steps"), list) and bool(content["steps"])
+    explanation_valid = isinstance(content.get("pedagogical_explanation"), str) and bool(content["pedagogical_explanation"].strip())
+    distractor_keys_valid = isinstance(explanations, dict) and set(explanations) == expected_distractors
+    distractor_text_valid = distractor_keys_valid and all(isinstance(v, str) and v.strip() for v in explanations.values())
+    fields_complete = all((reference_options_valid, data_valid, steps_valid, explanation_valid, distractor_text_valid))
+    distractors = verify_distractor_calculations(content, reference)
+    main_math_correct = all((scope_match, formula_match, substitution_match, answer_key_match, result_match))
+    reasons = []
+    if not scope_match:
+        reasons.append("scope_mismatch")
+    if not reference_options_valid:
+        reasons.append("reference_options_invalid")
+    if not data_valid:
+        reasons.append("missing_or_invalid_data")
+    if not answer_key_match:
+        reasons.append("answer_key_mismatch")
+    if not result_match:
+        reasons.append("result_mismatch")
+    if not formula_match:
+        reasons.append("formula_mismatch")
+    if not substitution_match:
+        reasons.append("substitution_mismatch")
+    if not steps_valid:
+        reasons.append("missing_steps")
+    if not explanation_valid:
+        reasons.append("missing_explanation")
+    if not distractor_keys_valid:
+        reasons.append("distractor_coverage_mismatch")
+    elif not distractor_text_valid:
+        reasons.append("missing_distractor_explanation")
+    if distractors["status"] == "INCONSISTENT":
+        reasons.append("distractor_calculation_mismatch")
+    status = reasons[0] if reasons else "pending_independent_pedagogical_review"
+    approved_for_publication = not reasons and distractors["status"] in {"VERIFIED_CLAIMS", "NO_CHECKABLE_CLAIMS"}
+    return {
+        "validation_status": status,
+        "validation_issues": reasons,
+        "scope_match": scope_match,
+        "formula_match": formula_match,
+        "substitution_match": substitution_match,
+        "answer_key_match": answer_key_match,
+        "result_match": result_match,
+        "main_math_correct": main_math_correct,
+        "distractor_calculation_status": distractors["status"],
+        "distractor_calculation_checked": distractors.get("checked", []),
+        "distractor_calculation_issues": distractors.get("issues", []),
+        "pedagogical_completeness": "FIELDS_PRESENT_UNVERIFIED" if fields_complete else "INCOMPLETE",
+        "auto_approved": False,
+        "publication_eligibility": "PENDING_INDEPENDENT_REVIEW" if approved_for_publication else "BLOCKED",
+    }

@@ -2,7 +2,18 @@
   "experiment": "MATH-01",
   "provider": "GroqCloud",
   "model": "openai/gpt-oss-120b",
-  "real_inference_executed": false,
+  "real_inference_executed": true,
+  "bulk_battery_executed": false,
+  "pilot_execution": {
+    "question_id": "MATH-01",
+    "executed_by_owner": true,
+    "model": "openai/gpt-oss-120b",
+    "latency_ms": 1905,
+    "prompt_tokens": 434,
+    "completion_tokens": 628,
+    "total_tokens": 1062,
+    "offline_reprocess_sha256": "83a19ac5c8ef9e7570c593d495ff0b5087beb9de4186b5e5d19984f03f1c25b9"
+  },
   "account_tier_confirmed": true,
   "account_tier_confirmation_source": "declared by owner in chat on 2026-12-16; not independently inspected in Groq Console",
   "billing_verified": false,
@@ -14,9 +25,9 @@
     "get_models_rate_limit_headers": {},
     "inference_executed": false
   },
-  "notice": "No live call has been made. Each benchmark result remains NOT_RUN until executed with explicit free-tier confirmation and a hidden terminal credential prompt.",
+  "notice": "One owner-executed MATH-01 pilot exists and is preserved separately. The 20-question battery was not run; MATH-02 through MATH-20 remain NOT_RUN. MATH-01 main answer is correct, but distractor D has a verified arithmetic inconsistency and publication is blocked.",
   "questions": [
-    {"id":"MATH-01","discipline":"Matemática Financeira","subject":"Juros compostos","expected":"C / 10404.00","observed":"NOT_RUN"},
+    {"id":"MATH-01","discipline":"Matemática Financeira","subject":"Juros compostos","expected":"C / 10404.00","observed":"C / R$ 10.404,00; main calculation correct; distractor D inconsistent; publication blocked"},
     {"id":"MATH-02","discipline":"Matemática Financeira","subject":"Juros simples","expected":"B / 5600.00","observed":"NOT_RUN"},
     {"id":"MATH-03","discipline":"Matemática Financeira","subject":"Desconto percentual","expected":"C / 2040.00","observed":"NOT_RUN"},
     {"id":"MATH-04","discipline":"Matemática Financeira","subject":"Porcentagens sucessivas","expected":"D / 990.00","observed":"NOT_RUN"},

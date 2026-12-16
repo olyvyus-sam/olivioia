@@ -1,0 +1,72 @@
+{
+  "evidence_type": "offline_reprocessing_no_provider_call",
+  "source_file": "MATH_01_PILOTO_ORIGINAL.json",
+  "source_sha256": "d70443a6d3fb0ddc07903b8957674053c2569dfb75a6a7310afbd818e5dd02a8",
+  "question_id": "MATH-01",
+  "model_recorded_in_source": "openai/gpt-oss-120b",
+  "expected": {
+    "subject": "Juros compostos",
+    "formula": "M=C*(1+i)^n",
+    "substitution": "10000*(1+0.02)^2",
+    "result": "10404.00",
+    "correct_option": "C"
+  },
+  "received": {
+    "subject": "Juros Compostos",
+    "formula": "M = C \\times (1 + i)^{n}",
+    "substitution": "M = 10.000 \\times (1 + 0,02)^{2}",
+    "result": "R$ 10.404,00",
+    "correct_option": "C"
+  },
+  "evaluation": {
+    "validation_status": "distractor_calculation_mismatch",
+    "validation_issues": [
+      "distractor_calculation_mismatch"
+    ],
+    "scope_match": true,
+    "formula_match": true,
+    "substitution_match": true,
+    "answer_key_match": true,
+    "result_match": true,
+    "main_math_correct": true,
+    "distractor_calculation_status": "INCONSISTENT",
+    "distractor_calculation_checked": [
+      {
+        "option": "A",
+        "claim": "10.000 × 0,02 = 200",
+        "result": "consistent"
+      },
+      {
+        "option": "B",
+        "claim": "10.000 × 0,02 × 2 = 400",
+        "result": "consistent"
+      },
+      {
+        "option": "D",
+        "claim": "10.000 × 1,02 + 10.000 × 0,02",
+        "result": "10400.00",
+        "matches_option": "false"
+      },
+      {
+        "option": "E",
+        "claim": "10.000 × 1,20",
+        "result": "12000.00",
+        "matches_option": "true"
+      }
+    ],
+    "distractor_calculation_issues": [
+      {
+        "option": "D",
+        "claim": "10.000 × 1,02 + 10.000 × 0,02",
+        "calculated_value": "10400.00",
+        "expected_option_value": "10440.00",
+        "reason": "calculation_does_not_match_option"
+      }
+    ],
+    "pedagogical_completeness": "FIELDS_PRESENT_UNVERIFIED",
+    "auto_approved": false,
+    "publication_eligibility": "BLOCKED"
+  },
+  "original_evidence_modified": false,
+  "network_calls": 0
+}
