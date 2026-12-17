@@ -831,6 +831,29 @@ def test_om_sam_exact_distractor_reproduction_is_blocked_in_full_validation_flow
     assert diagnostics["publication_eligibility"] == "BLOCKED"
 
 
+@pytest.mark.parametrize("text", [
+    "A alternativa D resulta de (10000 + 440 = 10440). Portanto D é 10400.",
+    "A alternativa D resulta de (10000 + 440 = 10440). 2+2=5.",
+])
+def test_nc052_rejects_contradictory_math_after_a_valid_equation(text):
+    content = json.loads(completion().json()["choices"][0]["message"]["content"])
+    content["distractor_explanations"]["D"] = text
+    diagnostics = evaluate_question(content, REFERENCES[0])
+    assert diagnostics["distractor_calculation_status"] == "INCONSISTENT"
+    assert diagnostics["validation_issues"]
+    assert diagnostics["auto_approved"] is False
+    assert diagnostics["publication_eligibility"] == "BLOCKED"
+
+
+def test_nc052_accepts_consistent_equation_and_leaves_unsupported_math_pending():
+    from app.services.math_lab.oracle import verify_distractor_calculations
+    content, reference = _distractor_fixture()
+    content["distractor_explanations"]["D"] = "A alternativa D resulta de (10000 + 440 = 10440)."
+    assert verify_distractor_calculations(content, reference)["status"] == "VERIFIED_CLAIMS"
+    content["distractor_explanations"]["D"] += " x+2=4."
+    assert verify_distractor_calculations(content, reference)["status"] == "INSUFFICIENT"
+
+
 @pytest.mark.parametrize("value,expected,answer_type,valid", [
     ("2, 3", "2, 3", "roots", True),
     ("3 e 2", "2, 3", "roots", True),
