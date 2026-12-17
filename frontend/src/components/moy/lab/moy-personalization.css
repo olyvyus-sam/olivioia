@@ -35,8 +35,10 @@
   text-align: left;
 }
 
-.moy-p4-section p {
+.moy-p4-section p,
+main section.moy-p4-section p:not(.text-center):not(.text-end) {
   text-align: left !important;
+  text-justify: auto !important;
 }
 
 .moy-p4-section *,
@@ -702,7 +704,12 @@
   gap: 5px;
   font-size: 0.8125rem;
   font-weight: 800;
-  color: var(--p4-orange-text);
+  color: var(--p4-navy);
+}
+
+.moy-p4-diag-priority-tag svg {
+  color: var(--p4-orange);
+  flex-shrink: 0;
 }
 
 .moy-p4-diag-track {

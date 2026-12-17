@@ -341,7 +341,7 @@ export function MoyPersonalizationSection({
             <span className="moy-p4-title-line2">A MOY acompanha.</span>
           </h2>
 
-          <p className="moy-p4-description">
+          <p className="moy-p4-description olivio-no-justify">
             A MOY adapta seus estudos ao tempo que você tem, às suas
             dificuldades e à sua evolução.
           </p>
@@ -535,7 +535,7 @@ export function MoyPersonalizationSection({
                 </ul>
 
                 <p
-                  className="moy-p4-complementary"
+                  className="moy-p4-complementary olivio-no-justify"
                   data-moy-p4-complementary="true"
                 >
                   <History size={18} strokeWidth={2} aria-hidden="true" />
