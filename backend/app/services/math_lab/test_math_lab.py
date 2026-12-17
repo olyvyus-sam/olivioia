@@ -788,6 +788,126 @@ def test_offline_reprocessing_preserves_source_and_flags_real_groq_inconsistency
     assert output.exists()
 
 
+def _distractor_fixture():
+    from app.services.math_lab.corpus import REFERENCES
+    return {"distractor_explanations": {letter: "Sem cálculo apresentado." for letter in "ABDE"}}, REFERENCES[0]
+
+
+@pytest.mark.parametrize("letter,text,expected", [
+    ("D", "A alternativa D resulta de (10000 + 400 = 10400).", "INCONSISTENT"),
+    ("A", "A alternativa D resulta de (10000 + 400 = 10400).", "INSUFFICIENT"),
+    ("D", "A alternativa D resulta de (10000 + 400 = 10440).", "INCONSISTENT"),
+    ("D", "A alternativa D resulta de (10000 * 0.02 = 200); portanto D é 10440.", "INCONSISTENT"),
+    ("D", "Os juros são 200; logo o montante da alternativa D é 10440.", "INSUFFICIENT"),
+    ("D", "A alternativa D resulta de (10000 + 400 = 10400); a conclusão é 10440.", "INCONSISTENT"),
+])
+def test_om_sam_distractor_arithmetic_is_associated_with_option_and_final_value(letter, text, expected):
+    from app.services.math_lab.oracle import verify_distractor_calculations
+    content, reference = _distractor_fixture()
+    content["distractor_explanations"][letter] = text
+    result = verify_distractor_calculations(content, reference)
+    assert result["status"] == expected
+    if expected == "INSUFFICIENT":
+        assert result["status"] != "VERIFIED_CLAIMS"
+
+
+def test_swapped_distractor_explanations_never_receive_automatic_approval():
+    content = json.loads(completion().json()["choices"][0]["message"]["content"])
+    content["distractor_explanations"]["A"], content["distractor_explanations"]["B"] = (
+        content["distractor_explanations"]["B"], content["distractor_explanations"]["A"]
+    )
+    diagnostics = evaluate_question(content, REFERENCES[0])
+    assert diagnostics["auto_approved"] is False
+    assert diagnostics["publication_eligibility"] != "APPROVED"
+
+
+def test_om_sam_exact_distractor_reproduction_is_blocked_in_full_validation_flow():
+    content = json.loads(completion().json()["choices"][0]["message"]["content"])
+    content["distractor_explanations"]["D"] = "A alternativa D resulta de (10000 + 400 = 10400)."
+    diagnostics = evaluate_question(content, REFERENCES[0])
+    assert diagnostics["distractor_calculation_status"] == "INCONSISTENT"
+    assert "distractor_calculation_mismatch" in diagnostics["validation_issues"]
+    assert diagnostics["auto_approved"] is False
+    assert diagnostics["publication_eligibility"] == "BLOCKED"
+
+
+@pytest.mark.parametrize("value,expected,answer_type,valid", [
+    ("2, 3", "2, 3", "roots", True),
+    ("3 e 2", "2, 3", "roots", True),
+    ("4, 3", "4, 3", "ordered_pair", True),
+    ("3, 4", "4, 3", "ordered_pair", False),
+    ("false", "false", "boolean", True),
+    ("1 0 4 0 4", "10404.00", "currency", False),
+    ("50%", "1/2", "fraction", True),
+    ("60 m/s", "60", "quantity", True),
+    ("60 km/h", "60", "quantity", False),
+    ("R$ 2.000,00 por ano", "2000", "currency_rate", True),
+    ("2.5", "2.50", "decimal", True),
+    ("2.5", "2", "integer", False),
+])
+def test_typed_answer_validation_preserves_structure_units_and_numeric_meaning(value, expected, answer_type, valid):
+    from app.services.math_lab.oracle import verify_typed_answer
+    assert verify_typed_answer(value, expected, answer_type,
+                               answer_unit="m/s" if answer_type == "quantity" else "por ano" if answer_type == "currency_rate" else None,
+                               require_unit=answer_type in {"quantity", "currency_rate"}) is valid
+
+
+def test_verify_numeric_claim_exposes_explicit_typed_mode():
+    assert verify_numeric_claim("2, 3", "2, 3", answer_type="roots")
+    assert verify_numeric_claim("4, 3", "4, 3", answer_type="ordered_pair")
+    assert verify_numeric_claim("false", "false", answer_type="boolean")
+    assert not verify_numeric_claim("1 0 4 0 4", "10404.00", answer_type="currency")
+
+
+def test_reference_preflight_validates_twenty_unique_items_offline():
+    from app.services.math_lab.preflight import run_reference_preflight
+    report = run_reference_preflight()
+    assert report["passed"] is True
+    assert report["passed_count"] == report["reference_count"] == 20
+    assert report["failed_count"] == 0 and report["api_calls"] == 0
+    assert all(row["valid"] and all(row["checks"].values()) for row in report["questions"])
+
+
+def test_preflight_rejects_duplicate_references_and_formula_tampering(monkeypatch):
+    from dataclasses import replace
+    from app.services.math_lab import preflight
+    original = preflight.REFERENCES
+    monkeypatch.setattr(preflight, "REFERENCES", original[:-1] + (original[0],))
+    duplicated = preflight.run_reference_preflight()
+    assert duplicated["passed"] is False and duplicated["unique_complete_ids"] is False
+    altered = replace(original[0], formula="M=C*(1-i)^n",
+                      expected_steps=("M=C*(1-i)^n", original[0].substitution, original[0].result))
+    monkeypatch.setattr(preflight, "REFERENCES", (altered,) + original[1:])
+    tampered = preflight.run_reference_preflight()
+    assert tampered["passed"] is False
+    assert tampered["questions"][0]["checks"]["formula_and_substitution"] is False
+
+
+def test_preflight_failure_blocks_battery_before_credentials_or_provider(monkeypatch, tmp_path):
+    import asyncio
+    from app.services.math_lab import cli
+    cfg = config(tmp_path)
+    monkeypatch.setattr(cli.GroqMathLabConfig, "from_env", staticmethod(lambda: cfg))
+    monkeypatch.setattr(cli, "run_reference_preflight", lambda: {"passed": False, "passed_count": 19})
+    monkeypatch.setattr(cli, "_interactive_terminal_available", lambda: True)
+    monkeypatch.setattr("builtins.input", lambda *_: pytest.fail("must block before FREE confirmation"))
+    monkeypatch.setattr(cli.getpass, "getpass", lambda *_: pytest.fail("must block before credential prompt"))
+    code = asyncio.run(cli._main())
+    assert code == 2
+
+
+def test_cli_preflight_only_is_offline_and_does_not_prompt(monkeypatch, capsys):
+    import sys
+    from app.services.math_lab import cli
+    monkeypatch.setattr(sys, "argv", ["math-lab", "--preflight-only"])
+    monkeypatch.setattr(cli.getpass, "getpass", lambda *_: pytest.fail("offline mode prompted for a key"))
+    with pytest.raises(SystemExit) as exited:
+        cli.main()
+    report = json.loads(capsys.readouterr().out)
+    assert exited.value.code == 0 and report["passed"] is True
+    assert report["passed_count"] == 20 and report["api_calls"] == 0
+
+
 @pytest.mark.asyncio
 async def test_neg16_pilot_and_full_battery_share_validation_for_same_response(tmp_path):
     from app.services.math_lab.experiment import run_experiment, run_single_question

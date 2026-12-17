@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import argparse
 import getpass
+import json
 import os
 import sys
 from pathlib import Path
@@ -12,6 +13,7 @@ from .budget import BudgetLedger
 from .config import GroqMathLabConfig, MathLabPolicyError
 from .experiment import run_experiment, run_single_question
 from .provider import GroqMathProvider, ProviderFailure
+from .preflight import run_reference_preflight
 
 
 def _interactive_terminal_available() -> bool:
@@ -25,6 +27,11 @@ async def _main(*, check_model_only: bool = False, pilot: bool = False) -> int:
     except MathLabPolicyError as exc:
         print(f"Laboratório bloqueado: {exc}")
         return 2
+    if not check_model_only and not pilot:
+        preflight = run_reference_preflight()
+        if not preflight["passed"]:
+            print(f"Preflight offline reprovado: {preflight['passed_count']}/20; nenhuma credencial ou rede solicitada.")
+            return 2
     if not _interactive_terminal_available():
         print("É necessário um terminal interativo; execução cancelada sem ler credenciais.")
         return 2
@@ -81,7 +88,13 @@ def main() -> None:
                        help="faz apenas um GET autenticado de disponibilidade; não gera questões")
     modes.add_argument("--pilot", action="store_true",
                        help="faz exatamente uma inferência da questão piloto MATH-01; não executa o corpus")
+    modes.add_argument("--preflight-only", action="store_true",
+                       help="valida offline as 20 referências; não lê credenciais e não acessa rede")
     args = parser.parse_args()
+    if args.preflight_only:
+        result = run_reference_preflight()
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        raise SystemExit(0 if result["passed"] else 2)
     raise SystemExit(asyncio.run(_main(check_model_only=args.check_model_only, pilot=args.pilot)))
 
 

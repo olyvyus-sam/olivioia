@@ -37,4 +37,8 @@ Todos os gabaritos foram preparados antes de qualquer inferência. O único item
 | Texto pedagógico | Explicações completas, coerentes e sustentadas | Campos presentes, mas afirmações em prosa não certificadas integralmente | Revisão independente pendente |
 | Publicação | Só após consistência suficiente | Nenhuma promoção automática | `auto_approved=false`; `publication_eligibility=BLOCKED` |
 
-Testes permanentes: 16 negativos MATH-01.4 (NEG-01–NEG-16), incluindo a saída Groq real, expressão atribuída à letra errada, grandeza confundida, separador ambíguo e igualdade entre fluxo piloto e bateria; controles positivos de variações notacionais e brasileiras. Execução final: 103 aprovados, 0 falhas, 0 ignorados.
+Testes permanentes: 16 negativos MATH-01.4 (NEG-01–NEG-16), incluindo a saída Groq real, expressão atribuída à letra errada, grandeza confundida, separador ambíguo e igualdade entre fluxo piloto e bateria; controles positivos de variações notacionais e brasileiras.
+
+### MATH-01.4.1 — Preflight local do corpus
+
+Execução `--preflight-only`: **20/20 válidas**, 0 inválidas; sem rede/credenciais (`api_calls=0`). Cada item verifica resultado por oráculo enumerado independente, gabarito e correspondência única da alternativa, tipo de resposta, alternativas distintas/compatíveis, controles positivo e negativo, fórmula de referência e substituição calculada ou testemunho simbólico restrito. MATH-09/10/17/18 usam verificações simbólicas específicas; fórmula/derivação divergente reprova o preflight. A bateria completa não solicita confirmação FREE nem chave quando o preflight falha. O preflight valida o corpus; não representa uma nova inferência do provedor.

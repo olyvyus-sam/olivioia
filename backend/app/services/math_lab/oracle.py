@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP, localcontext
 from fractions import Fraction
 from itertools import combinations
-from math import isqrt
+from math import factorial, isqrt
 import re
 from statistics import mean, median
 import unicodedata
@@ -25,6 +25,8 @@ class Reference:
     substitution: str
     expected_steps: tuple[str, ...]
     numeric_tolerance: Decimal = Decimal("0")
+    answer_type: str = "decimal"
+    answer_unit: str | None = None
 
 
 def calculate_compound_interest(capital: str, rate: str, periods: int) -> Decimal:
@@ -72,10 +74,104 @@ def _quadratic_roots(b: int, c: int) -> str:
     return f"{roots[0]}, {roots[1]}"
 
 
-def verify_numeric_claim(value: str, expected: str, tolerance: Decimal = Decimal("0")) -> bool:
+def verify_numeric_claim(value: str, expected: str, tolerance: Decimal = Decimal("0"), *,
+                         answer_type: str | None = None, answer_unit: str | None = None,
+                         require_unit: bool = False) -> bool:
+    if answer_type is not None:
+        return verify_typed_answer(value, expected, answer_type, answer_unit=answer_unit,
+                                   require_unit=require_unit, tolerance=tolerance)
     try:
         return abs(_parse_decimal(value) - Decimal(expected)) <= tolerance
     except (InvalidOperation, ValueError):
+        return False
+
+
+def _normalized_unit(value: str) -> str:
+    unit = normalize_classification(value) or ""
+    compact = re.sub(r"\s+", "", unit)
+    if compact in {"peça", "peças", "peca", "pecas"}:
+        return "pecas"
+    if compact in {"m/s", "m·s⁻¹", "m.s-1"}:
+        return "m/s"
+    if compact in {"porano", "aoano", "/ano", "ano-1", "ano⁻¹"}:
+        return "porano"
+    return compact
+
+
+def _parse_fraction_value(value: str) -> Fraction:
+    text = value.strip()
+    if re.search(r"\d\s+\d", text):
+        raise ValueError("arbitrary digit spacing")
+    if text.endswith("%"):
+        return Fraction(_parse_decimal(text[:-1])) / 100
+    if text.count("/") == 1:
+        numerator, denominator = text.split("/", 1)
+        return Fraction(int(numerator.strip()), int(denominator.strip()))
+    return Fraction(_parse_decimal(text))
+
+
+def _parse_typed_value(value: str, answer_type: str, *, answer_unit: str | None = None,
+                       require_unit: bool = False) -> Any:
+    if not isinstance(value, str) or re.search(r"\d\s+\d", value):
+        raise ValueError("invalid answer text")
+    normalized = normalize_classification(value)
+    if answer_type == "boolean":
+        truth_values = {"true", "verdadeiro", "verdadeira"}
+        false_values = {"false", "falso", "falsa"}
+        if normalized in truth_values:
+            return True
+        if normalized in false_values:
+            return False
+        raise ValueError("invalid boolean")
+    if answer_type == "roots":
+        parts = re.split(r"\s*(?:,|;|\be\b)\s*", value.strip(), flags=re.IGNORECASE)
+        if len(parts) < 2 or any(not part for part in parts):
+            raise ValueError("invalid root set")
+        return frozenset(_parse_decimal(part) for part in parts)
+    if answer_type == "ordered_pair":
+        text = value.strip()
+        if text.startswith("(") and text.endswith(")"):
+            text = text[1:-1].strip()
+        parts = text.split(",")
+        if len(parts) != 2:
+            raise ValueError("invalid ordered pair")
+        return tuple(_parse_decimal(part) for part in parts)
+    if answer_type == "fraction":
+        return _parse_fraction_value(value)
+    if answer_type in {"integer", "decimal", "currency", "quantity", "currency_rate"}:
+        text = value.strip()
+        if answer_type == "integer" and re.fullmatch(r"[A-Za-z]\s*=\s*.+", text):
+            text = text.split("=", 1)[1].strip()
+        if answer_type in {"quantity", "currency_rate"}:
+            if text.startswith("R$"):
+                text = text[2:].strip()
+            token = _NUMBER_TOKEN.match(text)
+            if not token:
+                raise ValueError("missing number")
+            number = _parse_decimal(token.group(0))
+            unit = text[token.end():].strip()
+            normalized_unit = _normalized_unit(unit) if unit else ""
+            if answer_unit and normalized_unit and normalized_unit != _normalized_unit(answer_unit):
+                raise ValueError("incompatible unit")
+            if require_unit and (not answer_unit or normalized_unit != _normalized_unit(answer_unit)):
+                raise ValueError("required unit missing or incompatible")
+        else:
+            number = _parse_decimal(text)
+        if answer_type == "integer" and number != number.to_integral_value():
+            raise ValueError("expected integer")
+        return number
+    raise ValueError("unknown answer type")
+
+
+def verify_typed_answer(value: str, expected: str, answer_type: str, *, answer_unit: str | None = None,
+                        require_unit: bool = False, tolerance: Decimal = Decimal("0")) -> bool:
+    try:
+        actual = _parse_typed_value(value, answer_type, answer_unit=answer_unit, require_unit=require_unit)
+        target = _parse_typed_value(expected, answer_type, answer_unit=answer_unit, require_unit=False)
+        if answer_type in {"integer", "decimal", "currency", "quantity", "currency_rate"}:
+            return abs(actual - target) <= tolerance
+        return actual == target
+    except (ArithmeticError, InvalidOperation, ValueError, TypeError, ZeroDivisionError):
         return False
 
 
@@ -98,6 +194,13 @@ def _number_candidates(raw: str, *, canonical: bool = False) -> set[Decimal]:
             return set()
         try:
             return {Decimal(raw.replace(",", "."))}
+        except InvalidOperation:
+            return set()
+    # A leading zero followed by a dot is a decimal in this corpus; it cannot
+    # be a thousands group (e.g. 0.015 is unambiguous, unlike 1.234).
+    if re.fullmatch(r"0\.\d+", raw):
+        try:
+            return {Decimal(raw)}
         except InvalidOperation:
             return set()
     if _BR_GROUPED.fullmatch(raw):
@@ -152,7 +255,7 @@ def _math_tokens(expression: str) -> list[tuple[str, str]] | None:
                 end += 1
             tokens.append(("identifier", text[index:end]))
             index = end
-        elif text[index] in "+-*/^=()%":
+        elif text[index] in "+-*/^=()%!;":
             tokens.append(("operator", text[index]))
             index += 1
         else:
@@ -249,6 +352,11 @@ class _DecimalExpressionParser:
 
     def power(self) -> Decimal:
         result = self.unary()
+        while self.peek("!"):
+            self.take("!")
+            if result != result.to_integral_value() or result < 0 or result > 20:
+                raise ValueError("factorial outside supported integer range")
+            result = Decimal(factorial(int(result)))
         if self.peek("^"):
             self.take("^")
             exponent = self.unary()
@@ -288,7 +396,11 @@ class _DecimalExpressionParser:
 def evaluate_arithmetic_claim(expression: str) -> Decimal | bool | None:
     """Evaluate bounded numeric claims for distractor auditing, or return None if unsupported."""
     tokens = _math_tokens(expression)
-    if tokens is None or not tokens or any(kind == "identifier" for kind, _ in tokens):
+    if tokens is None or not tokens or any(kind == "operator" and value == ";" for kind, value in tokens):
+        return None
+    if len(tokens) >= 3 and tokens[0][0] == "identifier" and tokens[1] == ("operator", "="):
+        tokens = tokens[2:]
+    if any(kind == "identifier" for kind, _ in tokens):
         return None
     # Percent suffixes are exact arithmetic scaling; unsupported units/currency stay pending.
     normalized: list[tuple[str, str]] = []
@@ -306,6 +418,17 @@ def evaluate_arithmetic_claim(expression: str) -> Decimal | bool | None:
             return None
         normalized.append((kind, value))
         i += 1
+    # Support standard implicit multiplication in arithmetic notation only.
+    expanded: list[tuple[str, str]] = []
+    for token in normalized:
+        if expanded:
+            previous = expanded[-1]
+            left_value = previous[0] == "number" or previous == ("operator", ")") or previous == ("operator", "!")
+            right_value = token[0] == "number" or token == ("operator", "(")
+            if left_value and right_value:
+                expanded.append(("operator", "*"))
+        expanded.append(token)
+    normalized = expanded
     equals = [i for i, token in enumerate(normalized) if token == ("operator", "=")]
     try:
         with localcontext() as context:
@@ -352,23 +475,74 @@ def _parenthetical_math_claims(text: str) -> list[str]:
     return claims
 
 
+def _explicit_final_option_claim(explanation: str, letter: str) -> bool:
+    text = normalize_classification(explanation) or ""
+    label = re.escape(letter.casefold())
+    return bool(
+        re.search(rf"\b(?:alternativa|op[cç][aã]o)\s*{label}\b.{{0,48}}\b(?:resulta|corresponde|equivale|vale|é)\b", text)
+        or re.search(rf"\bresultado\s+(?:final\s+)?(?:da\s+)?(?:alternativa|op[cç][aã]o)\s*{label}\b", text)
+    )
+
+
+def _equation_values(claim: str) -> tuple[Decimal, Decimal] | None:
+    if claim.count("=") != 1:
+        return None
+    left, right = claim.split("=", 1)
+    left_value = evaluate_arithmetic_claim(left)
+    right_value = evaluate_arithmetic_claim(right)
+    if isinstance(left_value, Decimal) and isinstance(right_value, Decimal):
+        return left_value, right_value
+    return None
+
+
 def verify_distractor_calculations(content: dict[str, Any], reference: Reference) -> dict[str, Any]:
     explanations = content.get("distractor_explanations")
     if not isinstance(explanations, dict):
         return {"status": "INSUFFICIENT", "issues": []}
     issues: list[dict[str, str]] = []
     checked: list[dict[str, str]] = []
+    unresolved = False
     for letter, explanation in explanations.items():
         if not isinstance(explanation, str):
             return {"status": "INSUFFICIENT", "issues": issues}
-        for claim in _parenthetical_math_claims(explanation):
+        claims = _parenthetical_math_claims(explanation)
+        if not claims and _explicit_final_option_claim(explanation, letter):
+            # A stated option/value relationship without a checkable derivation
+            # is not evidence; keep it pending instead of treating it as clean.
+            unresolved = True
+        for claim in claims:
             result = evaluate_arithmetic_claim(claim)
             if result is None:
                 return {"status": "INSUFFICIENT", "issues": issues, "checked": checked}
             if isinstance(result, bool):
-                checked.append({"option": letter, "claim": claim, "result": "consistent" if result else "contradictory"})
                 if not result:
+                    checked.append({"option": letter, "claim": claim, "result": "contradictory"})
                     issues.append({"option": letter, "claim": claim, "reason": "equation_is_false"})
+                    continue
+                values = _equation_values(claim)
+                if values is None or letter not in reference.options:
+                    unresolved = True
+                    checked.append({"option": letter, "claim": claim, "result": "arithmetic_true_association_unresolved"})
+                    continue
+                _, right_value = values
+                try:
+                    option_value = _parse_decimal(reference.options[letter])
+                except (ValueError, InvalidOperation):
+                    return {"status": "INSUFFICIENT", "issues": issues, "checked": checked}
+                if right_value == option_value:
+                    checked.append({"option": letter, "claim": claim, "result": "consistent", "matches_option": "true"})
+                elif _explicit_final_option_claim(explanation, letter):
+                    checked.append({"option": letter, "claim": claim, "result": "final_value_mismatch", "matches_option": "false"})
+                    issues.append({
+                        "option": letter, "claim": claim, "calculated_value": str(right_value),
+                        "expected_option_value": str(option_value), "reason": "equation_not_associated_with_option_value",
+                    })
+                else:
+                    unresolved = True
+                    checked.append({
+                        "option": letter, "claim": claim, "result": "intermediate_or_unresolved",
+                        "matches_option": "false",
+                    })
                 continue
             if letter not in reference.options:
                 return {"status": "INSUFFICIENT", "issues": issues, "checked": checked}
@@ -383,12 +557,17 @@ def verify_distractor_calculations(content: dict[str, Any], reference: Reference
                     "option": letter, "claim": claim, "calculated_value": str(result),
                     "expected_option_value": str(option_value), "reason": "calculation_does_not_match_option",
                 })
-    return {"status": "INCONSISTENT" if issues else ("VERIFIED_CLAIMS" if checked else "NO_CHECKABLE_CLAIMS"),
+    status = "INCONSISTENT" if issues else "INSUFFICIENT" if unresolved else "VERIFIED_CLAIMS" if checked else "NO_CHECKABLE_CLAIMS"
+    return {"status": status,
             "issues": issues, "checked": checked}
 
 
 def _parse_decimal(value: str) -> Decimal:
-    text = re.sub(r"\s+", "", value.strip())
+    stripped = value.strip()
+    if re.search(r"\d\s+\d", stripped):
+        raise ValueError("Arbitrary spaces between digits are unsupported")
+    stripped = stripped.replace("−", "-")
+    text = re.sub(r"\s+", "", stripped)
     if text.startswith("R$"):
         text = text[2:]
     if re.fullmatch(r"-?\d{1,3}(?:\.\d{3})+,\d{2}", text):
@@ -427,7 +606,12 @@ def evaluate_question(content: dict[str, Any], reference: Reference) -> dict[str
         str(content.get("substitution", "")), reference.substitution, allow_result_assignment=True
     )
     answer_key_match = content.get("correct_option") == reference.correct_option
-    result_match = verify_numeric_claim(str(content.get("result", "")), reference.result, reference.numeric_tolerance)
+    result_match = verify_typed_answer(
+        str(content.get("result", "")), reference.result, reference.answer_type,
+        answer_unit=reference.answer_unit,
+        require_unit=reference.answer_type in {"quantity", "currency_rate"},
+        tolerance=reference.numeric_tolerance,
+    )
     expected_distractors = set(reference.options) - {reference.correct_option}
     explanations = content.get("distractor_explanations")
     reference_options_valid = set(reference.options) == set("ABCDE") and len(set(reference.options.values())) == 5

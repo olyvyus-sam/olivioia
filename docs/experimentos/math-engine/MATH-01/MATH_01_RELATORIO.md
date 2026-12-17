@@ -66,3 +66,11 @@ O avaliador compartilhado mede separadamente escopo, fórmula, substituição, g
 | Aprovação/publicação | Não aprovada | Bloqueada |
 
 Regressão do laboratório: **103 aprovados, 0 falhas, 0 ignorados**; compilação dos módulos e `git diff --check` aprovados. Inclui os 84 testes anteriores e 19 novos testes/casos parametrizados. Sem dependências adicionadas e sem alteração do piloto original.
+
+## Aditivo MATH-01.4.1 — NC-05.1, NC-06 e preflight offline
+
+Reprodução O.SAM `A alternativa D resulta de (10000 + 400 = 10400)` agora é `INCONSISTENT`: a igualdade é avaliada, o valor final é comparado separadamente com D (10.440) e a associação textual ao distrator não é presumida. Igualdade verdadeira sem associação verificável fica `INSUFFICIENT`; afirmação de valor sem derivação verificável também fica pendente. No fluxo completo, a reprodução recebe `distractor_calculation_mismatch`, `auto_approved=false` e `publication_eligibility=BLOCKED`.
+
+O verificador tipado suporta inteiros/decimais, moedas, frações/percentuais, conjuntos de raízes, pares ordenados, booleanos e quantidades/unidades. Usa `Decimal` e `Fraction`, preserva ordem de pares, permite permutação de raízes, normaliza o sinal de menos tipográfico e rejeita espaços arbitrários entre dígitos. Explicações intermediárias não são tratadas como resultado final por inferência.
+
+O comando `PYTHONPATH=. /opt/codex-venv/bin/python -m app.services.math_lab.cli --preflight-only` executou sem API, credenciais ou inferências: **20/20 referências válidas**, IDs únicos/completos, cálculos independentes, gabarito e alternativa correspondentes, controles positivos/negativos, tipos, fórmulas e substituições. O CLI da bateria executa o mesmo gate antes de perguntar `FREE` ou solicitar a chave; reprovação retorna código 2 sem prompt/rede. Suíte final isolada: **128 aprovados, 0 falhas, 0 ignorados**. Limite: famílias simbólicas não cobertas pelos testemunhos restritos falham fechado; prosa pedagógica geral permanece fora da aprovação automática.

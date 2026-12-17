@@ -10,6 +10,7 @@ from typing import Any
 
 from .corpus import REFERENCES
 from .oracle import compute_corpus_reference, evaluate_question
+from .preflight import run_reference_preflight
 from .provider import GroqMathProvider, ProviderFailure
 
 
@@ -74,6 +75,8 @@ async def run_single_question(provider: GroqMathProvider, output_path: Path) -> 
 
 
 async def run_experiment(provider: GroqMathProvider, output_path: Path, *, pacing_seconds: int = 60) -> dict[str, Any]:
+    if not run_reference_preflight()["passed"]:
+        raise ProviderFailure("preflight_failed", "Offline benchmark preflight failed; no provider request was made")
     availability = await provider.check_model()
     rows: list[dict[str, Any]] = []
     for index, reference in enumerate(REFERENCES):

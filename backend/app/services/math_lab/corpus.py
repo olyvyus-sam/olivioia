@@ -4,6 +4,17 @@ from __future__ import annotations
 from .oracle import Reference
 
 
+_ANSWER_SPECS = {
+    "02": ("currency", None), "03": ("currency", None), "04": ("currency", None),
+    "05": ("currency", None), "06": ("quantity", "peças"), "07": ("integer", None),
+    "08": ("integer", None), "09": ("roots", None), "10": ("ordered_pair", None),
+    "11": ("integer", None), "12": ("integer", None), "13": ("fraction", None),
+    "14": ("integer", None), "15": ("decimal", None), "16": ("decimal", None),
+    "17": ("integer", None), "18": ("boolean", None), "19": ("quantity", "m/s"),
+    "20": ("currency_rate", "por ano"),
+}
+
+
 def _item(i: str, discipline: str, subject: str, stem: str, answer: str, result: str,
           formula: str, substitution: str, distractors: tuple[str, str, str, str]) -> Reference:
     labels = "ABCDE"
@@ -18,6 +29,7 @@ def _item(i: str, discipline: str, subject: str, stem: str, answer: str, result:
         prompt=f"{stem}\n" + "\n".join(f"{k}) {v}" for k, v in options.items()),
         options=options, correct_option=key, result=result, formula=formula,
         substitution=substitution, expected_steps=(formula, substitution, result),
+        answer_type=_ANSWER_SPECS[i][0], answer_unit=_ANSWER_SPECS[i][1],
     )
 
 
@@ -34,6 +46,7 @@ REFERENCES = (
         options={"A": "R$ 10.200,00", "B": "R$ 10.400,00", "C": "R$ 10.404,00", "D": "R$ 10.440,00", "E": "R$ 12.000,00"},
         correct_option="C", result="10404.00", formula="M=C*(1+i)^n",
         substitution="10000*(1+0.02)^2", expected_steps=("M=C*(1+i)^n", "10000*(1+0.02)^2", "10404.00"),
+        answer_type="currency",
     ),
     _item("02", "Matemática Financeira", "Juros simples",
           "R$ 5.000 aplicados a juros simples de 1,5% ao mês por 8 meses. Qual o montante?", "R$ 5.600,00", "5600.00", "M=C(1+it)", "5000(1+0.015*8)", ("R$ 600,00", "R$ 5.060,00", "R$ 5.800,00", "R$ 6.500,00")),
@@ -72,5 +85,5 @@ REFERENCES = (
     _item("19", "Matemática", "Conversão de unidades",
           "Converta 3,6 quilômetros por minuto para metros por segundo.", "60 m/s", "60", "v=3600 m/60 s", "3600/60", ("6 m/s", "36 m/s", "600 m/s", "216 m/s")),
     _item("20", "Contabilidade", "Depreciação linear",
-          "Um bem custa R$ 12.000, tem valor residual de R$ 2.000 e vida útil de 5 anos. Qual a depreciação anual linear?", "R$ 2.000,00 por ano", "2000", "D=(custo−residual)/vida útil", "(12000−2000)/5", ("R$ 400,00", "R$ 1.600,00", "R$ 2.400,00", "R$ 2.800,00")),
+          "Um bem custa R$ 12.000, tem valor residual de R$ 2.000 e vida útil de 5 anos. Qual a depreciação anual linear?", "R$ 2.000,00 por ano", "2000", "D=(custo−residual)/vida útil", "(12000−2000)/5", ("R$ 400,00 por ano", "R$ 1.600,00 por ano", "R$ 2.400,00 por ano", "R$ 2.800,00 por ano")),
 )
