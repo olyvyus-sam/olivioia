@@ -475,7 +475,8 @@ def _parenthetical_math_claims(text: str) -> list[str]:
     # Also inspect explicit equations in ordinary prose, not just parentheses.
     equation_pattern = re.compile(
         r"(?<![A-Za-z0-9+*/^×·−-])(-?[0-9][0-9\s.,()+*/^×·−-]*?)\s*=\s*"
-        r"([0-9][0-9\s.,()+*/^×·−-]*?)(?=\s*(?:[).,!?:;]|$))"
+        r"([0-9][0-9\s.,()+*/^×·−-]*?)(?:\s+([A-Za-zÀ-ÿ]+(?:\s+[A-Za-zÀ-ÿ]+)*))?"
+        r"(?=\s*(?:[).,!?:;]|[A-Za-zÀ-ÿ]|$))"
     )
     claims.extend(match.group(0).strip(" .") for match in equation_pattern.finditer(text))
     return list(dict.fromkeys(claims))
@@ -491,34 +492,46 @@ def _explicit_final_option_claim(explanation: str, letter: str) -> bool:
 
 
 def _claim_associated_with_option(explanation: str, letter: str, claim: str) -> bool:
+    return _claim_associated_option_letter(explanation, claim) == letter
+
+
+def _claim_associated_option_letter(explanation: str, claim: str) -> str | None:
     start = explanation.find(claim)
     if start < 0:
-        return False
+        return None
     context = explanation[max(0, start - 96):start]
     boundary = max(context.rfind(mark) for mark in ".!?;")
     if boundary >= 0:
         context = context[boundary + 1:]
-    return _explicit_final_option_claim(context, letter)
+    for letter in "ABCDE":
+        if _explicit_final_option_claim(context, letter):
+            return letter
+    return None
 
 
 def _explicit_option_values(explanation: str) -> list[tuple[str, str]]:
     pattern = re.compile(
-        r"\b(?:portanto\s+|logo\s+|assim\s+)?(?:a\s+)?(?:alternativa\s+)?([A-E])\s+"
-        r"(?:é|vale|corresponde\s+a|resulta\s+em)\s+(?:R\$\s*)?"
+        r"\b(?:portanto\s+|logo\s+|assim\s+)?(?:a\s+)?(?:alternativa\s+)?([A-E])\s*"
+        r"(?:=|é|vale|corresponde\s+a|resulta\s+em)\s*(?:R\$\s*)?"
         r"(\d[\d.,]*(?:\s*(?:por\s+ano|m/s))?)",
         re.IGNORECASE,
     )
     return [(match.group(1).upper(), match.group(2).strip().rstrip(".,")) for match in pattern.finditer(explanation)]
 
 
-def _equation_values(claim: str) -> tuple[Decimal, Decimal] | None:
-    if claim.count("=") != 1:
+def _equation_values(claim: str) -> tuple[Decimal, Decimal, str | None] | None:
+    equation = re.fullmatch(
+        r"\s*(.*?)\s*=\s*(-?\d[\d.,]*(?:\s*[+*/^×·−-]\s*-?\d[\d.,]*)*)"
+        r"(?:\s+([A-Za-zÀ-ÿ]+(?:\s+[A-Za-zÀ-ÿ]+)*))?\s*",
+        claim,
+    )
+    if not equation or claim.count("=") != 1:
         return None
-    left, right = claim.split("=", 1)
+    left, right, suffix = equation.group(1), equation.group(2), equation.group(3)
     left_value = evaluate_arithmetic_claim(left)
     right_value = evaluate_arithmetic_claim(right)
     if isinstance(left_value, Decimal) and isinstance(right_value, Decimal):
-        return left_value, right_value
+        return left_value, right_value, suffix
     return None
 
 
@@ -558,47 +571,65 @@ def verify_distractor_calculations(content: dict[str, Any], reference: Reference
                                "calculated_value": str(claimed_decimal),
                                "expected_option_value": str(expected_decimal),
                                "reason": "explicit_final_claim_does_not_match_option"})
+            else:
+                checked.append({"option": claimed_letter, "claim": claimed_value,
+                                "result": "explicit_option_value_matches"})
         for claim in claims:
-            result = evaluate_arithmetic_claim(claim)
+            values = _equation_values(claim)
+            result = values[0] == values[1] if values else evaluate_arithmetic_claim(claim)
             if result is None:
-                return {"status": "INSUFFICIENT", "issues": issues, "checked": checked}
+                return {"status": "INCONSISTENT" if issues else "INSUFFICIENT", "issues": issues, "checked": checked}
             if isinstance(result, bool):
                 if not result:
                     checked.append({"option": letter, "claim": claim, "result": "contradictory"})
                     issues.append({"option": letter, "claim": claim, "reason": "equation_is_false"})
                     continue
-                values = _equation_values(claim)
                 if values is None or letter not in reference.options:
                     unresolved = True
                     checked.append({"option": letter, "claim": claim, "result": "arithmetic_true_association_unresolved"})
                     continue
-                _, right_value = values
+                _, right_value, suffix = values
+                if suffix:
+                    normalized_suffix = normalize_classification(suffix) or ""
+                    compatible = (
+                        normalized_suffix in {"real", "reais"} and reference.answer_type in {"currency", "currency_rate"}
+                    ) or (
+                        reference.answer_type == "quantity" and reference.answer_unit
+                        and _normalized_unit(normalized_suffix) == _normalized_unit(reference.answer_unit)
+                    )
+                    if not compatible:
+                        unresolved = True
+                        checked.append({"option": letter, "claim": claim, "result": "unit_unresolved"})
+                        continue
                 try:
                     option_value = _parse_decimal(reference.options[letter])
                 except (ValueError, InvalidOperation):
-                    return {"status": "INSUFFICIENT", "issues": issues, "checked": checked}
-                associated = _claim_associated_with_option(explanation, letter, claim)
-                if right_value == option_value and associated:
+                    return {"status": "INCONSISTENT" if issues else "INSUFFICIENT", "issues": issues, "checked": checked}
+                associated_letter = _claim_associated_option_letter(explanation, claim)
+                if associated_letter and associated_letter != letter:
+                    issues.append({"option": letter, "claim": claim,
+                                   "reason": "equation_associated_with_different_option"})
+                    checked.append({"option": letter, "claim": claim, "result": "option_association_mismatch"})
+                elif right_value == option_value and associated_letter == letter:
                     checked.append({"option": letter, "claim": claim, "result": "consistent", "matches_option": "true"})
-                elif associated:
+                elif associated_letter == letter:
                     checked.append({"option": letter, "claim": claim, "result": "final_value_mismatch", "matches_option": "false"})
                     issues.append({
                         "option": letter, "claim": claim, "calculated_value": str(right_value),
                         "expected_option_value": str(option_value), "reason": "equation_not_associated_with_option_value",
                     })
                 else:
-                    unresolved = True
                     checked.append({
                         "option": letter, "claim": claim, "result": "intermediate_or_unresolved",
-                        "matches_option": "false",
+                        "matches_option": "not_asserted_as_final",
                     })
                 continue
             if letter not in reference.options:
-                return {"status": "INSUFFICIENT", "issues": issues, "checked": checked}
+                return {"status": "INCONSISTENT" if issues else "INSUFFICIENT", "issues": issues, "checked": checked}
             try:
                 option_value = _parse_decimal(reference.options[letter])
             except (ValueError, InvalidOperation):
-                return {"status": "INSUFFICIENT", "issues": issues, "checked": checked}
+                return {"status": "INCONSISTENT" if issues else "INSUFFICIENT", "issues": issues, "checked": checked}
             is_option_value = result == option_value
             checked.append({"option": letter, "claim": claim, "result": str(result), "matches_option": str(is_option_value).lower()})
             if not is_option_value:

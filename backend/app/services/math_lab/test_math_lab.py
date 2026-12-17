@@ -795,7 +795,7 @@ def _distractor_fixture():
 
 @pytest.mark.parametrize("letter,text,expected", [
     ("D", "A alternativa D resulta de (10000 + 400 = 10400).", "INCONSISTENT"),
-    ("A", "A alternativa D resulta de (10000 + 400 = 10400).", "INSUFFICIENT"),
+    ("A", "A alternativa D resulta de (10000 + 400 = 10400).", "INCONSISTENT"),
     ("D", "A alternativa D resulta de (10000 + 400 = 10440).", "INCONSISTENT"),
     ("D", "A alternativa D resulta de (10000 * 0.02 = 200); portanto D é 10440.", "INCONSISTENT"),
     ("D", "Os juros são 200; logo o montante da alternativa D é 10440.", "INSUFFICIENT"),
@@ -852,6 +852,30 @@ def test_nc052_accepts_consistent_equation_and_leaves_unsupported_math_pending()
     assert verify_distractor_calculations(content, reference)["status"] == "VERIFIED_CLAIMS"
     content["distractor_explanations"]["D"] += " x+2=4."
     assert verify_distractor_calculations(content, reference)["status"] == "INSUFFICIENT"
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("A alternativa D resulta de (10000 + 440 = 10440). Portanto D = 10400.", "INCONSISTENT"),
+    ("A alternativa D resulta de (10000 + 440 = 10440). Portanto D = R$ 10.400,00.", "INCONSISTENT"),
+    ("A alternativa D resulta de (10000 + 440 = 10440). Portanto D = 10440.", "VERIFIED_CLAIMS"),
+    ("A alternativa D resulta de (10000 + 440 = 10440). Portanto D = R$ 10.440,00.", "VERIFIED_CLAIMS"),
+    ("A alternativa D resulta de (10000 + 440 = 10440). 2+2=5 reais.", "INCONSISTENT"),
+    ("A alternativa D resulta de (10000 + 440 = 10440). 2+2=5 unidades.", "INCONSISTENT"),
+    ("A alternativa D resulta de (10000 + 440 = 10440). 2+2=5 seguido por texto explicativo.", "INCONSISTENT"),
+    ("A alternativa D resulta de (10000 + 440 = 10440). 2+2=4.", "VERIFIED_CLAIMS"),
+    ("A alternativa D resulta de (10000 + 440 = 10440). 2+2=4; 3+3=6; 4+4=9.", "INCONSISTENT"),
+    ("A alternativa D resulta de (10000 + 440 = 10440). x+2=4.", "INSUFFICIENT"),
+    ("A alternativa D resulta de (10000 + 440 = 10440). Os passos intermediários 200 e 400 são somados.", "VERIFIED_CLAIMS"),
+])
+def test_nc053_covers_math_claims_and_option_values_across_the_full_text(text, expected):
+    content = json.loads(completion().json()["choices"][0]["message"]["content"])
+    content["distractor_explanations"]["D"] = text
+    diagnostics = evaluate_question(content, REFERENCES[0])
+    assert diagnostics["distractor_calculation_status"] == expected
+    assert diagnostics["auto_approved"] is False
+    if expected == "INCONSISTENT":
+        assert diagnostics["validation_issues"]
+        assert diagnostics["publication_eligibility"] == "BLOCKED"
 
 
 @pytest.mark.parametrize("value,expected,answer_type,valid", [

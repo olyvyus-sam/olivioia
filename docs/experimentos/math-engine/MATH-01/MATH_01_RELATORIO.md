@@ -78,3 +78,7 @@ O comando `PYTHONPATH=. /opt/codex-venv/bin/python -m app.services.math_lab.cli 
 ### Aditivo MATH-01 NC-05.2
 
 O revisor agora examina equações explícitas em prosa e afirmações numéricas finais ligadas a alternativas. Nos dois casos reproduzidos por O.SAM (D termina em 10.400 após conta que resulta em 10.440; e `2+2=5` após conta válida), o fluxo completo retorna `INCONSISTENT`, com publicação bloqueada e `auto_approved=false`. Equações corretas associadas ao resultado correto seguem aceitas; afirmações aritméticas fora da gramática limitada ficam `INSUFFICIENT` e não apagam inconsistências anteriores. Nenhuma API foi chamada. A contagem da nova rodada está vinculada ao commit MATH-01 NC-05.2.
+
+### Aditivo MATH-01 NC-05.3
+
+A coleta de candidatos foi ampliada uma única vez para cobrir o corpo completo das explicações: equações fora de parênteses, valores de alternativa escritos como `D = 10400` ou `D = R$ 10.400,00`, e sufixos de unidade/texto após o resultado. Cada equação detectada é processada; contradição prevalece sobre lacunas posteriores (`INCONSISTENT`), enquanto candidato que não pode ser interpretado fica `INSUFFICIENT`. Resultados intermediários matematicamente verdadeiros não são comparados ao valor final da alternativa quando o texto não os declara como conclusão. `auto_approved` continua sempre falso.
