@@ -625,13 +625,40 @@
 
   .moy-pe2-section[data-text-zoom="high"] .moy-pe2-board-head,
   .moy-pe2-section[data-text-zoom="high"] .moy-pe2-grid {
-    padding: 14px 12px;
+    padding: 14px 10px;
+  }
+
+  .moy-pe2-section[data-text-zoom="high"] .moy-pe2-next-pill {
+    padding: 10px 10px !important;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .moy-pe2-section[data-text-zoom="high"] .moy-pe2-subject,
+  .moy-pe2-section[data-text-zoom="high"] .moy-pe2-next-pill {
+    hyphens: auto;
+    -webkit-hyphens: auto;
   }
 
   .moy-pe2-section[data-text-zoom="high"] .moy-pe2-cta-btn {
     height: auto;
     padding: 12px 16px;
     white-space: normal;
+  }
+}
+
+@media (max-width: 359px) {
+  .moy-pe2-section[data-text-zoom="high"] {
+    --pe2-gutter: 6px;
+  }
+
+  .moy-pe2-section[data-text-zoom="high"] .moy-pe2-board-head,
+  .moy-pe2-section[data-text-zoom="high"] .moy-pe2-grid {
+    padding: 14px 6px !important;
+  }
+
+  .moy-pe2-section[data-text-zoom="high"] .moy-pe2-next-pill {
+    padding: 8px 8px !important;
   }
 }
 

@@ -39,6 +39,7 @@ export function MoyProductExperienceV2({
   const [inView, setInView] = useState<boolean>(false);
   const [reducedMotion, setReducedMotion] = useState<boolean>(false);
   const [isHighTextZoom, setIsHighTextZoom] = useState<boolean>(false);
+  const [rootFontScale, setRootFontScale] = useState<number>(1);
   const [isMobileViewport, setIsMobileViewport] = useState<boolean>(false);
   const [announcement, setAnnouncement] = useState<string>("");
 
@@ -65,7 +66,9 @@ export function MoyProductExperienceV2({
     if (typeof window === "undefined") return;
     const syncEnv = () => {
       const fs = parseFloat(window.getComputedStyle(document.documentElement).fontSize || "16");
-      setIsHighTextZoom(Number.isFinite(fs) && fs >= 21);
+      const safeFs = Number.isFinite(fs) && fs > 0 ? fs : 16;
+      setRootFontScale(safeFs / 16);
+      setIsHighTextZoom(safeFs >= 21);
       setIsMobileViewport(window.innerWidth <= 767);
     };
     syncEnv();
@@ -140,7 +143,11 @@ export function MoyProductExperienceV2({
     requestAnimationFrame(() => startCtaRef.current?.focus({ preventScroll: true }));
   }, []);
 
-  const ringSize = isMobileViewport ? 124 : 148;
+  const baseRing = isMobileViewport ? 124 : 148;
+  const ringSize =
+    rootFontScale <= 1.05
+      ? baseRing
+      : Math.min(256, Math.round(baseRing * Math.min(2.0, rootFontScale * 0.94)));
 
   return (
     <section
