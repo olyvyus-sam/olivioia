@@ -878,6 +878,39 @@ def test_nc053_covers_math_claims_and_option_values_across_the_full_text(text, e
         assert diagnostics["publication_eligibility"] == "BLOCKED"
 
 
+@pytest.mark.parametrize("claim", [
+    "2+2=4,5", "2+2=4,50 reais", "2+2=4.5", "2+2=4,01", "2+2=4.99",
+    "100+100=200,01", "10000+440=10.440,50",
+])
+def test_nc054_decimal_claims_are_extracted_whole_and_rejected_when_false(claim):
+    from app.services.math_lab.oracle import _parenthetical_math_claims
+    explanation = "A alternativa D resulta de (10000 + 440 = 10440). " + claim + "."
+    extracted = _parenthetical_math_claims(explanation)
+    assert claim in extracted
+    content = json.loads(completion().json()["choices"][0]["message"]["content"])
+    content["distractor_explanations"]["D"] = explanation
+    diagnostics = evaluate_question(content, REFERENCES[0])
+    assert diagnostics["distractor_calculation_status"] == "INCONSISTENT"
+    assert diagnostics["validation_issues"]
+    assert diagnostics["publication_eligibility"] == "BLOCKED"
+    assert diagnostics["auto_approved"] is False
+
+
+@pytest.mark.parametrize("claim", [
+    "2+2=4", "2+2=4,00", "2+2=4.00", "100+100=200,00", "10000+440=10.440,00",
+])
+def test_nc054_valid_decimal_claims_are_preserved_and_checked_without_autoapproval(claim):
+    from app.services.math_lab.oracle import _parenthetical_math_claims
+    explanation = "A alternativa D resulta de (10000 + 440 = 10440). " + claim + "."
+    assert claim in _parenthetical_math_claims(explanation)
+    content = json.loads(completion().json()["choices"][0]["message"]["content"])
+    content["distractor_explanations"]["D"] = explanation
+    diagnostics = evaluate_question(content, REFERENCES[0])
+    assert diagnostics["distractor_calculation_status"] == "VERIFIED_CLAIMS"
+    assert diagnostics["auto_approved"] is False
+    assert diagnostics["publication_eligibility"] != "APPROVED"
+
+
 @pytest.mark.parametrize("value,expected,answer_type,valid", [
     ("2, 3", "2, 3", "roots", True),
     ("3 e 2", "2, 3", "roots", True),

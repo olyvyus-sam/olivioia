@@ -473,10 +473,13 @@ def _parenthetical_math_claims(text: str) -> list[str]:
                 if re.search(r"\d", claim) and re.search(r"(?:[+*/^=×·]|\\times|\\cdot)", claim):
                     claims.append(claim)
     # Also inspect explicit equations in ordinary prose, not just parentheses.
+    number = r"(?:\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:[.,]\d+)?)"
+    atom = rf"-?{number}"
+    expression = rf"{atom}(?:\s*[+*/^×·−-]\s*{atom})*"
     equation_pattern = re.compile(
-        r"(?<![A-Za-z0-9+*/^×·−-])(-?[0-9][0-9\s.,()+*/^×·−-]*?)\s*=\s*"
-        r"([0-9][0-9\s.,()+*/^×·−-]*?)(?:\s+([A-Za-zÀ-ÿ]+(?:\s+[A-Za-zÀ-ÿ]+)*))?"
-        r"(?=\s*(?:[).,!?:;]|[A-Za-zÀ-ÿ]|$))"
+        rf"(?<![A-Za-z0-9+*/^×·−-])({expression})\s*=\s*({expression})"
+        r"(?:\s+([A-Za-zÀ-ÿ]+(?:\s+[A-Za-zÀ-ÿ]+)*))?"
+        r"(?=\s*(?:[).!?:;]|[A-Za-zÀ-ÿ]|$))"
     )
     claims.extend(match.group(0).strip(" .") for match in equation_pattern.finditer(text))
     return list(dict.fromkeys(claims))
