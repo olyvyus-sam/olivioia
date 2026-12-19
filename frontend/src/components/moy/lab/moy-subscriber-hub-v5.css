@@ -1,0 +1,779 @@
+/* ==========================================================================
+   MOY — Etapa 06-C.4 v5: Tela "Hoje" — Composição Azul-Marinho (#082446)
+   Referência visual: Mockup oficial azul-marinho anexado pelo proprietário.
+   Paleta Institucional Estrita:
+   - Azul-marinho contínuo: #082446
+   - Branco:                #FFFFFF (texto, divisórias e contorno sutil)
+   - Laranja:               #EA731A (CTA principal e destaque da marca)
+   - Marfim:                #F4F1E8 (preservado nos Estados A/C sem alterar)
+   Escopo do fundo escuro: restrito exclusivamente a .moy-sub5-page[data-moy-sub-state="today-plan"].
+   ========================================================================== */
+
+.moy-sub5-page {
+  --sub5-navy: #082446;
+  --sub5-navy-deep: #061c38;
+  --sub5-white: #ffffff;
+  --sub5-white-88: rgba(255, 255, 255, 0.88);
+  --sub5-white-72: rgba(255, 255, 255, 0.72);
+  --sub5-white-28: rgba(255, 255, 255, 0.28);
+  --sub5-white-16: rgba(255, 255, 255, 0.16);
+  --sub5-white-12: rgba(255, 255, 255, 0.12);
+  --sub5-orange: #ea731a;
+  --sub5-ivory: #f4f1e8;
+  --sub5-font-display: var(--font-plus-jakarta), "Plus Jakarta Sans", system-ui, sans-serif;
+  --sub5-font-body: var(--font-inter), "Inter", system-ui, sans-serif;
+
+  /* Aliases preservados para Estados A e C */
+  --sub2-navy: #082446;
+  --sub2-navy-soft: rgba(8, 36, 70, 0.84);
+  --sub2-navy-muted: rgba(8, 36, 70, 0.68);
+  --sub2-navy-line: rgba(8, 36, 70, 0.11);
+  --sub2-navy-bar-alt: rgba(8, 36, 70, 0.44);
+  --sub2-orange: #ea731a;
+  --sub2-orange-text: #c2550a;
+  --sub2-ivory: #f4f1e8;
+  --sub2-white: #ffffff;
+  --sub2-font-display: var(--sub5-font-display);
+  --sub2-font-body: var(--sub5-font-body);
+
+  min-height: 100vh;
+  width: 100%;
+  background-color: var(--sub5-white);
+  color: var(--sub5-navy);
+  font-family: var(--sub5-font-body);
+  overflow-x: clip;
+  hyphens: auto;
+  -webkit-hyphens: auto;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+}
+
+.moy-sub5-page[data-moy-sub-state="today-plan"] {
+  background-color: var(--sub5-navy);
+  color: var(--sub5-white);
+}
+
+.moy-sub5-page p,
+main .moy-sub5-page p:not(.text-center):not(.text-end) {
+  text-align: left !important;
+  text-justify: auto !important;
+}
+
+.moy-sub5-page *,
+.moy-sub5-page *::before,
+.moy-sub5-page *::after {
+  box-sizing: border-box;
+}
+
+/* ---------- CONTROLE DISCRETO DO LABORATÓRIO (SEPARADO DA NAV DO ASSINANTE) ---------- */
+.moy-sub5-lab-bar {
+  width: 100%;
+  background-color: var(--sub5-navy-deep);
+  border-bottom: 1px solid var(--sub5-white-12);
+  color: var(--sub5-white);
+}
+
+.moy-sub5-page:not([data-moy-sub-state="today-plan"]) .moy-sub5-lab-bar {
+  background-color: var(--sub5-white);
+  border-bottom: 1px solid rgba(8, 36, 70, 0.11);
+  color: var(--sub5-navy);
+}
+
+.moy-sub5-lab-inner {
+  width: 100%;
+  padding-inline: clamp(16px, 3vw, 32px);
+  padding-block: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.moy-sub5-lab-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 14px;
+}
+
+.moy-sub5-lab-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--sub5-white-72);
+}
+
+.moy-sub5-page:not([data-moy-sub-state="today-plan"]) .moy-sub5-lab-label {
+  color: rgba(8, 36, 70, 0.66);
+}
+
+.moy-sub5-lab-toggle {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-family: var(--sub5-font-display);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  padding: 10px 8px;
+  min-height: 44px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.moy-sub5-lab-toggle:hover {
+  background-color: var(--sub5-white-12);
+}
+
+.moy-sub5-lab-toggle:focus-visible {
+  outline: 3px solid var(--sub5-orange);
+  outline-offset: 2px;
+}
+
+.moy-sub5-lab-panel {
+  padding-top: 6px;
+  padding-bottom: 8px;
+  border-top: 1px solid var(--sub5-white-12);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.moy-sub5-lab-btn {
+  appearance: none;
+  border: 1px solid var(--sub5-white-28);
+  background: transparent;
+  color: inherit;
+  font-family: var(--sub5-font-body);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  padding: 10px 12px;
+  min-height: 44px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.moy-sub5-page:not([data-moy-sub-state="today-plan"]) .moy-sub5-lab-btn {
+  border-color: rgba(8, 36, 70, 0.16);
+}
+
+.moy-sub5-lab-btn[aria-current="step"] {
+  background-color: var(--sub5-orange);
+  border-color: var(--sub5-orange);
+  color: var(--sub5-navy);
+  font-weight: 800;
+}
+
+.moy-sub5-lab-btn:focus-visible {
+  outline: 3px solid var(--sub5-white);
+  outline-offset: 2px;
+}
+
+/* ---------- MARCA MOY SOBRE AZUL-MARINHO (FIDELIDADE AO MOCKUP) ---------- */
+.moy-sub5-brand-lockup {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.moy-sub5-wordmark {
+  font-family: var(--sub5-font-display);
+  font-size: 1.875rem;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  color: var(--sub5-white);
+  display: inline-flex;
+  align-items: baseline;
+}
+
+.moy-sub5-wordmark-accent {
+  color: var(--sub5-orange);
+}
+
+.moy-sub5-brand-sub {
+  font-family: var(--sub5-font-body);
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--sub5-white-88);
+  line-height: 1.2;
+}
+
+/* ---------- SHELL AZUL-MARINHO (SIDEBAR COMPACTA NO NOTEBOOK / HEADER NO CELULAR) ---------- */
+.moy-sub5-shell {
+  flex: 1 0 auto;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--sub5-navy);
+  color: var(--sub5-white);
+}
+
+@media (min-width: 1024px) {
+  .moy-sub5-shell {
+    display: grid;
+    grid-template-columns: 236px minmax(0, 1fr);
+    min-height: calc(100vh - 51px);
+  }
+
+  .moy-sub5-page[data-text-zoom="high"] .moy-sub5-shell {
+    display: flex;
+    flex-direction: column;
+  }
+}
+
+/* Header mobile (< 1024px) */
+.moy-sub5-mobile-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px 8px;
+  gap: 12px;
+}
+
+@media (min-width: 1024px) {
+  .moy-sub5-mobile-header {
+    display: none;
+  }
+
+  .moy-sub5-page[data-text-zoom="high"] .moy-sub5-mobile-header {
+    display: flex;
+  }
+}
+
+.moy-sub5-menu-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--sub5-white);
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 10px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.moy-sub5-menu-btn:hover {
+  background-color: var(--sub5-white-12);
+}
+
+.moy-sub5-menu-btn:focus-visible {
+  outline: 3px solid var(--sub5-orange);
+  outline-offset: 2px;
+}
+
+.moy-sub5-mobile-drawer {
+  padding: 8px 20px 14px;
+  border-bottom: 1px solid var(--sub5-white-16);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Sidebar desktop (>= 1024px) */
+.moy-sub5-sidebar {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .moy-sub5-sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    padding: 32px 20px 32px 26px;
+    border-right: 1px solid var(--sub5-white-16);
+  }
+
+  .moy-sub5-page[data-text-zoom="high"] .moy-sub5-sidebar {
+    display: none;
+  }
+}
+
+.moy-sub5-nav-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.moy-sub5-nav-item {
+  appearance: none;
+  border: none;
+  width: 100%;
+  background: transparent;
+  color: var(--sub5-white-88);
+  font-family: var(--sub5-font-display);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  padding: 12px 16px;
+  min-height: 46px;
+  border-radius: 10px;
+  cursor: pointer;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.moy-sub5-nav-item:hover {
+  background-color: rgba(255, 255, 255, 0.08);
+  color: var(--sub5-white);
+}
+
+.moy-sub5-nav-item[aria-current="page"] {
+  background-color: var(--sub5-white-12);
+  color: var(--sub5-white);
+}
+
+.moy-sub5-nav-item:focus-visible {
+  outline: 3px solid var(--sub5-orange);
+  outline-offset: 2px;
+}
+
+/* ---------- ÁREA CENTRAL "HOJE" ---------- */
+.moy-sub5-content {
+  width: 100%;
+  max-width: 820px;
+  padding: clamp(16px, 3vw, 40px) clamp(20px, 4.5vw, 56px) clamp(40px, 5vw, 64px);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(18px, 2.4vw, 26px);
+  min-width: 0;
+}
+
+.moy-sub5-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.moy-sub5-h1 {
+  font-family: var(--sub5-font-display);
+  font-size: clamp(2rem, 3.2vw, 2.75rem);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  color: var(--sub5-white);
+  margin: 0;
+  border-radius: 6px;
+}
+
+.moy-sub5-h1:focus-visible {
+  outline: 3px solid var(--sub5-orange);
+  outline-offset: 4px;
+}
+
+.moy-sub5-h1:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.moy-sub5-exam-line {
+  font-family: var(--sub5-font-display);
+  font-size: clamp(1rem, 1.4vw, 1.25rem);
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--sub5-white-88);
+  margin: 0;
+}
+
+.moy-sub5-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  font-size: 0.9375rem;
+  color: var(--sub5-white-88);
+}
+
+.moy-sub5-meta-sep {
+  color: var(--sub5-white-28);
+  user-select: none;
+}
+
+.moy-sub5-link-dark {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--sub5-white);
+  font-family: var(--sub5-font-body);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  padding: 10px 4px;
+  min-height: 44px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: rgba(255, 255, 255, 0.55);
+}
+
+.moy-sub5-link-dark:hover {
+  text-decoration-color: var(--sub5-orange);
+}
+
+.moy-sub5-link-dark:focus-visible {
+  outline: 3px solid var(--sub5-orange);
+  outline-offset: 2px;
+}
+
+/* Seletor de tempo sob demanda (superfície escura integrada) */
+.moy-sub5-time-drawer {
+  padding: 14px 16px;
+  border: 1px solid var(--sub5-white-28);
+  border-radius: 14px;
+  background-color: rgba(255, 255, 255, 0.05);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+}
+
+.moy-sub5-time-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.moy-sub5-time-btn {
+  appearance: none;
+  border: 1px solid var(--sub5-white-28);
+  background: transparent;
+  color: var(--sub5-white);
+  font-family: var(--sub5-font-display);
+  font-size: 0.875rem;
+  font-weight: 700;
+  padding: 10px 14px;
+  min-height: 44px;
+  border-radius: 10px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.moy-sub5-time-btn[aria-pressed="true"] {
+  background-color: var(--sub5-orange);
+  border-color: var(--sub5-orange);
+  color: var(--sub5-navy);
+  font-weight: 800;
+}
+
+.moy-sub5-time-btn:focus-visible {
+  outline: 3px solid var(--sub5-white);
+  outline-offset: 2px;
+}
+
+/* Aviso demonstrativo para link Evolução */
+.moy-sub5-notice {
+  padding: 12px 16px;
+  border: 1px solid var(--sub5-white-28);
+  border-radius: 12px;
+  background-color: rgba(255, 255, 255, 0.06);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--sub5-white-88);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+}
+
+/* ---------- QUADRO CENTRAL DA PRÓXIMA ATIVIDADE (FIDELIDADE AO MOCKUP) ---------- */
+.moy-sub5-focus-frame {
+  border: 1px solid var(--sub5-white-28);
+  border-radius: 18px;
+  padding: clamp(22px, 3vw, 34px) clamp(20px, 3vw, 34px);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(12px, 1.8vw, 18px);
+  background-color: var(--sub5-navy);
+  min-width: 0;
+}
+
+.moy-sub5-frame-kicker {
+  font-family: var(--sub5-font-display);
+  font-size: clamp(1.125rem, 1.6vw, 1.375rem);
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--sub5-white);
+  margin: 0;
+}
+
+.moy-sub5-frame-meta {
+  font-family: var(--sub5-font-body);
+  font-size: clamp(1rem, 1.3vw, 1.1875rem);
+  font-weight: 400;
+  color: var(--sub5-white-88);
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.moy-sub5-frame-topic {
+  font-family: var(--sub5-font-display);
+  font-size: clamp(1.625rem, 2.9vw, 2.375rem);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  color: var(--sub5-white);
+  margin: 2px 0 0 0;
+  overflow-wrap: break-word;
+}
+
+.moy-sub5-frame-desc {
+  font-size: clamp(0.9375rem, 1.2vw, 1.125rem);
+  line-height: 1.5;
+  color: var(--sub5-white-88);
+  margin: 0;
+  max-width: 52ch;
+}
+
+/* Progresso salvo no estado interrompido (dentro do mesmo quadro) */
+.moy-sub5-resume-block {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background-color: rgba(255, 255, 255, 0.07);
+  border: 1px solid var(--sub5-white-16);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.moy-sub5-progress-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background-color: var(--sub5-white-16);
+  overflow: hidden;
+}
+
+.moy-sub5-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background-color: var(--sub5-orange);
+}
+
+.moy-sub5-resume-text {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--sub5-white);
+  margin: 0;
+}
+
+.moy-sub5-resume-sub {
+  font-size: 0.875rem;
+  color: var(--sub5-white-72);
+  margin: 0;
+}
+
+.moy-sub5-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  padding-top: 6px;
+}
+
+/* CTA laranja #EA731A com texto #082446 (contraste 5.16:1 WCAG AA) */
+.moy-sub5-cta {
+  appearance: none;
+  border: none;
+  background-color: var(--sub5-orange);
+  color: var(--sub5-navy);
+  font-family: var(--sub5-font-display);
+  font-size: clamp(1rem, 1.25vw, 1.125rem);
+  font-weight: 800;
+  line-height: 1.25;
+  padding: 15px 34px;
+  min-height: 52px;
+  border-radius: 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  transition: opacity 140ms ease;
+}
+
+.moy-sub5-cta:hover {
+  opacity: 0.92;
+}
+
+.moy-sub5-cta:focus-visible {
+  outline: 3px solid var(--sub5-white);
+  outline-offset: 3px;
+}
+
+@media (max-width: 639px) {
+  .moy-sub5-cta {
+    width: 100%;
+  }
+}
+
+/* ---------- "VER PLANO DE HOJE" (RECOLHIDO POR PADRÃO) ---------- */
+.moy-sub5-plan-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.moy-sub5-plan-toggle {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--sub5-white);
+  font-family: var(--sub5-font-display);
+  font-size: 1rem;
+  font-weight: 600;
+  padding: 10px 4px;
+  min-height: 44px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+  text-decoration-color: rgba(255, 255, 255, 0.55);
+}
+
+.moy-sub5-plan-toggle:hover {
+  text-decoration-color: var(--sub5-orange);
+}
+
+.moy-sub5-plan-toggle:focus-visible {
+  outline: 3px solid var(--sub5-orange);
+  outline-offset: 2px;
+}
+
+.moy-sub5-plan-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--sub5-white-16);
+}
+
+.moy-sub5-plan-item {
+  border-bottom: 1px solid var(--sub5-white-16);
+}
+
+.moy-sub5-plan-row-btn {
+  appearance: none;
+  border: none;
+  width: 100%;
+  background: transparent;
+  color: var(--sub5-white);
+  padding: 15px 10px;
+  min-height: 54px;
+  cursor: pointer;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 14px;
+  text-align: left;
+  border-radius: 10px;
+}
+
+.moy-sub5-plan-row-btn:hover {
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+.moy-sub5-plan-row-btn:focus-visible {
+  outline: 3px solid var(--sub5-orange);
+  outline-offset: -2px;
+}
+
+.moy-sub5-plan-num {
+  font-family: var(--sub5-font-display);
+  font-size: 0.875rem;
+  font-weight: 800;
+  color: var(--sub5-white-72);
+  font-variant-numeric: tabular-nums;
+}
+
+.moy-sub5-plan-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.moy-sub5-plan-subj {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--sub5-white-72);
+}
+
+.moy-sub5-plan-topic {
+  font-family: var(--sub5-font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--sub5-white);
+  overflow-wrap: break-word;
+}
+
+.moy-sub5-plan-time {
+  font-family: var(--sub5-font-display);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--sub5-white-88);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .moy-sub5-plan-row-btn {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .moy-sub5-plan-time {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
+}
+
+.moy-sub5-page[data-text-zoom="high"] .moy-sub5-plan-row-btn {
+  grid-template-columns: minmax(0, 1fr);
+}
+.moy-sub5-page[data-text-zoom="high"] .moy-sub5-plan-time {
+  grid-column: 1;
+}
+
+/* Container claro preservado para Estados A e C */
+.moy-sub5-light-main {
+  width: 100%;
+  max-width: min(1360px, 94vw);
+  margin-inline: auto;
+  padding-inline: clamp(16px, 4vw, 52px);
+  padding-block: clamp(20px, 2.8vw, 36px) clamp(44px, 5vw, 72px);
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.moy-sub5-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
