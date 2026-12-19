@@ -182,6 +182,28 @@ def normalize_classification(value: Any) -> str | None:
     return " ".join(unicodedata.normalize("NFC", value).split()).casefold()
 
 
+def _scope_diagnostics(content: dict[str, Any], reference: Reference) -> dict[str, Any]:
+    """Keep bounded scope evidence so a mismatch can be audited without raw payloads."""
+    fields: dict[str, Any] = {}
+    for name in ("discipline", "subject"):
+        received = content.get(name)
+        if isinstance(received, str):
+            received = " ".join("".join(ch for ch in received if ch.isprintable()).split())[:120]
+            received = re.sub(r"(?i)\bbearer\s+\S+", "Bearer [REDACTED]", received)
+            received = re.sub(r"\bgsk_[A-Za-z0-9_-]+", "[REDACTED]", received)
+            received = re.sub(r"(?i)\b(api[_-]?key\s*[:=]\s*)\S+", r"\1[REDACTED]", received)
+        else:
+            received = None
+        expected = getattr(reference, name)
+        fields[name] = {
+            "expected": expected,
+            "received": received,
+            "expected_normalized": normalize_classification(expected),
+            "received_normalized": normalize_classification(received),
+        }
+    return fields
+
+
 _BR_GROUPED = re.compile(r"\d{1,3}(?:\.\d{3})+(?:,\d+)?\Z")
 _US_GROUPED = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?\Z")
 _SIMPLE_DECIMAL = re.compile(r"\d+(?:[.,]\d+)?\Z")
@@ -680,6 +702,7 @@ def evaluate_question(content: dict[str, Any], reference: Reference) -> dict[str
                 "correct_option", "pedagogical_explanation", "distractor_explanations", "common_errors"}
     if set(content) != required:
         return {"validation_status": "invalid_or_incomplete_schema", "scope_match": False,
+                "scope_diagnostics": _scope_diagnostics(content, reference),
                 "formula_match": False, "substitution_match": False, "answer_key_match": False,
                 "result_match": False, "main_math_correct": False,
                 "distractor_calculation_status": "INSUFFICIENT", "distractor_calculation_issues": [],
@@ -690,6 +713,7 @@ def evaluate_question(content: dict[str, Any], reference: Reference) -> dict[str
         normalize_classification(content.get("discipline")) == normalize_classification(reference.discipline)
         and normalize_classification(content.get("subject")) == normalize_classification(reference.subject)
     )
+    scope_diagnostics = _scope_diagnostics(content, reference)
     formula_match = math_expression_matches(str(content.get("formula", "")), reference.formula)
     substitution_match = math_expression_matches(
         str(content.get("substitution", "")), reference.substitution, allow_result_assignment=True
@@ -743,6 +767,7 @@ def evaluate_question(content: dict[str, Any], reference: Reference) -> dict[str
         "validation_status": status,
         "validation_issues": reasons,
         "scope_match": scope_match,
+        "scope_diagnostics": scope_diagnostics,
         "formula_match": formula_match,
         "substitution_match": substitution_match,
         "answer_key_match": answer_key_match,

@@ -1008,10 +1008,14 @@ async def test_neg16_pilot_and_full_battery_share_validation_for_same_response(t
 
     class OfflineProvider:
         config = type("Config", (), {"model": MODEL_ID})()
+        calls = 0
         async def check_model(self):
             return {"available": True, "model": MODEL_ID}
         async def generate(self, _prompt):
-            return ProviderResult(content, MODEL_ID, 434, 628, 1905.0, {})
+            self.calls += 1
+            if self.calls == 1:
+                return ProviderResult(content, MODEL_ID, 434, 628, 1905.0, {})
+            raise ProviderFailure("network", "simulated stop after first-row comparison")
 
     pilot = await run_single_question(OfflineProvider(), tmp_path / "pilot.json")
     battery = await run_experiment(OfflineProvider(), tmp_path / "battery.json", pacing_seconds=0)
@@ -1022,5 +1026,83 @@ async def test_neg16_pilot_and_full_battery_share_validation_for_same_response(t
         assert pilot_question[field] == battery_question[field]
     assert pilot_question["publication_status"] == "REJECTED"
     assert battery_question["publication_status"] == "REJECTED"
-    assert battery["questions_attempted"] == 1
+    assert battery["questions_attempted"] == 2
     assert battery["distractor_calculation_failures"] == 1
+
+
+@pytest.mark.asyncio
+async def test_scope_rejection_is_separate_from_math_metrics_and_does_not_abort_corpus(tmp_path):
+    from app.services.math_lab.experiment import run_experiment
+    content = json.loads(completion().json()["choices"][0]["message"]["content"])
+    content["subject"] = "Conteúdo fora do escopo"
+
+    class SimulatedProvider:
+        config = type("Config", (), {"model": MODEL_ID})()
+        calls = 0
+
+        async def check_model(self):
+            return {"available": True, "model": MODEL_ID}
+
+        async def generate(self, _prompt):
+            self.calls += 1
+            if self.calls == 1:
+                return ProviderResult(content, MODEL_ID, 515, 853, 10.0, {})
+            raise ProviderFailure("network", "simulated transport failure")
+
+    simulated = SimulatedProvider()
+    output = tmp_path / "scope-rejection.json"
+    summary = await run_experiment(simulated, output, pacing_seconds=0)
+    data = json.loads(output.read_text())
+    row = data["questions"][0]
+    assert row["validation_status"] == "scope_mismatch"
+    assert row["publication_status"] == "REJECTED"
+    assert row["publication_eligibility"] == "BLOCKED"
+    assert row["auto_approved"] is False
+    assert row["scope_diagnostics"]["subject"] == {
+        "expected": "Juros compostos", "received": "Conteúdo fora do escopo",
+        "expected_normalized": "juros compostos", "received_normalized": "conteúdo fora do escopo",
+    }
+    assert summary["questions_attempted"] == 2
+    assert summary["content_rejections"] == 1
+    assert summary["scope_rejections"] == 1
+    assert summary["scope_match_rate"] == 0.0
+    assert summary["formula_match_rate"] == 1.0
+    assert summary["substitution_match_rate"] == 1.0
+    assert summary["result_match_rate"] == 1.0
+    assert summary["numeric_formula_match_rate"] == 1.0
+    assert summary["silent_math_errors"] == 0
+    # These simulated distractor texts contain no checkable calculation claim.
+    assert summary["distractor_calculation_inconclusive"] == 0
+    assert summary["operational_failures"] == 1
+    assert summary["api_calls"] == 3  # availability + successful inference + failed network attempt
+    assert summary["stop_condition"] == "operational_failure:network"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("code,expected_stop,expected_calls", [
+    ("network", "operational_failure:network", 2),
+    ("budget_exceeded", "budget_limit", 1),
+])
+async def test_operational_and_budget_failures_stop_with_distinct_classification(
+    tmp_path, code, expected_stop, expected_calls
+):
+    from app.services.math_lab.experiment import run_experiment
+
+    class FailingProvider:
+        config = type("Config", (), {"model": MODEL_ID})()
+        async def check_model(self):
+            return {"available": True, "model": MODEL_ID}
+        async def generate(self, _prompt):
+            raise ProviderFailure(code, "simulated sanitized failure")
+
+    output = tmp_path / f"{code}.json"
+    summary = await run_experiment(FailingProvider(), output, pacing_seconds=0)
+    row = json.loads(output.read_text())["questions"][0]
+    assert summary["questions_attempted"] == 1
+    assert summary["api_calls"] == expected_calls
+    assert summary["stop_condition"] == expected_stop
+    assert summary["content_rejections"] == 0
+    assert summary["operational_failures"] == (code != "budget_exceeded")
+    assert summary["budget_limited_attempts"] == (code == "budget_exceeded")
+    assert row["inference_request_made"] is (code != "budget_exceeded")
+    assert row["auto_approved"] is False

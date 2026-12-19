@@ -79,6 +79,7 @@ async def run_experiment(provider: GroqMathProvider, output_path: Path, *, pacin
         raise ProviderFailure("preflight_failed", "Offline benchmark preflight failed; no provider request was made")
     availability = await provider.check_model()
     rows: list[dict[str, Any]] = []
+    stop_condition = "corpus_completed"
     for index, reference in enumerate(REFERENCES):
         if index:
             await asyncio.sleep(pacing_seconds)
@@ -94,22 +95,27 @@ async def run_experiment(provider: GroqMathProvider, output_path: Path, *, pacin
                 "expected_result": reference.result, "received_result": answer.content.get("result"),
                 **diagnostics,
                 "oracle_result": disposition,
+                "content_rejected": diagnostics["publication_eligibility"] == "BLOCKED",
+                "inference_request_made": True,
                 "publication_status": "PENDING_INDEPENDENT_PEDAGOGICAL_REVIEW"
                 if diagnostics["publication_eligibility"] != "BLOCKED" else "REJECTED",
                 "prompt_tokens": answer.prompt_tokens, "completion_tokens": answer.completion_tokens,
                 "latency_ms": answer.latency_ms, "rate_limits": answer.rate_limits,
             })
-            if index == 0 and diagnostics["publication_eligibility"] == "BLOCKED":
-                _write(output_path, availability, rows)
-                break
         except ProviderFailure as exc:
+            no_request_codes = {"budget_exceeded", "provider_blocked", "circuit_open"}
+            request_made = exc.code not in no_request_codes
             rows.append({
                 "question_id": reference.question_id, "discipline": reference.discipline,
                 "subject": reference.subject, "oracle_result": exc.code,
-                "publication_status": "NOT_APPROVED", "error_message": str(exc),
+                "failure_class": "budget_limit" if exc.code == "budget_exceeded" else "operational_failure",
+                "inference_request_made": request_made,
+                "publication_status": "NOT_APPROVED", "publication_eligibility": "BLOCKED",
+                "auto_approved": False, "error_message": str(exc),
                 "http_status": exc.http_status, "diagnostics": exc.diagnostics,
                 "latency_ms": (time.monotonic() - started) * 1000,
             })
+            stop_condition = "budget_limit" if exc.code == "budget_exceeded" else f"operational_failure:{exc.code}"
             _write(output_path, availability, rows)
             break
         _write(output_path, availability, rows)
@@ -117,16 +123,35 @@ async def run_experiment(provider: GroqMathProvider, output_path: Path, *, pacin
     latencies = sorted(row["latency_ms"] for row in rows if row.get("latency_ms") is not None)
     p95 = latencies[min(len(latencies) - 1, int(0.95 * len(latencies)))] if latencies else None
     known = [row for row in rows if "received_answer" in row]
+    math_checks = ("formula_match", "substitution_match", "result_match")
     summary = {
         "questions_attempted": len(rows),
+        "content_rejections": sum(row.get("content_rejected") is True for row in rows),
+        "scope_rejections": sum(row.get("scope_match") is False for row in rows if "received_answer" in row),
+        "scope_match_rate": _rate(known, lambda row: row.get("scope_match") is True),
         "gabarito_accuracy": _rate(known, lambda r: r.get("received_answer") == r.get("expected_answer")),
-        "numeric_formula_match_rate": _rate(known, lambda r: r.get("main_math_correct") is True),
+        "answer_key_match_rate": _rate(known, lambda row: row.get("answer_key_match") is True),
+        "formula_match_rate": _rate(known, lambda row: row.get("formula_match") is True),
+        "substitution_match_rate": _rate(known, lambda row: row.get("substitution_match") is True),
+        "result_match_rate": _rate(known, lambda row: row.get("result_match") is True),
+        "numeric_formula_match_rate": _rate(
+            known, lambda row: all(row.get(field) is True for field in math_checks)
+        ),
+        "mathematical_inconsistencies": sum(
+            any(row.get(field) is not True for field in math_checks)
+            or row.get("distractor_calculation_status") == "INCONSISTENT"
+            for row in known
+        ),
         "silent_math_errors": sum(
             r.get("received_answer") == r.get("expected_answer")
-            and (r.get("main_math_correct") is not True or r.get("distractor_calculation_status") == "INCONSISTENT")
+            and (any(r.get(field) is not True for field in math_checks)
+                 or r.get("distractor_calculation_status") == "INCONSISTENT")
             for r in known
         ),
         "distractor_calculation_failures": sum(r.get("distractor_calculation_status") == "INCONSISTENT" for r in known),
+        "distractor_calculation_inconclusive": sum(r.get("distractor_calculation_status") == "INSUFFICIENT" for r in known),
+        "operational_failures": sum("received_answer" not in row and row.get("failure_class") == "operational_failure" for row in rows),
+        "budget_limited_attempts": sum(row.get("failure_class") == "budget_limit" for row in rows),
         "pending_independent_review": sum(r.get("publication_status") == "PENDING_INDEPENDENT_PEDAGOGICAL_REVIEW" for r in rows),
         "invalid_or_failed": sum(r.get("publication_status") == "NOT_APPROVED" or r.get("publication_status") == "REJECTED" for r in rows),
         "mean_latency_ms": statistics.mean(latencies) if latencies else None,
@@ -138,7 +163,14 @@ async def run_experiment(provider: GroqMathProvider, output_path: Path, *, pacin
             "received_answer" in row and (row.get("prompt_tokens") is None or row.get("completion_tokens") is None)
             for row in rows
         ),
-        "api_calls": len(rows) + 1,
+        "api_calls": 1 + sum(row.get("inference_request_made") is True for row in rows),
+        "stop_condition": stop_condition,
+        "metric_definitions": {
+            "numeric_formula_match_rate": "fraction of model responses passing formula, substitution, and result checks; excludes scope and answer-key checks",
+            "silent_math_errors": "correct answer key paired with a failed formula/substitution/result check or an inconsistent distractor calculation",
+            "scope_rejections": "responses blocked because the discipline or subject differs from the authorized reference",
+            "distractor_calculation_inconclusive": "responses with at least one distractor calculation not verifiable by the supported parser",
+        },
     }
     data = json.loads(output_path.read_text())
     data["summary"] = summary
