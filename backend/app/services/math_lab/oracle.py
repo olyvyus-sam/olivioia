@@ -479,9 +479,15 @@ def _parenthetical_math_claims(text: str) -> list[str]:
     equation_pattern = re.compile(
         rf"(?<![A-Za-z0-9+*/^×·−-])({expression})\s*=\s*({expression})"
         r"(?:\s+([A-Za-zÀ-ÿ]+(?:\s+[A-Za-zÀ-ÿ]+)*))?"
-        r"(?=\s*(?:[).!?:;]|[A-Za-zÀ-ÿ]|$))"
+        r"(?=\s*(?:[).,!?:;]|[A-Za-zÀ-ÿ]|$))"
     )
-    claims.extend(match.group(0).strip(" .") for match in equation_pattern.finditer(text))
+    for match in equation_pattern.finditer(text):
+        claim = match.group(0).strip(" .")
+        # A comma after a complete number can be punctuation or a truncated
+        # numeric token. Preserve it so the bounded evaluator leaves it pending.
+        if match.end() < len(text) and text[match.end()] == ",":
+            claim += ","
+        claims.append(claim)
     return list(dict.fromkeys(claims))
 
 

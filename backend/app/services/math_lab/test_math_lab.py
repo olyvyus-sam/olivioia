@@ -911,6 +911,19 @@ def test_nc054_valid_decimal_claims_are_preserved_and_checked_without_autoapprov
     assert diagnostics["publication_eligibility"] != "APPROVED"
 
 
+def test_nc054_ambiguous_trailing_comma_remains_pending_in_full_flow():
+    from app.services.math_lab.oracle import _parenthetical_math_claims
+    claim = "2+2=4,00,"
+    explanation = "A alternativa D resulta de (10000 + 440 = 10440). 2+2=4,00, depois."
+    assert claim in _parenthetical_math_claims(explanation)
+    content = json.loads(completion().json()["choices"][0]["message"]["content"])
+    content["distractor_explanations"]["D"] = explanation
+    diagnostics = evaluate_question(content, REFERENCES[0])
+    assert diagnostics["distractor_calculation_status"] == "INSUFFICIENT"
+    assert diagnostics["auto_approved"] is False
+    assert diagnostics["publication_eligibility"] == "BLOCKED"
+
+
 @pytest.mark.parametrize("value,expected,answer_type,valid", [
     ("2, 3", "2, 3", "roots", True),
     ("3 e 2", "2, 3", "roots", True),
