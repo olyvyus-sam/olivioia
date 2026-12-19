@@ -5,7 +5,9 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  ChevronDown,
   ChevronRight,
+  ChevronUp,
   Clock,
   Pause,
   Play,
@@ -33,6 +35,38 @@ function formatMMSS(totalSeconds: number): string {
   return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
+function formatPlannedDuration(totalMinutes: number): string {
+  if (totalMinutes < 60) return `${totalMinutes} min planejados`;
+  const h = Math.floor(totalMinutes / 60);
+  const m = totalMinutes % 60;
+  if (m === 0) {
+    return h === 1 ? "1 hora planejada" : `${h} horas planejadas`;
+  }
+  return `${h}h${String(m).padStart(2, "0")} planejadas`;
+}
+
+function formatStudiedDuration(studiedMs: number): string {
+  const totalSec = Math.max(0, Math.floor(studiedMs / 1000));
+  if (totalSec === 0) return "0 min";
+  if (totalSec < 60) return `${totalSec} s`;
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return secs > 0 ? `${mins} min ${secs} s` : `${mins} min`;
+}
+
+function getShortRecommendationReason(itemId: string): string {
+  switch (itemId) {
+    case "portugues":
+      return "Comece por este tema do edital para praticar leitura e interpretação.";
+    case "direito-adm":
+      return "Revise os pontos centrais deste tema e pratique com questões comentadas.";
+    case "raciocinio-logico":
+      return "Pratique este tema com exercícios objetivos para consolidar o raciocínio.";
+    default:
+      return "Comece por esta atividade prevista no planejamento de hoje.";
+  }
+}
+
 function StageArcs({ stroke }: { stroke: string }) {
   return (
     <svg
@@ -51,6 +85,7 @@ function StageArcs({ stroke }: { stroke: string }) {
 
 export function MoySubscriberHubV3() {
   const [hubState, setHubState] = useState<SubscriberHubState>("today-plan");
+  const [labMenuOpen, setLabMenuOpen] = useState<boolean>(false);
 
   // Estado A — Primeiro acesso (reaproveitado da v2)
   const [selectedExamId, setSelectedExamId] = useState<string>(SUBSCRIBER_EXAMS[0].id);
@@ -65,13 +100,16 @@ export function MoySubscriberHubV3() {
   // Estado C — Sessão em andamento (reaproveitado da v2)
   const [sessionStatus, setSessionStatus] = useState<"idle" | "running" | "paused" | "completed">("idle");
   const [remainingMs, setRemainingMs] = useState<number>(35 * 60 * 1000);
+  const [studiedMsTotal, setStudiedMsTotal] = useState<number>(0);
   const [completedStepIds, setCompletedStepIds] = useState<string[]>([]);
   const [hasInterruptedSession, setHasInterruptedSession] = useState<boolean>(false);
   const [liveAnnouncement, setLiveAnnouncement] = useState<string>("");
 
   const endTimeRef = useRef<number | null>(null);
+  const sessionRunStartRef = useRef<number | null>(null);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   const shouldFocusHeadingRef = useRef<boolean>(false);
+  const labToggleRef = useRef<HTMLButtonElement | null>(null);
 
   const [rootFontScale, setRootFontScale] = useState<number>(1);
   const [isHighTextZoom, setIsHighTextZoom] = useState<boolean>(false);
@@ -116,7 +154,27 @@ export function MoySubscriberHubV3() {
     return () => window.cancelAnimationFrame(raf);
   }, [hubState]);
 
+  const closeLabMenuAndRestoreFocus = useCallback(() => {
+    setLabMenuOpen(false);
+    window.requestAnimationFrame(() => {
+      labToggleRef.current?.focus();
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!labMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeLabMenuAndRestoreFocus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [labMenuOpen, closeLabMenuAndRestoreFocus]);
+
   const navigateToState = useCallback((next: SubscriberHubState) => {
+    setLabMenuOpen(false);
     shouldFocusHeadingRef.current = true;
     setHubState(next);
   }, []);
@@ -133,6 +191,7 @@ export function MoySubscriberHubV3() {
 
   const planItems = useMemo(() => buildDailyPlanItems(selectedMinutes), [selectedMinutes]);
   const totalPlannedMinutes = useMemo(() => sumDailyPlanMinutes(planItems), [planItems]);
+  const plannedLabel = useMemo(() => formatPlannedDuration(totalPlannedMinutes), [totalPlannedMinutes]);
   const timeOption = useMemo(() => getDailyPlanOption(selectedMinutes), [selectedMinutes]);
   const safeActiveIndex = Math.min(activeActivityIndex, Math.max(0, planItems.length - 1));
   const currentActivity = planItems[safeActiveIndex] ?? planItems[0];
@@ -143,26 +202,35 @@ export function MoySubscriberHubV3() {
     setSelectedRoleId(found.roles[0].id);
   }, []);
 
-  // Ao ajustar o tempo: soma exata das atividades E preservação do ponto salvo se houver sessão interrompida
+  const commitElapsedRun = useCallback(() => {
+    if (sessionRunStartRef.current !== null) {
+      const delta = Math.max(0, Date.now() - sessionRunStartRef.current);
+      sessionRunStartRef.current = null;
+      setStudiedMsTotal((prev) => prev + delta);
+    }
+  }, []);
+
+  // Ao ajustar o tempo: atualiza duração planejada e preserva ponto salvo se houver sessão em curso
   const handleSelectMinutes = useCallback(
     (mins: DailyPlanDurationMinutes) => {
       setSelectedMinutes(mins);
       const items = buildDailyPlanItems(mins);
       const nextIdx = Math.min(activeActivityIndex, items.length - 1);
       setActiveActivityIndex(nextIdx);
+      const nextTotal = sumDailyPlanMinutes(items);
       if (hasInterruptedSession) {
-        // Preserva rigorosamente o ponto salvo (tempo restante + checklist) da sessão em curso
         const maxBlockMs = items[nextIdx].minutes * 60 * 1000;
         setRemainingMs((prev) => Math.min(prev, maxBlockMs));
         setLiveAnnouncement(
-          `Tempo ajustado para ${sumDailyPlanMinutes(items)} min. Ponto salvo da sessão preservado.`
+          `Tempo ajustado para ${formatPlannedDuration(nextTotal)}. Ponto salvo da sessão preservado.`
         );
       } else {
         endTimeRef.current = null;
+        sessionRunStartRef.current = null;
         setSessionStatus("idle");
         setCompletedStepIds([]);
         setRemainingMs(items[nextIdx].minutes * 60 * 1000);
-        setLiveAnnouncement(`Tempo ajustado para ${sumDailyPlanMinutes(items)} min.`);
+        setLiveAnnouncement(`Tempo ajustado para ${formatPlannedDuration(nextTotal)}.`);
       }
       setShowTimePicker(false);
     },
@@ -174,6 +242,7 @@ export function MoySubscriberHubV3() {
     const left = endTimeRef.current - Date.now();
     if (left <= 0) {
       endTimeRef.current = null;
+      commitElapsedRun();
       setRemainingMs(0);
       setSessionStatus("completed");
       setHasInterruptedSession(false);
@@ -184,7 +253,7 @@ export function MoySubscriberHubV3() {
     } else {
       setRemainingMs(left);
     }
-  }, [currentActivity.id]);
+  }, [commitElapsedRun, currentActivity.id]);
 
   useEffect(() => {
     if (sessionStatus !== "running") return;
@@ -211,6 +280,7 @@ export function MoySubscriberHubV3() {
       }
       setRemainingMs(startMs);
       endTimeRef.current = Date.now() + startMs;
+      sessionRunStartRef.current = Date.now();
       setSessionStatus("running");
       setHasInterruptedSession(false);
       shouldFocusHeadingRef.current = true;
@@ -244,9 +314,10 @@ export function MoySubscriberHubV3() {
       endTimeRef.current = null;
       setRemainingMs(left);
     }
+    commitElapsedRun();
     setSessionStatus("paused");
     setLiveAnnouncement("Sessão pausada.");
-  }, []);
+  }, [commitElapsedRun]);
 
   const handleResumeInSession = useCallback(() => {
     const baseMs =
@@ -255,6 +326,7 @@ export function MoySubscriberHubV3() {
         : remainingMs;
     setRemainingMs(baseMs);
     endTimeRef.current = Date.now() + baseMs;
+    sessionRunStartRef.current = Date.now();
     setSessionStatus("running");
     setHasInterruptedSession(false);
     setLiveAnnouncement("Sessão retomada.");
@@ -266,15 +338,17 @@ export function MoySubscriberHubV3() {
       endTimeRef.current = null;
       setRemainingMs(left);
     }
+    commitElapsedRun();
     setSessionStatus("paused");
     setHasInterruptedSession(true);
     shouldFocusHeadingRef.current = true;
     setHubState("today-plan");
     setLiveAnnouncement("Sessão interrompida e ponto salvo na agenda de hoje.");
-  }, []);
+  }, [commitElapsedRun]);
 
   const handleResetSession = useCallback(() => {
     endTimeRef.current = null;
+    sessionRunStartRef.current = null;
     setRemainingMs(currentActivity.minutes * 60 * 1000);
     setSessionStatus("idle");
     setHasInterruptedSession(false);
@@ -312,45 +386,74 @@ export function MoySubscriberHubV3() {
       data-moy-sub-state={hubState}
       data-text-zoom={isHighTextZoom ? "high" : "normal"}
     >
-      {/* CONTROLE DO LABORATÓRIO SEPARADO DA NAVEGAÇÃO DO ASSINANTE */}
-      <div className="moy-sub3-lab-bar" role="region" aria-label="Controle do laboratório MOY">
+      {/* CONTROLE DISCRETO DO LABORATÓRIO (RECOLHIDO POR PADRÃO, SEPARADO DA NAV DO ASSINANTE) */}
+      <div className="moy-sub3-lab-bar" role="region" aria-label="Controles do laboratório MOY">
         <div className="moy-sub3-lab-inner">
-          <span className="moy-sub3-lab-label">
-            Laboratório 06-C.4 v3 · Dados ilustrativos
-          </span>
-          <nav className="moy-sub3-lab-nav" aria-label="Estados demonstrativos do laboratório">
+          <div className="moy-sub3-lab-top">
+            <span className="moy-sub3-lab-label" data-moy-sub-demo-notice="true">
+              Dados ilustrativos
+            </span>
             <button
+              ref={labToggleRef}
               type="button"
-              className="moy-sub3-lab-btn"
-              aria-current={hubState === "onboarding" ? "step" : undefined}
-              data-moy-sub-nav="onboarding"
-              onClick={() => navigateToState("onboarding")}
+              className="moy-sub3-lab-toggle"
+              aria-expanded={labMenuOpen}
+              aria-controls="sub3-lab-states-panel"
+              data-moy-sub-action="toggle-lab-states"
+              onClick={() => {
+                if (labMenuOpen) {
+                  closeLabMenuAndRestoreFocus();
+                } else {
+                  setLabMenuOpen(true);
+                }
+              }}
             >
-              Primeiro acesso
+              <span>Ver estados do protótipo</span>
+              {labMenuOpen ? (
+                <ChevronUp size={16} aria-hidden="true" />
+              ) : (
+                <ChevronDown size={16} aria-hidden="true" />
+              )}
             </button>
-            <button
-              type="button"
-              className="moy-sub3-lab-btn"
-              aria-current={hubState === "today-plan" ? "step" : undefined}
-              data-moy-sub-nav="today-plan"
-              onClick={() => navigateToState("today-plan")}
-            >
-              Plano de hoje
-            </button>
-            <button
-              type="button"
-              className="moy-sub3-lab-btn"
-              aria-current={hubState === "active-session" ? "step" : undefined}
-              data-moy-sub-nav="active-session"
-              onClick={() => navigateToState("active-session")}
-            >
-              Sessão em andamento
-            </button>
-          </nav>
+          </div>
+
+          {labMenuOpen && (
+            <div id="sub3-lab-states-panel" className="moy-sub3-lab-panel">
+              <nav className="moy-sub3-lab-nav" aria-label="Estados do protótipo">
+                <button
+                  type="button"
+                  className="moy-sub3-lab-btn"
+                  aria-current={hubState === "onboarding" ? "step" : undefined}
+                  data-moy-sub-nav="onboarding"
+                  onClick={() => navigateToState("onboarding")}
+                >
+                  Primeiro acesso
+                </button>
+                <button
+                  type="button"
+                  className="moy-sub3-lab-btn"
+                  aria-current={hubState === "today-plan" ? "step" : undefined}
+                  data-moy-sub-nav="today-plan"
+                  onClick={() => navigateToState("today-plan")}
+                >
+                  Plano de hoje
+                </button>
+                <button
+                  type="button"
+                  className="moy-sub3-lab-btn"
+                  aria-current={hubState === "active-session" ? "step" : undefined}
+                  data-moy-sub-nav="active-session"
+                  onClick={() => navigateToState("active-session")}
+                >
+                  Sessão em andamento
+                </button>
+              </nav>
+            </div>
+          )}
         </div>
       </div>
 
-      {/* HEADER DO ASSINANTE (LIMPO) */}
+      {/* HEADER DO ASSINANTE (LIMPO, IDENTIFICAÇÃO MOY) */}
       <header className="moy-sub3-header">
         <div className="moy-sub3-header-inner">
           <div className="moy-sub3-brand-row">
@@ -362,7 +465,7 @@ export function MoySubscriberHubV3() {
       </header>
 
       <main id="conteudo-principal" className="moy-sub3-main">
-        {/* ================= ESTADO B (REDESENHADO): "HOJE" — AGENDA ÚNICA ================= */}
+        {/* ================= ESTADO B: "HOJE" — AGENDA ÚNICA ================= */}
         {hubState === "today-plan" && (
           <>
             <div className="moy-sub3-today-head">
@@ -382,7 +485,7 @@ export function MoySubscriberHubV3() {
                 <span className="moy-sub3-dot" aria-hidden="true">·</span>
                 <span className="moy-sub3-duration-inline">
                   <strong className="moy-sub3-context-strong" data-moy-sub-total-planned="true">
-                    {timeOption.label} ({totalPlannedMinutes} min)
+                    {plannedLabel}
                   </strong>
                   <button
                     type="button"
@@ -457,7 +560,10 @@ export function MoySubscriberHubV3() {
                                 ? `0${idx + 1} · Em andamento`
                                 : `0${idx + 1} · Próxima atividade`}
                             </p>
-                            <p className="moy-sub3-open-duration olivio-no-justify" data-moy-sub-current-duration="true">
+                            <p
+                              className="moy-sub3-open-duration olivio-no-justify"
+                              data-moy-sub-current-duration="true"
+                            >
                               <Clock size={15} aria-hidden="true" />
                               <span>
                                 {isInterruptedCurrent
@@ -473,7 +579,7 @@ export function MoySubscriberHubV3() {
                           </div>
 
                           <p className="moy-sub3-open-reason olivio-no-justify" data-moy-sub-reason-box="true">
-                            {item.whyStudy}
+                            {getShortRecommendationReason(item.id)}
                           </p>
 
                           {isInterruptedCurrent && (
@@ -559,7 +665,7 @@ export function MoySubscriberHubV3() {
                 </ol>
               </section>
 
-              {/* RESUMO DISCRETO DO PRÓPRIO DIA (SEM MOLDURA DUPLA, SEM ARCOS, SEM ANÉIS) */}
+              {/* RESUMO SIMPLIFICADO DO DIA (SOMENTE DADOS QUE MUDAM COM O USO) */}
               <aside
                 className="moy-sub3-day-summary"
                 aria-labelledby="sub3-summary-title"
@@ -570,21 +676,15 @@ export function MoySubscriberHubV3() {
                 </h2>
                 <dl className="moy-sub3-metrics-list">
                   <div className="moy-sub3-metric-row">
-                    <dt>Minutos planejados</dt>
-                    <dd data-moy-sub-summary-minutes="true">{totalPlannedMinutes} min</dd>
-                  </div>
-                  <div className="moy-sub3-metric-row">
                     <dt>Atividades concluídas</dt>
-                    <dd>
+                    <dd data-moy-sub-summary-completed="true">
                       {completedActivityIds.length} de {planItems.length}
                     </dd>
                   </div>
                   <div className="moy-sub3-metric-row">
-                    <dt>Estado atual</dt>
-                    <dd>
-                      {hasInterruptedSession
-                        ? `Pausada · ${formatMMSS(remainingMs / 1000)}`
-                        : `Etapa 0${safeActiveIndex + 1} pronta`}
+                    <dt>Tempo estudado</dt>
+                    <dd data-moy-sub-summary-studied="true">
+                      {formatStudiedDuration(studiedMsTotal)}
                     </dd>
                   </div>
                 </dl>
@@ -605,7 +705,7 @@ export function MoySubscriberHubV3() {
           </>
         )}
 
-        {/* ================= ESTADO A (REAPROVEITADO DA v2): PRIMEIRO ACESSO ================= */}
+        {/* ================= ESTADO A (PRESERVADO): PRIMEIRO ACESSO ================= */}
         {hubState === "onboarding" && (
           <div className="moy-sub2-grid moy-sub2-grid--onboarding">
             <div className="moy-sub2-col" data-moy-sub-block="primary">
@@ -649,7 +749,11 @@ export function MoySubscriberHubV3() {
                             <span className="moy-sub2-row-sub">{exam.area}</span>
                           </span>
                           <span className="moy-sub2-row-end">
-                            {active ? <Check size={18} strokeWidth={2.75} aria-hidden="true" /> : <ChevronRight size={18} aria-hidden="true" />}
+                            {active ? (
+                              <Check size={18} strokeWidth={2.75} aria-hidden="true" />
+                            ) : (
+                              <ChevronRight size={18} aria-hidden="true" />
+                            )}
                           </span>
                         </button>
                       </li>
@@ -737,14 +841,16 @@ export function MoySubscriberHubV3() {
           </div>
         )}
 
-        {/* ================= ESTADO C (REAPROVEITADO DA v2): SESSÃO EM ANDAMENTO ================= */}
+        {/* ================= ESTADO C (PRESERVADO): SESSÃO EM ANDAMENTO ================= */}
         {hubState === "active-session" && (
           <>
             <div className="moy-sub2-top-bar">
               <div style={{ minWidth: 0 }}>
                 <p className="moy-sub2-eyebrow olivio-no-justify">
                   <span className="moy-sub2-eyebrow-bar" aria-hidden="true" />
-                  <span>SESSÃO EM ANDAMENTO · ETAPA 0{safeActiveIndex + 1} DE 0{planItems.length}</span>
+                  <span>
+                    SESSÃO EM ANDAMENTO · ETAPA 0{safeActiveIndex + 1} DE 0{planItems.length}
+                  </span>
                 </p>
                 <h1
                   ref={headingRef}
@@ -805,7 +911,10 @@ export function MoySubscriberHubV3() {
                               </span>
                               <span className="moy-sub2-row-sub">{st.detail}</span>
                             </span>
-                            <span className="moy-sub2-row-end" style={{ fontSize: "0.8125rem", opacity: 0.72 }}>
+                            <span
+                              className="moy-sub2-row-end"
+                              style={{ fontSize: "0.8125rem", opacity: 0.72 }}
+                            >
                               {done ? "Feito" : "Pendente"}
                             </span>
                           </button>

@@ -1,12 +1,10 @@
 /* ==========================================================================
-   MOY — Etapa 06-C.4 v3: Central de Estudos — Estado B ("Hoje") Agenda Única
+   MOY — Etapa 06-C.4 v3 (Polimento): Central de Estudos — "Hoje" Agenda Única
    Paleta Institucional Estrita:
    - Azul-marinho: #082446
    - Laranja:      #EA731A (ação principal e estado ativo; #C2550A texto pequeno sobre #FFFFFF)
    - Marfim:       #F4F1E8 (com moderação)
    - Branco:       #FFFFFF
-   ZERO azul-claro, ZERO arcos decorativos, ZERO anéis ilustrativos em "Hoje",
-   ZERO moldura dupla, ZERO repetição de atividades.
    ========================================================================== */
 
 .moy-sub3-page {
@@ -20,6 +18,8 @@
   --sub3-white: #ffffff;
   --sub3-font-display: var(--font-plus-jakarta), "Plus Jakarta Sans", system-ui, sans-serif;
   --sub3-font-body: var(--font-inter), "Inter", system-ui, sans-serif;
+
+  /* Aliases para Estados A e C reaproveitados da v2 */
   --sub2-navy: var(--sub3-navy);
   --sub2-navy-soft: var(--sub3-navy-soft);
   --sub2-navy-muted: var(--sub3-navy-muted);
@@ -55,7 +55,7 @@ main .moy-sub3-page p:not(.text-center):not(.text-end) {
   box-sizing: border-box;
 }
 
-/* ---------- CONTROLE ISOLADO DO LABORATÓRIO (SEPARADO DA NAV DO ASSINANTE) ---------- */
+/* ---------- CONTROLE COMPACTO DO LABORATÓRIO (SEPARADO DA NAV DO ASSINANTE) ---------- */
 .moy-sub3-lab-bar {
   width: 100%;
   background-color: var(--sub3-ivory);
@@ -67,20 +67,63 @@ main .moy-sub3-page p:not(.text-center):not(.text-end) {
   max-width: min(1440px, 94vw);
   margin-inline: auto;
   padding-inline: clamp(16px, 4vw, 56px);
-  padding-block: 8px;
+  padding-block: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.moy-sub3-lab-top {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 16px;
+  gap: 6px 14px;
 }
 
 .moy-sub3-lab-label {
   font-size: 0.75rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  letter-spacing: 0.03em;
   color: var(--sub3-navy-muted);
+}
+
+.moy-sub3-lab-toggle {
+  appearance: none;
+  border: none;
+  background-color: transparent;
+  color: var(--sub3-navy);
+  font-family: var(--sub3-font-display);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.2;
+  padding: 10px 10px;
+  min-height: 44px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.moy-sub3-lab-toggle:hover {
+  background-color: rgba(8, 36, 70, 0.06);
+}
+
+.moy-sub3-lab-toggle:focus-visible {
+  outline: 3px solid var(--sub3-orange);
+  outline-offset: 2px;
+}
+
+.moy-sub3-lab-panel {
+  padding-top: 6px;
+  padding-bottom: 8px;
+  border-top: 1px solid var(--sub3-navy-line);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
 }
 
 .moy-sub3-lab-nav {
@@ -92,8 +135,8 @@ main .moy-sub3-page p:not(.text-center):not(.text-end) {
 
 .moy-sub3-lab-btn {
   appearance: none;
-  border: 1px solid transparent;
-  background-color: transparent;
+  border: 1px solid var(--sub3-navy-line);
+  background-color: var(--sub3-white);
   color: var(--sub3-navy);
   font-family: var(--sub3-font-body);
   font-size: 0.8125rem;
@@ -114,6 +157,7 @@ main .moy-sub3-page p:not(.text-center):not(.text-end) {
 
 .moy-sub3-lab-btn[aria-current="step"] {
   background-color: var(--sub3-navy);
+  border-color: var(--sub3-navy);
   color: var(--sub3-white);
   font-weight: 700;
 }
@@ -354,7 +398,6 @@ main .moy-sub3-page p:not(.text-center):not(.text-end) {
   border-top: 1px solid var(--sub3-navy-line);
 }
 
-/* Item ABERTA (atividade atual dentro da própria lista) */
 .moy-sub3-item-open {
   border-bottom: 1px solid var(--sub3-navy-line);
   border-left: 4px solid var(--sub3-orange);
@@ -419,10 +462,9 @@ main .moy-sub3-page p:not(.text-center):not(.text-end) {
   line-height: 1.5;
   color: var(--sub3-navy-soft);
   margin: 0;
-  max-width: 62ch;
+  max-width: 60ch;
 }
 
-/* Progresso inline quando há sessão interrompida (NO MESMO ESPAÇO, sem cartão separado) */
 .moy-sub3-resume-inline {
   background-color: var(--sub3-ivory);
   border-radius: 10px;
@@ -464,7 +506,6 @@ main .moy-sub3-page p:not(.text-center):not(.text-end) {
   padding-top: 4px;
 }
 
-/* CTA principal em LARANJA #EA731A (contraste 5.16:1 com texto #082446) */
 .moy-sub3-cta-primary {
   appearance: none;
   border: none;
@@ -523,7 +564,7 @@ main .moy-sub3-page p:not(.text-center):not(.text-end) {
   border-radius: 6px;
 }
 
-/* Itens SEGUINTES (resumidos na mesma lista: ordem, disciplina, assunto e tempo) */
+/* Itens SEGUINTES (resumidos na mesma lista) */
 .moy-sub3-item-collapsed {
   border-bottom: 1px solid var(--sub3-navy-line);
 }
@@ -620,14 +661,14 @@ main .moy-sub3-page p:not(.text-center):not(.text-end) {
   grid-column: 1;
 }
 
-/* ---------- RESUMO CALMO DO PRÓPRIO DIA (SEM MOLDURA DUPLA, SEM ARCOS, SEM ANÉIS) ---------- */
+/* ---------- RESUMO SIMPLIFICADO DO DIA (APENAS DADOS QUE MUDAM COM O USO) ---------- */
 .moy-sub3-day-summary {
   background-color: var(--sub3-ivory);
   border-radius: 16px;
   padding: clamp(18px, 2.2vw, 24px);
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
   min-width: 0;
 }
 
