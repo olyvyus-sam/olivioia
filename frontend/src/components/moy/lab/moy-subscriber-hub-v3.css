@@ -58,7 +58,7 @@ main .moy-sub3-page p:not(.text-center):not(.text-end) {
 /* ---------- CONTROLE COMPACTO DO LABORATÓRIO (SEPARADO DA NAV DO ASSINANTE) ---------- */
 .moy-sub3-lab-bar {
   width: 100%;
-  background-color: var(--sub3-ivory);
+  background-color: var(--sub3-white);
   border-bottom: 1px solid var(--sub3-navy-line);
 }
 
@@ -401,11 +401,12 @@ main .moy-sub3-page p:not(.text-center):not(.text-end) {
 .moy-sub3-item-open {
   border-bottom: 1px solid var(--sub3-navy-line);
   border-left: 4px solid var(--sub3-orange);
-  background-color: var(--sub3-white);
-  padding: clamp(20px, 2.6vw, 28px) clamp(18px, 2.4vw, 28px);
+  border-radius: 0 14px 14px 0;
+  background-color: var(--sub3-ivory);
+  padding: clamp(22px, 2.8vw, 30px) clamp(20px, 2.6vw, 30px);
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 
 .moy-sub3-open-top {
@@ -422,7 +423,7 @@ main .moy-sub3-page p:not(.text-center):not(.text-end) {
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--sub3-orange-text);
+  color: var(--sub3-navy);
   margin: 0;
 }
 
@@ -466,7 +467,8 @@ main .moy-sub3-page p:not(.text-center):not(.text-end) {
 }
 
 .moy-sub3-resume-inline {
-  background-color: var(--sub3-ivory);
+  background-color: var(--sub3-white);
+  border: 1px solid var(--sub3-navy-line);
   border-radius: 10px;
   padding: 12px 14px;
   display: flex;
@@ -663,12 +665,13 @@ main .moy-sub3-page p:not(.text-center):not(.text-end) {
 
 /* ---------- RESUMO SIMPLIFICADO DO DIA (APENAS DADOS QUE MUDAM COM O USO) ---------- */
 .moy-sub3-day-summary {
-  background-color: var(--sub3-ivory);
-  border-radius: 16px;
-  padding: clamp(18px, 2.2vw, 24px);
+  background-color: var(--sub3-white);
+  border: 1px solid var(--sub3-navy-line);
+  border-radius: 14px;
+  padding: clamp(16px, 2vw, 22px);
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
   min-width: 0;
 }
 
