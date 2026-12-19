@@ -1,0 +1,711 @@
+/* ==========================================================================
+   MOY — Etapa 06-C.4 v3: Central de Estudos — Estado B ("Hoje") Agenda Única
+   Paleta Institucional Estrita:
+   - Azul-marinho: #082446
+   - Laranja:      #EA731A (ação principal e estado ativo; #C2550A texto pequeno sobre #FFFFFF)
+   - Marfim:       #F4F1E8 (com moderação)
+   - Branco:       #FFFFFF
+   ZERO azul-claro, ZERO arcos decorativos, ZERO anéis ilustrativos em "Hoje",
+   ZERO moldura dupla, ZERO repetição de atividades.
+   ========================================================================== */
+
+.moy-sub3-page {
+  --sub3-navy: #082446;
+  --sub3-navy-soft: rgba(8, 36, 70, 0.84);
+  --sub3-navy-muted: rgba(8, 36, 70, 0.68);
+  --sub3-navy-line: rgba(8, 36, 70, 0.11);
+  --sub3-orange: #ea731a;
+  --sub3-orange-text: #c2550a;
+  --sub3-ivory: #f4f1e8;
+  --sub3-white: #ffffff;
+  --sub3-font-display: var(--font-plus-jakarta), "Plus Jakarta Sans", system-ui, sans-serif;
+  --sub3-font-body: var(--font-inter), "Inter", system-ui, sans-serif;
+  --sub2-navy: var(--sub3-navy);
+  --sub2-navy-soft: var(--sub3-navy-soft);
+  --sub2-navy-muted: var(--sub3-navy-muted);
+  --sub2-navy-line: var(--sub3-navy-line);
+  --sub2-navy-bar-alt: rgba(8, 36, 70, 0.44);
+  --sub2-orange: var(--sub3-orange);
+  --sub2-orange-text: var(--sub3-orange-text);
+  --sub2-ivory: var(--sub3-ivory);
+  --sub2-white: var(--sub3-white);
+  --sub2-font-display: var(--sub3-font-display);
+  --sub2-font-body: var(--sub3-font-body);
+
+  min-height: 100vh;
+  width: 100%;
+  background-color: var(--sub3-white);
+  color: var(--sub3-navy);
+  font-family: var(--sub3-font-body);
+  overflow-x: clip;
+  hyphens: auto;
+  -webkit-hyphens: auto;
+  text-align: left;
+}
+
+.moy-sub3-page p,
+main .moy-sub3-page p:not(.text-center):not(.text-end) {
+  text-align: left !important;
+  text-justify: auto !important;
+}
+
+.moy-sub3-page *,
+.moy-sub3-page *::before,
+.moy-sub3-page *::after {
+  box-sizing: border-box;
+}
+
+/* ---------- CONTROLE ISOLADO DO LABORATÓRIO (SEPARADO DA NAV DO ASSINANTE) ---------- */
+.moy-sub3-lab-bar {
+  width: 100%;
+  background-color: var(--sub3-ivory);
+  border-bottom: 1px solid var(--sub3-navy-line);
+}
+
+.moy-sub3-lab-inner {
+  width: 100%;
+  max-width: min(1440px, 94vw);
+  margin-inline: auto;
+  padding-inline: clamp(16px, 4vw, 56px);
+  padding-block: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.moy-sub3-lab-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--sub3-navy-muted);
+}
+
+.moy-sub3-lab-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.moy-sub3-lab-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  background-color: transparent;
+  color: var(--sub3-navy);
+  font-family: var(--sub3-font-body);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.2;
+  padding: 10px 12px;
+  min-height: 44px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.moy-sub3-lab-btn:hover {
+  background-color: rgba(8, 36, 70, 0.06);
+}
+
+.moy-sub3-lab-btn[aria-current="step"] {
+  background-color: var(--sub3-navy);
+  color: var(--sub3-white);
+  font-weight: 700;
+}
+
+.moy-sub3-lab-btn:focus-visible {
+  outline: 3px solid var(--sub3-orange);
+  outline-offset: 2px;
+}
+
+/* ---------- HEADER DO ASSINANTE (LIMPO, DIÁRIO) ---------- */
+.moy-sub3-header {
+  width: 100%;
+  background-color: var(--sub3-white);
+  border-bottom: 1px solid var(--sub3-navy-line);
+}
+
+.moy-sub3-header-inner {
+  width: 100%;
+  max-width: min(1440px, 94vw);
+  margin-inline: auto;
+  padding-inline: clamp(16px, 4vw, 56px);
+  padding-block: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+}
+
+.moy-sub3-brand-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.moy-sub3-brand-sep {
+  width: 1px;
+  height: 18px;
+  background-color: var(--sub3-navy-line);
+  flex-shrink: 0;
+}
+
+.moy-sub3-brand-title {
+  font-family: var(--sub3-font-display);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--sub3-navy);
+}
+
+/* ---------- CONTAINER PRINCIPAL ---------- */
+.moy-sub3-main {
+  width: 100%;
+  max-width: min(1440px, 94vw);
+  margin-inline: auto;
+  padding-inline: clamp(16px, 4vw, 56px);
+  padding-block: clamp(20px, 2.8vw, 36px) clamp(44px, 5vw, 72px);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(18px, 2.4vw, 28px);
+}
+
+/* ---------- CABEÇALHO "HOJE" (CONCISO, ZERO TOM DE CAMPANHA) ---------- */
+.moy-sub3-today-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.moy-sub3-h1 {
+  font-family: var(--sub3-font-display);
+  font-size: clamp(1.875rem, 2.8vw, 2.5rem);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  color: var(--sub3-navy);
+  margin: 0;
+  border-radius: 6px;
+}
+
+.moy-sub3-h1:focus-visible {
+  outline: 3px solid var(--sub3-orange);
+  outline-offset: 4px;
+}
+
+.moy-sub3-h1:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.moy-sub3-context-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  color: var(--sub3-navy-muted);
+}
+
+.moy-sub3-context-strong {
+  color: var(--sub3-navy);
+  font-weight: 600;
+}
+
+.moy-sub3-dot {
+  color: rgba(8, 36, 70, 0.35);
+  user-select: none;
+}
+
+.moy-sub3-duration-inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.moy-sub3-adjust-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--sub3-navy);
+  font-family: var(--sub3-font-display);
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.2;
+  padding: 10px 8px;
+  min-height: 44px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--sub3-orange);
+}
+
+.moy-sub3-adjust-btn:hover {
+  background-color: var(--sub3-ivory);
+}
+
+.moy-sub3-adjust-btn:focus-visible {
+  outline: 3px solid var(--sub3-orange);
+  outline-offset: 2px;
+}
+
+/* Seletor de tempo sob demanda (revelado ao clicar em "Ajustar tempo") */
+.moy-sub3-time-drawer {
+  margin-top: 4px;
+  padding: 12px 14px;
+  background-color: var(--sub3-ivory);
+  border-radius: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.moy-sub3-time-drawer-label {
+  font-family: var(--sub3-font-display);
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--sub3-navy);
+  margin: 0;
+}
+
+.moy-sub3-time-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.moy-sub3-time-btn {
+  appearance: none;
+  border: 1px solid var(--sub3-navy-line);
+  background-color: var(--sub3-white);
+  color: var(--sub3-navy);
+  font-family: var(--sub3-font-display);
+  font-size: 0.875rem;
+  font-weight: 700;
+  padding: 10px 14px;
+  min-height: 44px;
+  border-radius: 10px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.moy-sub3-time-btn[aria-pressed="true"] {
+  background-color: var(--sub3-orange);
+  border-color: var(--sub3-orange);
+  color: var(--sub3-navy);
+  font-weight: 800;
+}
+
+.moy-sub3-time-btn:focus-visible {
+  outline: 3px solid var(--sub3-navy);
+  outline-offset: 2px;
+}
+
+/* ---------- GRADE: AGENDA PROTAGONISTA (68%) + RESUMO CALMO DO DIA (32%) ---------- */
+.moy-sub3-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 100%;
+}
+
+@media (min-width: 1024px) {
+  .moy-sub3-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 68fr) minmax(0, 32fr);
+    column-gap: clamp(28px, 3.6vw, 56px);
+    row-gap: 0;
+    align-items: start;
+  }
+
+  .moy-sub3-page[data-text-zoom="high"] .moy-sub3-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+}
+
+.moy-sub3-agenda-col {
+  min-width: 0;
+}
+
+/* ---------- AGENDA ÚNICA (LISTA COM ATIVIDADE ATUAL ABERTA E DEMAIS RESUMIDAS) ---------- */
+.moy-sub3-agenda-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--sub3-navy-line);
+}
+
+/* Item ABERTA (atividade atual dentro da própria lista) */
+.moy-sub3-item-open {
+  border-bottom: 1px solid var(--sub3-navy-line);
+  border-left: 4px solid var(--sub3-orange);
+  background-color: var(--sub3-white);
+  padding: clamp(20px, 2.6vw, 28px) clamp(18px, 2.4vw, 28px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.moy-sub3-open-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.moy-sub3-open-state {
+  font-family: var(--sub3-font-display);
+  font-size: 0.8125rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--sub3-orange-text);
+  margin: 0;
+}
+
+.moy-sub3-open-duration {
+  font-family: var(--sub3-font-display);
+  font-size: 0.9375rem;
+  font-weight: 800;
+  color: var(--sub3-navy);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.moy-sub3-open-subject {
+  font-family: var(--sub3-font-display);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--sub3-navy-muted);
+  margin: 0 0 4px 0;
+}
+
+.moy-sub3-open-topic {
+  font-family: var(--sub3-font-display);
+  font-size: clamp(1.375rem, 2.1vw, 1.875rem);
+  font-weight: 800;
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+  color: var(--sub3-navy);
+  margin: 0;
+  overflow-wrap: break-word;
+}
+
+.moy-sub3-open-reason {
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--sub3-navy-soft);
+  margin: 0;
+  max-width: 62ch;
+}
+
+/* Progresso inline quando há sessão interrompida (NO MESMO ESPAÇO, sem cartão separado) */
+.moy-sub3-resume-inline {
+  background-color: var(--sub3-ivory);
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.moy-sub3-resume-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background-color: rgba(8, 36, 70, 0.12);
+  overflow: hidden;
+}
+
+.moy-sub3-resume-fill {
+  height: 100%;
+  border-radius: 999px;
+  background-color: var(--sub3-orange);
+}
+
+.moy-sub3-resume-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--sub3-navy);
+  margin: 0;
+}
+
+.moy-sub3-open-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  padding-top: 4px;
+}
+
+/* CTA principal em LARANJA #EA731A (contraste 5.16:1 com texto #082446) */
+.moy-sub3-cta-primary {
+  appearance: none;
+  border: none;
+  background-color: var(--sub3-orange);
+  color: var(--sub3-navy);
+  font-family: var(--sub3-font-display);
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.25;
+  padding: 14px 26px;
+  min-height: 48px;
+  border-radius: 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  transition: opacity 140ms ease;
+}
+
+.moy-sub3-cta-primary:hover {
+  opacity: 0.92;
+}
+
+.moy-sub3-cta-primary:focus-visible {
+  outline: 3px solid var(--sub3-navy);
+  outline-offset: 2px;
+}
+
+.moy-sub3-text-action {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--sub3-navy);
+  font-family: var(--sub3-font-display);
+  font-size: 0.875rem;
+  font-weight: 700;
+  padding: 10px 4px;
+  min-height: 44px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: rgba(8, 36, 70, 0.35);
+}
+
+.moy-sub3-text-action:hover {
+  text-decoration-color: var(--sub3-orange);
+}
+
+.moy-sub3-text-action:focus-visible {
+  outline: 3px solid var(--sub3-orange);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* Itens SEGUINTES (resumidos na mesma lista: ordem, disciplina, assunto e tempo) */
+.moy-sub3-item-collapsed {
+  border-bottom: 1px solid var(--sub3-navy-line);
+}
+
+.moy-sub3-collapsed-btn {
+  appearance: none;
+  border: none;
+  width: 100%;
+  background-color: transparent;
+  color: var(--sub3-navy);
+  padding: 16px 14px 16px 18px;
+  min-height: 56px;
+  cursor: pointer;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px 16px;
+  text-align: left;
+  transition: background-color 140ms ease;
+}
+
+.moy-sub3-collapsed-btn:hover {
+  background-color: rgba(244, 241, 232, 0.6);
+}
+
+.moy-sub3-collapsed-btn:focus-visible {
+  outline: 3px solid var(--sub3-orange);
+  outline-offset: -2px;
+}
+
+.moy-sub3-order {
+  font-family: var(--sub3-font-display);
+  font-size: 0.875rem;
+  font-weight: 800;
+  color: var(--sub3-navy-muted);
+  min-width: 24px;
+  font-variant-numeric: tabular-nums;
+}
+
+.moy-sub3-collapsed-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.moy-sub3-collapsed-subject {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--sub3-navy-muted);
+  line-height: 1.3;
+}
+
+.moy-sub3-collapsed-topic {
+  font-family: var(--sub3-font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--sub3-navy);
+  line-height: 1.3;
+  overflow-wrap: break-word;
+}
+
+.moy-sub3-collapsed-time {
+  font-family: var(--sub3-font-display);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--sub3-navy-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 480px) {
+  .moy-sub3-collapsed-btn {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 4px 12px;
+  }
+
+  .moy-sub3-collapsed-time {
+    grid-column: 2;
+    justify-content: flex-start;
+    font-size: 0.875rem;
+  }
+}
+
+.moy-sub3-page[data-text-zoom="high"] .moy-sub3-collapsed-btn {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+.moy-sub3-page[data-text-zoom="high"] .moy-sub3-collapsed-time {
+  grid-column: 1;
+}
+
+/* ---------- RESUMO CALMO DO PRÓPRIO DIA (SEM MOLDURA DUPLA, SEM ARCOS, SEM ANÉIS) ---------- */
+.moy-sub3-day-summary {
+  background-color: var(--sub3-ivory);
+  border-radius: 16px;
+  padding: clamp(18px, 2.2vw, 24px);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.moy-sub3-summary-title {
+  font-family: var(--sub3-font-display);
+  font-size: 0.9375rem;
+  font-weight: 800;
+  color: var(--sub3-navy);
+  margin: 0;
+}
+
+.moy-sub3-metrics-list {
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--sub3-navy-line);
+}
+
+.moy-sub3-metric-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding-block: 11px;
+  border-bottom: 1px solid var(--sub3-navy-line);
+}
+
+.moy-sub3-metric-row dt {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--sub3-navy-muted);
+  margin: 0;
+}
+
+.moy-sub3-metric-row dd {
+  font-family: var(--sub3-font-display);
+  font-size: 0.9375rem;
+  font-weight: 800;
+  color: var(--sub3-navy);
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.moy-sub3-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 767px) {
+  .moy-sub3-header-inner {
+    padding-block: 10px;
+  }
+  .moy-sub3-main {
+    padding-top: 16px;
+    gap: 14px;
+  }
+  .moy-sub3-item-open {
+    padding: 18px 16px;
+    gap: 11px;
+  }
+}
+
+@media (max-width: 639px) {
+  .moy-sub3-dot {
+    display: none;
+  }
+  .moy-sub3-context-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+}
