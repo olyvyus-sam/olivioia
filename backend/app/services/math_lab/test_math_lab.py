@@ -45,6 +45,32 @@ def completion(content: dict | str | None = None, *, status: int = 200, finish: 
                                                          "usage": {"prompt_tokens": 10, "completion_tokens": 20}})
 
 
+def wire_completion(content: dict | str | None = None, *, status: int = 200, finish: str = "stop",
+                    headers: dict | None = None) -> httpx.Response:
+    """Encode the provider's strict wire array; the app normalizes it to the oracle's keyed map."""
+    response = completion(content, status=status, finish=finish, headers=headers)
+    payload = response.json()
+    raw = payload["choices"][0]["message"]["content"]
+    if isinstance(raw, str):
+        parsed = json.loads(raw)
+        distractors = parsed.get("distractor_explanations")
+        if isinstance(distractors, dict):
+            parsed["distractor_explanations"] = [
+                {"option": label, "explanation": explanation} for label, explanation in distractors.items()
+            ]
+        payload["choices"][0]["message"]["content"] = json.dumps(parsed)
+    return httpx.Response(response.status_code, headers=response.headers, json=payload)
+
+
+def wire_response_with_usage(usage: object = None, *, include_usage: bool = True) -> httpx.Response:
+    payload = wire_completion().json()
+    if include_usage:
+        payload["usage"] = usage
+    else:
+        payload.pop("usage", None)
+    return httpx.Response(200, json=payload)
+
+
 def provider(tmp_path: Path, handler, **cfg) -> GroqMathProvider:
     client = httpx.AsyncClient(transport=httpx.MockTransport(handler), follow_redirects=False)
     return GroqMathProvider(api_key="secret-test-only", config=config(tmp_path, **cfg),
@@ -113,10 +139,10 @@ def test_scope_and_input_data_must_match_context(field, value):
 @pytest.mark.asyncio
 async def test_model_availability_and_positive_payload_are_handled_without_logging_secret(tmp_path, caplog):
     def handler(request):
-        return model_response(request) if request.method == "GET" else completion()
+        return model_response(request) if request.method == "GET" else wire_completion()
     instance = provider(tmp_path, handler)
     assert (await instance.check_model())["available"]
-    result = await instance.generate(REFERENCES[0].prompt)
+    result = await instance.generate(REFERENCES[0].prompt, correct_option=REFERENCES[0].correct_option)
     assert result.content["correct_option"] == "C"
     assert result.model == MODEL_ID
     assert "secret-test-only" not in caplog.text
@@ -128,9 +154,9 @@ async def test_gpt_oss_payload_is_compatible_and_keeps_strict_json_schema(tmp_pa
     captured = []
     def handler(request):
         captured.append(json.loads(request.content))
-        return completion()
+        return wire_completion()
     instance = provider(tmp_path, handler)
-    await instance.generate(REFERENCES[0].prompt)
+    await instance.generate(REFERENCES[0].prompt, correct_option=REFERENCES[0].correct_option)
     body = captured[0]
     assert "reasoning_format" not in body
     assert body["include_reasoning"] is False
@@ -146,8 +172,106 @@ async def test_gpt_oss_payload_is_compatible_and_keeps_strict_json_schema(tmp_pa
     assert top["additionalProperties"] is False
     assert set(top["required"]) == set(top["properties"])
     nested = top["properties"]["distractor_explanations"]
-    assert nested["additionalProperties"] is False
-    assert set(nested["required"]) == set(nested["properties"]) == {"A", "B", "D", "E"}
+    assert nested["type"] == "array"
+    assert nested["items"]["additionalProperties"] is False
+    assert set(nested["items"]["required"]) == set(nested["items"]["properties"]) == {"option", "explanation"}
+    assert body["messages"][0]["content"].find("exatamente") >= 0
+    await instance._client.aclose()
+
+
+@pytest.mark.asyncio
+async def test_distractor_schema_is_strict_and_matches_this_items_non_key_labels(tmp_path):
+    captured = []
+    def handler(request):
+        if request.method == "GET":
+            return model_response(request)
+        body = json.loads(request.content)
+        captured.append(body)
+        # MATH-04's independently registered answer is D; the wire output
+        # must contain exactly A/B/C/E and is normalized only after checking.
+        content = json.loads(completion().json()["choices"][0]["message"]["content"])
+        content["correct_option"] = "D"
+        content["distractor_explanations"] = {
+            label: f"Explicação controlada para {label}." for label in "ABCE"
+        }
+        return wire_completion(content)
+    instance = provider(tmp_path, handler)
+    result = await instance.generate(REFERENCES[3].prompt, correct_option="D")
+    assert set(result.content["distractor_explanations"]) == set("ABCE")
+    schema = captured[0]["response_format"]["json_schema"]["schema"]
+    distractors = schema["properties"]["distractor_explanations"]
+    assert distractors == {
+        "type": "array", "minItems": 4, "maxItems": 4, "items": {
+            "type": "object", "additionalProperties": False,
+            "required": ["option", "explanation"],
+            "properties": {
+                "option": {"type": "string", "enum": list("ABCDE")},
+                "explanation": {"type": "string"},
+            },
+        },
+    }
+    assert "exatamente uma entrada para cada alternativa incorreta" in captured[0]["messages"][0]["content"]
+    await instance._client.aclose()
+
+
+def test_math03_three_place_decimal_and_valid_thousands_group_are_checked_by_distractor_oracle():
+    from app.services.math_lab.oracle import verify_distractor_calculations
+    reference = REFERENCES[2]
+    content = {"distractor_explanations": {"B": "A alternativa B resulta de (2400 × 0,875 = 2100)."}}
+    assert evaluate_arithmetic_claim("2400 × 0,875") == 2100
+    assert verify_distractor_calculations(content, reference)["status"] == "VERIFIED_CLAIMS"
+    content["distractor_explanations"]["B"] = "A alternativa B resulta de (2.400 × 0,875 = 2.100)."
+    assert verify_distractor_calculations(content, reference)["status"] == "VERIFIED_CLAIMS"
+    content["distractor_explanations"]["B"] = "A alternativa B resulta de (2400 × 0,875 = 2101)."
+    result = verify_distractor_calculations(content, reference)
+    assert result["status"] == "INCONSISTENT"
+    assert any(issue["reason"] == "equation_is_false" for issue in result["issues"])
+
+
+@pytest.mark.parametrize("expression", ["1,234", "1.234"])
+def test_grouped_numeric_forms_remain_ambiguous_without_reference_context(expression):
+    # A token may be either grouping or decimal notation; it must not be
+    # silently normalized when the equation has no independent expected value.
+    assert evaluate_arithmetic_claim(expression) is None
+
+
+@pytest.mark.asyncio
+async def test_json_validate_failed_distractor_is_per_item_rejection_then_next_item_runs_without_retry(tmp_path):
+    from app.services.math_lab.experiment import run_experiment
+    requests = []
+    def handler(request):
+        requests.append(request)
+        if request.method == "GET":
+            return model_response(request)
+        if len([item for item in requests if item.method == "POST"]) == 1:
+            return httpx.Response(400, json={"error": {
+                "type": "invalid_request_error", "code": "json_validate_failed",
+                "param": "response_format.json_schema.schema.properties.distractor_explanations",
+                "message": "Required distractor_explanations entries were missing",
+                "failed_generation": "must not be retained",
+            }})
+        return httpx.Response(500, json={"error": {
+            "type": "server_error", "code": "server_unavailable", "param": "model",
+            "message": "simulated terminal operational error",
+        }})
+    instance = provider(tmp_path, handler, max_requests_per_minute=3)
+    output = tmp_path / "schema-rejection-run.json"
+    summary = await run_experiment(instance, output, pacing_seconds=0)
+    rows = json.loads(output.read_text())["questions"]
+    assert len(requests) == 3  # GET availability, one rejected item, next item; no retry.
+    assert [request.method for request in requests] == ["GET", "POST", "POST"]
+    assert rows[0]["failure_class"] == "generation_rejection"
+    assert rows[0]["publication_status"] == "REJECTED_GENERATION"
+    assert rows[0]["auto_approved"] is False and rows[0]["publication_eligibility"] == "BLOCKED"
+    assert rows[1]["failure_class"] == "operational_failure"
+    assert summary["generation_rejections"] == 1
+    assert summary["operational_failures"] == 1
+    assert summary["questions_attempted"] == 2
+    assert summary["api_calls"] == 3
+    assert summary["usage_unknown_requests"] == 2
+    assert summary["invalid_or_failed"] == 2
+    assert summary["stop_condition"] == "operational_failure:provider_error"
+    assert "failed_generation" not in output.read_text()
     await instance._client.aclose()
 
 
@@ -168,7 +292,7 @@ async def test_http_400_diagnostic_is_allowlisted_sanitized_and_not_retried(tmp_
         })
     instance = provider(tmp_path, handler)
     with pytest.raises(ProviderFailure) as caught:
-        await instance.generate(REFERENCES[0].prompt)
+        await instance.generate(REFERENCES[0].prompt, correct_option=REFERENCES[0].correct_option)
     failure = caught.value
     assert failure.code == "provider_error" and failure.http_status == 400
     assert failure.diagnostics == {
@@ -199,7 +323,7 @@ async def test_http_status_diagnostics_are_typed_and_never_retried(tmp_path, sta
         }}, headers={"x-groq-request-id": "req-status", "retry-after": "8"})
     instance = provider(tmp_path, handler)
     with pytest.raises(ProviderFailure) as caught:
-        await instance.generate(REFERENCES[0].prompt)
+        await instance.generate(REFERENCES[0].prompt, correct_option=REFERENCES[0].correct_option)
     assert caught.value.code == code
     assert caught.value.http_status == status
     assert caught.value.diagnostics["error_code"] == f"status_{status}"
@@ -251,9 +375,7 @@ async def test_post_without_usage_keeps_actual_null_and_reservation_for_budget(t
 ])
 async def test_present_invalid_usage_fails_closed_and_preserves_reservation(tmp_path, usage):
     from app.services.math_lab.experiment import run_single_question
-    response_body = json.loads(completion().text)
-    response_body["usage"] = usage
-    instance = provider(tmp_path, lambda request: httpx.Response(200, json=response_body))
+    instance = provider(tmp_path, lambda request: wire_response_with_usage(usage))
     failed_pilot = await run_single_question(instance, tmp_path / "invalid-usage.json")
     assert failed_pilot["validation_status"] == "invalid_usage"
     assert failed_pilot["auto_approved"] is False
@@ -275,10 +397,8 @@ async def test_present_invalid_usage_fails_closed_and_preserves_reservation(tmp_
     ({"prompt_tokens": 10, "completion_tokens": 19}, 29),
 ])
 async def test_zero_and_native_integer_usage_are_recorded_as_confirmed(tmp_path, usage, expected):
-    response_body = json.loads(completion().text)
-    response_body["usage"] = usage
-    instance = provider(tmp_path, lambda request: httpx.Response(200, json=response_body))
-    result = await instance.generate(REFERENCES[0].prompt)
+    instance = provider(tmp_path, lambda request: wire_response_with_usage(usage))
+    result = await instance.generate(REFERENCES[0].prompt, correct_option=REFERENCES[0].correct_option)
     assert (result.prompt_tokens, result.completion_tokens) == (usage["prompt_tokens"], usage["completion_tokens"])
     detail = instance.ledger.summary()["request_details"][0]
     assert detail["status"] == "success"
@@ -291,9 +411,7 @@ async def test_zero_and_native_integer_usage_are_recorded_as_confirmed(tmp_path,
 @pytest.mark.asyncio
 async def test_absent_usage_keeps_response_usable_but_token_consumption_unknown(tmp_path):
     from app.services.math_lab.experiment import run_single_question
-    response_body = json.loads(completion().text)
-    response_body.pop("usage")
-    instance = provider(tmp_path, lambda request: httpx.Response(200, json=response_body))
+    instance = provider(tmp_path, lambda request: wire_response_with_usage(include_usage=False))
     result = await run_single_question(instance, tmp_path / "usage-absent.json")
     assert result["real_inference_executed"] is True
     assert result["question"]["pedagogical_response"]["correct_option"] == "C"
@@ -336,7 +454,7 @@ async def test_usage_from_successful_response_replaces_reservation_with_actual_t
 def test_pilot_result_serializes_diagnostics_without_credential_or_raw_response(tmp_path):
     from app.services.math_lab.experiment import run_single_question
     import asyncio
-    async def failed_provider(self, _prompt):
+    async def failed_provider(self, _prompt, *, correct_option=None):
         raise ProviderFailure("provider_error", "Groq returned HTTP 400: safe", http_status=400,
                               diagnostics={"http_status": 400, "error_code": "bad_schema"})
     class StubProvider:
@@ -354,7 +472,7 @@ def test_pilot_result_serializes_diagnostics_without_credential_or_raw_response(
 @pytest.mark.asyncio
 async def test_successful_math_pilot_and_incorrect_math_are_distinguished(tmp_path):
     from app.services.math_lab.experiment import run_single_question
-    good = provider(tmp_path / "good", lambda request: completion())
+    good = provider(tmp_path / "good", lambda request: wire_completion())
     good_result = await run_single_question(good, tmp_path / "good.json")
     assert good_result["real_inference_executed"] is True
     assert good_result["question"]["independent_calculation"] == "10404.00"
@@ -363,7 +481,7 @@ async def test_successful_math_pilot_and_incorrect_math_are_distinguished(tmp_pa
 
     bad_content = json.loads(completion().json()["choices"][0]["message"]["content"])
     bad_content["result"] = "10400.00"
-    bad = provider(tmp_path / "bad", lambda request: completion(bad_content))
+    bad = provider(tmp_path / "bad", lambda request: wire_completion(bad_content))
     bad_result = await run_single_question(bad, tmp_path / "bad.json")
     assert bad_result["real_inference_executed"] is True
     assert bad_result["question"]["validation_status"] == "result_mismatch"
@@ -418,7 +536,7 @@ def _run_cli_with_mock_provider(monkeypatch, tmp_path, *, tier="FREE", key="fake
         assert request.headers.get("authorization") == "Bearer fake-key"
         if request.method == "GET":
             return httpx.Response(200, json={"data": [{"id": MODEL_ID, "owned_by": "openai"}]})
-        return completion(headers={"x-ratelimit-limit-requests": "100", "x-ratelimit-remaining-tokens": "7990"})
+        return wire_completion(headers={"x-ratelimit-limit-requests": "100", "x-ratelimit-remaining-tokens": "7990"})
 
     original_provider = cli.GroqMathProvider
     def provider_factory(**kwargs):
@@ -611,7 +729,7 @@ async def test_neg06_and_neg07_invalid_or_incomplete_provider_content(tmp_path, 
         return completion(raw, finish=finish)
     instance = provider(tmp_path, handler)
     with pytest.raises(ProviderFailure) as error:
-        await instance.generate(REFERENCES[0].prompt)
+        await instance.generate(REFERENCES[0].prompt, correct_option=REFERENCES[0].correct_option)
     assert error.value.code == code
     await instance._client.aclose()
 
@@ -1011,7 +1129,7 @@ async def test_neg16_pilot_and_full_battery_share_validation_for_same_response(t
         calls = 0
         async def check_model(self):
             return {"available": True, "model": MODEL_ID}
-        async def generate(self, _prompt):
+        async def generate(self, _prompt, *, correct_option=None):
             self.calls += 1
             if self.calls == 1:
                 return ProviderResult(content, MODEL_ID, 434, 628, 1905.0, {})
@@ -1043,7 +1161,7 @@ async def test_scope_rejection_is_separate_from_math_metrics_and_does_not_abort_
         async def check_model(self):
             return {"available": True, "model": MODEL_ID}
 
-        async def generate(self, _prompt):
+        async def generate(self, _prompt, *, correct_option=None):
             self.calls += 1
             if self.calls == 1:
                 return ProviderResult(content, MODEL_ID, 515, 853, 10.0, {})
@@ -1055,6 +1173,10 @@ async def test_scope_rejection_is_separate_from_math_metrics_and_does_not_abort_
     data = json.loads(output.read_text())
     row = data["questions"][0]
     assert row["validation_status"] == "scope_mismatch"
+    assert row["formula_expected"] == REFERENCES[0].formula
+    assert row["formula_received"] == content["formula"]
+    assert row["substitution_expected"] == REFERENCES[0].substitution
+    assert row["substitution_received"] == content["substitution"]
     assert row["publication_status"] == "REJECTED"
     assert row["publication_eligibility"] == "BLOCKED"
     assert row["auto_approved"] is False
@@ -1092,7 +1214,7 @@ async def test_operational_and_budget_failures_stop_with_distinct_classification
         config = type("Config", (), {"model": MODEL_ID})()
         async def check_model(self):
             return {"available": True, "model": MODEL_ID}
-        async def generate(self, _prompt):
+        async def generate(self, _prompt, *, correct_option=None):
             raise ProviderFailure(code, "simulated sanitized failure")
 
     output = tmp_path / f"{code}.json"

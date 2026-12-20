@@ -16,7 +16,7 @@ from .config import CHAT_COMPLETIONS_URL, MODEL_ID, MODELS_URL, GroqMathLabConfi
 
 class MathProvider(Protocol):
     async def check_model(self) -> dict[str, Any]: ...
-    async def generate(self, prompt: str) -> "ProviderResult": ...
+    async def generate(self, prompt: str, *, correct_option: str | None = None) -> "ProviderResult": ...
 
 
 class ProviderFailure(RuntimeError):
@@ -265,7 +265,9 @@ class GroqMathProvider:
             "rate_limits": _reported_rate_headers(response.headers),
         }
 
-    async def generate(self, prompt: str) -> ProviderResult:
+    async def generate(self, prompt: str, *, correct_option: str | None = None) -> ProviderResult:
+        if correct_option not in set("ABCDE"):
+            raise ProviderFailure("invalid_question_context", "A valid answer option is required for local distractor validation")
         if self.ledger.consecutive_failures() >= 3:
             raise ProviderFailure("circuit_open", "Three consecutive failures; manual retry required")
         schema = {
@@ -283,9 +285,17 @@ class GroqMathProvider:
                 "correct_option": {"type": "string", "enum": list("ABCDE")},
                 "pedagogical_explanation": {"type": "string"},
                 "distractor_explanations": {
-                    "type": "object", "additionalProperties": False,
-                    "required": ["A", "B", "D", "E"],
-                    "properties": {key: {"type": "string"} for key in ("A", "B", "D", "E")},
+                    "type": "array",
+                    "minItems": 4,
+                    "maxItems": 4,
+                    "items": {
+                        "type": "object", "additionalProperties": False,
+                        "required": ["option", "explanation"],
+                        "properties": {
+                            "option": {"type": "string", "enum": list("ABCDE")},
+                            "explanation": {"type": "string"},
+                        },
+                    },
                 },
                 "common_errors": {"type": "array", "items": {"type": "string"}},
             },
@@ -295,7 +305,10 @@ class GroqMathProvider:
             "messages": [
                 {"role": "system", "content": (
                     "Responda em português brasileiro. Apresente resolução didática verificável, "
-                    "não raciocínio interno privado. Retorne somente o JSON solicitado."
+                    "não raciocínio interno privado. Copie disciplina e assunto exatamente como "
+                    "fornecidos no contexto, preservando maiúsculas, acentos e palavras. "
+                    "Em distractor_explanations, retorne exatamente uma entrada para cada alternativa "
+                    "incorreta, sem repetir nem omitir rótulos. Retorne somente o JSON solicitado."
                 )},
                 {"role": "user", "content": prompt},
             ],
@@ -325,6 +338,38 @@ class GroqMathProvider:
                 raise ValueError("unexpected model")
             if not isinstance(content, dict) or set(content) != set(schema["required"]):
                 raise ValueError("incomplete output")
+            raw_distractors = content.get("distractor_explanations")
+            if not isinstance(raw_distractors, list) or len(raw_distractors) != 4:
+                raise ProviderFailure(
+                    "invalid_distractor_schema", "Generated distractor explanations did not contain four entries",
+                    http_status=response.status_code,
+                    diagnostics={"error_type": "invalid_distractor_schema", "error_param": "distractor_explanations"},
+                )
+            normalized_distractors: dict[str, str] = {}
+            for entry in raw_distractors:
+                if not isinstance(entry, dict) or set(entry) != {"option", "explanation"}:
+                    raise ProviderFailure(
+                        "invalid_distractor_schema", "Generated distractor entry had an invalid structure",
+                        http_status=response.status_code,
+                        diagnostics={"error_type": "invalid_distractor_schema", "error_param": "distractor_explanations"},
+                    )
+                label, explanation = entry.get("option"), entry.get("explanation")
+                if label not in set("ABCDE") or label == correct_option or label in normalized_distractors or \
+                        not isinstance(explanation, str) or not explanation.strip():
+                    raise ProviderFailure(
+                        "invalid_distractor_schema", "Generated distractor labels were missing, duplicated, or invalid",
+                        http_status=response.status_code,
+                        diagnostics={"error_type": "invalid_distractor_schema", "error_param": "distractor_explanations"},
+                    )
+                normalized_distractors[label] = explanation
+            expected_distractors = set("ABCDE") - {correct_option}
+            if set(normalized_distractors) != expected_distractors:
+                raise ProviderFailure(
+                    "invalid_distractor_schema", "Generated distractor labels did not match the incorrect options",
+                    http_status=response.status_code,
+                    diagnostics={"error_type": "invalid_distractor_schema", "error_param": "distractor_explanations"},
+                )
+            content["distractor_explanations"] = normalized_distractors
             usage_counts = response.extensions.get("math_lab_usage_tokens")
             if usage_counts is None:
                 prompt_tokens = completion_tokens = None

@@ -4,8 +4,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP, localcontext
 from fractions import Fraction
-from itertools import combinations
-from math import factorial, isqrt
+from itertools import combinations, product
+from math import factorial, isqrt, prod
 import re
 from statistics import mean, median
 import unicodedata
@@ -225,6 +225,13 @@ def _number_candidates(raw: str, *, canonical: bool = False) -> set[Decimal]:
             return {Decimal(raw)}
         except InvalidOperation:
             return set()
+    # In Brazilian notation, a leading-zero comma token is fractional, not a
+    # thousands group. Keep other three-digit comma forms ambiguous below.
+    if re.fullmatch(r"0,\d+", raw):
+        try:
+            return {Decimal(raw.replace(",", "."))}
+        except InvalidOperation:
+            return set()
     if _BR_GROUPED.fullmatch(raw):
         grouped = Decimal(raw.replace(".", "").replace(",", "."))
         # A three-digit fractional part can also be a decimal; the registered reference
@@ -233,13 +240,17 @@ def _number_candidates(raw: str, *, canonical: bool = False) -> set[Decimal]:
             return {grouped, Decimal(raw.replace(",", "."))}
         return {grouped}
     if _US_GROUPED.fullmatch(raw):
-        return {Decimal(raw.replace(",", ""))}
+        grouped = Decimal(raw.replace(",", ""))
+        if "." not in raw and re.fullmatch(r"\d+,\d{3}", raw):
+            return {grouped, Decimal(raw.replace(",", "."))}
+        return {grouped}
     if not _SIMPLE_DECIMAL.fullmatch(raw):
         return set()
     if "," in raw:
         fractional = raw.rsplit(",", 1)[1]
-        if len(fractional) > 2:
-            return set()
+        # Decimal comma is valid at arbitrary precision when no thousands
+        # grouping is present. The grouped forms above remain deliberately
+        # ambiguous when punctuation could mean either grouping or decimals.
         raw = raw.replace(",", ".")
     try:
         return {Decimal(raw)}
@@ -550,7 +561,7 @@ def _explicit_option_values(explanation: str) -> list[tuple[str, str]]:
     return [(match.group(1).upper(), match.group(2).strip().rstrip(".,")) for match in pattern.finditer(explanation)]
 
 
-def _equation_values(claim: str) -> tuple[Decimal, Decimal, str | None] | None:
+def _equation_values(claim: str) -> tuple[set[Decimal], set[Decimal], str | None] | None:
     equation = re.fullmatch(
         r"\s*(.*?)\s*=\s*(-?\d[\d.,]*(?:\s*[+*/^×·−-]\s*-?\d[\d.,]*)*)"
         r"(?:\s+([A-Za-zÀ-ÿ]+(?:\s+[A-Za-zÀ-ÿ]+)*))?\s*",
@@ -559,11 +570,38 @@ def _equation_values(claim: str) -> tuple[Decimal, Decimal, str | None] | None:
     if not equation or claim.count("=") != 1:
         return None
     left, right, suffix = equation.group(1), equation.group(2), equation.group(3)
-    left_value = evaluate_arithmetic_claim(left)
-    right_value = evaluate_arithmetic_claim(right)
-    if isinstance(left_value, Decimal) and isinstance(right_value, Decimal):
-        return left_value, right_value, suffix
+    left_values = _arithmetic_candidates(left)
+    right_values = _arithmetic_candidates(right)
+    if left_values and right_values:
+        return left_values, right_values, suffix
     return None
+
+
+def _arithmetic_candidates(expression: str) -> set[Decimal]:
+    tokens = _math_tokens(expression)
+    if not tokens or any(kind == "identifier" for kind, _ in tokens):
+        return set()
+    choices: list[tuple[Decimal, ...] | None] = []
+    for kind, value in tokens:
+        candidates = _number_candidates(value) if kind == "number" else None
+        choices.append(tuple(sorted(candidates)) if candidates else None)
+        if kind == "number" and not candidates:
+            return set()
+    numeric_slots = [index for index, choice in enumerate(choices) if choice is not None]
+    candidate_sets = [choices[index] for index in numeric_slots]
+    if not candidate_sets or prod(len(values) for values in candidate_sets) > 32:
+        return set()
+    results: set[Decimal] = set()
+    for combination in product(*candidate_sets):
+        replacements = dict(zip(numeric_slots, combination))
+        rendered = "".join(
+            format(replacements[index], "f") if index in replacements else value
+            for index, (_, value) in enumerate(tokens)
+        )
+        result = evaluate_arithmetic_claim(rendered)
+        if isinstance(result, Decimal):
+            results.add(result)
+    return results
 
 
 def verify_distractor_calculations(content: dict[str, Any], reference: Reference) -> dict[str, Any]:
@@ -607,7 +645,12 @@ def verify_distractor_calculations(content: dict[str, Any], reference: Reference
                                 "result": "explicit_option_value_matches"})
         for claim in claims:
             values = _equation_values(claim)
-            result = values[0] == values[1] if values else evaluate_arithmetic_claim(claim)
+            if values:
+                viable_pairs = {(left, right) for left in values[0] for right in values[1] if left == right}
+                result: Decimal | bool | None = bool(viable_pairs)
+            else:
+                viable_pairs = set()
+                result = evaluate_arithmetic_claim(claim)
             if result is None:
                 return {"status": "INCONSISTENT" if issues else "INSUFFICIENT", "issues": issues, "checked": checked}
             if isinstance(result, bool):
@@ -619,7 +662,8 @@ def verify_distractor_calculations(content: dict[str, Any], reference: Reference
                     unresolved = True
                     checked.append({"option": letter, "claim": claim, "result": "arithmetic_true_association_unresolved"})
                     continue
-                _, right_value, suffix = values
+                right_values = {right for _, right in viable_pairs}
+                suffix = values[2]
                 if suffix:
                     normalized_suffix = normalize_classification(suffix) or ""
                     compatible = (
@@ -641,12 +685,17 @@ def verify_distractor_calculations(content: dict[str, Any], reference: Reference
                     issues.append({"option": letter, "claim": claim,
                                    "reason": "equation_associated_with_different_option"})
                     checked.append({"option": letter, "claim": claim, "result": "option_association_mismatch"})
-                elif right_value == option_value and associated_letter == letter:
-                    checked.append({"option": letter, "claim": claim, "result": "consistent", "matches_option": "true"})
+                elif option_value in right_values and associated_letter == letter:
+                    if len(right_values) != 1:
+                        unresolved = True
+                        checked.append({"option": letter, "claim": claim, "result": "numeric_interpretation_ambiguous"})
+                    else:
+                        checked.append({"option": letter, "claim": claim, "result": "consistent", "matches_option": "true"})
                 elif associated_letter == letter:
+                    right_value = next(iter(right_values)) if len(right_values) == 1 else None
                     checked.append({"option": letter, "claim": claim, "result": "final_value_mismatch", "matches_option": "false"})
                     issues.append({
-                        "option": letter, "claim": claim, "calculated_value": str(right_value),
+                        "option": letter, "claim": claim, "calculated_value": str(right_value) if right_value is not None else "ambiguous",
                         "expected_option_value": str(option_value), "reason": "equation_not_associated_with_option_value",
                     })
                 else:
