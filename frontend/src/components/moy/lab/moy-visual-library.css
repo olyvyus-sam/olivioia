@@ -1,0 +1,541 @@
+/* ==========================================================================
+   MOY — Biblioteca Visual Navegável do Design System (06-C.4)
+   Rota: /design-system/laboratorio/biblioteca
+   Paleta institucional estrita: #082446, #EA731A, #F4F1E8, #FFFFFF
+   (Exceção histórica #EDF3F9 exibida apenas como amostra documental da Dobra 2)
+   ========================================================================== */
+
+.moy-lib-root {
+  --lib-navy: #082446;
+  --lib-navy-82: rgba(8, 36, 70, 0.82);
+  --lib-navy-68: rgba(8, 36, 70, 0.68);
+  --lib-navy-14: rgba(8, 36, 70, 0.14);
+  --lib-navy-08: rgba(8, 36, 70, 0.08);
+  --lib-ivory: #f4f1e8;
+  --lib-ivory-85: rgba(244, 241, 232, 0.85);
+  --lib-ivory-18: rgba(244, 241, 232, 0.18);
+  --lib-white: #ffffff;
+  --lib-orange: #ea731a;
+  --lib-orange-ink: #b84f08;
+  --lib-display: var(--font-plus-jakarta), "Plus Jakarta Sans", system-ui, sans-serif;
+  --lib-body: var(--font-inter), "Inter", system-ui, sans-serif;
+
+  min-height: 100vh;
+  background-color: var(--lib-white);
+  color: var(--lib-navy);
+  font-family: var(--lib-body);
+  overflow-x: clip;
+}
+
+.moy-lib-root *,
+.moy-lib-root *::before,
+.moy-lib-root *::after {
+  box-sizing: border-box;
+}
+
+.moy-lib-root p,
+.moy-lib-root li,
+.moy-lib-root dd {
+  text-align: left !important;
+  text-justify: auto !important;
+  hyphens: none !important;
+}
+
+.moy-lib-wrap {
+  width: 100%;
+  max-width: 1320px;
+  margin-inline: auto;
+  padding-inline: clamp(16px, 3.2vw, 48px);
+}
+
+/* Cabeçalho oficial em Marfim #F4F1E8 */
+.moy-lib-header {
+  background-color: var(--lib-ivory);
+  border-bottom: 1px solid var(--lib-navy-14);
+  padding-block: 16px;
+}
+
+.moy-lib-header-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.moy-lib-brand {
+  display: block;
+  width: clamp(128px, 12vw, 168px);
+  height: auto;
+}
+
+.moy-lib-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.moy-lib-nav-link {
+  text-decoration: none;
+  border: 1px solid var(--lib-navy-14);
+  background-color: var(--lib-white);
+  color: var(--lib-navy);
+  font-family: var(--lib-display);
+  font-size: 0.875rem;
+  font-weight: 700;
+  padding: 10px 14px;
+  min-height: 44px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.moy-lib-nav-link:hover {
+  border-color: var(--lib-orange);
+}
+
+.moy-lib-nav-link:focus-visible {
+  outline: 3px solid var(--lib-orange);
+  outline-offset: 2px;
+}
+
+/* Hero da Biblioteca */
+.moy-lib-hero {
+  background-color: var(--lib-ivory);
+  padding-block: clamp(28px, 4vw, 52px);
+  border-bottom: 1px solid var(--lib-navy-14);
+}
+
+.moy-lib-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--lib-display);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--lib-orange-ink);
+  margin: 0 0 10px 0;
+}
+
+.moy-lib-eyebrow::before {
+  content: "";
+  width: 24px;
+  height: 2px;
+  background-color: var(--lib-orange);
+  border-radius: 999px;
+}
+
+.moy-lib-h1 {
+  font-family: var(--lib-display);
+  font-size: clamp(2rem, 4vw, 3.125rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.08;
+  color: var(--lib-navy);
+  margin: 0 0 14px 0;
+  max-width: 22ch;
+}
+
+.moy-lib-h1 em {
+  font-style: italic;
+  color: var(--lib-orange-ink);
+}
+
+.moy-lib-lead {
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--lib-navy-82);
+  margin: 0;
+  max-width: 68ch;
+}
+
+/* Seções da Biblioteca */
+.moy-lib-main {
+  padding-block: clamp(28px, 4vw, 56px);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(40px, 5vw, 68px);
+}
+
+.moy-lib-section {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  scroll-margin-top: 24px;
+}
+
+.moy-lib-h2 {
+  font-family: var(--lib-display);
+  font-size: clamp(1.5rem, 2.8vw, 2.25rem);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  color: var(--lib-navy);
+  margin: 0;
+}
+
+.moy-lib-h3 {
+  font-family: var(--lib-display);
+  font-size: 1.125rem;
+  font-weight: 800;
+  color: var(--lib-navy);
+  margin: 0;
+}
+
+/* Swatches de Paleta + Exceção Histórica */
+.moy-lib-swatch-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+}
+
+.moy-lib-swatch {
+  border: 1px solid var(--lib-navy-14);
+  border-radius: 18px;
+  overflow: hidden;
+  background-color: var(--lib-white);
+  display: flex;
+  flex-direction: column;
+}
+
+.moy-lib-swatch-color {
+  height: 58px;
+  width: 100%;
+  border-bottom: 1px solid var(--lib-navy-08);
+}
+
+.moy-lib-swatch-body {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.moy-lib-swatch-name {
+  font-family: var(--lib-display);
+  font-size: 0.9375rem;
+  font-weight: 800;
+  color: var(--lib-navy);
+}
+
+.moy-lib-swatch-hex {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--lib-orange-ink);
+}
+
+.moy-lib-swatch-role {
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--lib-navy-68);
+}
+
+/* Cards de Inventário (Grupo A) */
+.moy-lib-grid-2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+
+@media (min-width: 900px) {
+  .moy-lib-grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .moy-lib-root[data-text-zoom="high"] .moy-lib-grid-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.moy-lib-card {
+  background-color: var(--lib-ivory);
+  border: 1px solid var(--lib-navy-14);
+  border-radius: 22px;
+  padding: clamp(18px, 2.4vw, 26px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.moy-lib-card-white {
+  background-color: var(--lib-white);
+}
+
+.moy-lib-meta-list {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.moy-lib-meta-list dt {
+  font-family: var(--lib-display);
+  font-weight: 800;
+  color: var(--lib-navy);
+}
+
+.moy-lib-meta-list dd {
+  margin: 0;
+  color: var(--lib-navy-82);
+}
+
+.moy-lib-route-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--lib-display);
+  font-size: 0.875rem;
+  font-weight: 800;
+  color: var(--lib-navy);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: var(--lib-orange);
+  min-height: 44px;
+  align-self: flex-start;
+}
+
+/* Grupo B — Demonstração Dois Atos (Proposta B) */
+.moy-lib-act1 {
+  background-color: var(--lib-navy);
+  color: var(--lib-white);
+  border-radius: 24px;
+  padding: clamp(20px, 3vw, 34px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.moy-lib-act1-eyebrow {
+  font-family: var(--lib-display);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--lib-orange);
+  margin: 0;
+}
+
+.moy-lib-act1-title {
+  font-family: var(--lib-display);
+  font-size: clamp(1.5rem, 2.8vw, 2.125rem);
+  font-weight: 800;
+  color: var(--lib-white);
+  margin: 0;
+  line-height: 1.12;
+}
+
+.moy-lib-act1-title em {
+  font-style: italic;
+  color: var(--lib-orange);
+}
+
+.moy-lib-act1-desc {
+  color: var(--lib-ivory-85);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  margin: 0;
+}
+
+.moy-lib-act2 {
+  background-color: var(--lib-ivory);
+  border: 1px solid var(--lib-navy-14);
+  border-radius: 22px;
+  padding: clamp(18px, 2.4vw, 24px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.moy-lib-seq-item {
+  background-color: var(--lib-white);
+  border: 1px solid var(--lib-navy-14);
+  border-radius: 16px;
+  padding: 14px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* Grupo C — Controles Interativos */
+.moy-lib-pill-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.moy-lib-pill {
+  appearance: none;
+  border: 1px solid var(--lib-navy-14);
+  background-color: var(--lib-white);
+  color: var(--lib-navy);
+  font-family: var(--lib-display);
+  font-size: 0.875rem;
+  font-weight: 700;
+  padding: 10px 15px;
+  min-height: 44px;
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.moy-lib-pill[aria-pressed="true"] {
+  background-color: var(--lib-orange);
+  border-color: var(--lib-orange);
+  color: var(--lib-navy);
+  font-weight: 800;
+}
+
+.moy-lib-pill:focus-visible {
+  outline: 3px solid var(--lib-navy);
+  outline-offset: 2px;
+}
+
+.moy-lib-cta {
+  appearance: none;
+  border: none;
+  background-color: var(--lib-orange);
+  color: var(--lib-navy);
+  font-family: var(--lib-display);
+  font-size: 0.9375rem;
+  font-weight: 800;
+  padding: 14px 24px;
+  min-height: 48px;
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.moy-lib-cta:focus-visible {
+  outline: 3px solid var(--lib-navy);
+  outline-offset: 3px;
+}
+
+.moy-lib-btn-sec {
+  appearance: none;
+  border: 1px solid var(--lib-navy-14);
+  background-color: var(--lib-white);
+  color: var(--lib-navy);
+  font-family: var(--lib-display);
+  font-size: 0.875rem;
+  font-weight: 700;
+  padding: 10px 16px;
+  min-height: 44px;
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.moy-lib-btn-sec:focus-visible {
+  outline: 3px solid var(--lib-orange);
+  outline-offset: 2px;
+}
+
+.moy-lib-clock {
+  font-family: var(--lib-display);
+  font-size: clamp(2rem, 3.6vw, 2.75rem);
+  font-weight: 800;
+  color: var(--lib-ivory);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.moy-lib-checklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.moy-lib-check-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background-color: var(--lib-white);
+  border: 1px solid var(--lib-navy-14);
+  cursor: pointer;
+}
+
+.moy-lib-check-row input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--lib-navy);
+  margin-top: 2px;
+}
+
+/* Glossário & Modelo de Prompt */
+.moy-lib-glossary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+  margin: 0;
+}
+
+.moy-lib-gloss-item {
+  background-color: var(--lib-ivory);
+  border: 1px solid var(--lib-navy-14);
+  border-radius: 16px;
+  padding: 16px 18px;
+}
+
+.moy-lib-gloss-item dt {
+  font-family: var(--lib-display);
+  font-size: 0.9375rem;
+  font-weight: 800;
+  color: var(--lib-navy);
+  margin-bottom: 6px;
+}
+
+.moy-lib-gloss-item dd {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--lib-navy-82);
+}
+
+.moy-lib-quote {
+  background-color: var(--lib-white);
+  border: 1px solid var(--lib-navy-14);
+  border-left: 4px solid var(--lib-orange);
+  border-radius: 14px;
+  padding: 16px 18px;
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  color: var(--lib-navy);
+}
+
+.moy-lib-footer {
+  border-top: 1px solid var(--lib-navy-14);
+  padding-block: 24px 40px;
+  font-size: 0.8125rem;
+  color: var(--lib-navy-68);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px 20px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .moy-lib-root * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
