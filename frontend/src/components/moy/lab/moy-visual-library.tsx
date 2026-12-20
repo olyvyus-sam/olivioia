@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowUpRight,
@@ -144,6 +144,7 @@ export function MoyVisualLibrary() {
 
   // Exemplo C3: Fluxo real Iniciar -> Interromper -> Voltar -> Retomar
   const flowHub = useCleanSlateStudyHub("biblioteca_c3");
+  const c3PrimaryCtaRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     const checkZoom = () => {
@@ -608,6 +609,7 @@ export function MoyVisualLibrary() {
                   </p>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
                     <button
+                      ref={c3PrimaryCtaRef}
                       type="button"
                       className="moy-lib-cta"
                       data-testid="lib-c3-primary-cta"
@@ -679,7 +681,12 @@ export function MoyVisualLibrary() {
                       type="button"
                       className="moy-lib-cta"
                       data-testid="lib-c3-interrupt-btn"
-                      onClick={flowHub.interruptSession}
+                      onClick={() => {
+                        flowHub.interruptSession();
+                        window.requestAnimationFrame(() => {
+                          c3PrimaryCtaRef.current?.focus();
+                        });
+                      }}
                     >
                       <RotateCcw size={16} aria-hidden="true" />
                       <span>Interromper e voltar depois</span>

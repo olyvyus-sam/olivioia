@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { ArrowRight, Check, ChevronDown, ChevronUp, Pause, Play, RotateCcw } from "lucide-react";
 import {
   CLEAN_SLATE_EXAMS,
@@ -23,6 +23,7 @@ export function MoyCleanSlateB() {
   const hub = useCleanSlateStudyHub("proposal_b");
   const [mobileTimeOpen, setMobileTimeOpen] = useState(false);
   const [labStatesOpen, setLabStatesOpen] = useState(false);
+  const adjustTimeBtnRef = useRef<HTMLButtonElement | null>(null);
 
   return (
     <div className="moy-csb-root" data-proposal="clean-slate-b" data-view={hub.view}>
@@ -91,6 +92,7 @@ export function MoyCleanSlateB() {
                   {formatPlannedDuration(hub.totalMinutes)}
                 </span>
                 <button
+                  ref={adjustTimeBtnRef}
                   type="button"
                   className="moy-csb-adjust-btn"
                   data-testid="csb-adjust-time-btn"
@@ -122,7 +124,12 @@ export function MoyCleanSlateB() {
                     aria-pressed={hub.duration === opt.minutes}
                     onClick={() => {
                       hub.setDuration(opt.minutes);
-                      setMobileTimeOpen(false);
+                      if (mobileTimeOpen) {
+                        setMobileTimeOpen(false);
+                        window.requestAnimationFrame(() => {
+                          adjustTimeBtnRef.current?.focus();
+                        });
+                      }
                     }}
                   >
                     {hub.duration === opt.minutes && <Check size={14} aria-hidden="true" />}
