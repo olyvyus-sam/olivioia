@@ -1172,6 +1172,10 @@ class BancaDNAEngineService:
         4. Gera questão inédita de alta fidelidade psicométrica via AuthoritativeEditalItemFactory
         5. Valida todas as 8 dimensões e persiste em generated_banca_questions
         """
+        if exam_id is not None or position_id is not None:
+            raise ValueError(
+                "Questões vinculadas a concurso/cargo devem usar o pipeline SSOT de validação independente."
+            )
         import random
         from app.models.exam import Discipline, Topic, ExamNotice, ExamPosition
 

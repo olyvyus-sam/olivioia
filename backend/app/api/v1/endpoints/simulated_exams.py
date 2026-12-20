@@ -7,7 +7,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import get_current_user
 from app.core.database import get_db
 from app.models.exam import Discipline
-from app.models.question import Question, QuestionAttempt, SimulatedExam, SimulatedExamAttempt
+from app.models.question import (
+    QUESTION_REVIEW_INDEPENDENTLY_VALIDATED,
+    Question,
+    QuestionAttempt,
+    SimulatedExam,
+    SimulatedExamAttempt,
+)
 from app.models.user import User
 from app.schemas.question import (
     QuestionRead,
@@ -18,6 +24,24 @@ from app.schemas.question import (
 )
 
 router = APIRouter()
+
+
+def _base_simulator_question_query(exam_id, snapshot_id=None, scoped_topic_ids=None):
+    """Build a pool that cannot mix contest artifacts into free-study simulations."""
+    stmt = select(Question.id, Question.discipline_id, Question.statement).where(Question.is_annulled == False)  # noqa: E712
+    if exam_id is not None:
+        return stmt.where(
+            Question.exam_id == exam_id,
+            Question.topic_id.in_(scoped_topic_ids or []),
+            Question.ssot_snapshot_id == snapshot_id,
+            Question.review_status == QUESTION_REVIEW_INDEPENDENTLY_VALIDATED,
+        )
+    return stmt.where(
+        Question.exam_id.is_(None),
+        Question.ssot_snapshot_id.is_(None),
+        Question.topic_id.is_(None),
+        Question.review_status == "approved",
+    )
 
 
 async def _simulated_exam_context_status(db: AsyncSession, user: User, sim: SimulatedExam) -> str:
@@ -31,7 +55,7 @@ async def _simulated_exam_context_status(db: AsyncSession, user: User, sim: Simu
 
 
 async def _load_questions_with_disciplines(
-    db: AsyncSession, question_ids: List[str]
+    db: AsyncSession, question_ids: List[str], *, exam_id=None, snapshot_id=None
 ) -> List[QuestionRead]:
     if not question_ids:
         return []
@@ -49,6 +73,19 @@ async def _load_questions_with_disciplines(
         .outerjoin(Discipline, Discipline.id == Question.discipline_id)
         .where(Question.id.in_(uuids))
     )
+    if exam_id is None:
+        stmt = stmt.where(
+            Question.exam_id.is_(None),
+            Question.ssot_snapshot_id.is_(None),
+            Question.topic_id.is_(None),
+            Question.review_status == "approved",
+        )
+    else:
+        stmt = stmt.where(
+            Question.exam_id == exam_id,
+            Question.ssot_snapshot_id == snapshot_id,
+            Question.review_status == QUESTION_REVIEW_INDEPENDENTLY_VALIDATED,
+        )
     rows = (await db.execute(stmt)).all()
     by_id = {}
     for q, disc_name in rows:
@@ -106,13 +143,7 @@ async def create_simulated_exam(
 
     excluded_ids, excluded_sigs = await get_user_excluded_ids_and_signatures(db, current_user.id)
 
-    base_stmt = select(Question.id, Question.discipline_id, Question.statement).where(Question.is_annulled == False)  # noqa: E712
-    if exam_in.exam_id:
-        base_stmt = base_stmt.where(
-            Question.exam_id == exam_in.exam_id,
-            Question.topic_id.in_(scoped_topic_ids),
-            Question.ssot_snapshot_id == snapshot_id,
-        )
+    base_stmt = _base_simulator_question_query(exam_in.exam_id, snapshot_id, scoped_topic_ids)
     if exam_in.discipline_id:
         base_stmt = base_stmt.where(Question.discipline_id == exam_in.discipline_id)
     if exam_in.difficulty_level:
@@ -123,8 +154,7 @@ async def create_simulated_exam(
         # Fallback para o banco geral caso o filtro específico não tenha questões suficientes
         candidates = (
             await db.execute(
-                select(Question.id, Question.discipline_id, Question.statement)
-                .where(Question.is_annulled == False)  # noqa: E712
+                _base_simulator_question_query(None)
                 .order_by(func.random())
                 .limit(300)
             )
@@ -207,7 +237,9 @@ async def create_simulated_exam(
     await db.commit()
     await db.refresh(simulated)
 
-    questions_list = await _load_questions_with_disciplines(db, selected_ids)
+    questions_list = await _load_questions_with_disciplines(
+        db, selected_ids, exam_id=simulated.exam_id, snapshot_id=simulated.ssot_snapshot_id,
+    )
 
     return SimulatedExamRead(
         id=simulated.id,
@@ -297,7 +329,17 @@ async def get_simulated_exam_for_test(
     if not sim:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Simulado não encontrado.")
 
-    questions_list = await _load_questions_with_disciplines(db, sim.question_ids or [])
+    context_status = await _simulated_exam_context_status(db, current_user, sim)
+    questions_list = []
+    if context_status in ("current", "free_study"):
+        questions_list = await _load_questions_with_disciplines(
+            db, sim.question_ids or [], exam_id=sim.exam_id, snapshot_id=sim.ssot_snapshot_id,
+        )
+        if context_status == "current" and len(questions_list) != len(set(sim.question_ids or [])):
+            raise HTTPException(
+                status_code=409,
+                detail="O simulado contém questões sem validação independente no contexto atual; crie um novo simulado.",
+            )
     return SimulatedExamRead(
         id=sim.id,
         title=sim.title,
@@ -305,7 +347,7 @@ async def get_simulated_exam_for_test(
         duration_minutes=sim.duration_minutes,
         questions=questions_list,
         created_at=sim.created_at,
-        context_status=await _simulated_exam_context_status(db, current_user, sim),
+        context_status=context_status,
     )
 
 
@@ -356,6 +398,15 @@ async def submit_simulated_exam(
         raise HTTPException(
             status_code=409,
             detail="Este simulado pertence a outro cargo ou versão documental e permanece apenas no histórico.",
+        )
+
+    current_questions = await _load_questions_with_disciplines(
+        db, sim.question_ids or [], exam_id=sim.exam_id, snapshot_id=sim.ssot_snapshot_id,
+    ) if sim.exam_id is not None else await _load_questions_with_disciplines(db, sim.question_ids or [])
+    if len(current_questions) != len(set(sim.question_ids or [])):
+        raise HTTPException(
+            status_code=409,
+            detail="O simulado contém questões sem validação independente no contexto atual e não pode ser corrigido como conteúdo oficial.",
         )
 
     sim_q_uuids = []

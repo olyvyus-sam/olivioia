@@ -34,7 +34,7 @@ from app.models.catalog import (
 )
 from app.models.document import Document, DocumentChunk, DocumentStatusEnum
 from app.models.exam import Discipline, Exam, ExamBoard, ExamNotice, ExamPosition, Topic
-from app.models.question import Question, QuestionAttempt, QuestionTypeEnum
+from app.models.question import QUESTION_REVIEW_INDEPENDENTLY_VALIDATED, Question, QuestionAttempt, QuestionTypeEnum
 from app.schemas.question import QuestionDetailRead
 from app.services.document_parser import DocumentParserService
 from app.services.exam_notice_parser import ExamNoticeParserService
@@ -190,6 +190,15 @@ class CatalogPipelineService:
         if not exam:
             raise ValueError("Concurso não encontrado no catálogo.")
 
+        # This service is exam-bound. Without a validated snapshot it must not
+        # reuse legacy content or create questions from broad document chunks.
+        if ssot_snapshot is None:
+            from fastapi import HTTPException
+            raise HTTPException(422, detail={
+                "code": "SYLLABUS_PENDING_VALIDATION",
+                "message": "Questões oficiais exigem um snapshot SSOT validado para o cargo selecionado.",
+            })
+
         if ssot_snapshot is not None:
             board_name = ssot_snapshot.get("exam_rules", {}).get("board_name") or "Não informada"
         b_name = (board_name or (exam.board.name if exam.board else "LEGALLE")).upper().strip()
@@ -232,6 +241,7 @@ class CatalogPipelineService:
         if scoped_topics is not None:
             q_stmt = q_stmt.where(
                 Question.topic_id.in_(scoped_topics), Question.ssot_snapshot_id == snapshot_id,
+                Question.review_status == QUESTION_REVIEW_INDEPENDENTLY_VALIDATED,
             )
         existing_pool = list((await db.execute(q_stmt.order_by(Question.created_at.desc()))).scalars().all())
 
@@ -254,6 +264,7 @@ class CatalogPipelineService:
         reused_count = len(selected_questions)
         missing_count = max(0, quantity - reused_count)
         newly_generated_count = 0
+        new_entities: List[Question] = []
 
         # Assinaturas já ocupadas no banco + lote selecionado para bloquear 100% de duplicidade
         all_known_sigs = set(excluded_sigs)
@@ -282,7 +293,6 @@ class CatalogPipelineService:
             import random
             random.shuffle(pool)
 
-            new_entities: List[Question] = []
             rounds = 0
             max_rounds = 3
 
@@ -342,7 +352,12 @@ class CatalogPipelineService:
                     from app.services.document_security import wrap_untrusted_document_block
 
                     real_excerpts = [
-                        wrap_untrusted_document_block(scoped_topics[top_obj.id]["evidence_excerpt"])
+                        wrap_untrusted_document_block(
+                            f"Documento oficial: {scoped_topics[top_obj.id].get('evidence_document_title') or 'título não disponível'}; "
+                            f"página {scoped_topics[top_obj.id].get('evidence_page')}; "
+                            f"SHA-256 {scoped_topics[top_obj.id].get('evidence_document_sha256') or 'não disponível'}.\n"
+                            f"{scoped_topics[top_obj.id]['evidence_excerpt']}"
+                        )
                     ]
 
                 header_ctx = (
@@ -358,14 +373,32 @@ class CatalogPipelineService:
                     chunks_context=context_chunks,
                     quantity=min(still_needed + 2, 12),
                     difficulty_level=difficulty_level,
+                    official_context=True,
                 )
 
                 for q_data in ai_batch:
                     if len(new_entities) >= missing_count:
                         break
+                    if not isinstance(q_data, dict):
+                        continue
                     stmt_text = str(q_data.get("statement", "")).strip()
                     if not stmt_text or len(stmt_text) < 25:
                         continue
+                    if scoped_topics is not None:
+                        topic_evidence = scoped_topics.get(top_obj.id) if top_obj else None
+                        from app.services.evidence_validation import (
+                            OfficialQuestionValidationStatus,
+                            raise_for_question_validation_result,
+                            validate_official_generated_question,
+                        )
+                        if topic_evidence is None:
+                            continue
+                        review = await validate_official_generated_question(
+                            db, ssot_snapshot, topic_evidence, q_data,
+                        )
+                        if review.status != OfficialQuestionValidationStatus.VALIDATED:
+                            raise_for_question_validation_result(review)
+                            continue
                     sig = canonical_statement_signature(stmt_text)
                     if sig in all_known_sigs:
                         continue
@@ -381,29 +414,40 @@ class CatalogPipelineService:
                         difficulty_level=difficulty_level,
                         statement=stmt_text,
                         options_json=q_data.get("options", []),
-                        correct_option=str(q_data.get("correct_option", "A")).strip().upper()[:1],
-                        justification=str(q_data.get("justification", "")).strip() or "Gabarito fundamentado no conteúdo programático.",
+                        correct_option=str(q_data.get("correct_option") or "").strip().upper()[:1],
+                        justification=str(q_data.get("justification") or "").strip(),
                         distractor_explanations=q_data.get("distractor_explanations") or {},
-                        source_reference=str(q_data.get("source_reference") or f"{disc.name if disc else discipline_label}")[:255],
+                        source_reference=str(q_data.get("source_reference") or "")[:255],
                         cognitive_skill=str(q_data.get("cognitive_skill") or "Aplicação Conceitual")[:100],
                         is_ai_generated=True,
                         official_exam_name=f"Questão Inédita IA ({b_name})",
                         content_hash=sig,
+                        review_status=QUESTION_REVIEW_INDEPENDENTLY_VALIDATED if scoped_topics is not None else "approved",
                     )
-                    db.add(q_entity)
-                    await db.flush()
-                    if top_obj:
-                        db.add(QuestionTopicLink(question_id=q_entity.id, topic_id=top_obj.id))
                     new_entities.append(q_entity)
 
+            if missing_count > 0 and not new_entities:
+                from app.services.question_generator import QuestionGenerationInvalid
+                raise QuestionGenerationInvalid("Nenhuma questão gerada passou pela validação do cargo e do snapshot atuais.")
             if new_entities:
-                await db.commit()
+                # Keep validation atomic: no candidate reaches the session until
+                # the bounded generation rounds have completed successfully.
+                db.add_all(new_entities)
+                await db.flush()
+                for q_entity in new_entities:
+                    if q_entity.topic_id:
+                        db.add(QuestionTopicLink(question_id=q_entity.id, topic_id=q_entity.topic_id))
                 newly_generated_count = len(new_entities)
                 selected_questions.extend(new_entities)
 
         # 3. Persiste exposição imediata de TODAS as questões entregues (nunca mais voltam na geração normal)
         if user_id and selected_questions:
+            # The question rows, topic links, and user exposure records share one
+            # transaction. A failed exposure write must not leave an undelivered
+            # batch committed as if it had completed successfully.
             await record_practice_exposures(db, user_id, [q.id for q in selected_questions])
+        elif new_entities:
+            await db.commit()
 
         questions_read: List[QuestionDetailRead] = []
         for q in selected_questions:
@@ -431,6 +475,8 @@ class CatalogPipelineService:
             "discipline_name": discipline_label,
             "board_name": b_name,
             "total_questions": len(questions_read),
+            "requested_quantity": quantity,
+            "shortfall": max(0, quantity - len(questions_read)),
             "reused_questions_count": reused_count,
             "newly_generated_count": newly_generated_count,
             "questions": questions_read,
@@ -1011,6 +1057,35 @@ class CatalogPipelineService:
                 ).scalars().all()
             )
             next_version = (prev_notices[0].version_sequence + 1) if prev_notices else 1
+            parsed_test_date = str(parsed.test_date or "").strip()
+            parsed_test_date_page = int((parsed.source_references or {}).get("dates_source_page") or 0)
+            test_date_evidence_excerpt = next((
+                line.strip()[:1200]
+                for page_number, page_text in pages
+                if int(page_number) == parsed_test_date_page
+                for line in page_text.splitlines()
+                if parsed_test_date
+                and parsed_test_date in line
+                and re.search(r"(?i)(aplica[çc][ãa]o da[s]? prova[s]?|data da prova)", line)
+            ), "")
+            parsed_board_name = str(parsed.exam_board or "").strip()
+            parsed_board_key = cls.normalize_text(parsed_board_name)
+            board_evidence_candidate = next((
+                {
+                    "value": parsed_board_name, "document_id": str(doc.id),
+                    "document_sha256": doc.sha256_hash, "page": int(page_number),
+                    "excerpt": line.strip()[:1200],
+                    "method": "deterministic_labeled_board_parser",
+                }
+                for page_number, page_text in pages
+                for line in page_text.splitlines()
+                if parsed_board_key and parsed_board_key in cls.normalize_text(line)
+                and any(marker in cls.normalize_text(line) for marker in (
+                    "banca organizadora", "banca examinadora", "organizadora do concurso",
+                    "organizadora do certame", "responsavel pela organizacao",
+                    "responsavel pela execucao",
+                ))
+            ), None)
 
             notice_obj = ExamNotice(
                 exam_id=exam_obj.id,
@@ -1025,6 +1100,26 @@ class CatalogPipelineService:
                     "exam_board": board_str,
                     "test_date": test_date_str,
                     "ai_extracted": bool(ai_positions or ai_disciplines),
+                    "position_evidence_candidates": [
+                        {
+                            "title": candidate.title,
+                            "specialty": candidate.specialty or None,
+                            "page": candidate.source_page,
+                            "excerpt": candidate.source_excerpt,
+                            "method": "deterministic_notice_parser",
+                        }
+                        for candidate in parsed.positions
+                        if candidate.source_excerpt and candidate.source_page > 0
+                    ],
+                    "test_date_evidence_candidate": ({
+                        "value": parsed_test_date,
+                        "document_id": str(doc.id),
+                        "document_sha256": doc.sha256_hash,
+                        "page": parsed_test_date_page,
+                        "excerpt": test_date_evidence_excerpt,
+                        "method": "deterministic_date_label_parser",
+                    } if parsed_test_date and test_date_evidence_excerpt else None),
+                    "exam_board_evidence_candidate": board_evidence_candidate,
                 },
             )
             db.add(notice_obj)
@@ -1340,6 +1435,7 @@ class CatalogPipelineService:
     @classmethod
     async def link_verified_document_syllabus(cls, db, notice, document, positions, pages) -> int:
         """Publish only associations named in a verified document and backed by indexed pages."""
+        from app.services.evidence_validation import find_contextual_excerpt
         from app.services.ssot_engine import (
             DisciplineScopeTypeEnum,
             InfoValidationStatusEnum,
@@ -1365,6 +1461,7 @@ class CatalogPipelineService:
             (await db.scalars(select(DocumentChunk.page_number).where(DocumentChunk.document_id == document.id))).all()
         )
         blocks, completed = ExamNoticeParserService.extract_scoped_syllabus(pages, list(eligible))
+        page_texts = {int(number): content for number, content in pages}
         existing = (await db.scalars(
             select(Discipline).where(Discipline.notice_id == notice.id).order_by(Discipline.order_index, Discipline.id)
         )).all()
@@ -1396,6 +1493,29 @@ class CatalogPipelineService:
 
             for name in block.positions:
                 position = eligible[name]
+                def scoped_excerpt(page_number: int, value: str, *, scoped_position: Optional[str]) -> str:
+                    source_page = page_texts.get(page_number, "")
+                    excerpt = find_contextual_excerpt(
+                        source_page, value,
+                        position_title=scoped_position,
+                    )
+                    # Some official programs break a numbered item across pages.
+                    # Cite a substantial suffix on its final page; the validator
+                    # separately confirms the complete item in same-document context.
+                    if excerpt is None:
+                        normalized_parts = cls.normalize_text(value).split()
+                        for start in range(1, len(normalized_parts) - 2):
+                            suffix = " ".join(normalized_parts[start:])
+                            excerpt = find_contextual_excerpt(source_page, suffix)
+                            if excerpt and len(suffix) >= 24:
+                                break
+                    excerpt = excerpt or value
+                    # Scope is persisted in the validated position-discipline link.
+                    # Keep the quotation contiguous and local to its cited page;
+                    # appending a block heading from elsewhere on that page makes
+                    # the recorded excerpt fail exact source-page verification.
+                    return excerpt[:1200]
+
                 scope = (
                     DisciplineScopeTypeEnum.COMMON_ALL if block.common_all
                     else DisciplineScopeTypeEnum.SPECIALTY_SPECIFIC if position.specialty
@@ -1405,7 +1525,10 @@ class CatalogPipelineService:
                     db, exam_id=notice.exam_id, notice_id=notice.id, position_id=position.id,
                     discipline_id=discipline.id, scope_type=scope.value, validation_status=validated,
                     evidence_document_id=document.id, evidence_page=block.discipline_page,
-                    evidence_excerpt=block.discipline,
+                    evidence_excerpt=scoped_excerpt(
+                        block.discipline_page, block.discipline,
+                        scoped_position=None if block.common_all else position.title,
+                    ),
                 )
                 position.validation_status = validated
                 discipline.validation_status = validated
@@ -1425,7 +1548,10 @@ class CatalogPipelineService:
                     topic.validation_status = validated
                     topic.evidence_document_id = document.id
                     topic.evidence_page = page
-                    topic.evidence_excerpt = title
+                    topic.evidence_excerpt = scoped_excerpt(
+                        page, title,
+                        scoped_position=None if block.common_all else position.title,
+                    )
                     await db.flush()
                     linked_topics.add(topic.id)
                     if name in completed:
@@ -1594,6 +1720,41 @@ class CatalogPipelineService:
         document.official_verified_at = datetime.now(timezone.utc)
         document.metadata_payload = {**metadata, "is_shared_catalog": True}
         await db.flush()
+        # Cargo candidates remain pending until their exact title is found in
+        # the verified notice page and the deterministic parser supplies a
+        # source excerpt. Keep this provenance in the existing notice metadata.
+        if metadata.get("doc_category") == "EDITAL_PRINCIPAL":
+            parsed_notice = ExamNoticeParserService.parse_notice_text(pages)
+            page_texts = {int(page): text for page, text in pages}
+            persisted_positions = (await db.scalars(
+                select(ExamPosition).where(ExamPosition.notice_id == notice.id)
+            )).all()
+            verified_refs = []
+            for position in persisted_positions:
+                candidate = next((
+                    item for item in parsed_notice.positions
+                    if cls.normalize_text(item.title) == cls.normalize_text(position.title)
+                    and cls.normalize_text(item.specialty or "") == cls.normalize_text(position.specialty or "")
+                    and item.source_excerpt
+                    and item.source_page in page_texts
+                    and cls.normalize_text(item.source_excerpt) in cls.normalize_text(page_texts[item.source_page])
+                    and cls.normalize_text(item.title) in cls.normalize_text(item.source_excerpt)
+                ), None)
+                if candidate is None:
+                    continue
+                position.validation_status = "VALIDATED"
+                verified_refs.append({
+                    "position_id": str(position.id), "title": position.title,
+                    "specialty": position.specialty, "document_id": str(document.id),
+                    "document_sha256": document.sha256_hash, "page": candidate.source_page,
+                    "excerpt": candidate.source_excerpt,
+                    "method": "verified_official_notice_deterministic_match",
+                })
+            notice.parsed_metadata = {
+                **(notice.parsed_metadata or {}),
+                "validated_position_evidence": verified_refs,
+            }
+            await db.flush()
         result = await cls._reanalyze_document_syllabus(db, notice, document, pages)
         return {"document_id": str(document.id), "verification_status": "verified", **result}
 
@@ -1845,11 +2006,60 @@ class CatalogPipelineService:
 
         disciplines_added = 0
         topics_added = 0
+        supplement_position_evidence: List[Dict[str, Any]] = []
 
         # Para documentos complementares do edital, extrai automaticamente disciplinas e tópicos reais via IA
         if verified_source_url and category == "EDITAL_COMPLEMENTAR" and target_notice is not None and extract_syllabus:
             try:
                 from app.services.contest_dna_service import _extract_positions_and_syllabus_with_gemini
+
+                # A fonte complementar verificada pode ser a primeira a enumerar
+                # cargos/especialidades. Reuse o parser determinístico e somente
+                # persista candidatos com trecho literal na página declarada.
+                parsed_supplement_positions = ExamNoticeParserService.parse_notice_text(pages).positions
+                known_position_keys = {
+                    (cls.normalize_text(position.title), cls.normalize_text(position.specialty or ""))
+                    for position in (target_notice.positions or [])
+                }
+                page_text_by_number = {int(number): content for number, content in pages}
+                for candidate in parsed_supplement_positions:
+                    page_text = page_text_by_number.get(int(candidate.source_page or 0), "")
+                    excerpt = str(candidate.source_excerpt or "").strip()
+                    title = str(candidate.title or "").strip()
+                    specialty = str(candidate.specialty or "").strip()
+                    key = (cls.normalize_text(title), cls.normalize_text(specialty))
+                    page_norm = cls.normalize_text(page_text)
+                    excerpt_norm = cls.normalize_text(excerpt)
+                    title_terms = [term for term in key[0].split() if term]
+                    if (
+                        not page_text or not excerpt or not title or not key[0]
+                        or key in known_position_keys
+                        or excerpt_norm not in page_norm
+                        or not all(term in excerpt_norm for term in title_terms)
+                        or (specialty and key[1] not in excerpt_norm)
+                    ):
+                        continue
+                    position = ExamPosition(
+                        notice_id=target_notice.id,
+                        title=title[:250],
+                        specialty=specialty[:200] or None,
+                        validation_status="PENDING_VALIDATION",
+                    )
+                    db.add(position)
+                    await db.flush()
+                    target_notice.positions.append(position)
+                    supplement_position_evidence.append({
+                        "position_id": str(position.id),
+                        "title": title,
+                        "specialty": specialty or None,
+                        "document_id": str(doc.id),
+                        "document_sha256": doc.sha256_hash,
+                        "page": int(candidate.source_page),
+                        "excerpt": excerpt,
+                        "method": "verified_supplement_deterministic_position_parser",
+                        "source_url": verified_source_url,
+                    })
+                    known_position_keys.add(key)
 
                 header_hint = {
                     "exam_title": exam_obj.title,
@@ -1919,6 +2129,23 @@ class CatalogPipelineService:
             doc.official_verification_method = "official_research"
             doc.official_source_url = verified_source_url
             doc.official_verified_at = datetime.now(timezone.utc)
+            if supplement_position_evidence:
+                for position in target_notice.positions or []:
+                    if any(ref["position_id"] == str(position.id) for ref in supplement_position_evidence):
+                        position.validation_status = "VALIDATED"
+                existing_meta = dict(target_notice.parsed_metadata or {})
+                existing_refs = list(existing_meta.get("validated_position_evidence") or [])
+                existing_ids = {str(item.get("position_id")) for item in existing_refs}
+                existing_refs.extend(
+                    ref for ref in supplement_position_evidence if ref["position_id"] not in existing_ids
+                )
+                evidence_candidates = list(existing_meta.get("position_evidence_candidates") or [])
+                evidence_candidates.extend(supplement_position_evidence)
+                target_notice.parsed_metadata = {
+                    **existing_meta,
+                    "position_evidence_candidates": evidence_candidates,
+                    "validated_position_evidence": existing_refs,
+                }
             await db.flush()
             validated_topics = await cls.link_verified_document_syllabus(
                 db, target_notice, doc,

@@ -3,7 +3,7 @@ import uuid
 from typing import Annotated, Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, desc, func, or_, select
+from sqlalchemy import and_, delete, desc, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from app.api.deps import get_current_user, require_role
@@ -16,7 +16,7 @@ from app.models.board_intelligence import (
     StudentBoardStrategy,
 )
 from app.models.exam import Discipline, ExamBoard, Topic
-from app.models.question import Question, QuestionTypeEnum
+from app.models.question import QUESTION_REVIEW_INDEPENDENTLY_VALIDATED, Question, QuestionTypeEnum
 from app.models.user import User, UserRoleEnum
 from app.services.board_classifier_gemini import board_classifier
 from app.services.board_statistical_engine import board_statistical_engine
@@ -298,6 +298,14 @@ async def get_official_questions(
         .where(
             Question.board_id == board_id,
             Question.is_annulled == False,
+            or_(
+                and_(Question.exam_id.is_not(None), Question.review_status == QUESTION_REVIEW_INDEPENDENTLY_VALIDATED),
+                and_(
+                    Question.exam_id.is_(None), Question.ssot_snapshot_id.is_(None),
+                    Question.discipline_id.is_(None), Question.topic_id.is_(None),
+                    Question.review_status == "approved",
+                ),
+            ),
         )
     )
 
@@ -389,10 +397,6 @@ async def generate_calibrated_board_questions(
     from app.services.banca_dna_engine import banca_dna_engine
     from app.services.entitlement_service import entitlement_service
 
-    await entitlement_service.enforce_quota(
-        db, current_user, "banca_dna_generations_per_month", increment=payload.quantity
-    )
-
     board = (await db.execute(select(ExamBoard).where(ExamBoard.id == board_id))).scalar_one_or_none()
     if not board:
         raise HTTPException(status_code=404, detail="Banca examinadora não encontrada.")
@@ -409,6 +413,18 @@ async def generate_calibrated_board_questions(
     position_id = active_ue.position_id if active_ue else None
     position_title = active_ue.position.title if (active_ue and active_ue.position) else "Cargos do Edital"
     exam_title = active_ue.exam.title if (active_ue and active_ue.exam) else "Concurso Público"
+
+    if exam_id is not None or position_id is not None:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "QUESTION_PENDING_INDEPENDENT_REVIEW",
+                "message": "Este gerador de banca ainda não possui fundamentação independente para questões oficiais. Use a geração contextual validada do concurso.",
+            },
+        )
+    await entitlement_service.enforce_quota(
+        db, current_user, "banca_dna_generations_per_month", increment=payload.quantity
+    )
 
     allowed_disciplines = []
     ssot_snapshot_id = None

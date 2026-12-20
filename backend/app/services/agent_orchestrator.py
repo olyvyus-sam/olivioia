@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.adaptive import Flashcard, FlashcardStateEnum, StudyPlan, StudyPlanItem
 from app.models.document import Document, DocumentChunk
 from app.models.exam import Discipline, Exam, Topic, ExamBoard
-from app.models.question import Question, QuestionTypeEnum
+from app.models.question import QUESTION_REVIEW_INDEPENDENTLY_VALIDATED, Question, QuestionTypeEnum
 from app.models.summary import StudySummary, SummaryTypeEnum
 from app.services.mcp_client import mcp_client
 from app.services.ollama_client import ollama_service
@@ -288,6 +288,7 @@ class AgentOrchestratorService:
         position_id: Optional[uuid.UUID] = None,
         notice_id: Optional[uuid.UUID] = None,
         ssot_snapshot_id: Optional[uuid.UUID] = None,
+        ssot_snapshot: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         agent = self._select_agent(query, preferred_agent, action_mode)
         tool_calls_executed: List[Dict[str, Any]] = []
@@ -310,13 +311,10 @@ class AgentOrchestratorService:
         active_exam: Optional[Exam] = None
 
         if db:
-            exam_query = select(Exam).options(selectinload(Exam.board))
             if exam_id is not None:
-                exam_query = exam_query.where(Exam.id == exam_id)
-            else:
-                exam_query = exam_query.where(Exam.is_active.is_(True)).limit(1)
-            exam_res = await db.execute(exam_query)
-            active_exam = exam_res.scalar_one_or_none()
+                exam_query = select(Exam).options(selectinload(Exam.board)).where(Exam.id == exam_id)
+                exam_res = await db.execute(exam_query)
+                active_exam = exam_res.scalar_one_or_none()
             if discipline_id:
                 disc_obj = (
                     await db.execute(select(Discipline).where(Discipline.id == discipline_id))
@@ -375,6 +373,10 @@ class AgentOrchestratorService:
         if db and user_uuid:
             # MODO A: GERAR 10 QUESTÕES INÉDITAS INTERATIVAS E SALVAR NO BANCO
             if resolved_mode == "generate_questions":
+                from app.services.question_generator import QuestionGenerationInvalid
+                official_mode = active_exam is not None or ssot_snapshot_id is not None
+                if official_mode and (official_topic is None or ssot_snapshot is None):
+                    raise QuestionGenerationInvalid("A geração oficial exige tópico e snapshot SSOT validados.")
                 # Constrói contexto a partir dos chunks reais encontrados
                 chunk_texts = [c.get("text", "") for c in chunks if c.get("text")]
                 board_to_use = "Não informada" if official_topic is not None else "LEGALLE CONCURSOS"
@@ -391,10 +393,34 @@ class AgentOrchestratorService:
                     chunks_context=chunk_texts,
                     quantity=10,
                     difficulty_level=3,
+                    official_context=official_mode,
                 )
 
+                validated_candidates = []
+                if official_mode:
+                    from app.services.evidence_validation import (
+                        OfficialQuestionValidationStatus,
+                        raise_for_question_validation_result,
+                        validate_official_generated_question,
+                    )
+                    for candidate in raw_calibrated_questions:
+                        if not isinstance(candidate, dict):
+                            continue
+                        validation = await validate_official_generated_question(
+                            db, ssot_snapshot, official_topic, candidate,
+                        )
+                        if validation.status == OfficialQuestionValidationStatus.VALIDATED:
+                            validated_candidates.append(candidate)
+                        else:
+                            raise_for_question_validation_result(validation)
+                else:
+                    validated_candidates = [candidate for candidate in raw_calibrated_questions if isinstance(candidate, dict)]
+                if official_topic is not None and not validated_candidates:
+                    raise QuestionGenerationInvalid("Nenhuma questão do lote passou pela validação oficial.")
+
                 generated_questions_list = []
-                for idx, q_data in enumerate(raw_calibrated_questions):
+                new_question_entities = []
+                for idx, q_data in enumerate(validated_candidates):
                     q_entity = Question(
                         ssot_snapshot_id=ssot_snapshot_id,
                         exam_id=active_exam.id if active_exam else None,
@@ -412,20 +438,23 @@ class AgentOrchestratorService:
                         cognitive_skill=q_data.get("cognitive_skill", "Interpretação e Rigor Conceitual"),
                         is_ai_generated=True,
                         official_exam_name=f"Inédita ({board_to_use})",
+                        review_status=QUESTION_REVIEW_INDEPENDENTLY_VALIDATED if official_mode else "approved",
                     )
-                    db.add(q_entity)
-                    await db.flush()
-                    generated_questions_list.append(
-                        {
-                            "id": str(q_entity.id),
-                            "statement": q_entity.statement,
-                            "options": q_entity.options_json,
-                            "correct_option": q_entity.correct_option,
-                            "justification": q_entity.justification,
-                            "source_reference": q_entity.source_reference,
-                            "difficulty_level": q_entity.difficulty_level,
-                        }
-                    )
+                    new_question_entities.append(q_entity)
+                db.add_all(new_question_entities)
+                await db.flush()
+                generated_questions_list = [
+                    {
+                        "id": str(q_entity.id),
+                        "statement": q_entity.statement,
+                        "options": q_entity.options_json,
+                        "correct_option": q_entity.correct_option,
+                        "justification": q_entity.justification,
+                        "source_reference": q_entity.source_reference,
+                        "difficulty_level": q_entity.difficulty_level,
+                    }
+                    for q_entity in new_question_entities
+                ]
                 await db.commit()
                 created_artifacts["questions"] = generated_questions_list
                 tool_calls_executed.append(

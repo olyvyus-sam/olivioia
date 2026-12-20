@@ -44,6 +44,30 @@ from app.services.ai_telemetry import (
 _OLLAMA_SEMAPHORE = asyncio.Semaphore(2)
 
 
+def _gemini_output_token_limit(requested: int) -> int:
+    """Honor the caller limit and any stricter homologation ceiling."""
+    limit = max(1, int(requested))
+    configured_cap = os.getenv("GEMINI_HOMOLOG_MAX_OUTPUT_TOKENS")
+    if configured_cap:
+        try:
+            limit = min(limit, max(1, int(configured_cap)))
+        except ValueError:
+            # An invalid safety setting must not silently expand the request.
+            return 1
+    return limit
+
+
+def _gemini_model_attempt_plan() -> tuple[list[str], int]:
+    configured = os.getenv("CONCURSO_GEMINI_MODEL", "gemini-flash-lite-latest")
+    if os.getenv("GEMINI_HOMOLOG_MAX_CALLS_PER_RUN"):
+        # The dedicated homologation environment must not silently try backup
+        # models or retry a failed request beyond its explicitly bounded sample.
+        return [configured.replace("models/", "")], 1
+    candidates = [configured, "gemini-flash-lite-latest", "gemini-3-flash-preview"]
+    seen: set[str] = set()
+    return [m.replace("models/", "") for m in candidates if not (m in seen or seen.add(m))], 2
+
+
 class OllamaClientService:
     def __init__(self, base_url: Optional[str] = None):
         self.base_url = (base_url or settings.CONCURSO_OLLAMA_BASE_URL).rstrip("/")
@@ -121,17 +145,11 @@ class OllamaClientService:
         max_tokens: int,
     ) -> Tuple[Optional[str], str, int, int]:
         """Chama a API do Google Gemini com retry/backoff p/ 429 e leitura real de usageMetadata."""
-        candidate_models = [
-            os.getenv("CONCURSO_GEMINI_MODEL", "gemini-flash-lite-latest"),
-            "gemini-flash-lite-latest",
-            "gemini-3-flash-preview",
-        ]
-        seen = set()
-        models_to_try = [m for m in candidate_models if not (m in seen or seen.add(m))]
+        models_to_try, attempts_per_model = _gemini_model_attempt_plan()
 
         generation_config: Dict[str, Any] = {
             "temperature": temperature,
-            "maxOutputTokens": max(1024, max_tokens),
+            "maxOutputTokens": _gemini_output_token_limit(max_tokens),
         }
         if format_json:
             generation_config["responseMimeType"] = "application/json"
@@ -146,7 +164,7 @@ class OllamaClientService:
             for model_name in models_to_try:
                 clean_model = model_name.replace("models/", "")
                 url = f"https://generativelanguage.googleapis.com/v1beta/models/{clean_model}:generateContent?key={api_key.strip()}"
-                for attempt in range(2):
+                for attempt in range(attempts_per_model):
                     try:
                         res = await client.post(url, json=payload)
                         if res.status_code == 200:
