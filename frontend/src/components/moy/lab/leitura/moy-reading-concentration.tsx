@@ -112,9 +112,13 @@ export function MoyReadingConcentration() {
   const [savedState, setSavedState] = useState<SavedReadingState | null>(null);
   const [textZoomHigh, setTextZoomHigh] = useState<boolean>(false);
   const [hydrated, setHydrated] = useState<boolean>(false);
+  const [barPinned, setBarPinned] = useState<boolean>(false);
+  const [barHeight, setBarHeight] = useState<number>(0);
 
   const todayCtaRef = useRef<HTMLButtonElement | null>(null);
   const focusModeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const barWrapperRef = useRef<HTMLDivElement | null>(null);
+  const barRef = useRef<HTMLDivElement | null>(null);
   const sectionHeadingRefs = useRef<Record<string, HTMLHeadingElement | null>>({});
   const timerAnchorRef = useRef<{ startedAt: number; baseSec: number } | null>(
     null
@@ -174,6 +178,38 @@ export function MoyReadingConcentration() {
     };
   }, []);
 
+  // Mantém a barra de sessão acessível ao topo durante rolagem (independe de overflow-x global)
+  useEffect(() => {
+    if (view !== "reading") {
+      setBarPinned(false);
+      return;
+    }
+    const updatePin = () => {
+      const barEl = barRef.current;
+      const wrapEl = barWrapperRef.current;
+      if (!barEl || !wrapEl) return;
+      const h = barEl.offsetHeight;
+      if (h > 0) setBarHeight(h);
+      const canPin = !textZoomHigh && h > 0 && h <= window.innerHeight * 0.35;
+      if (!canPin) {
+        setBarPinned(false);
+        return;
+      }
+      if (focusMode) {
+        setBarPinned(true);
+        return;
+      }
+      setBarPinned(wrapEl.getBoundingClientRect().top <= 0);
+    };
+    updatePin();
+    window.addEventListener("scroll", updatePin, { passive: true });
+    window.addEventListener("resize", updatePin);
+    return () => {
+      window.removeEventListener("scroll", updatePin);
+      window.removeEventListener("resize", updatePin);
+    };
+  }, [view, focusMode, textZoomHigh]);
+
   // Cronômetro regressivo real baseado em Date.now()
   useEffect(() => {
     if (view !== "reading" || !running) {
@@ -222,14 +258,42 @@ export function MoyReadingConcentration() {
     scrollAndFocusSection(targetSecId);
   };
 
-  // Alternar Modo concentração preservando posição de leitura e foco no botão
+  // Alternar Modo concentração preservando a âncora do parágrafo visível e foco no botão
   const handleToggleFocusMode = () => {
-    const currentSec = activeSectionId;
+    const bar = document.querySelector(".moy-r5-session-bar");
+    const barBottom = bar ? bar.getBoundingClientRect().bottom : 84;
+    const paras = Array.from(
+      document.querySelectorAll<HTMLElement>(".moy-r5-article p[data-para-id]")
+    );
+    let anchorEl: HTMLElement | null = null;
+    let bestDist = Infinity;
+    for (const p of paras) {
+      const r = p.getBoundingClientRect();
+      if (r.bottom <= barBottom + 16 || r.top >= window.innerHeight - 16) {
+        continue;
+      }
+      const dist = Math.abs(r.top - (barBottom + 24));
+      if (dist < bestDist) {
+        bestDist = dist;
+        anchorEl = p;
+      }
+    }
+    const anchorId = anchorEl?.getAttribute("data-para-id") ?? null;
+    const savedTop = anchorEl ? anchorEl.getBoundingClientRect().top : null;
+
     setFocusMode((prev) => !prev);
     window.requestAnimationFrame(() => {
-      const heading = sectionHeadingRefs.current[currentSec];
-      if (heading) {
-        heading.scrollIntoView({ behavior: "auto", block: "start" });
+      if (anchorId && savedTop !== null) {
+        const target = document.querySelector<HTMLElement>(
+          `.moy-r5-article p[data-para-id="${anchorId}"]`
+        );
+        if (target) {
+          const newTop = target.getBoundingClientRect().top;
+          const delta = newTop - savedTop;
+          if (Math.abs(delta) > 1) {
+            window.scrollBy({ top: delta, behavior: "auto" });
+          }
+        }
       }
       focusModeBtnRef.current?.focus({ preventScroll: true });
     });
@@ -413,52 +477,66 @@ export function MoyReadingConcentration() {
       {view === "reading" && (
         <>
           {/* Barra superior compacta (permanece acessível no Modo concentração) */}
-          <div className="moy-r5-session-bar" role="region" aria-label="Controles da sessão de leitura">
-            <div className="moy-r5-wrap moy-r5-session-bar-row">
-              <div className="moy-r5-bar-left">
-                <p className="moy-r5-bar-title">
-                  Interpretação de textos · Português
-                </p>
-                <span
-                  className="moy-r5-bar-clock"
-                  role="timer"
-                  data-testid="r5-session-timer"
-                >
-                  {formatClock(remainingSec)}
-                </span>
-              </div>
+          <div
+            ref={barWrapperRef}
+            style={{ minHeight: barPinned && barHeight > 0 ? barHeight : undefined }}
+          >
+            <div
+              ref={barRef}
+              className={
+                barPinned
+                  ? "moy-r5-session-bar moy-r5-session-bar--pinned"
+                  : "moy-r5-session-bar"
+              }
+              role="region"
+              aria-label="Controles da sessão de leitura"
+            >
+              <div className="moy-r5-wrap moy-r5-session-bar-row">
+                <div className="moy-r5-bar-left">
+                  <p className="moy-r5-bar-title">
+                    Interpretação de textos · Português
+                  </p>
+                  <span
+                    className="moy-r5-bar-clock"
+                    role="timer"
+                    data-testid="r5-session-timer"
+                  >
+                    {formatClock(remainingSec)}
+                  </span>
+                </div>
 
-              <div className="moy-r5-bar-actions">
-                <button
-                  ref={focusModeBtnRef}
-                  type="button"
-                  className="moy-r5-bar-btn"
-                  data-testid="r5-focus-mode-btn"
-                  aria-pressed={focusMode}
-                  onClick={handleToggleFocusMode}
-                >
-                  {focusMode ? (
-                    <>
-                      <Minimize2 size={16} aria-hidden="true" />
-                      <span>Sair do modo concentração</span>
-                    </>
-                  ) : (
-                    <>
-                      <Maximize2 size={16} aria-hidden="true" />
-                      <span>Modo concentração</span>
-                    </>
-                  )}
-                </button>
+                <div className="moy-r5-bar-actions">
+                  <button
+                    ref={focusModeBtnRef}
+                    type="button"
+                    className="moy-r5-bar-btn"
+                    data-testid="r5-focus-mode-btn"
+                    aria-pressed={focusMode}
+                    onClick={handleToggleFocusMode}
+                  >
+                    {focusMode ? (
+                      <>
+                        <Minimize2 size={16} aria-hidden="true" />
+                        <span>Sair do modo concentração</span>
+                      </>
+                    ) : (
+                      <>
+                        <Maximize2 size={16} aria-hidden="true" />
+                        <span>Modo concentração</span>
+                      </>
+                    )}
+                  </button>
 
-                <button
-                  type="button"
-                  className="moy-r5-bar-interrupt"
-                  data-testid="r5-interrupt-btn"
-                  onClick={handleInterrupt}
-                >
-                  <RotateCcw size={15} aria-hidden="true" />
-                  <span>Interromper e voltar depois</span>
-                </button>
+                  <button
+                    type="button"
+                    className="moy-r5-bar-interrupt"
+                    data-testid="r5-interrupt-btn"
+                    onClick={handleInterrupt}
+                  >
+                    <RotateCcw size={15} aria-hidden="true" />
+                    <span>Interromper e voltar depois</span>
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -506,7 +584,11 @@ export function MoyReadingConcentration() {
                       </h2>
 
                       {sec.paragraphs.map((para, i) => (
-                        <p key={i} className="moy-r5-prose">
+                        <p
+                          key={i}
+                          className="moy-r5-prose"
+                          data-para-id={`${sec.id}-p${i}`}
+                        >
                           {para}
                         </p>
                       ))}
@@ -519,8 +601,8 @@ export function MoyReadingConcentration() {
                         onClick={() => setActiveSectionId(sec.id)}
                       >
                         {isActive
-                          ? "Ponto de leitura atual"
-                          : "Marcar esta seção como ponto atual"}
+                          ? "Marcada para retomada (manual)"
+                          : "Marcar seção para retomada"}
                       </button>
                     </section>
                   );
@@ -546,8 +628,20 @@ export function MoyReadingConcentration() {
                         color: "var(--r5-navy-68)",
                       }}
                     >
-                      {running ? "Em andamento" : "Pausado"} · Ponto atual:{" "}
+                      {running ? "Em andamento" : "Pausado"} · Retomada (manual):{" "}
                       <strong>{getSectionMeta(activeSectionId).order}</strong>
+                    </p>
+                    <p
+                      data-testid="r5-resume-marker-note"
+                      style={{
+                        margin: 0,
+                        fontSize: "0.75rem",
+                        lineHeight: 1.45,
+                        color: "var(--r5-navy-68)",
+                      }}
+                    >
+                      O Modo concentração preserva o parágrafo visível na tela. Ao
+                      interromper, a retomada volta à seção marcada manualmente.
                     </p>
                     <button
                       type="button"
