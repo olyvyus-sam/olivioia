@@ -1,7 +1,7 @@
 "use client";
 
-import React from "react";
-import { ArrowRight, Check, Pause, Play, RotateCcw } from "lucide-react";
+import React, { useState } from "react";
+import { ArrowRight, Check, ChevronDown, ChevronUp, Pause, Play, RotateCcw } from "lucide-react";
 import {
   CLEAN_SLATE_EXAMS,
   CLEAN_SLATE_STEPS,
@@ -13,8 +13,16 @@ import {
 } from "./clean-slate-engine";
 import "./clean-slate-b.css";
 
+function formatPlannedDuration(minutes: number): string {
+  if (minutes === 30) return "30 min planejados";
+  if (minutes === 60) return "1 hora planejada";
+  return `${formatMinutesLabel(minutes)} planejadas`;
+}
+
 export function MoyCleanSlateB() {
   const hub = useCleanSlateStudyHub("proposal_b");
+  const [mobileTimeOpen, setMobileTimeOpen] = useState(false);
+  const [labStatesOpen, setLabStatesOpen] = useState(false);
 
   return (
     <div className="moy-csb-root" data-proposal="clean-slate-b" data-view={hub.view}>
@@ -77,20 +85,52 @@ export function MoyCleanSlateB() {
           </div>
 
           {hub.view !== "session" && (
-            <div className="moy-csb-time-strip" role="group" aria-label="Tempo disponível hoje">
-              {DAILY_PLAN_TIME_OPTIONS.map((opt) => (
+            <>
+              <div className="moy-csb-mobile-time-row">
+                <span className="moy-csb-planned-text" data-testid="csb-planned-text">
+                  {formatPlannedDuration(hub.totalMinutes)}
+                </span>
                 <button
-                  key={opt.minutes}
                   type="button"
-                  className="moy-csb-time-pill"
-                  aria-pressed={hub.duration === opt.minutes}
-                  onClick={() => hub.setDuration(opt.minutes)}
+                  className="moy-csb-adjust-btn"
+                  data-testid="csb-adjust-time-btn"
+                  aria-expanded={mobileTimeOpen}
+                  aria-controls="moy-csb-time-selector"
+                  onClick={() => setMobileTimeOpen((prev) => !prev)}
                 >
-                  {hub.duration === opt.minutes && <Check size={14} aria-hidden="true" />}
-                  <span>{opt.label}</span>
+                  <span>Ajustar tempo</span>
+                  {mobileTimeOpen ? (
+                    <ChevronUp size={15} aria-hidden="true" />
+                  ) : (
+                    <ChevronDown size={15} aria-hidden="true" />
+                  )}
                 </button>
-              ))}
-            </div>
+              </div>
+
+              <div
+                id="moy-csb-time-selector"
+                className="moy-csb-time-strip"
+                data-mobile-open={mobileTimeOpen ? "true" : "false"}
+                role="group"
+                aria-label="Tempo disponível hoje"
+              >
+                {DAILY_PLAN_TIME_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.minutes}
+                    type="button"
+                    className="moy-csb-time-pill"
+                    aria-pressed={hub.duration === opt.minutes}
+                    onClick={() => {
+                      hub.setDuration(opt.minutes);
+                      setMobileTimeOpen(false);
+                    }}
+                  >
+                    {hub.duration === opt.minutes && <Check size={14} aria-hidden="true" />}
+                    <span>{opt.label}</span>
+                  </button>
+                ))}
+              </div>
+            </>
           )}
         </div>
 
@@ -326,29 +366,57 @@ export function MoyCleanSlateB() {
         )}
 
         <footer className="moy-csb-footer">
-          <span>
-            Clean Slate Proposta B · Dados ilustrativos · Persistência local na sessão
-            do navegador
-          </span>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-            {(["ready", "loading", "empty", "error"] as const).map((st) => (
-              <button
-                key={st}
-                type="button"
-                className="moy-csb-chip"
-                aria-pressed={hub.uiStatus === st}
-                onClick={() => hub.setUiStatus(st)}
-              >
-                {st === "ready"
-                  ? "Normal"
-                  : st === "loading"
-                  ? "Carregando"
-                  : st === "empty"
-                  ? "Vazio"
-                  : "Erro"}
-              </button>
-            ))}
+          <div className="moy-csb-footer-top">
+            <span>
+              Central de Estudos MOY · Dados ilustrativos · Persistência local na
+              sessão do navegador
+            </span>
+            <button
+              type="button"
+              className="moy-csb-lab-toggle"
+              data-testid="csb-lab-states-toggle"
+              aria-expanded={labStatesOpen}
+              aria-controls="moy-csb-lab-states"
+              onClick={() => setLabStatesOpen((prev) => !prev)}
+            >
+              <span>Ver estados do protótipo</span>
+              {labStatesOpen ? (
+                <ChevronUp size={14} aria-hidden="true" />
+              ) : (
+                <ChevronDown size={14} aria-hidden="true" />
+              )}
+            </button>
           </div>
+
+          {labStatesOpen && (
+            <div
+              id="moy-csb-lab-states"
+              className="moy-csb-lab-drawer"
+              role="region"
+              aria-label="Simuladores de estado do protótipo"
+            >
+              <span style={{ fontWeight: 700, color: "var(--cs-navy)" }}>
+                Simular estado:
+              </span>
+              {(["ready", "loading", "empty", "error"] as const).map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  className="moy-csb-chip"
+                  aria-pressed={hub.uiStatus === st}
+                  onClick={() => hub.setUiStatus(st)}
+                >
+                  {st === "ready"
+                    ? "Normal"
+                    : st === "loading"
+                    ? "Carregando"
+                    : st === "empty"
+                    ? "Vazio"
+                    : "Erro"}
+                </button>
+              ))}
+            </div>
+          )}
         </footer>
       </main>
     </div>
