@@ -109,10 +109,10 @@
 }
 
 .moy-footer-contact-email {
-  font-size: 0.76rem;
-  color: rgba(244, 241, 232, 0.8);
+  font-size: 0.78rem;
+  color: rgba(244, 241, 232, 0.84);
   padding-left: 23px;
-  word-break: break-word;
+  overflow-wrap: break-word;
 }
 
 .moy-footer-support {

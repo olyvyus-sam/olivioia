@@ -143,7 +143,7 @@ export function MoyFooter({ id = "rodape" }: { id?: string }) {
               <li>
                 <div className="moy-footer-contact-wrap">
                   <a
-                    href="mailto:olivioai.concursos@gmail.com"
+                    href="mailto:suporte@moy.ia.br"
                     className="moy-footer-link"
                     data-testid="f06-contato-link"
                   >
@@ -156,16 +156,18 @@ export function MoyFooter({ id = "rodape" }: { id?: string }) {
                     <span>Contato</span>
                   </a>
                   <span className="moy-footer-contact-email">
-                    olivioai.concursos@gmail.com
+                    suporte@moy.ia.br
                   </span>
                 </div>
               </li>
 
               <li>
-                <span
-                  className="moy-footer-support"
-                  aria-disabled="true"
-                  data-testid="f06-suporte-em-breve"
+                <a
+                  href="https://wa.me/5491168888202?text=Ol%C3%A1!%20Preciso%20de%20suporte%20t%C3%A9cnico%20na%20MOY."
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="moy-footer-link moy-footer-support"
+                  data-testid="f06-suporte-whatsapp"
                 >
                   <Headphones
                     size={15}
@@ -174,8 +176,8 @@ export function MoyFooter({ id = "rodape" }: { id?: string }) {
                     aria-hidden="true"
                   />
                   <span>Suporte Técnico</span>
-                  <span className="moy-footer-badge">Em breve</span>
-                </span>
+                  <span className="moy-footer-badge">WhatsApp</span>
+                </a>
               </li>
             </ul>
           </nav>
