@@ -8,9 +8,10 @@ import { Calendar, FileText, Printer, ShieldCheck } from "lucide-react";
 
 interface LegalDocumentViewerProps {
   doc: LegalDocumentData;
+  brandLabel?: string;
 }
 
-export function LegalDocumentViewer({ doc }: LegalDocumentViewerProps) {
+export function LegalDocumentViewer({ doc, brandLabel = "Documentação Oficial • Olívio AI" }: LegalDocumentViewerProps) {
   const otherLink =
     doc.docType === "terms_of_use"
       ? { href: "/politica-de-privacidade", label: "Ler Política de Privacidade" }
@@ -32,7 +33,7 @@ export function LegalDocumentViewer({ doc }: LegalDocumentViewerProps) {
             <div>
               <div className="olivio-kicker text-gold mb-2">
                 <ShieldCheck size={14} className="me-1" />
-                <span>Documentação Oficial • Olívio AI</span>
+                <span>{brandLabel}</span>
               </div>
               <h1 className="h2 fw-bold text-cream mb-2">{doc.title}</h1>
               <div className="d-flex flex-wrap gap-3 small" style={{ color: "rgba(244, 241, 232, 0.82)" }}>
