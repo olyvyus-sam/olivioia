@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import type { LandingPageConfig } from "./landing-types";
 
 export function buildLandingMetadata(config: LandingPageConfig): Metadata {
-  const fullUrl = `https://olivio.com.br${config.canonicalPath}`;
+  const fullUrl = `https://moy.ia.br${config.canonicalPath}`;
   return {
     title: config.seo.title,
     description: config.seo.description,
@@ -14,8 +14,8 @@ export function buildLandingMetadata(config: LandingPageConfig): Metadata {
       type: "website",
       locale: "pt_BR",
       url: fullUrl,
-      siteName: "OLIVIO AI",
-      title: `${config.seo.title} | OLIVIO AI`,
+      siteName: "MOY",
+      title: `${config.seo.title} | MOY`,
       description: config.seo.description,
       images: [
         {
@@ -28,7 +28,7 @@ export function buildLandingMetadata(config: LandingPageConfig): Metadata {
     },
     twitter: {
       card: "summary_large_image",
-      title: `${config.seo.title} | OLIVIO AI`,
+      title: `${config.seo.title} | MOY`,
       description: config.seo.description,
       images: ["/og-image.png"],
     },
