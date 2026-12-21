@@ -1,0 +1,513 @@
+/* ==========================================================================
+   MOY — Quinta Dobra: Planos e Assinaturas (Proposta B — Preview Isolado)
+   Rota: /design-system/laboratorio/human-editorial/planos-assinaturas
+   Paleta institucional estrita: #082446, #EA731A, #F4F1E8, #FFFFFF
+   ========================================================================== */
+
+.moy-p5-section {
+  --p5-navy: #082446;
+  --p5-navy-86: rgba(8, 36, 70, 0.86);
+  --p5-navy-72: rgba(8, 36, 70, 0.72);
+  --p5-navy-16: rgba(8, 36, 70, 0.16);
+  --p5-ivory: #f4f1e8;
+  --p5-ivory-88: rgba(244, 241, 232, 0.88);
+  --p5-ivory-22: rgba(244, 241, 232, 0.22);
+  --p5-white: #ffffff;
+  --p5-orange: #ea731a;
+  --p5-orange-ink: #9a3f04;
+  --p5-display: var(--font-plus-jakarta), "Plus Jakarta Sans", system-ui, sans-serif;
+  --p5-body: var(--font-inter), "Inter", system-ui, sans-serif;
+
+  background-color: var(--p5-navy);
+  color: var(--p5-white);
+  font-family: var(--p5-body);
+  padding-block: clamp(56px, 7vw, 92px);
+  overflow-x: clip;
+}
+
+.moy-p5-section *,
+.moy-p5-section *::before,
+.moy-p5-section *::after {
+  box-sizing: border-box;
+}
+
+.moy-p5-section p,
+.moy-p5-section li,
+.moy-p5-section td,
+.moy-p5-section th {
+  text-align: left !important;
+  text-justify: auto !important;
+  hyphens: none !important;
+}
+
+.moy-p5-wrap {
+  width: 100%;
+  max-width: 1240px;
+  margin-inline: auto;
+  padding-inline: clamp(16px, 3.2vw, 48px);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(28px, 3.5vw, 40px);
+}
+
+/* Cabeçalho da quinta dobra */
+.moy-p5-header {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 760px;
+}
+
+.moy-p5-eyebrow {
+  font-family: var(--p5-display);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--p5-ivory);
+  margin: 0;
+}
+
+.moy-p5-h2 {
+  font-family: var(--p5-display);
+  font-size: clamp(1.75rem, 3.2vw, 2.5rem);
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--p5-white);
+  margin: 0;
+  overflow-wrap: break-word;
+}
+
+.moy-p5-h2 em {
+  font-style: normal;
+  color: var(--p5-orange);
+}
+
+.moy-p5-lead {
+  font-size: 1rem;
+  line-height: 1.62;
+  color: var(--p5-ivory-88);
+  margin: 0;
+}
+
+.moy-p5-conditions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.moy-p5-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background-color: rgba(244, 241, 232, 0.12);
+  border: 1px solid var(--p5-ivory-22);
+  color: var(--p5-ivory);
+  font-family: var(--p5-display);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  padding: 8px 14px;
+  border-radius: 999px;
+}
+
+/* Grade dos 3 cartões (empilhados no mobile, 3 colunas alinhadas no desktop) */
+.moy-p5-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: stretch;
+}
+
+@media (min-width: 980px) {
+  .moy-p5-section:not([data-text-zoom="high"]) .moy-p5-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 22px;
+  }
+}
+
+.moy-p5-card {
+  background-color: var(--p5-ivory);
+  color: var(--p5-navy);
+  border: 1px solid var(--p5-ivory-22);
+  border-radius: 24px;
+  padding: clamp(22px, 2.6vw, 30px) clamp(18px, 2.2vw, 24px);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.moy-p5-card--anual {
+  background-color: var(--p5-white);
+  border: 1px solid var(--p5-orange);
+  box-shadow: inset 0 6px 0 var(--p5-orange), 0 0 0 2px var(--p5-orange), 0 18px 40px rgba(4, 18, 36, 0.34);
+}
+
+/* Cabeçalho do cartão com altura mínima consistente no desktop para alinhar preços */
+.moy-p5-card-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+@media (min-width: 980px) {
+  .moy-p5-section:not([data-text-zoom="high"]) .moy-p5-card-head {
+    min-height: 132px;
+  }
+}
+
+.moy-p5-card-top-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.moy-p5-badge {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--p5-display);
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background-color: var(--p5-white);
+  color: var(--p5-navy);
+  border: 1px solid var(--p5-navy-16);
+}
+
+.moy-p5-badge--pop {
+  background-color: var(--p5-navy);
+  color: var(--p5-white);
+  border-color: var(--p5-navy);
+}
+
+.moy-p5-badge--anual {
+  background-color: var(--p5-orange);
+  color: var(--p5-navy);
+  border-color: var(--p5-orange);
+}
+
+.moy-p5-duration {
+  font-family: var(--p5-display);
+  font-size: 0.8125rem;
+  font-weight: 800;
+  color: var(--p5-orange-ink);
+}
+
+.moy-p5-plan-name {
+  font-family: var(--p5-display);
+  font-size: 1.375rem;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--p5-navy);
+  margin: 0;
+}
+
+.moy-p5-plan-sub {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--p5-navy-86);
+  margin: 0;
+}
+
+/* Bloco de preços alinhado entre os 3 cartões no desktop */
+.moy-p5-price-block {
+  border-top: 1px solid var(--p5-navy-16);
+  border-bottom: 1px solid var(--p5-navy-16);
+  padding-block: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+@media (min-width: 980px) {
+  .moy-p5-section:not([data-text-zoom="high"]) .moy-p5-price-block {
+    min-height: 158px;
+    justify-content: center;
+  }
+}
+
+.moy-p5-ref-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.moy-p5-discount-tag {
+  font-family: var(--p5-display);
+  font-size: 0.75rem;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background-color: var(--p5-navy);
+  color: var(--p5-white);
+}
+
+.moy-p5-card--anual .moy-p5-discount-tag {
+  background-color: var(--p5-orange);
+  color: var(--p5-navy);
+}
+
+.moy-p5-ref-price {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--p5-navy-72);
+  text-decoration: line-through;
+}
+
+.moy-p5-pix-total {
+  font-family: var(--p5-display);
+  font-size: clamp(1.75rem, 2.4vw, 2.125rem);
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--p5-navy);
+  font-variant-numeric: tabular-nums;
+}
+
+.moy-p5-pix-total-label {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--p5-navy-86);
+}
+
+.moy-p5-monthly-eq {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px;
+  width: fit-content;
+  background-color: var(--p5-white);
+  border: 1px solid var(--p5-navy-16);
+  border-radius: 10px;
+  padding: 6px 10px;
+  font-size: 0.875rem;
+  font-weight: 800;
+  color: var(--p5-navy);
+  font-variant-numeric: tabular-nums;
+}
+
+.moy-p5-card--anual .moy-p5-monthly-eq {
+  background-color: var(--p5-ivory);
+}
+
+.moy-p5-pix-rule {
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--p5-navy-72);
+  margin: 2px 0 0;
+}
+
+/* Lista visível de vantagens (cresce para empurrar CTA ao rodapé alinhado) */
+.moy-p5-benefits {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1 1 auto;
+}
+
+.moy-p5-benefit-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  font-size: 0.875rem;
+  line-height: 1.48;
+  color: var(--p5-navy-86);
+}
+
+.moy-p5-benefit-item--lead {
+  font-weight: 800;
+  color: var(--p5-navy);
+}
+
+.moy-p5-benefit-icon {
+  color: var(--p5-orange-ink);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+/* Botões demonstrativos alinhados na base */
+.moy-p5-cta-wrap {
+  padding-top: 8px;
+  border-top: 1px solid var(--p5-navy-16);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.moy-p5-cta {
+  appearance: none;
+  width: 100%;
+  min-height: 48px;
+  border-radius: 12px;
+  border: none;
+  font-family: var(--p5-display);
+  font-size: 0.9375rem;
+  font-weight: 800;
+  padding: 12px 16px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background-color: var(--p5-navy);
+  color: var(--p5-white);
+}
+
+.moy-p5-cta--anual {
+  background-color: var(--p5-orange);
+  color: var(--p5-navy);
+}
+
+.moy-p5-cta:focus-visible {
+  outline: 3px solid var(--p5-orange) !important;
+  outline-offset: 2px !important;
+}
+
+.moy-p5-cta--anual:focus-visible {
+  outline: 3px solid var(--p5-navy) !important;
+  outline-offset: 2px !important;
+}
+
+.moy-p5-demo-feedback {
+  background-color: var(--p5-ivory);
+  color: var(--p5-navy);
+  border: 2px solid var(--p5-orange);
+  border-radius: 16px;
+  padding: 14px 18px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+/* Comparativo expandido (apoio à decisão) */
+.moy-p5-compare-box {
+  background-color: rgba(244, 241, 232, 0.08);
+  border: 1px solid var(--p5-ivory-22);
+  border-radius: 20px;
+  padding: clamp(18px, 2.4vw, 24px);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.moy-p5-compare-toggle {
+  appearance: none;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 44px;
+  background-color: var(--p5-ivory);
+  color: var(--p5-navy);
+  border: none;
+  border-radius: 12px;
+  padding: 10px 18px;
+  font-family: var(--p5-display);
+  font-size: 0.875rem;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.moy-p5-compare-toggle:focus-visible {
+  outline: 3px solid var(--p5-orange) !important;
+  outline-offset: 2px !important;
+}
+
+.moy-p5-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  background-color: var(--p5-white);
+  color: var(--p5-navy);
+  border-radius: 16px;
+  padding: 12px 16px;
+}
+
+.moy-p5-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  min-width: 560px;
+}
+
+.moy-p5-table th,
+.moy-p5-table td {
+  padding: 12px 10px;
+  border-bottom: 1px solid var(--p5-navy-16);
+  vertical-align: top;
+}
+
+.moy-p5-table th {
+  font-family: var(--p5-display);
+  font-weight: 800;
+  color: var(--p5-navy);
+}
+
+.moy-p5-flag {
+  display: inline-block;
+  font-family: var(--p5-display);
+  font-size: 0.72rem;
+  font-weight: 800;
+  background-color: var(--p5-ivory);
+  color: var(--p5-orange-ink);
+  border: 1px solid var(--p5-orange);
+  border-radius: 6px;
+  padding: 2px 7px;
+  margin-top: 4px;
+}
+
+/* Nota explícita de divergências encontradas na conferência de olivio.com.br */
+.moy-p5-audit-box {
+  background-color: var(--p5-ivory);
+  color: var(--p5-navy);
+  border-left: 6px solid var(--p5-orange);
+  border-radius: 16px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.moy-p5-audit-title {
+  font-family: var(--p5-display);
+  font-size: 0.875rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--p5-navy);
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.moy-p5-audit-list {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--p5-navy-86);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .moy-p5-section * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
