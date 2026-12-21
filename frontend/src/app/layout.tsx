@@ -98,39 +98,45 @@ export default function RootLayout({
           type="font/woff2"
           crossOrigin="anonymous"
         />
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `
-              window.dataLayer = window.dataLayer || [];
-              function gtag(){window.dataLayer.push(arguments);}
-              gtag('consent', 'default', {
-                ad_storage: 'denied',
-                ad_user_data: 'denied',
-                ad_personalization: 'denied',
-                analytics_storage: 'denied',
-                functionality_storage: 'denied',
-                security_storage: 'granted'
-              });
-              window.dataLayer.push({'gtm.start': new Date().getTime(), event: 'gtm.js'});
-              gtag('js', new Date());
-              gtag('config', 'AW-18613931323');
-            `,
-          }}
-        />
-        <script
-          async
-          src="https://www.googletagmanager.com/gtm.js?id=GTM-NBLQRKXJ"
-        />
+        {process.env.NEXT_PUBLIC_MOY_INSTITUTIONAL !== "true" && (
+          <>
+            <script
+              dangerouslySetInnerHTML={{
+                __html: `
+                  window.dataLayer = window.dataLayer || [];
+                  function gtag(){window.dataLayer.push(arguments);}
+                  gtag('consent', 'default', {
+                    ad_storage: 'denied',
+                    ad_user_data: 'denied',
+                    ad_personalization: 'denied',
+                    analytics_storage: 'denied',
+                    functionality_storage: 'denied',
+                    security_storage: 'granted'
+                  });
+                  window.dataLayer.push({'gtm.start': new Date().getTime(), event: 'gtm.js'});
+                  gtag('js', new Date());
+                  gtag('config', 'AW-18613931323');
+                `,
+              }}
+            />
+            <script
+              async
+              src="https://www.googletagmanager.com/gtm.js?id=GTM-NBLQRKXJ"
+            />
+          </>
+        )}
       </head>
       <body className="min-vh-100 bg-cream text-charcoal overflow-x-hidden">
-        <noscript>
-          <iframe
-            src="https://www.googletagmanager.com/ns.html?id=GTM-NBLQRKXJ"
-            height="0"
-            width="0"
-            style={{ display: "none", visibility: "hidden" }}
-          />
-        </noscript>
+        {process.env.NEXT_PUBLIC_MOY_INSTITUTIONAL !== "true" && (
+          <noscript>
+            <iframe
+              src="https://www.googletagmanager.com/ns.html?id=GTM-NBLQRKXJ"
+              height="0"
+              width="0"
+              style={{ display: "none", visibility: "hidden" }}
+            />
+          </noscript>
+        )}
         {children}
         <CookieConsentBanner />
       </body>

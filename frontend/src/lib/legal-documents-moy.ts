@@ -104,7 +104,7 @@ export const MOY_PRIVACY_POLICY_DOC: LegalDocumentData = {
       id: "servicos-externos",
       heading: "3. Cookies e Serviços Externos Identificados na Candidata",
       list: [
-        "Google Tag Manager (GTM-NBLQRKXJ) e Google Ads / gtag (AW-18613931323), configurados com Consent Mode padrão 'denied' (analytics_storage: 'denied') até eventual consentimento explícito do visitante.",
+        "Google Tag Manager e Google Ads estão DESATIVADOS nesta versão institucional da MOY: nenhuma tag de marketing ou analytics de terceiros é carregada ou gera requisições.",
         "Cloudflare Proxy e Cloudflare Email Routing (route1/2/3.mx.cloudflare.net) para proteção de rede e roteamento de suporte@moy.ia.br.",
         "WhatsApp (Meta Platforms), acionado exclusivamente quando o visitante clica voluntariamente no link externo de suporte."
       ]

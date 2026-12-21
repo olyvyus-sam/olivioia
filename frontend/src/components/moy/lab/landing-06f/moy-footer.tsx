@@ -46,8 +46,8 @@ const BANCAS_LINKS: FooterLink[] = [
 const LEGAL_LINKS: FooterLink[] = [
   { label: "Sobre a MOY", href: "/sobre" },
   { label: "Central de Contato", href: "/contato" },
-  { label: "Termos de Uso", href: "/termos-de-uso" },
-  { label: "Política de Privacidade", href: "/politica-de-privacidade" },
+  { label: "Termos de Uso", href: "/termos-de-uso-moy" },
+  { label: "Política de Privacidade", href: "/politica-de-privacidade-moy" },
   { label: "Preferências de Cookies", href: "/preferencias-de-cookies" },
   { label: "Privacidade e Proteção de Dados", href: "/privacidade-e-dados" },
   { label: "Verificar Contrato", href: "/verificar-contrato" },
