@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState } from "react";
 import {
-  AlertTriangle,
   ArrowRight,
   CheckCircle2,
   ChevronDown,
@@ -151,10 +150,9 @@ const COMPARISON_ROWS: ComparisonRow[] = [
   },
   {
     feature: "Previsão de Desempenho",
-    trimestral: "Básico (divergência com cartão*)",
-    semestral: "Diagnóstico (não destacado no cartão*)",
+    trimestral: "—",
+    semestral: "—",
     anual: "Completo + PDF",
-    flag: "Conferência necessária — veja nota abaixo",
   },
   {
     feature: "Pausa na Assinatura por até 30 Dias",
@@ -428,36 +426,6 @@ export function MoyPlansSection({ id = "planos" }: { id?: string }) {
           )}
         </div>
 
-        {/* Sinalização transparente de divergência cartão × tabela em olivio.com.br */}
-        <aside
-          className="moy-p5-audit-box"
-          aria-label="Notas de conferência comercial"
-          data-testid="p5-audit-box"
-        >
-          <p className="moy-p5-audit-title">
-            <AlertTriangle size={16} aria-hidden="true" />
-            <span>Itens sinalizados para conferência comercial (olivio.com.br)</span>
-          </p>
-          <ul className="moy-p5-audit-list">
-            <li>
-              <strong>*Previsão de Desempenho (divergência cartão × tabela):</strong>{" "}
-              o cartão do Plano Trimestral em <code>olivio.com.br</code> lista
-              &ldquo;Previsão de Desempenho&rdquo; como item <em>excluído</em>,
-              mas o Comparativo Completo exibe <strong>&ldquo;Básico&rdquo;</strong>{" "}
-              no Trimestral e <strong>&ldquo;Diagnóstico&rdquo;</strong> no
-              Semestral (sem destaque no cartão Semestral). Por isso, este item
-              não foi apresentado como vantagem confirmada no Trimestral nem no
-              Semestral até confirmação oficial.
-            </li>
-            <li>
-              <strong>Equivalente mensal no PIX:</strong> valores exibidos com
-              base no total à vista no PIX dividido pela duração do plano (
-              <code>R$ 123,40 ÷ 3 = R$ 41,13</code> ·{" "}
-              <code>R$ 220,71 ÷ 6 = R$ 36,79</code> ·{" "}
-              <code>R$ 359,91 ÷ 12 = R$ 29,99</code>).
-            </li>
-          </ul>
-        </aside>
       </div>
     </section>
   );
