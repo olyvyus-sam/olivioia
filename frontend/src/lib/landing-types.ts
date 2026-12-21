@@ -1,3 +1,4 @@
+const BASE_SITE_URL = process.env.NEXT_PUBLIC_MOY_INSTITUTIONAL === "true" ? "https://moy.ia.br" : "https://olivio.com.br";
 import type { OlivioModuleKey } from "@/components/ui/module-icon";
 
 export interface LandingFaqItem {
@@ -89,56 +90,56 @@ export const GOOGLE_ADS_SITELINKS: GoogleAdsSitelink[] = [
     titulo: "Experimente Grátis",
     descricao1: "Conheça o Olivio AI",
     descricao2: "Comece a estudar com IA",
-    url: "https://moy.ia.br/teste-gratis",
+    url: `${BASE_SITE_URL}/teste-gratis`,
     path: "/teste-gratis",
   },
   {
     titulo: "Planos e Preços",
     descricao1: "Compare nossos planos",
     descricao2: "Escolha seu plano ideal",
-    url: "https://moy.ia.br/planos",
+    url: `${BASE_SITE_URL}/planos`,
     path: "/planos",
   },
   {
     titulo: "Questões de Concursos",
     descricao1: "Pratique questões de provas",
     descricao2: "Aprenda com seus erros",
-    url: "https://moy.ia.br/questoes-de-concursos",
+    url: `${BASE_SITE_URL}/questoes-de-concursos`,
     path: "/questoes-de-concursos",
   },
   {
     titulo: "Simulados Inteligentes",
     descricao1: "Teste seus conhecimentos",
     descricao2: "Acompanhe seu desempenho",
-    url: "https://moy.ia.br/simulados-inteligentes",
+    url: `${BASE_SITE_URL}/simulados-inteligentes`,
     path: "/simulados-inteligentes",
   },
   {
     titulo: "Inteligência Artificial",
     descricao1: "Tenha apoio da IA nos estudos",
     descricao2: "Personalize sua preparação",
-    url: "https://moy.ia.br/inteligencia-artificial",
+    url: `${BASE_SITE_URL}/inteligencia-artificial`,
     path: "/inteligencia-artificial",
   },
   {
     titulo: "Plano de Estudos",
     descricao1: "Organize sua rotina de estudos",
     descricao2: "Estude com mais estratégia",
-    url: "https://moy.ia.br/plano-de-estudos",
+    url: `${BASE_SITE_URL}/plano-de-estudos`,
     path: "/plano-de-estudos",
   },
   {
     titulo: "Flashcards Inteligentes",
     descricao1: "Revise conteúdos importantes",
     descricao2: "Melhore sua memorização",
-    url: "https://moy.ia.br/flashcards-para-concursos",
+    url: `${BASE_SITE_URL}/flashcards-para-concursos`,
     path: "/flashcards-para-concursos",
   },
   {
     titulo: "Redação para Concursos",
     descricao1: "Aperfeiçoe sua escrita",
     descricao2: "Prepare-se para a discursiva",
-    url: "https://moy.ia.br/redacao-para-concursos",
+    url: `${BASE_SITE_URL}/redacao-para-concursos`,
     path: "/redacao-para-concursos",
   },
 ];
