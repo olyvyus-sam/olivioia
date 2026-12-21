@@ -33,7 +33,7 @@ export const metadata: Metadata = {
   title: "MOY — Mind Over Yesterday | Inteligência Estratégica para Concursos",
   description:
     "Supere o ontem. Conquiste o amanhã. Plataforma brasileira de inteligência estratégica para preparação em concursos públicos. Comece com 7 dias grátis sem cartão.",
-  alternates: { canonical: "https://moy.ia.br" },
+  alternates: { canonical: "https://moy.ia.br/" },
   robots:
     process.env.NEXT_PUBLIC_MOY_ALLOW_INDEX === "true"
       ? { index: true, follow: true }

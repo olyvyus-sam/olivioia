@@ -53,7 +53,7 @@ const PLANS: PlanCardData[] = [
       { text: "Tutor Virtual por texto e Raio-X básico da banca" },
       { text: "2 correções de Redação e Discursivas por mês" },
     ],
-    ctaLabel: "Escolher Trimestral (5% OFF)",
+    ctaLabel: "Falar com a MOY",
   },
   {
     id: "semestral",
@@ -75,7 +75,7 @@ const PLANS: PlanCardData[] = [
       { text: "Mapas Mentais Interativos + Vade Mecum com Flashcards 1-clique" },
       { text: "Tutor Virtual com entrada e leitura por voz" },
     ],
-    ctaLabel: "Escolher Semestral (8% OFF)",
+    ctaLabel: "Falar com a MOY",
   },
   {
     id: "anual",
@@ -99,7 +99,7 @@ const PLANS: PlanCardData[] = [
       { text: "Tutor Virtual com voz e prioridade máxima de resposta" },
       { text: "Pausa na Assinatura por até 30 Dias" },
     ],
-    ctaLabel: "Escolher Anual (10% OFF)",
+    ctaLabel: "Falar com a MOY",
   },
 ];
 
@@ -198,20 +198,20 @@ export function MoyPlansSection({ id = "planos" }: { id?: string }) {
         {/* Cabeçalho da quinta dobra */}
         <header className="moy-p5-header">
           <p className="moy-p5-eyebrow">
-            Quinta Dobra · Planos e Assinaturas (Proposta B · Preview Isolado)
+            Planos e Assinaturas
           </p>
           <h2 id="moy-p5-heading" className="moy-p5-h2">
             Escolha o ritmo certo para a sua <em>aprovação.</em>
           </h2>
           <p className="moy-p5-lead">
             Compare os três planos completos com total transparência de preço à
-            vista no PIX e equivalente mensal. Botões demonstrativos — nenhuma
-            cobrança é acionada neste preview.
+            vista no PIX e equivalente mensal. Valores informativos —
+            contratação disponível no lançamento comercial.
           </p>
           <div className="moy-p5-conditions">
             <span className="moy-p5-pill">
               <ShieldCheck size={16} aria-hidden="true" />
-              <span>7 dias grátis sem cartão</span>
+              <span>Contratação disponível no lançamento comercial</span>
             </span>
             <span className="moy-p5-pill">
               <Sparkles size={16} aria-hidden="true" />
@@ -312,19 +312,19 @@ export function MoyPlansSection({ id = "planos" }: { id?: string }) {
               </ul>
 
               <div className="moy-p5-cta-wrap">
-                <button
-                  type="button"
+                <a
+                  href="/contato"
                   className={
                     plan.isFeatured
                       ? "moy-p5-cta moy-p5-cta--anual"
                       : "moy-p5-cta"
                   }
+                  style={{ textDecoration: "none" }}
                   data-testid={`p5-cta-${plan.id}`}
-                  onClick={() => setSelectedPlan(plan)}
                 >
-                  <span>{plan.ctaLabel}</span>
+                  <span>Falar com a MOY</span>
                   <ArrowRight size={17} aria-hidden="true" />
-                </button>
+                </a>
               </div>
             </article>
           ))}

@@ -89,7 +89,7 @@ export function MoyFaqSection({ id = "faq" }: { id?: string }) {
       <div className="moy-faq-wrap">
         <header className="moy-faq-head">
           <p className="moy-faq-eyebrow">
-            Seção 6 (Etapa 06-E) · Perguntas Frequentes
+            Perguntas Frequentes
           </p>
           <h2 id="moy-faq-heading" className="moy-faq-h2">
             Perguntas frequentes sobre a MOY
@@ -170,7 +170,7 @@ export function MoyFinalCtaSection({ id = "teste-gratis" }: { id?: string }) {
     >
       <div className="moy-cta-final-wrap">
         <p className="moy-cta-final-eyebrow">
-          Seção 7 (Etapa 06-E) · Chamada Final
+          Lançamento Institucional
         </p>
         <h2 id="moy-cta-final-heading" className="moy-cta-final-h2">
           Conheça os planos da MOY e <em>prepare-se para o lançamento.</em>

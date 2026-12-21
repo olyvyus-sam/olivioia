@@ -77,7 +77,7 @@ export function CookieConsentBanner() {
               <h2 className="h6 fw-bold text-navy mb-1">Sua privacidade importa</h2>
               <p className="small text-charcoal mb-0" style={{ lineHeight: 1.55 }}>
                 Utilizamos cookies para garantir o funcionamento da plataforma e, conforme suas preferências, melhorar sua experiência de navegação. Você pode escolher quais cookies deseja permitir. Consulte nossa{" "}
-                <Link href="/politica-de-privacidade" className="text-forest fw-semibold text-decoration-underline">
+                <Link href={process.env.NEXT_PUBLIC_MOY_INSTITUTIONAL === "true" ? "/politica-de-privacidade-moy" : "/politica-de-privacidade"} className="text-forest fw-semibold text-decoration-underline">
                   Política de Privacidade
                 </Link>{" "}
                 e a{" "}

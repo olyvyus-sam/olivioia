@@ -201,20 +201,14 @@ export function MoyDobra1V3Hero({ id = "inicio" }: MoyDobra1V3HeroProps) {
             >
               Entrar
             </button>
-            <button
-              type="button"
+            <a
+              href="#planos"
               data-moy-d1v3-header-cta="true"
-              data-moy-nav-item={DEMO_HEADER_ACTIONS.comecar.target}
-              data-moy-nav-status="demonstrativo"
-              data-moy-nav-stage={DEMO_HEADER_ACTIONS.comecar.stage}
-              aria-expanded={navNotice?.target === DEMO_HEADER_ACTIONS.comecar.target}
-              aria-controls="moy-d1v3-nav-notice"
-              onClick={(e) => openNotice(DEMO_HEADER_ACTIONS.comecar, e.currentTarget)}
-              className="moy-d1v3-btn-dark moy-d1v3-heading inline-flex min-h-[clamp(44px,3.3vw,56px)] cursor-pointer items-center gap-2 rounded-full border-0 bg-[#082446] px-[clamp(1.35rem,2.0vw,2.35rem)] text-[clamp(0.92rem,1.05vw,1.125rem)] font-bold text-white transition-colors hover:bg-[#0F3460]"
+              className="moy-d1v3-btn-dark moy-d1v3-heading inline-flex min-h-[clamp(44px,3.3vw,56px)] cursor-pointer items-center gap-2 rounded-full border-0 bg-[#082446] px-[clamp(1.35rem,2.0vw,2.35rem)] text-[clamp(0.92rem,1.05vw,1.125rem)] font-bold text-white no-underline transition-colors hover:bg-[#0F3460]"
             >
               <span>Conhecer os planos</span>
               <ArrowUpRight className="h-4 w-4 text-[#EA731A]" aria-hidden="true" />
-            </button>
+            </a>
           </div>
 
           {/* Botão menu mobile */}
@@ -314,17 +308,14 @@ export function MoyDobra1V3Hero({ id = "inicio" }: MoyDobra1V3HeroProps) {
               >
                 Entrar
               </button>
-              <button
-                type="button"
-                data-moy-nav-mobile-item={DEMO_HEADER_ACTIONS.comecar.target}
-                data-moy-nav-status="demonstrativo"
-                data-moy-nav-stage={DEMO_HEADER_ACTIONS.comecar.stage}
-                onClick={() => openNotice(DEMO_HEADER_ACTIONS.comecar, menuBtnRef.current)}
-                className="moy-d1v3-btn-dark moy-d1v3-heading inline-flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-full border-0 bg-[#082446] px-5 text-sm font-bold text-white"
+              <a
+                href="#planos"
+                onClick={() => setMenuOpen(false)}
+                className="moy-d1v3-btn-dark moy-d1v3-heading inline-flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-full border-0 bg-[#082446] px-5 text-sm font-bold text-white no-underline"
               >
                 <span>Conhecer os planos</span>
                 <ArrowUpRight className="h-4 w-4 text-[#EA731A]" aria-hidden="true" />
-              </button>
+              </a>
             </div>
           </div>
         )}
@@ -366,7 +357,7 @@ export function MoyDobra1V3Hero({ id = "inicio" }: MoyDobra1V3HeroProps) {
             className="mt-[clamp(1.75rem,4.1vw,4.5rem)] flex flex-wrap items-center gap-x-8 gap-y-3"
           >
             <a
-              href="#plano-diario"
+              href="#planos"
               data-moy-d1v3-cta-primary="true"
               className="moy-d1v3-cta-primary"
             >
