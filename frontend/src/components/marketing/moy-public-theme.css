@@ -1,0 +1,68 @@
+/* MOY Official Institutional Palette Override for Public Pages */
+:root {
+  --navy: #082446;
+  --navy-deep: #061b36;
+  --gold: #ea731a;
+  --gold-light: #f28f45;
+  --gold-deep: #c45a0a;
+  --cream: #f4f1e8;
+}
+
+.bg-navy {
+  background-color: #082446 !important;
+}
+
+.bg-navy-deep {
+  background-color: #061b36 !important;
+}
+
+.bg-cream {
+  background-color: #f4f1e8 !important;
+}
+
+.text-gold {
+  color: #ea731a !important;
+}
+
+.olivio-kicker.text-gold {
+  color: #f28f45 !important;
+}
+
+.btn-gold {
+  background-color: #ea731a !important;
+  border-color: #ea731a !important;
+  color: #082446 !important;
+  font-weight: 700 !important;
+}
+
+.btn-gold:hover,
+.btn-gold:focus-visible {
+  background-color: #f28f45 !important;
+  border-color: #f28f45 !important;
+  color: #082446 !important;
+}
+
+.btn-navy {
+  background-color: #082446 !important;
+  border-color: #082446 !important;
+  color: #f4f1e8 !important;
+}
+
+.btn-navy:hover,
+.btn-navy:focus-visible {
+  background-color: #0f3563 !important;
+  border-color: #0f3563 !important;
+  color: #ffffff !important;
+}
+
+.btn-outline-cream {
+  border-color: rgba(244, 241, 232, 0.55) !important;
+  color: #f4f1e8 !important;
+}
+
+.btn-outline-cream:hover,
+.btn-outline-cream:focus-visible {
+  background-color: rgba(244, 241, 232, 0.12) !important;
+  border-color: #f4f1e8 !important;
+  color: #ffffff !important;
+}

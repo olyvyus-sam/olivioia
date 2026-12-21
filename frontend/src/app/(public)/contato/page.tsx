@@ -67,7 +67,7 @@ export default function ContatoPage() {
             </nav>
             <div className="olivio-kicker text-gold mb-2">Canais Oficiais</div>
             <h1 className="olivio-hero-title text-cream mb-3">
-              Fale com a equipe do <span className="text-gold">MOY.</span>
+              Fale com a equipe da <span className="text-gold">MOY.</span>
             </h1>
             <p className="lead mb-0" style={{ color: "rgba(244, 241, 232, 0.86)" }}>
               Utilize nossos canais oficiais para dúvidas sobre planos, suporte técnico ou solicitações relacionadas à privacidade e proteção de dados (LGPD).

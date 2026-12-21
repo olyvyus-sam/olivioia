@@ -7,7 +7,7 @@ import { ArrowRight, CheckCircle2, Database, FileText, Lock, Mail, ShieldCheck, 
 export const metadata: Metadata = {
   title: "Privacidade e Proteção de Dados (LGPD)",
   description:
-    "Conheça como o MOY protege seus dados pessoais, utiliza inteligência artificial com transparência e garante o exercício dos seus direitos previstos na LGPD.",
+    "Conheça como a MOY protege seus dados pessoais, utiliza inteligência artificial com transparência e garante o exercício dos seus direitos previstos na LGPD.",
   alternates: { canonical: "https://moy.ia.br/privacidade-e-dados" },
   robots: { index: true, follow: true },
 };
@@ -110,7 +110,7 @@ export default function PrivacidadeEDadosPage() {
               <h2 className="h5 fw-bold text-navy mb-0">Inteligência artificial, parceiros e segurança</h2>
             </div>
             <p className="small text-charcoal mb-2" style={{ lineHeight: 1.7 }}>
-              O MOY utiliza modelos de linguagem (incluindo a API Gemini do Google) para análise de editais, geração de questões, correção de redações e tutoria educacional. Buscamos minimizar o envio de dados pessoais desnecessários aos modelos de IA e nunca enviamos senhas ou credenciais financeiras.
+              A MOY utiliza modelos de linguagem (incluindo a API Gemini do Google) para análise de editais, geração de questões, correção de redações e tutoria educacional. Buscamos minimizar o envio de dados pessoais desnecessários aos modelos de IA e nunca enviamos senhas ou credenciais financeiras.
             </p>
             <p className="small text-charcoal mb-0" style={{ lineHeight: 1.7 }}>
               Pagamentos são processados via AbacatePay; comunicações transacionais e campanhas opcionais utilizam infraestrutura autenticada (SPF, DKIM e DMARC) com descadastramento imediato. Você também pode gerenciar seus cookies em{" "}

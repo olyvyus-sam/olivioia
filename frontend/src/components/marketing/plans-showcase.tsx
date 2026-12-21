@@ -190,11 +190,11 @@ export function PlansShowcase() {
                   {/* CTA */}
                   <div className="d-flex flex-column gap-2 mt-auto">
                     <Link
-                      href={`/register?plano=${plan.code.toLowerCase()}`}
+                      href="/contato"
                       onClick={() =>
                         trackMarketingEvent("cta_click", {
                           cta_location: "plans_card",
-                          cta_label: `Escolher ${plan.code}`,
+                          cta_label: `Falar com a MOY (${plan.code})`,
                           plan_code: plan.code,
                         })
                       }
@@ -202,21 +202,21 @@ export function PlansShowcase() {
                         isAnnual
                           ? "btn-gold"
                           : isSemestral
-                            ? "btn-forest text-cream"
+                            ? "btn-navy text-cream"
                             : "btn-outline-navy"
                       }`}
                     >
-                      <span>Começar com {plan.code === "ANUAL" ? "Anual" : plan.code === "SEMESTRAL" ? "Semestral" : "Trimestral"}</span>
+                      <span>Falar com a MOY</span>
                       <ArrowRight size={17} />
                     </Link>
                     <div
                       className="text-center"
                       style={{
                         fontSize: "0.75rem",
-                        color: isAnnual ? "rgba(244,241,232,0.7)" : "#6B7280",
+                        color: isAnnual ? "rgba(244,241,232,0.78)" : "#475569",
                       }}
                     >
-                      Comece pelos 7 dias grátis sem cartão ou ative no painel
+                      Valores informativos — contratação disponível no lançamento institucional
                     </div>
                   </div>
                 </div>

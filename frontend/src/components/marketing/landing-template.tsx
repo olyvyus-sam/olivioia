@@ -192,7 +192,7 @@ export function LandingTemplate({ config, extraContent }: LandingTemplateProps) 
 
                 <div className="d-flex flex-column flex-sm-row gap-3 mb-4">
                   <Link
-                    href={config.primaryCtaHref}
+                    href="/planos"
                     onClick={() => handleCta("hero_primary", config.primaryCtaLabel)}
                     className="btn btn-gold btn-lg px-4 py-3 fw-semibold d-inline-flex align-items-center justify-content-center gap-2"
                   >
@@ -579,7 +579,7 @@ export function LandingTemplate({ config, extraContent }: LandingTemplateProps) 
       </main>
 
       <PublicFooter />
-      <MobileStickyCta href={config.primaryCtaHref} label="Testar 7 dias grátis" source={config.slug} />
+      <MobileStickyCta href="/planos" label="Conhecer os planos" source={config.slug} />
     </div>
   );
 }

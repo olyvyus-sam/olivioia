@@ -55,7 +55,7 @@ const DEMO_HEADER_ACTIONS: Record<"entrar" | "comecar", DemoNoticeState> = {
       "O acesso à sua conta será conectado na etapa de autenticação da experiência MOY. Neste ambiente demonstrativo, nenhum dado pessoal é solicitado.",
   },
   comecar: {
-    label: "Começar grátis",
+    label: "Conhecer os planos",
     target: "jornada-futura-inicio",
     stage: "06-G",
     message:
@@ -212,7 +212,7 @@ export function MoyDobra1V3Hero({ id = "inicio" }: MoyDobra1V3HeroProps) {
               onClick={(e) => openNotice(DEMO_HEADER_ACTIONS.comecar, e.currentTarget)}
               className="moy-d1v3-btn-dark moy-d1v3-heading inline-flex min-h-[clamp(44px,3.3vw,56px)] cursor-pointer items-center gap-2 rounded-full border-0 bg-[#082446] px-[clamp(1.35rem,2.0vw,2.35rem)] text-[clamp(0.92rem,1.05vw,1.125rem)] font-bold text-white transition-colors hover:bg-[#0F3460]"
             >
-              <span>Começar grátis</span>
+              <span>Conhecer os planos</span>
               <ArrowUpRight className="h-4 w-4 text-[#EA731A]" aria-hidden="true" />
             </button>
           </div>
@@ -322,7 +322,7 @@ export function MoyDobra1V3Hero({ id = "inicio" }: MoyDobra1V3HeroProps) {
                 onClick={() => openNotice(DEMO_HEADER_ACTIONS.comecar, menuBtnRef.current)}
                 className="moy-d1v3-btn-dark moy-d1v3-heading inline-flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-full border-0 bg-[#082446] px-5 text-sm font-bold text-white"
               >
-                <span>Começar grátis</span>
+                <span>Conhecer os planos</span>
                 <ArrowUpRight className="h-4 w-4 text-[#EA731A]" aria-hidden="true" />
               </button>
             </div>
@@ -370,7 +370,7 @@ export function MoyDobra1V3Hero({ id = "inicio" }: MoyDobra1V3HeroProps) {
               data-moy-d1v3-cta-primary="true"
               className="moy-d1v3-cta-primary"
             >
-              <span>Começar meus estudos</span>
+              <span>Conhecer os planos</span>
               <ArrowUpRight className="h-5 w-5 shrink-0" aria-hidden="true" />
             </a>
 

@@ -35,13 +35,13 @@ const FAQ_ITEMS: FaqItem[] = [
     id: "faq-cartao",
     question: "Preciso cadastrar cartão de crédito para o teste gratuito de 7 dias?",
     answer:
-      "Não. O teste gratuito de 7 dias não exige cartão de crédito nem dados de pagamento. Você cria sua conta, testa a plataforma completa e decide depois.",
+      "Não. O teste gratuito de 7 dias previsto para a abertura da plataforma não exige cartão de crédito nem dados de pagamento. Neste momento institucional, o cadastro e a ativação serão liberados no lançamento oficial.",
   },
   {
     id: "faq-fim-teste",
     question: "O que acontece quando os 7 dias gratuitos terminam?",
     answer:
-      "Não há cobrança automática. Seu histórico, materiais e progresso permanecem preservados para quando você escolher um plano.",
+      "Não haverá cobrança automática. Quando o acesso for aberto no lançamento institucional, seu histórico, materiais e progresso permanecerão preservados para quando você escolher um plano.",
   },
   {
     id: "faq-concursos",
@@ -59,7 +59,7 @@ const FAQ_ITEMS: FaqItem[] = [
     id: "faq-pagamento",
     question: "Como funcionam os descontos no PIX e as formas de pagamento?",
     answer:
-      "Confirmado: aceitamos PIX com descontos progressivos (5% no Trimestral, 8% no Semestral e 10% no Anual — válido 1× por CPF) e checkout seguro via AbacatePay.",
+      "Confirmado para o lançamento: PIX com descontos progressivos (5% no Trimestral, 8% no Semestral e 10% no Anual — válido 1× por CPF) e checkout seguro via AbacatePay. As assinaturas serão liberadas na abertura institucional.",
     pendingNote:
       "A confirmar para a MOY: condições de pagamento no cartão de crédito, parcelamento, renovação, cancelamento e reembolso.",
   },
@@ -173,22 +173,37 @@ export function MoyFinalCtaSection({ id = "teste-gratis" }: { id?: string }) {
           Seção 7 (Etapa 06-E) · Chamada Final
         </p>
         <h2 id="moy-cta-final-heading" className="moy-cta-final-h2">
-          Comece hoje com <em>7 dias grátis sem cartão.</em>
+          Conheça os planos da MOY e <em>prepare-se para o lançamento.</em>
         </h2>
         <p className="moy-cta-final-lead">
-          Teste a MOY no seu ritmo, explore seu plano diário e só decida por um
-          plano quando tiver certeza. Sem cobrança automática ao final do teste.
+          Explore os recursos, compare os planos informativos e fale com nossa equipe
+          para acompanhar a abertura do acesso institucional.
         </p>
 
-        <button
-          type="button"
-          className="moy-cta-final-btn"
-          data-testid="e-final-cta-btn"
-          onClick={() => setClicked(true)}
-        >
-          <span>Começar 7 dias grátis sem cartão</span>
-          <ArrowRight size={19} aria-hidden="true" />
-        </button>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 12, justifyContent: "center", alignItems: "center" }}>
+          <a
+            href="#planos"
+            className="moy-cta-final-btn"
+            style={{ textDecoration: "none" }}
+            data-testid="e-final-cta-btn"
+          >
+            <span>Conhecer os planos</span>
+            <ArrowRight size={19} aria-hidden="true" />
+          </a>
+          <a
+            href="/contato"
+            className="moy-cta-final-btn"
+            style={{
+              textDecoration: "none",
+              background: "transparent",
+              color: "#f4f1e8",
+              border: "1.5px solid rgba(244, 241, 232, 0.55)",
+            }}
+            data-testid="e-final-cta-contact-btn"
+          >
+            <span>Falar com a MOY</span>
+          </a>
+        </div>
 
         <div className="moy-cta-final-trust">
           <span>

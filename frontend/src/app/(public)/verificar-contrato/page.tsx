@@ -20,7 +20,7 @@ export default function VerificarContratoPage() {
           <div className="olivio-kicker text-gold mb-2">Transparência • Contratação Eletrônica</div>
           <h1 className="h2 fw-bold text-cream mb-2">Verificação de Integridade de Contrato</h1>
           <p className="mb-0 small" style={{ color: "rgba(244, 241, 232, 0.84)", maxWidth: "700px" }}>
-            Valide o código de verificação e o hash SHA-256 de um Contrato Eletrônico de Prestação de Serviços emitido pelo MOY.
+            Valide o código de verificação e o hash SHA-256 de um Contrato Eletrônico de Prestação de Serviços emitido pela MOY.
           </p>
         </div>
       </section>

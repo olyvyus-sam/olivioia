@@ -24,8 +24,8 @@ const PLANOS_CONFIG: LandingPageConfig = {
   h1Accent: "estudar com estratégia até a posse.",
   subtitle:
     "Compare os planos Trimestral, Semestral e Anual da MOY, veja a economia real no PIX e comece gratuitamente por 7 dias sem cadastrar cartão de crédito.",
-  primaryCtaLabel: "Começar 7 dias grátis sem cartão",
-  primaryCtaHref: "/register?origem=planos",
+  primaryCtaLabel: "Conhecer os planos",
+  primaryCtaHref: "#tabela-planos",
   secondaryCtaLabel: "Ver tabela comparativa",
   secondaryCtaHref: "#tabela-planos",
   trustBadges: [
@@ -144,8 +144,8 @@ const PLANOS_CONFIG: LandingPageConfig = {
     kicker: "Comece sem risco",
     title: "Teste por 7 dias grátis e escolha seu plano com segurança.",
     subtitle: "Crie sua conta sem cartão de crédito em menos de 1 minuto.",
-    buttonLabel: "Começar meu teste gratuito",
-    buttonHref: "/register?origem=planos-final",
+    buttonLabel: "Falar com a MOY",
+    buttonHref: "/contato",
   },
   relatedLinks: [
     { label: "Experimente Grátis", href: "/teste-gratis", description: "Veja tudo que está incluído nos 7 dias gratuitos." },

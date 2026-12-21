@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import "./moy-public-theme.css";
 import { trackMarketingEvent } from "@/lib/tracking";
 import { ArrowRight, ChevronDown, LogIn, Menu, X } from "lucide-react";
 
@@ -293,17 +294,17 @@ export function PublicHeader() {
                 <span>Entrar</span>
               </Link>
               <Link
-                href="/register?origem=header"
+                href="/planos"
                 onClick={() => {
                   trackMarketingEvent("cta_click", {
                     cta_location: "header",
-                    cta_label: "Testar 7 dias grátis",
+                    cta_label: "Conhecer os planos",
                   });
                   closeAll();
                 }}
                 className="btn btn-gold btn-sm px-3 py-2 d-inline-flex align-items-center justify-content-center gap-2 fw-semibold"
               >
-                <span>Testar 7 dias grátis</span>
+                <span>Conhecer os planos</span>
                 <ArrowRight size={15} />
               </Link>
             </div>
