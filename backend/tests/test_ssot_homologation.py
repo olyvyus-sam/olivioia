@@ -150,6 +150,150 @@ def test_cpnu2_official_single_block_program_is_scoped_to_documented_positions()
     assert any("juros simples e compostos" in topic.casefold() for block in blocks for topic, _ in block.topics)
     assert not any("Nacional Unificado" in topic for block in blocks for topic, _ in block.topics)
 
+    contract = ExamNoticeParserService.build_structural_contract(
+        pages, [position.title for position in parsed.positions],
+        document_id="cpnu2-anexo-ix", version="114/2025-anexo-ix",
+        sha256=manifest["supplement_sha256"],
+    )
+    assert contract["schema"] == "olivio.notice-structure.v1"
+    assert len(contract["positions"]) == len(expected_positions)
+    assert all(position["status"] == "SUPPORTED" for position in contract["positions"])
+    assert all(len(position["disciplines"]) == manifest["discipline_count"] for position in contract["positions"])
+    assert all(
+        all(topic["status"] == "SUPPORTED" for discipline in position["disciplines"] for topic in discipline["topics"])
+        for position in contract["positions"]
+    )
+    assert all(
+        source["document_id"] == "cpnu2-anexo-ix"
+        and source["version"] == "114/2025-anexo-ix"
+        and source["sha256"] == manifest["supplement_sha256"]
+        and source["page"] in dict(pages)
+        and source["excerpt"]
+        for position in contract["positions"]
+        for discipline in position["disciplines"]
+        for source in [discipline["provenance"], discipline["association"]["provenance"]]
+        + [topic["provenance"] for topic in discipline["topics"]]
+    )
+    # Independent oracle from the official PDF: the final Direito topic begins
+    # on page 43 and continues on page 44; its extracted source spans that boundary.
+    direito = next(item for item in contract["positions"][0]["disciplines"] if item["name"] == "NOÇÕES DE DIREITO")
+    assert any("Processo Administrativo" in topic["title"] for topic in direito["topics"])
+    assert any(topic["provenance"]["page"] == 44 for topic in direito["topics"])
+
+
+def test_cpnu2_official_block5_fourth_rectification_removes_and_adds_topic_with_provenance():
+    fixture_dir = Path(__file__).parent / "fixtures" / "reference_pdfs"
+    manifest = json.loads((fixture_dir / "cpnu2_block5_retification_expectations.json").read_text())
+    old_doc = manifest["documents"]["before"]
+    amendment = manifest["documents"]["amendment"]
+    new_doc = manifest["documents"]["after"]
+
+    def load_contract(document, doc_id):
+        path = fixture_dir / document["file"]
+        payload = path.read_bytes()
+        assert hashlib.sha256(payload).hexdigest() == document["sha256"]
+        pages = DocumentParserService.extract_text_from_file(path, "application/pdf")
+        parsed = ExamNoticeParserService.parse_notice_text(pages)
+        contract = ExamNoticeParserService.build_structural_contract(
+            pages, [position.title for position in parsed.positions],
+            document_id=doc_id, version=document["role"], sha256=document["sha256"],
+        )
+        return pages, contract
+
+    old_pages, old_contract = load_contract(old_doc, "cpnu2-block5-before-4th")
+    amendment_path = fixture_dir / amendment["file"]
+    amendment_bytes = amendment_path.read_bytes()
+    assert hashlib.sha256(amendment_bytes).hexdigest() == amendment["sha256"]
+    amendment_pages = DocumentParserService.extract_text_from_file(amendment_path, "application/pdf")
+    amendment_text = dict(amendment_pages)
+    assert amendment["reference_page"] in amendment_text
+    assert amendment["change_page"] in amendment_text
+    assert "114/2025" in amendment_text[amendment["reference_page"]]
+    change_text = amendment_text[amendment["change_page"]]
+    assert "XXXII." in change_text and "(B5)" in change_text
+    assert "Planejamento e gestão estratégica" in " ".join(
+        amendment_text[page] for page in amendment["content_pages"]
+    )
+    assert "Conceito de política social e seguridade social" in " ".join(
+        amendment_text[page] for page in amendment["content_pages"]
+    )
+
+    new_pages, new_contract = load_contract(new_doc, "cpnu2-block5-after-4th")
+    expected = manifest["independent_expected_diff"]
+    cargo = expected["cargo_for_assertion"]
+    old_position = next(item for item in old_contract["positions"] if item["name"] == cargo)
+    new_position = next(item for item in new_contract["positions"] if item["name"] == cargo)
+    old_axis = next(item for item in old_position["disciplines"] if item["name"].startswith("EIXO TEMÁTICO 1"))
+    new_axis = next(item for item in new_position["disciplines"] if item["name"].startswith("EIXO TEMÁTICO 1"))
+    old_topics = [item for item in old_axis["topics"] if expected["removed_topic"] in item["title"]]
+    new_topics = [item for item in new_axis["topics"] if expected["added_topic"] in item["title"]]
+    assert len(old_topics) == len(new_topics) == 1
+    assert not any(expected["removed_topic"] in item["title"] for item in new_axis["topics"])
+    assert not any(expected["added_topic"] in item["title"] for item in old_axis["topics"])
+    assert old_axis["association"]["status"] == new_axis["association"]["status"] == "SUPPORTED"
+    assert "BLOCO TEMÁTICO 5" in old_axis["association"]["provenance"]["excerpt"]
+    assert "BLOCO TEMÁTICO 5" in new_axis["association"]["provenance"]["excerpt"]
+    for topic, document, doc_id, pages in [
+        (old_topics[0], old_doc, "cpnu2-block5-before-4th", old_pages),
+        (new_topics[0], new_doc, "cpnu2-block5-after-4th", new_pages),
+    ]:
+        source = topic["provenance"]
+        assert source["document_id"] == doc_id
+        assert source["version"] == document["role"]
+        assert source["sha256"] == document["sha256"]
+        assert source["page"] == document["page"]
+        assert source["excerpt"]
+        assert ExamNoticeParserService.scope_key(source["excerpt"]) in ExamNoticeParserService.scope_key(
+            dict(pages)[source["page"]]
+        )
+
+
+def test_structural_contract_keeps_table_rows_position_scoped_across_pages():
+    pages = [
+        (1, "Conteúdo programático\nCargo | Disciplina | Tópicos\n"
+            "Auditor | Direito Administrativo | Controle externo\n"),
+        (2, "Cargo | Disciplina | Tópicos\n"
+            "Analista | Administração Pública | Planejamento governamental\n"
+            "Cargo Inventado | Direito Administrativo | Conteúdo sem escopo\n"
+            "Fim do conteúdo programático"),
+    ]
+    contract = ExamNoticeParserService.build_structural_contract(
+        pages, ["Auditor", "Analista"], document_id="fixture-table",
+        version="v1", sha256="a" * 64,
+    )
+    auditor, analyst = contract["positions"]
+    assert [item["name"] for item in auditor["disciplines"]] == ["Direito Administrativo"]
+    assert [item["title"] for item in auditor["disciplines"][0]["topics"]] == ["Controle externo"]
+    assert [item["name"] for item in analyst["disciplines"]] == ["Administração Pública"]
+    assert [item["title"] for item in analyst["disciplines"][0]["topics"]] == ["Planejamento governamental"]
+    assert "Planejamento governamental" not in str(auditor)
+    assert "Controle externo" not in str(analyst)
+    assert auditor["disciplines"][0]["association"]["status"] == "SUPPORTED"
+    assert analyst["disciplines"][0]["association"]["provenance"]["page"] == 2
+    assert any(item["position"] == "Cargo Inventado" for item in contract["pending_associations"])
+
+
+def test_structural_version_diff_preserves_both_evidences_as_controlled_conflict():
+    original_evidence = {
+        "document_id": "notice-v1", "version": "v1", "sha256": "1" * 64,
+        "page": 8, "excerpt": "Remuneração: R$ 5.000,00.",
+    }
+    revised_evidence = {
+        "document_id": "rect-v2", "version": "v2", "sha256": "2" * 64,
+        "page": 3, "excerpt": "Remuneração: R$ 5.500,00.",
+    }
+    diff = ExamNoticeParserService.compare_structural_versions(
+        "v1", "v2",
+        {"cargo:A.remuneration": {"value": "R$ 5.000,00", "provenance": original_evidence}},
+        {"cargo:A.remuneration": {"value": "R$ 5.500,00", "provenance": revised_evidence}},
+    )
+    assert diff["pending_conflicts"] == 1
+    change = diff["changes"][0]
+    assert change["status"] == "PENDING_CONFLICT"
+    assert change["original_version"] == "v1" and change["revised_version"] == "v2"
+    assert change["before"]["provenance"] == original_evidence
+    assert change["after"]["provenance"] == revised_evidence
+
 
 def test_scoped_single_block_heading_requires_matching_documented_block_codes():
     pages = [
@@ -174,6 +318,21 @@ def test_scoped_single_block_heading_requires_matching_documented_block_codes():
     ]
     ambiguous_blocks, _ = ExamNoticeParserService.extract_scoped_syllabus(ambiguous, ["Auditor", "Analista"])
     assert ambiguous_blocks == []
+
+
+def test_wrapped_axis_heading_stays_one_discipline():
+    blocks, complete = ExamNoticeParserService.extract_scoped_syllabus([
+        (1, "BLOCO TEMÁTICO 5 – Administração\nB5-01 - Órgão\n"
+            "Cargo: Analista Técnico-Administrativo"),
+        (2, "CONTEÚDO PROGRAMÁTICO PARA AS PROVAS\n"
+            "EIXO TEMÁTICO 1 – GESTÃO GOVERNAMENTAL E GOVERNANÇA PÚBLICA: ESTRATÉGIA, PESSOAS, PROJETOS E\n"
+            "PROCESSOS\n1 Planejamento e gestão estratégica: conceitos e ferramentas\nFim do conteúdo programático"),
+    ], ["Analista Técnico-Administrativo"])
+    assert len(blocks) == 1
+    assert blocks[0].discipline.endswith("PROJETOS E PROCESSOS")
+    assert blocks[0].positions == ("Analista Técnico-Administrativo",)
+    assert blocks[0].topics == [("1 Planejamento e gestão estratégica: conceitos e ferramentas", 2)]
+    assert complete == set()
 
 
 @pytest.mark.asyncio

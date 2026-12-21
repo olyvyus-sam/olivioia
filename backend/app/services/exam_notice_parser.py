@@ -63,6 +63,210 @@ class ExamNoticeParserService:
         return " ".join(re.findall(r"\w+", plain))
 
     @classmethod
+    def build_structural_contract(
+        cls,
+        pages: List[tuple[int, str]],
+        position_names: List[str],
+        *,
+        document_id: str,
+        version: str,
+        sha256: str,
+    ) -> Dict[str, Any]:
+        """Build an auditable edital → cargo → disciplina → tópico contract.
+
+        This adapts the canonical scoped-syllabus parser; it does not infer a
+        relationship when the parser has no source-backed scope evidence.
+        """
+        blocks, complete_positions = cls.extract_scoped_syllabus(pages, position_names)
+
+        def source_excerpt(
+            value: str,
+            page_hint: Optional[int] = None,
+            *,
+            allow_topic_fragment: bool = False,
+        ) -> Optional[Dict[str, Any]]:
+            ordered_pages = sorted(pages, key=lambda item: item[0] != page_hint)
+            target_words = cls.scope_key(value).split()
+            target_key = " ".join(target_words)
+            if not target_key:
+                return None
+            for page_number, text in ordered_pages:
+                lines = [line.strip() for line in text.splitlines() if line.strip()]
+                for start in range(len(lines)):
+                    for width in range(1, min(3, len(lines) - start) + 1):
+                        clean = " ".join(lines[start:start + width])
+                        line_words = cls.scope_key(clean).split()
+                        line_key = " ".join(line_words)
+                        if target_key in line_key or (len(line_words) >= 4 and line_key in target_key):
+                            return {"page": page_number, "excerpt": clean[:500]}
+                        if allow_topic_fragment:
+                            # Topics may continue across pages. Require a
+                            # contiguous three-word source phrase for a fragment.
+                            for phrase_width in range(min(6, len(target_words)), 2, -1):
+                                if any(" ".join(target_words[index:index + phrase_width]) in line_key
+                                       for index in range(len(target_words) - phrase_width + 1)):
+                                    return {"page": page_number, "excerpt": clean[:500]}
+            return None
+
+        def provenance(page: int, excerpt: Optional[str], *, basis: str) -> Dict[str, Any]:
+            return {
+                "document_id": document_id,
+                "version": version,
+                "sha256": sha256,
+                "page": page if excerpt else None,
+                "excerpt": excerpt,
+                "basis": basis,
+            }
+
+        positions: List[Dict[str, Any]] = []
+        pending_associations: List[Dict[str, str]] = []
+        known_names: Dict[str, List[str]] = {}
+        for name in position_names:
+            known_names.setdefault(cls.scope_key(name), []).append(name)
+        table_header: Optional[List[str]] = None
+        for page_number, text in sorted(pages):
+            for raw_line in text.splitlines():
+                line = raw_line.strip()
+                if "|" not in line:
+                    cargo_match = re.match(r"^(?:cargo|fun[çc][ãa]o)\s*:\s*(.+)$", line, re.I)
+                    cargo_key = cls.scope_key(cargo_match.group(1)) if cargo_match else ""
+                    exact = known_names.get(cargo_key, [])
+                    base_matches = [
+                        name for name in position_names
+                        if cls.scope_key(re.split(r"\s+[—–-]\s+", name, maxsplit=1)[0]) == cargo_key
+                    ]
+                    if cargo_match and not exact and not base_matches:
+                        pending_associations.append({
+                            "position": cargo_match.group(1).strip(), "discipline": "",
+                            "reason": f"cargo ambíguo ou não identificado na página {page_number}",
+                        })
+                    continue
+                cells = [cell.strip() for cell in line.strip("|").split("|")]
+                keys = [cls.scope_key(cell) for cell in cells]
+                if "cargo" in keys and "disciplina" in keys and any(
+                    column in keys for column in ("topicos", "conteudo programatico")
+                ):
+                    table_header = keys
+                    continue
+                if table_header is not None and len(cells) == len(table_header):
+                    row = dict(zip(table_header, cells))
+                    raw_position = " ".join(filter(None, (row.get("cargo", ""), row.get("especialidade", ""))))
+                    if cls.scope_key(raw_position) != "todos os cargos" and len(known_names.get(cls.scope_key(raw_position), [])) != 1:
+                        pending_associations.append({
+                            "position": raw_position, "discipline": row.get("disciplina", ""),
+                            "reason": f"linha de tabela sem vínculo inequívoco na página {page_number}",
+                        })
+        for position_name in position_names:
+            position_source = source_excerpt(position_name)
+            position_parts = re.split(r"\s+[—–-]\s+", position_name, maxsplit=1)
+            position_node: Dict[str, Any] = {
+                "name": position_name,
+                "title": position_parts[0].strip(),
+                "specialty": position_parts[1].strip() if len(position_parts) > 1 else None,
+                "status": "SUPPORTED" if position_source else "PENDING",
+                "provenance": provenance(
+                    position_source["page"] if position_source else 0,
+                    position_source["excerpt"] if position_source else None,
+                    basis="exact_position_text" if position_source else "position_not_located",
+                ),
+                "disciplines": [],
+            }
+            for block in blocks:
+                if position_name not in block.positions:
+                    continue
+                discipline_source = source_excerpt(block.discipline, block.discipline_page)
+                scope_source = source_excerpt(
+                    block.scope_evidence or position_name,
+                    block.discipline_page,
+                )
+                if block.common_all:
+                    association_supported = bool(block.scope_evidence and scope_source)
+                    association_basis = "explicit_document_block_scope"
+                else:
+                    row_or_heading = source_excerpt(position_name, block.discipline_page)
+                    association_supported = bool(row_or_heading)
+                    association_basis = "explicit_position_scope"
+                    scope_source = row_or_heading
+                discipline_status = "SUPPORTED" if discipline_source else "PENDING"
+                association_status = "SUPPORTED" if association_supported else "PENDING"
+                topic_nodes = []
+                for topic, topic_page in block.topics:
+                    topic_source = source_excerpt(topic, topic_page, allow_topic_fragment=True)
+                    topic_nodes.append({
+                        "title": topic,
+                        "status": "SUPPORTED" if topic_source else "PENDING",
+                        "provenance": provenance(
+                            topic_source["page"] if topic_source else topic_page,
+                            topic_source["excerpt"] if topic_source else None,
+                            basis="parsed_topic_source" if topic_source else "topic_text_not_located",
+                        ),
+                    })
+                position_node["disciplines"].append({
+                    "name": block.discipline,
+                    "status": discipline_status,
+                    "provenance": provenance(
+                        discipline_source["page"] if discipline_source else block.discipline_page,
+                        discipline_source["excerpt"] if discipline_source else None,
+                        basis="discipline_heading" if discipline_source else "heading_not_located",
+                    ),
+                    "association": {
+                        "status": association_status,
+                        "provenance": provenance(
+                            scope_source["page"] if scope_source else block.discipline_page,
+                            scope_source["excerpt"] if scope_source else None,
+                            basis=association_basis if association_supported else "scope_not_proven",
+                        ),
+                    },
+                    "topics": topic_nodes,
+                })
+                if association_status != "SUPPORTED":
+                    pending_associations.append({
+                        "position": position_name,
+                        "discipline": block.discipline,
+                        "reason": "escopo sem evidência explícita localizável",
+                    })
+            positions.append(position_node)
+
+        return {
+            "schema": "olivio.notice-structure.v1",
+            "document": {"id": document_id, "version": version, "sha256": sha256},
+            "positions": positions,
+            "complete_positions": sorted(complete_positions),
+            "pending_associations": pending_associations,
+        }
+
+    @staticmethod
+    def compare_structural_versions(
+        original_version: str,
+        revised_version: str,
+        original_fields: Dict[str, Dict[str, Any]],
+        revised_fields: Dict[str, Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        """Return a controlled version diff while retaining both source records."""
+        changes = []
+        for path in sorted(set(original_fields) | set(revised_fields)):
+            before = original_fields.get(path)
+            after = revised_fields.get(path)
+            before_value = before.get("value") if before else None
+            after_value = after.get("value") if after else None
+            if before_value == after_value:
+                continue
+            changes.append({
+                "path": path,
+                "before": before,
+                "after": after,
+                "original_version": original_version,
+                "revised_version": revised_version,
+                "status": "PENDING_CONFLICT",
+            })
+        return {
+            "original_version": original_version,
+            "revised_version": revised_version,
+            "changes": changes,
+            "pending_conflicts": len(changes),
+        }
+
+    @classmethod
     def extract_scoped_syllabus(
         cls, pages: List[tuple[int, str]], position_names: List[str],
     ) -> tuple[List[ScopedSyllabusBlock], set[str]]:
@@ -152,8 +356,19 @@ class ExamNoticeParserService:
                     section_specific_topic_positions.update(current.positions)
 
         for page, content in sorted(pages):
-            for raw in content.splitlines():
-                line = raw.strip()
+            raw_lines = content.splitlines()
+            line_index = 0
+            while line_index < len(raw_lines):
+                line = raw_lines[line_index].strip()
+                if (
+                    re.match(r"(?i)^eixo tem[aá]tico\s+\d+\s*[–—-]", line)
+                    and line_index + 1 < len(raw_lines)
+                    and re.fullmatch(r"[A-ZÁ-Ú0-9][A-ZÁ-Ú0-9 ,;:/()–—-]*", raw_lines[line_index + 1].strip())
+                    and (len(line) >= 90 or re.search(r"\b(?:e|de|da|do|das|dos)$", line, re.I))
+                ):
+                    line = f"{line} {raw_lines[line_index + 1].strip()}"
+                    line_index += 1
+                line_index += 1
                 if not line:
                     continue
                 key = cls.scope_key(line)

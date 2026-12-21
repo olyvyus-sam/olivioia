@@ -2,9 +2,9 @@ name: Homologação SSOT
 
 on:
   push:
-    branches: [fix/phase01a-ssot-hardening, feat/phase02-evidence-validation]
+    branches: [fix/phase01a-ssot-hardening, feat/phase02-evidence-validation, feat/phase03-structural-extraction-contract]
   pull_request:
-    branches: [fix/phase01a-ssot-hardening, feat/branding-academic-tech-premium]
+    branches: [fix/phase01a-ssot-hardening, feat/branding-academic-tech-premium, feat/phase02-evidence-validation]
 
 permissions:
   contents: read
