@@ -567,7 +567,7 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
     faqs: [
       {
         pergunta: "Qual inteligência artificial a MOY utiliza?",
-        resposta: "A MOY IA integra inteligência artificial a um fluxo pedagógico desenhado exclusivamente para concursos públicos brasileiros, conectado ao seu edital, desempenho e materiais.",
+        resposta: "A MOY IA é uma solução de inteligência artificial própria, desenvolvida exclusivamente para concursos públicos brasileiros.",
       },
       {
         pergunta: "Preciso saber usar prompts ou entender de tecnologia?",
