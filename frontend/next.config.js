@@ -60,6 +60,18 @@ const nextConfig = {
   poweredByHeader: false,
   output: "standalone",
   experimental: { cpus: 1 },
+  async redirects() {
+    if (process.env.NEXT_PUBLIC_MOY_INSTITUTIONAL === "true") {
+      return [
+        {
+          source: "/politica-de-privacidade",
+          destination: "/politica-de-privacidade-moy",
+          permanent: true,
+        },
+      ];
+    }
+    return [];
+  },
   async headers() {
     return [
       {
