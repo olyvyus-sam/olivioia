@@ -1,0 +1,46 @@
+{
+  "institution": "Escola Nacional de Administração Pública / Fundação Getulio Vargas",
+  "contest": "Concurso Público Nacional Unificado 2 — Edital ENAP nº 114/2025",
+  "documents": {
+    "before": {
+      "role": "Anexo V do Edital 114/2025, versão anterior à 4ª retificação (retificado em 08/07/2025)",
+      "file": "cpnu2_block5_annex_pre4_2025.pdf",
+      "url": "https://conhecimento.fgv.br/sites/default/files/concursos/cpnu2_anexo_blocotematico5_cnu_25f.pdf",
+      "sha256": "adfe24dd292e98915bfaa21eebb5d25a692c62c029e11a9bbd5c34b1c8768e58",
+      "page": 41,
+      "discipline": "EIXO TEMÁTICO 1 – GESTÃO GOVERNAMENTAL E GOVERNANÇA PÚBLICA: ESTRATÉGIA, PESSOAS, PROJETOS E PROCESSOS",
+      "topic": "1 Planejamento e gestão estratégica: conceitos, princípios, etapas, níveis, métodos e ferramentas"
+    },
+    "amendment": {
+      "role": "4ª Retificação do Edital ENAP nº 114/2025",
+      "file": "cpnu2_4th_rectification_2025.pdf",
+      "url": "https://conhecimento.fgv.br/sites/default/files/concursos/4a-retificacao-do-edital-enap-n.-114_20251.pdf",
+      "sha256": "ec83cf64d94ed5db10d2e86a72d4046755fd629072d51268a3468a6c71826875",
+      "reference_page": 1,
+      "change_page": 22,
+      "content_pages": [22, 23],
+      "reference_excerpt": "4ª RETIFICAÇÃO DO EDITAL ENAP Nº 114/2025",
+      "change_excerpt": "XXXII. (B5) - No Anexo V, Bloco Temático 5, no CONTEÚDO PROGRAMÁTICO PARA AS PROVAS, FICA ALTERADO o conteúdo programático do Eixo 1 nos Conhecimentos Específicos."
+    },
+    "after": {
+      "role": "Anexo V do Edital 114/2025, consolidado após a 4ª retificação (05/08/2025)",
+      "file": "cpnu2_block5_annex_post4_2025.pdf",
+      "url": "https://conhecimento.fgv.br/sites/default/files/concursos/cpnu2_anexo_blocotematico5_4aret.pdf",
+      "sha256": "ee560729839d88bae240f6d0e27d9f589b98442a2f39bc2d1abf421519360e9a",
+      "page": 41,
+      "discipline": "EIXO TEMÁTICO 1 – SEGURIDADE SOCIAL",
+      "topic": "1. Conceito de política social e seguridade social"
+    }
+  },
+  "independent_expected_diff": {
+    "position_scope": "Bloco Temático 5, explicitamente identificado no Anexo V e na 4ª retificação",
+    "cargo_for_assertion": "Analista Técnico-Administrativo",
+    "removed_topic": "1 Planejamento e gestão estratégica: conceitos, princípios, etapas, níveis, métodos e ferramentas",
+    "added_topic": "1. Conceito de política social e seguridade social",
+    "source_pages": {
+      "before": 41,
+      "amendment": 22,
+      "after": 41
+    }
+  }
+}
