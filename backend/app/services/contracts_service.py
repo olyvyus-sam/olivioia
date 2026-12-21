@@ -769,15 +769,15 @@ async def finalize_contract_on_payment_confirmed(
 # Preserva STANDARD_CONTRACT_V1_TEMPLATE (Olívio AI v1.0) e seu SHA-256 intactos.
 # ==============================================================================
 
-MOY_CLAUSE_13_PROPOSED = (
-    "A plataforma disponibiliza recursos de inteligência artificial sob a marca MOY IA, "
-    "solução desenvolvida exclusivamente para concursos públicos brasileiros, voltada à análise "
-    "de editais, geração de questões, resumos, correção de redações e apoio pedagógico. "
-    "O processamento técnico poderá utilizar infraestrutura e modelos de terceiros contratados "
-    "pela CONTRATADA sob cláusulas de confidencialidade e proteção de dados, conforme relação "
-    "atualizada na Política de Privacidade vigente (https://moy.ia.br/politica-de-privacidade-moy). "
-    "O CONTRATANTE não deve inserir senhas, dados bancários ou informações sigilosas de terceiros "
-    "nos comandos de IA. [REVISÃO JURÍDICA OBRIGATÓRIA ANTES DA ATIVAÇÃO COMERCIAL]"
+MOY_CLAUSE_13_FINAL = (
+    "A plataforma disponibiliza recursos de inteligência artificial sob a marca MOY IA "
+    "para análise de editais, geração de questões, resumos, correção de redações e apoio "
+    "pedagógico em concursos públicos brasileiros. Conforme a funcionalidade e a disponibilidade "
+    "operacional, o processamento pode ocorrer em infraestrutura local dedicada e/ou mediante "
+    "provedores de inteligência artificial de terceiros contratados (incluindo a API Gemini "
+    "do Google), com minimização de dados pessoais e observância da Política de Privacidade "
+    "vigente em https://moy.ia.br/politica-de-privacidade-moy. O CONTRATANTE não deve inserir "
+    "senhas, dados bancários ou informações sigilosas de terceiros nos comandos de IA."
 )
 
 def build_moy_v1_contract_template() -> str:
@@ -797,7 +797,7 @@ def build_moy_v1_contract_template() -> str:
         "O CONTRATANTE não deve inserir senhas, dados bancários ou informações sigilosas de terceiros nos comandos de IA."
     )
     if old_c13 in tpl:
-        tpl = tpl.replace(old_c13, MOY_CLAUSE_13_PROPOSED)
+        tpl = tpl.replace(old_c13, MOY_CLAUSE_13_FINAL)
     return tpl
 
 
