@@ -66,3 +66,32 @@
   border-color: #f4f1e8 !important;
   color: #ffffff !important;
 }
+
+.text-forest {
+  color: #082446 !important;
+}
+
+.bg-forest {
+  background-color: #082446 !important;
+}
+
+.btn-forest {
+  background-color: #082446 !important;
+  border-color: #082446 !important;
+  color: #f4f1e8 !important;
+}
+
+.btn-forest:hover,
+.btn-forest:focus-visible {
+  background-color: #0f3563 !important;
+  border-color: #0f3563 !important;
+  color: #ffffff !important;
+}
+
+.border-gold {
+  border-color: #ea731a !important;
+}
+
+.text-gold-dark {
+  color: #c45a0a !important;
+}

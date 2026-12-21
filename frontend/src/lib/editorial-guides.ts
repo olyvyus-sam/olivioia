@@ -57,7 +57,7 @@ export const EDITORIAL_GUIDES: EditorialGuide[] = [
         heading: "2. Transforme o conteúdo programático em Edital Verticalizado",
         paragraphs: [
           "O conteúdo programático geralmente vem em blocos contínuos de texto difíceis de acompanhar. Verticalizar o edital significa quebrar cada disciplina em tópicos individuais acompanháveis, permitindo marcar teoria, revisão, Vade Mecum e desempenho em questões por item.",
-          "No Olivio AI, você pode enviar o PDF oficial do edital para gerar automaticamente o Edital Verticalizado e o cronograma semanal proporcional aos pesos de cada disciplina.",
+          "Na MOY, você pode enviar o PDF oficial do edital para gerar automaticamente o Edital Verticalizado e o cronograma semanal proporcional aos pesos de cada disciplina.",
         ],
       },
       {
@@ -162,7 +162,7 @@ export const EDITORIAL_GUIDES: EditorialGuide[] = [
     relatedLinks: [
       { label: "Flashcards Inteligentes", href: "/flashcards-para-concursos" },
       { label: "Questões e Caderno de Erros", href: "/questoes-de-concursos" },
-      { label: "Testar 7 dias grátis", href: "/teste-gratis" },
+      { label: "Conhecer os planos", href: "/teste-gratis" },
     ],
   },
   {
@@ -211,7 +211,7 @@ export const EDITORIAL_GUIDES: EditorialGuide[] = [
       },
     ],
     relatedLinks: [
-      { label: "O que é o Olivio AI (Sobre)", href: "/sobre" },
+      { label: "O que é a MOY (Sobre)", href: "/sobre" },
       { label: "Análise de Edital com IA", href: "/analise-de-edital" },
       { label: "Planos e Preços", href: "/planos" },
     ],

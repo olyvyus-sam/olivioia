@@ -8,7 +8,7 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
     seo: {
       title: "Experimente Grátis por 7 Dias — Sem Cartão de Crédito",
       description:
-        "Teste o Olivio AI gratuitamente por 7 dias sem cartão de crédito. Envie o PDF do seu edital e gere cronograma, questões comentadas, Simulados Inteligentes, Flashcards e Tutor Virtual.",
+        "Conheça a proposta da MOY e fale com nossa equipe para acompanhar o lançamento comercial. Envie o PDF do seu edital e gere cronograma, questões comentadas, Simulados Inteligentes, Flashcards e Tutor Virtual.",
       keywords: [
         "teste gratis concurso ia",
         "experimentar plataforma concurso",
@@ -17,12 +17,12 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
       ],
     },
     kicker: "Avaliação gratuita • 7 dias sem cartão",
-    h1: "Teste o Olivio AI por 7 dias",
+    h1: "Teste a MOY por 7 dias",
     h1Accent: "sem cadastrar cartão de crédito.",
     subtitle:
       "Crie sua conta em menos de 1 minuto, envie o PDF do seu edital e experimente na prática como a inteligência artificial organiza sua rotina de estudos do início ao fim.",
     primaryCtaLabel: "Começar meu teste gratuito",
-    primaryCtaHref: "/register?origem=teste-gratis",
+    primaryCtaHref: "/planos",
     secondaryCtaLabel: "Ver planos e preços",
     secondaryCtaHref: "/planos",
     trustBadges: [
@@ -71,7 +71,7 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
       },
       {
         problema: "Perder dias montando planilhas manuais antes de começar a estudar.",
-        solucao: "Em minutos o Olivio AI extrai os tópicos do edital e monta sua primeira semana de estudo.",
+        solucao: "Em minutos a MOY extrai os tópicos do edital e monta sua primeira semana de estudo.",
       },
     ],
     benefitsTitle: "Tudo o que você pode explorar nos 7 dias gratuitos",
@@ -134,15 +134,15 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
       },
       {
         pergunta: "Funciona no celular e no computador?",
-        resposta: "Sim. O Olivio AI é responsivo e funciona no navegador do computador, tablet ou celular.",
+        resposta: "Sim. A MOY é responsivo e funciona no navegador do computador, tablet ou celular.",
       },
     ],
     finalCta: {
       kicker: "Sem risco e sem cartão",
-      title: "Experimente o Olivio AI com o seu edital hoje mesmo.",
+      title: "Experimente a MOY com o seu edital hoje mesmo.",
       subtitle: "Crie sua conta em menos de 1 minuto e tenha 7 dias completos para comprovar a diferença na sua rotina.",
       buttonLabel: "Começar meu teste gratuito",
-      buttonHref: "/register?origem=teste-gratis-final",
+      buttonHref: "/planos",
     },
     relatedLinks: [
       { label: "Planos e Preços", href: "/planos", description: "Compare Trimestral, Semestral e Anual com desconto no PIX." },
@@ -173,7 +173,7 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
     subtitle:
       "Pratique questões filtradas por banca, disciplina e concurso com gabarito comentado item a item. Cada questão errada entra automaticamente no seu Caderno de Erros para revisão ativa.",
     primaryCtaLabel: "Começar a resolver questões",
-    primaryCtaHref: "/register?origem=questoes",
+    primaryCtaHref: "/planos",
     secondaryCtaLabel: "Ver simulados inteligentes",
     secondaryCtaHref: "/simulados-inteligentes",
     trustBadges: [
@@ -225,7 +225,7 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
         solucao: "O painel de desempenho mostra sua taxa de acerto por disciplina e tópico do edital.",
       },
     ],
-    benefitsTitle: "O que você ganha ao treinar questões no Olivio AI",
+    benefitsTitle: "O que você ganha ao treinar questões na MOY",
     benefits: [
       {
         titulo: "Filtros precisos por concurso e banca",
@@ -289,7 +289,7 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
       title: "Transforme sua rotina de questões em evolução mensurável.",
       subtitle: "Comece seu teste gratuito de 7 dias sem cartão e resolva sua primeira bateria comentada agora.",
       buttonLabel: "Começar a resolver questões",
-      buttonHref: "/register?origem=questoes-final",
+      buttonHref: "/planos",
     },
     relatedLinks: [
       { label: "Simulados Inteligentes", href: "/simulados-inteligentes", description: "Treine sob cronômetro e meça seu nível real." },
@@ -320,7 +320,7 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
     subtitle:
       "Treine em ambiente cronometrado com cadernos montados a partir do conteúdo do seu edital e das suas maiores lacunas de desempenho, sem surpresas na hora da prova oficial.",
     primaryCtaLabel: "Faça seu primeiro simulado",
-    primaryCtaHref: "/register?origem=simulados",
+    primaryCtaHref: "/planos",
     secondaryCtaLabel: "Conhecer planos",
     secondaryCtaHref: "/planos",
     trustBadges: [
@@ -372,7 +372,7 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
         solucao: "Receba diagnóstico detalhado por disciplina e envie seus erros direto para revisão ativa.",
       },
     ],
-    benefitsTitle: "Por que fazer simulados no Olivio AI",
+    benefitsTitle: "Por que fazer simulados na MOY",
     benefits: [
       {
         titulo: "Simulados personalizados por edital",
@@ -419,7 +419,7 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
     ],
     faqs: [
       {
-        pergunta: "Qual a diferença entre Questões e Simulados no Olivio AI?",
+        pergunta: "Qual a diferença entre Questões e Simulados na MOY?",
         resposta: "Em Questões você estuda item a item com comentários imediatos. Em Simulados você resolve uma bateria cronometrada e recebe o diagnóstico completo ao finalizar.",
       },
       {
@@ -436,7 +436,7 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
       title: "Descubra seu nível real e ajuste sua rota com dados.",
       subtitle: "Crie sua conta gratuita por 7 dias sem cartão e faça seu primeiro simulado inteligente agora.",
       buttonLabel: "Faça seu primeiro simulado",
-      buttonHref: "/register?origem=simulados-final",
+      buttonHref: "/planos",
     },
     relatedLinks: [
       { label: "Questões de Concursos", href: "/questoes-de-concursos", description: "Treine item a item com comentários detalhados." },
@@ -453,7 +453,7 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
     seo: {
       title: "Inteligência Artificial para Concursos Públicos",
       description:
-        "Descubra como a inteligência artificial do Olivio AI (com modelos Gemini) lê seu edital, personaliza seu plano de estudos, analisa bancas e tira dúvidas com base no seu material.",
+        "Descubra como a inteligência artificial da MOY (com modelos Gemini) lê seu edital, personaliza seu plano de estudos, analisa bancas e tira dúvidas com base no seu material.",
       keywords: [
         "inteligencia artificial para concursos",
         "ia para estudar para concurso",
@@ -465,9 +465,9 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
     h1: "Inteligência artificial feita",
     h1Accent: "exclusivamente para concurseiros.",
     subtitle:
-      "Enquanto chats genéricos dão respostas soltas, o Olivio AI utiliza inteligência artificial Gemini integrada ao seu edital, ao seu desempenho e aos seus próprios materiais de estudo.",
+      "Enquanto chats genéricos dão respostas soltas, a MOY utiliza inteligência artificial Gemini integrada ao seu edital, ao seu desempenho e aos seus próprios materiais de estudo.",
     primaryCtaLabel: "Estude com inteligência artificial",
-    primaryCtaHref: "/register?origem=inteligencia-artificial",
+    primaryCtaHref: "/planos",
     secondaryCtaLabel: "Ver plano de estudos",
     secondaryCtaHref: "/plano-de-estudos",
     trustBadges: [
@@ -508,11 +508,11 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
     problemsSolutions: [
       {
         problema: "Chats genéricos que inventam artigos de lei ou fogem do conteúdo cobrado na prova.",
-        solucao: "O Tutor Virtual do Olivio AI consulta diretamente seus PDFs, editais e legislação estruturada.",
+        solucao: "O Tutor Virtual da MOY consulta diretamente seus PDFs, editais e legislação estruturada.",
       },
       {
         problema: "Falta de continuidade: o chat não sabe o que você já estudou nem o que está errando.",
-        solucao: "No Olivio AI, sua evolução em questões, simulados e revisões orienta toda a preparação.",
+        solucao: "Na MOY, sua evolução em questões, simulados e revisões orienta toda a preparação.",
       },
       {
         problema: "Perder tempo tentando criar comandos para organizar edital, resumos e flashcards.",
@@ -566,8 +566,8 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
     ],
     faqs: [
       {
-        pergunta: "Qual inteligência artificial o Olivio AI utiliza?",
-        resposta: "O Olivio AI utiliza modelos Gemini por meio da API oficial do Google AI Studio, integrados a um fluxo pedagógico desenhado para concursos públicos brasileiros.",
+        pergunta: "Qual inteligência artificial a MOY utiliza?",
+        resposta: "A MOY utiliza modelos Gemini por meio da API oficial do Google AI Studio, integrados a um fluxo pedagógico desenhado para concursos públicos brasileiros.",
       },
       {
         pergunta: "Preciso saber usar prompts ou entender de tecnologia?",
@@ -583,7 +583,7 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
       title: "Coloque a inteligência artificial para trabalhar pela sua aprovação.",
       subtitle: "Comece agora seu teste gratuito de 7 dias sem cartão de crédito.",
       buttonLabel: "Estude com inteligência artificial",
-      buttonHref: "/register?origem=ia-final",
+      buttonHref: "/planos",
     },
     relatedLinks: [
       { label: "Plano de Estudos", href: "/plano-de-estudos", description: "Veja como o edital vira cronograma automático." },
@@ -614,7 +614,7 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
     subtitle:
       "Chega de perder fins de semana montando planilhas que ficam desatualizadas na primeira semana. Envie o PDF do edital e receba seu Edital Verticalizado com cronograma adaptado ao seu tempo.",
     primaryCtaLabel: "Organize seus estudos agora",
-    primaryCtaHref: "/register?origem=plano-de-estudos",
+    primaryCtaHref: "/planos",
     secondaryCtaLabel: "Experimentar 7 dias grátis",
     secondaryCtaHref: "/teste-gratis",
     trustBadges: [
@@ -655,7 +655,7 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
     problemsSolutions: [
       {
         problema: "Passar dias tentando entender e verticalizar um edital gigante antes de estudar.",
-        solucao: "Faça upload do PDF e deixe o Olivio AI estruturar cargos, disciplinas e tópicos automaticamente.",
+        solucao: "Faça upload do PDF e deixe a MOY estruturar cargos, disciplinas e tópicos automaticamente.",
       },
       {
         problema: "Sentar para estudar e perder 30 minutos decidindo qual matéria abrir hoje.",
@@ -666,7 +666,7 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
         solucao: "Reorganize seu ritmo dentro da plataforma mantendo o controle de cada tópico do edital.",
       },
     ],
-    benefitsTitle: "O que o Plano de Estudos do Olivio AI entrega",
+    benefitsTitle: "O que o Plano de Estudos da MOY entrega",
     benefits: [
       {
         titulo: "Distribuição equilibrada das disciplinas",
@@ -730,7 +730,7 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
       title: "Organize seu edital inteiro em minutos e foque em executar.",
       subtitle: "Crie sua conta gratuita por 7 dias sem cartão e gere seu plano de estudos agora.",
       buttonLabel: "Organize seus estudos agora",
-      buttonHref: "/register?origem=plano-final",
+      buttonHref: "/planos",
     },
     relatedLinks: [
       { label: "Flashcards Inteligentes", href: "/flashcards-para-concursos", description: "Garanta que você não esqueça o que estudou no plano." },
@@ -759,10 +759,10 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
     h1: "Revise no momento certo e",
     h1Accent: "memorize até o dia da prova.",
     subtitle:
-      "Os Flashcards do Olivio AI agendam automaticamente suas revisões conforme o seu nível de facilidade em cada cartão, para você reter prazos, leis e exceções sem reler tudo do zero.",
+      "Os Flashcards da MOY agendam automaticamente suas revisões conforme o seu nível de facilidade em cada cartão, para você reter prazos, leis e exceções sem reler tudo do zero.",
     primaryCtaLabel: "Comece a revisar com flashcards",
-    primaryCtaHref: "/register?origem=flashcards",
-    secondaryCtaLabel: "Testar 7 dias grátis",
+    primaryCtaHref: "/planos",
+    secondaryCtaLabel: "Conhecer os planos",
     secondaryCtaHref: "/teste-gratis",
     trustBadges: [
       "Repetição espaçada automática",
@@ -806,14 +806,14 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
       },
       {
         problema: "Perder horas configurando aplicativos externos desconectados do seu edital.",
-        solucao: "Os flashcards já vivem dentro do Olivio AI, integrados ao seu Caderno de Erros e Vade Mecum.",
+        solucao: "Os flashcards já vivem dentro da MOY, integrados ao seu Caderno de Erros e Vade Mecum.",
       },
       {
         problema: "Revisar o que já sabe e deixar de lado justamente o que ainda confunde.",
         solucao: "Cartões difíceis aparecem com mais frequência; cartões dominados recebem intervalos maiores.",
       },
     ],
-    benefitsTitle: "Por que revisar com os Flashcards do Olivio AI",
+    benefitsTitle: "Por que revisar com os Flashcards da MOY",
     benefits: [
       {
         titulo: "Revisões agendadas automaticamente",
@@ -855,13 +855,13 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
       {
         numero: "03",
         titulo: "Avalie a dificuldade e deixe o sistema agendar",
-        descricao: "O Olivio AI programa a próxima revisão no intervalo ideal para fixação duradoura.",
+        descricao: "A MOY programa a próxima revisão no intervalo ideal para fixação duradoura.",
       },
     ],
     faqs: [
       {
         pergunta: "Preciso configurar intervalos de revisão manualmente?",
-        resposta: "Não. Basta indicar quão fácil ou difícil foi lembrar a resposta e o Olivio AI agenda automaticamente a data ideal da próxima revisão.",
+        resposta: "Não. Basta indicar quão fácil ou difícil foi lembrar a resposta e a MOY agenda automaticamente a data ideal da próxima revisão.",
       },
       {
         pergunta: "Posso criar flashcards a partir das questões que erro?",
@@ -877,7 +877,7 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
       title: "Pare de esquecer o que você já se esforçou para aprender.",
       subtitle: "Comece seus 7 dias gratuitos sem cartão e monte sua rotina de revisão inteligente hoje.",
       buttonLabel: "Comece a revisar com flashcards",
-      buttonHref: "/register?origem=flashcards-final",
+      buttonHref: "/planos",
     },
     relatedLinks: [
       { label: "Questões de Concursos", href: "/questoes-de-concursos", description: "Transforme erros de questões em flashcards." },
@@ -908,7 +908,7 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
     subtitle:
       "Pratique com temas aderentes à sua banca, escreva na folha estruturada com contagem de palavras e linhas estimadas, e receba correção detalhada de 0 a 100 pontos com sugestões práticas de reescrita.",
     primaryCtaLabel: "Melhore sua redação",
-    primaryCtaHref: "/register?origem=redacao",
+    primaryCtaHref: "/planos",
     secondaryCtaLabel: "Ver planos com correções IA",
     secondaryCtaHref: "/planos",
     trustBadges: [
@@ -960,7 +960,7 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
         solucao: "Veja seus pontos fortes, falhas específicas e exemplo de reescrita para elevar o nível do texto.",
       },
     ],
-    benefitsTitle: "Recursos reais do Laboratório de Redação do Olivio AI",
+    benefitsTitle: "Recursos reais do Laboratório de Redação da MOY",
     benefits: [
       {
         titulo: "Sugestão de temas por banca e área",
@@ -987,7 +987,7 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
         descricao: "Acompanhe todas as redações enviadas e observe o crescimento da sua nota ao longo do tempo.",
       },
     ],
-    stepsTitle: "Como funciona a correção no Olivio AI",
+    stepsTitle: "Como funciona a correção na MOY",
     steps: [
       {
         numero: "01",
@@ -1024,7 +1024,7 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
       title: "Transforme a redação no seu maior salto de classificação.",
       subtitle: "Comece seus 7 dias gratuitos sem cartão e teste o Laboratório de Redação IA agora.",
       buttonLabel: "Melhore sua redação",
-      buttonHref: "/register?origem=redacao-final",
+      buttonHref: "/planos",
     },
     relatedLinks: [
       { label: "Planos e Preços", href: "/planos", description: "Compare as cotas de correção de redação por plano." },

@@ -239,7 +239,7 @@ export function PlansShowcase() {
             </div>
             <span className="d-inline-flex align-items-center gap-2 small fw-semibold text-forest">
               <ShieldCheck size={16} />
-              <span>7 dias grátis sem cartão para experimentar</span>
+              <span>Valores informativos — lançamento comercial</span>
             </span>
           </div>
 

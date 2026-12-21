@@ -7,7 +7,6 @@ import { PublicHeader } from "./public-header";
 import { PublicFooter } from "./public-footer";
 import { MobileStickyCta } from "./mobile-sticky-cta";
 import { ModuleIcon } from "@/components/ui/module-icon";
-import { BrandLogo } from "@/components/ui/brand-logo";
 import { trackMarketingEvent } from "@/lib/tracking";
 import { DEFAULT_PUBLIC_PLANS } from "@/lib/plan-offers";
 import {
@@ -196,7 +195,7 @@ export function LandingTemplate({ config, extraContent }: LandingTemplateProps) 
                     onClick={() => handleCta("hero_primary", config.primaryCtaLabel)}
                     className="btn btn-gold btn-lg px-4 py-3 fw-semibold d-inline-flex align-items-center justify-content-center gap-2"
                   >
-                    <span>{config.primaryCtaLabel}</span>
+                    <span>Conhecer os planos</span>
                     <ArrowRight size={18} />
                   </Link>
                   {config.secondaryCtaLabel && config.secondaryCtaHref && (
@@ -545,11 +544,20 @@ export function LandingTemplate({ config, extraContent }: LandingTemplateProps) 
         {/* 7. CHAMADA FINAL (#174D3A) */}
         <section
           className="py-5 text-cream text-center"
-          style={{ background: "linear-gradient(180deg, #174D3A 0%, #134232 100%)" }}
+          style={{ background: "linear-gradient(180deg, #082446 0%, #061B36 100%)", borderTop: "1px solid rgba(234, 115, 26, 0.35)" }}
         >
           <div className="container py-4" style={{ maxWidth: "720px" }}>
             <div className="d-flex justify-content-center mb-3">
-              <BrandLogo variant="mark" theme="dark" size={48} />
+              <picture className="d-inline-flex align-items-center">
+                <source srcSet="/brand/moy/moy-header-dark.webp" type="image/webp" />
+                <img
+                  src="/brand/moy/moy-header-dark.png"
+                  alt="MOY — Mind Over Yesterday"
+                  width={963}
+                  height={299}
+                  style={{ width: 156, height: "auto", display: "block" }}
+                />
+              </picture>
             </div>
             <div className="olivio-kicker text-gold justify-content-center mb-2">
               {config.finalCta.kicker}
@@ -560,18 +568,18 @@ export function LandingTemplate({ config, extraContent }: LandingTemplateProps) 
             </p>
             <div className="d-flex flex-column flex-sm-row justify-content-center gap-3">
               <Link
-                href={config.finalCta.buttonHref}
+                href="/contato"
                 onClick={() => handleCta("final_cta", config.finalCta.buttonLabel)}
                 className="btn btn-gold btn-lg px-5 py-3 fw-semibold d-inline-flex align-items-center justify-content-center gap-2"
               >
-                <span>{config.finalCta.buttonLabel}</span>
+                <span>Falar com a MOY</span>
                 <ArrowRight size={18} />
               </Link>
               <Link
                 href="/planos"
                 className="btn btn-outline-cream btn-lg px-4 py-3"
               >
-                Ver planos e preços
+                Conhecer os planos
               </Link>
             </div>
           </div>

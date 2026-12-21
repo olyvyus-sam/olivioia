@@ -13,8 +13,8 @@ interface MobileStickyCtaProps {
 }
 
 export function MobileStickyCta({
-  href = "/register?origem=mobile_sticky",
-  label = "Começar 7 dias grátis",
+  href = "/planos",
+  label = "Conhecer os planos",
   source = "marketing",
 }: MobileStickyCtaProps) {
   const [visible, setVisible] = useState(false);
@@ -48,8 +48,8 @@ export function MobileStickyCta({
     >
       <div className="d-flex align-items-center justify-content-between gap-2">
         <div className="text-cream" style={{ fontSize: "0.75rem", lineHeight: 1.25 }}>
-          <strong className="d-block text-gold">7 dias grátis</strong>
-          <span>Sem cartão de crédito</span>
+          <strong className="d-block text-gold">MOY</strong>
+          <span>Conheça os planos</span>
         </div>
         <Link
           href={href}

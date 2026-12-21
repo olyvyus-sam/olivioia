@@ -23,7 +23,7 @@ export const AREA_LANDING_PAGES: Record<string, LandingPageConfig> = {
     subtitle:
       "Concilie a rotina em sala de aula com um plano de estudos realista. Transforme o edital da sua secretaria, prefeitura ou fundação em metas diárias com foco em legislação educacional e conhecimentos pedagógicos.",
     primaryCtaLabel: "Montar meu plano para Educação",
-    primaryCtaHref: "/register?area=educacao",
+    primaryCtaHref: "/planos",
     secondaryCtaLabel: "Ver planos e preços",
     secondaryCtaHref: "/planos",
     trustBadges: [
@@ -75,7 +75,7 @@ export const AREA_LANDING_PAGES: Record<string, LandingPageConfig> = {
         solucao: "Envie o PDF do edital do seu município ou estado e receba o Edital Verticalizado na hora.",
       },
     ],
-    benefitsTitle: "Como o Olivio AI acelera sua aprovação no magistério",
+    benefitsTitle: "Como a MOY acelera sua aprovação no magistério",
     benefits: [
       {
         titulo: "Edital Verticalizado de qualquer certame",
@@ -137,9 +137,9 @@ export const AREA_LANDING_PAGES: Record<string, LandingPageConfig> = {
     finalCta: {
       kicker: "Conquiste sua efetivação",
       title: "Estude com clareza mesmo com a rotina corrida da sala de aula.",
-      subtitle: "Experimente o Olivio AI gratuitamente por 7 dias sem cartão de crédito.",
+      subtitle: "Conheça a proposta da MOY e fale com nossa equipe para acompanhar o lançamento comercial.",
       buttonLabel: "Montar meu plano para Educação",
-      buttonHref: "/register?area=educacao-final",
+      buttonHref: "/planos",
     },
     relatedLinks: [
       { label: "Plano de Estudos", href: "/plano-de-estudos", description: "Veja como verticalizar seu edital automaticamente." },
@@ -170,7 +170,7 @@ export const AREA_LANDING_PAGES: Record<string, LandingPageConfig> = {
     subtitle:
       "Domine Direito Penal, Processo Penal, Legislação Extravagante, Português e Informática com ciclos de questões comentadas, Vade Mecum interativo e simulados sob cronômetro.",
     primaryCtaLabel: "Montar meu plano Policial",
-    primaryCtaHref: "/register?area=policiais",
+    primaryCtaHref: "/planos",
     secondaryCtaLabel: "Conhecer simulados",
     secondaryCtaHref: "/simulados-inteligentes",
     trustBadges: [
@@ -222,7 +222,7 @@ export const AREA_LANDING_PAGES: Record<string, LandingPageConfig> = {
         solucao: "O Laboratório de Redação IA corrige seus textos em segundos com foco na banca.",
       },
     ],
-    benefitsTitle: "Ferramentas do Olivio AI essenciais para Carreiras Policiais",
+    benefitsTitle: "Ferramentas da MOY essenciais para Carreiras Policiais",
     benefits: [
       {
         titulo: "Edital Verticalizado completo",
@@ -273,16 +273,16 @@ export const AREA_LANDING_PAGES: Record<string, LandingPageConfig> = {
         resposta: "Sim. O plano Semestral permite até 3 editais simultâneos e o plano Anual libera editais ilimitados com troca rápida.",
       },
       {
-        pergunta: "O Olivio AI ajuda na prova discursiva policial?",
+        pergunta: "A MOY ajuda na prova discursiva policial?",
         resposta: "Sim. Você pode gerar temas de segurança pública e atualidades por banca e receber correção de 0 a 100 pontos.",
       },
     ],
     finalCta: {
       kicker: "Foco na farda e no distintivo",
       title: "Treine com o rigor e a constância que a carreira policial exige.",
-      subtitle: "Teste o Olivio AI gratuitamente por 7 dias sem cartão de crédito.",
+      subtitle: "Conheça a proposta da MOY e fale com nossa equipe para acompanhar o lançamento comercial.",
       buttonLabel: "Montar meu plano Policial",
-      buttonHref: "/register?area=policiais-final",
+      buttonHref: "/planos",
     },
     relatedLinks: [
       { label: "Banca Cebraspe", href: "/bancas/cebraspe", description: "Prepare-se para o estilo tradicional de PF, PRF e PCs." },
@@ -313,7 +313,7 @@ export const AREA_LANDING_PAGES: Record<string, LandingPageConfig> = {
     subtitle:
       "Em provas de Técnico e Analista Judiciário, poucos pontos separam o aprovado do cadastro reserva. Domine Constitucional, Administrativo, Processual, Regimento Interno e Português com método.",
     primaryCtaLabel: "Montar meu plano para Tribunais",
-    primaryCtaHref: "/register?area=tribunais",
+    primaryCtaHref: "/planos",
     secondaryCtaLabel: "Ver planos e preços",
     secondaryCtaHref: "/planos",
     trustBadges: [
@@ -365,7 +365,7 @@ export const AREA_LANDING_PAGES: Record<string, LandingPageConfig> = {
         solucao: "O Caderno de Erros e os Simulados Adaptativos atacam exatamente suas falhas recorrentes.",
       },
     ],
-    benefitsTitle: "Como o Olivio AI eleva sua nota em Tribunais",
+    benefitsTitle: "Como a MOY eleva sua nota em Tribunais",
     benefits: [
       {
         titulo: "Edital Verticalizado de Técnico e Analista",
@@ -425,7 +425,7 @@ export const AREA_LANDING_PAGES: Record<string, LandingPageConfig> = {
       title: "Alcance a precisão que as notas de corte de Tribunais exigem.",
       subtitle: "Comece seus 7 dias gratuitos sem cartão de crédito agora mesmo.",
       buttonLabel: "Montar meu plano para Tribunais",
-      buttonHref: "/register?area=tribunais-final",
+      buttonHref: "/planos",
     },
     relatedLinks: [
       { label: "Banca FCC", href: "/bancas/fcc", description: "Tradicional em TRTs, TREs e Tribunais de Justiça." },
@@ -456,7 +456,7 @@ export const AREA_LANDING_PAGES: Record<string, LandingPageConfig> = {
     subtitle:
       "Editais fiscais reúnem de 12 a 20 disciplinas de alta densidade — Tributário, Contabilidade, Auditoria, TI, Estatística e Legislação Tributária. Organize sua maratona sem perder o controle das revisões.",
     primaryCtaLabel: "Montar meu plano Fiscal",
-    primaryCtaHref: "/register?area=fiscais",
+    primaryCtaHref: "/planos",
     secondaryCtaLabel: "Ver plano Anual",
     secondaryCtaHref: "/planos",
     trustBadges: [
@@ -508,7 +508,7 @@ export const AREA_LANDING_PAGES: Record<string, LandingPageConfig> = {
         solucao: "O painel de desempenho e os simulados mostram exatamente onde cada hora gera mais pontos.",
       },
     ],
-    benefitsTitle: "Como o Olivio AI sustenta sua maratona fiscal",
+    benefitsTitle: "Como a MOY sustenta sua maratona fiscal",
     benefits: [
       {
         titulo: "Visão macro e micro do edital",
@@ -568,7 +568,7 @@ export const AREA_LANDING_PAGES: Record<string, LandingPageConfig> = {
       title: "Gerencie um edital gigante com clareza, dados e revisão contínua.",
       subtitle: "Comece agora seu teste gratuito de 7 dias sem cartão de crédito.",
       buttonLabel: "Montar meu plano Fiscal",
-      buttonHref: "/register?area=fiscais-final",
+      buttonHref: "/planos",
     },
     relatedLinks: [
       { label: "Plano de Estudos", href: "/plano-de-estudos", description: "Veja como controlar editais extensos sem planilhas." },
@@ -599,7 +599,7 @@ export const AREA_LANDING_PAGES: Record<string, LandingPageConfig> = {
     subtitle:
       "Concursos bancários têm editais enxutos, concorrência massiva e peso alto em Conhecimentos Bancários, Vendas e Negociação, Informática, Matemática Financeira e Redação. Estude com precisão cirúrgica.",
     primaryCtaLabel: "Montar meu plano Bancário",
-    primaryCtaHref: "/register?area=bancarios",
+    primaryCtaHref: "/planos",
     secondaryCtaLabel: "Experimentar 7 dias grátis",
     secondaryCtaHref: "/teste-gratis",
     trustBadges: [
@@ -651,7 +651,7 @@ export const AREA_LANDING_PAGES: Record<string, LandingPageConfig> = {
         solucao: "Treine no Laboratório de Redação IA com correção estruturada critério a critério.",
       },
     ],
-    benefitsTitle: "O que o Olivio AI oferece para quem busca vaga em banco",
+    benefitsTitle: "O que a MOY oferece para quem busca vaga em banco",
     benefits: [
       {
         titulo: "Edital Verticalizado rápido",
@@ -711,7 +711,7 @@ export const AREA_LANDING_PAGES: Record<string, LandingPageConfig> = {
       title: "Organize seu estudo e dispute as primeiras posições com método.",
       subtitle: "Teste gratuitamente por 7 dias sem cartão de crédito.",
       buttonLabel: "Montar meu plano Bancário",
-      buttonHref: "/register?area=bancarios-final",
+      buttonHref: "/planos",
     },
     relatedLinks: [
       { label: "Questões de Concursos", href: "/questoes-de-concursos", description: "Treine questões comentadas todos os dias." },
@@ -742,7 +742,7 @@ export const AREA_LANDING_PAGES: Record<string, LandingPageConfig> = {
     subtitle:
       "A área administrativa oferece oportunidades o ano inteiro em prefeituras, universidades federais, autarquias, conselhos e agências. Construa uma base sólida em Português, Informática, RLM, Administração e Direito Administrativo.",
     primaryCtaLabel: "Montar meu plano Administrativo",
-    primaryCtaHref: "/register?area=administrativos",
+    primaryCtaHref: "/planos",
     secondaryCtaLabel: "Ver planos e preços",
     secondaryCtaHref: "/planos",
     trustBadges: [
@@ -794,7 +794,7 @@ export const AREA_LANDING_PAGES: Record<string, LandingPageConfig> = {
         solucao: "Cronograma inteligente encaixa metas diárias enxutas que você consegue cumprir.",
       },
     ],
-    benefitsTitle: "Por que usar o Olivio AI na área administrativa",
+    benefitsTitle: "Por que usar a MOY na área administrativa",
     benefits: [
       {
         titulo: "Verticalização de qualquer edital local ou federal",
@@ -854,7 +854,7 @@ export const AREA_LANDING_PAGES: Record<string, LandingPageConfig> = {
       title: "Transforme a constância diária na sua aprovação administrativa.",
       subtitle: "Comece agora seu teste gratuito de 7 dias sem cartão de crédito.",
       buttonLabel: "Montar meu plano Administrativo",
-      buttonHref: "/register?area=administrativos-final",
+      buttonHref: "/planos",
     },
     relatedLinks: [
       { label: "Plano de Estudos", href: "/plano-de-estudos", description: "Organize seu edital administrativo em minutos." },
@@ -885,7 +885,7 @@ export const AREA_LANDING_PAGES: Record<string, LandingPageConfig> = {
     subtitle:
       "Concilie plantões e rotina clínica com um plano de estudos que se adapta aos seus turnos. Domine Legislação do SUS, Políticas Públicas de Saúde, Português e seus Conhecimentos Específicos.",
     primaryCtaLabel: "Montar meu plano para Saúde",
-    primaryCtaHref: "/register?area=saude",
+    primaryCtaHref: "/planos",
     secondaryCtaLabel: "Experimentar 7 dias grátis",
     secondaryCtaHref: "/teste-gratis",
     trustBadges: [
@@ -934,10 +934,10 @@ export const AREA_LANDING_PAGES: Record<string, LandingPageConfig> = {
       },
       {
         problema: "Dificuldade para revisar protocolos extensos do Ministério da Saúde e manuais técnicos.",
-        solucao: "Envie seus PDFs para o Olivio AI gerar resumos objetivos e tirar dúvidas com o Tutor Virtual.",
+        solucao: "Envie seus PDFs para a MOY gerar resumos objetivos e tirar dúvidas com o Tutor Virtual.",
       },
     ],
-    benefitsTitle: "Como o Olivio AI apoia sua aprovação na Saúde",
+    benefitsTitle: "Como a MOY apoia sua aprovação na Saúde",
     benefits: [
       {
         titulo: "Edital Verticalizado para qualquer cargo da saúde",
@@ -997,7 +997,7 @@ export const AREA_LANDING_PAGES: Record<string, LandingPageConfig> = {
       title: "Estude com método mesmo em meio à rotina intensa de plantões.",
       subtitle: "Comece agora seu teste gratuito de 7 dias sem cartão de crédito.",
       buttonLabel: "Montar meu plano para Saúde",
-      buttonHref: "/register?area=saude-final",
+      buttonHref: "/planos",
     },
     relatedLinks: [
       { label: "Flashcards Inteligentes", href: "/flashcards-para-concursos", description: "Fixe Lei 8.080, Lei 8.142 e protocolos clínicos." },

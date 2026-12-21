@@ -1,7 +1,7 @@
 import type { LandingPageConfig } from "./landing-types";
 
 /**
- * Somente bancas efetivamente cadastradas e estruturadas na base real do Olivio AI
+ * Somente bancas efetivamente cadastradas e estruturadas na base real da MOY
  * (`exam_boards` / `board_intelligence_profiles`).
  * IDECAN, Consulplan e Quadrix NÃO são publicadas aqui até possuírem base validada.
  */
@@ -14,7 +14,7 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
     seo: {
       title: "Banca Legalle Concursos — Padrão de Provas e Preparação com IA",
       description:
-        "Prepare-se para provas da banca Legalle Concursos com o Raio-X da Banca do Olivio AI: foco em literalidade, múltipla escolha (5 alternativas), questões comentadas e flashcards.",
+        "Prepare-se para provas da banca Legalle Concursos com o Raio-X da Banca da MOY: foco em literalidade, múltipla escolha (5 alternativas), questões comentadas e flashcards.",
       keywords: [
         "banca legalle concursos",
         "como estudar para banca legalle",
@@ -26,9 +26,9 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
     h1: "Como se preparar para a",
     h1Accent: "banca Legalle Concursos.",
     subtitle:
-      "Banca com forte atuação no Sul do Brasil (RS, SC, PR), fundações estaduais, municípios e magistério. Treine com base no perfil calibrado da Legalle dentro do Olivio AI.",
+      "Banca com forte atuação no Sul do Brasil (RS, SC, PR), fundações estaduais, municípios e magistério. Treine com base no perfil calibrado da Legalle dentro da MOY.",
     primaryCtaLabel: "Estudar no padrão Legalle",
-    primaryCtaHref: "/register?banca=legalle",
+    primaryCtaHref: "/planos",
     secondaryCtaLabel: "Experimentar 7 dias grátis",
     secondaryCtaHref: "/teste-gratis",
     trustBadges: [
@@ -38,7 +38,7 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
     ],
     moduleIcon: "bancadna",
     preview: {
-      eyebrow: "Evidências do perfil Legalle no Olivio AI",
+      eyebrow: "Evidências do perfil Legalle na MOY",
       title: "Características identificadas na base calibrada da banca",
       subtitle: "Dados verificáveis registrados no módulo de Inteligência de Banca da plataforma.",
       items: [
@@ -49,7 +49,7 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
         },
         {
           title: "Forte cobrança de literalidade e legislação",
-          detail: "Na base calibrada do Olivio AI, a banca demonstra predominância de cobrança literal de normas e conceitos.",
+          detail: "Na base calibrada da MOY, a banca demonstra predominância de cobrança literal de normas e conceitos.",
           tag: "Padrão observado",
         },
         {
@@ -73,14 +73,14 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
       },
       {
         problema: "Falta de material organizado para legislações locais e regimentos de fundações e municípios.",
-        solucao: "Importe os PDFs das leis locais para o Olivio AI e estude com o Tutor Virtual.",
+        solucao: "Importe os PDFs das leis locais para a MOY e estude com o Tutor Virtual.",
       },
       {
         problema: "Questões de análise de assertivas (I, II e III) que exigem certeza em cada item.",
         solucao: "Treine no Caderno de Erros revisando exatamente as exceções que geram dúvida.",
       },
     ],
-    benefitsTitle: "Como o Olivio AI prepara você para a Legalle",
+    benefitsTitle: "Como a MOY prepara você para a Legalle",
     benefits: [
       {
         titulo: "Perfil calibrado no Raio-X da Banca",
@@ -127,11 +127,11 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
     ],
     evidenceNote: {
       title: "Compromisso com transparência e evidências reais",
-      body: "As características apresentadas refletem o perfil de alta robustez registrado no módulo Inteligência de Banca do Olivio AI. Ao subir seu edital e provas anteriores, a plataforma aprofunda o direcionamento para o seu cargo específico.",
+      body: "As características apresentadas refletem o perfil de alta robustez registrado no módulo Inteligência de Banca da MOY. Ao subir seu edital e provas anteriores, a plataforma aprofunda o direcionamento para o seu cargo específico.",
     },
     faqs: [
       {
-        pergunta: "O Olivio AI funciona para concursos municipais e de fundações organizados pela Legalle?",
+        pergunta: "A MOY funciona para concursos municipais e de fundações organizados pela Legalle?",
         resposta: "Sim. Você pode enviar o PDF de qualquer edital da Legalle (municípios, fundações estaduais e magistério) e montar todo o plano de estudos na plataforma.",
       },
       {
@@ -144,7 +144,7 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
       title: "Prepare-se para a Legalle com foco em literalidade e revisão ativa.",
       subtitle: "Comece seus 7 dias gratuitos sem cartão de crédito agora mesmo.",
       buttonLabel: "Estudar no padrão Legalle",
-      buttonHref: "/register?banca=legalle-final",
+      buttonHref: "/planos",
     },
     relatedLinks: [
       { label: "Concursos de Educação", href: "/concursos/educacao", description: "Forte atuação da Legalle em magistério e fundações." },
@@ -175,7 +175,7 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
     subtitle:
       "Referência em certames federais, policiais, tribunais e controle. Em provas do Cebraspe, compreender o enunciado, controlar a taxa de erro e dominar a interpretação faz toda a diferença.",
     primaryCtaLabel: "Estudar para o Cebraspe",
-    primaryCtaHref: "/register?banca=cebraspe",
+    primaryCtaHref: "/planos",
     secondaryCtaLabel: "Experimentar 7 dias grátis",
     secondaryCtaHref: "/teste-gratis",
     trustBadges: [
@@ -227,7 +227,7 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
         solucao: "O Laboratório de Redação IA avalia domínio do tema, estrutura, coesão e norma culta.",
       },
     ],
-    benefitsTitle: "Como o Olivio AI ajuda na sua preparação para o Cebraspe",
+    benefitsTitle: "Como a MOY ajuda na sua preparação para o Cebraspe",
     benefits: [
       {
         titulo: "Edital Verticalizado completo",
@@ -251,7 +251,7 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
       },
       {
         titulo: "Perfil da banca enriquecível",
-        descricao: "A banca já está cadastrada no Olivio AI e se adapta ao edital e provas que você enviar.",
+        descricao: "A banca já está cadastrada na MOY e se adapta ao edital e provas que você enviar.",
       },
     ],
     stepsTitle: "Comece sua preparação para o Cebraspe",
@@ -274,7 +274,7 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
     ],
     evidenceNote: {
       title: "Transparência sobre os dados do Raio-X da Banca",
-      body: "A banca Cebraspe está cadastrada no Olivio AI com perfil inicial em expansão contínua. Não exibimos percentuais estatísticos artificiais: sua estratégia é construída com base no seu edital real, no seu desempenho em questões e nas provas adicionadas à plataforma.",
+      body: "A banca Cebraspe está cadastrada na MOY com perfil inicial em expansão contínua. Não exibimos percentuais estatísticos artificiais: sua estratégia é construída com base no seu edital real, no seu desempenho em questões e nas provas adicionadas à plataforma.",
     },
     faqs: [
       {
@@ -291,7 +291,7 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
       title: "Reduza seus erros e eleve sua nota líquida com método.",
       subtitle: "Comece seu teste gratuito de 7 dias sem cartão de crédito agora mesmo.",
       buttonLabel: "Estudar para o Cebraspe",
-      buttonHref: "/register?banca=cebraspe-final",
+      buttonHref: "/planos",
     },
     relatedLinks: [
       { label: "Carreiras Policiais", href: "/concursos/policiais", description: "PF, PRF e Polícias Civis frequentemente organizadas pelo Cebraspe." },
@@ -322,7 +322,7 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
     subtitle:
       "Conhecida pela complexidade de Língua Portuguesa, estudos de caso em Direito e questões contextualizadas em Tribunais, Fiscos e Órgãos Federais. Estude com foco em compreensão real.",
     primaryCtaLabel: "Estudar para a FGV",
-    primaryCtaHref: "/register?banca=fgv",
+    primaryCtaHref: "/planos",
     secondaryCtaLabel: "Experimentar 7 dias grátis",
     secondaryCtaHref: "/teste-gratis",
     trustBadges: [
@@ -374,7 +374,7 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
         solucao: "Laboratório de Redação IA avalia estrutura, fundamentação, coesão e norma culta.",
       },
     ],
-    benefitsTitle: "Como o Olivio AI apoia sua preparação para a FGV",
+    benefitsTitle: "Como a MOY apoia sua preparação para a FGV",
     benefits: [
       {
         titulo: "Edital Verticalizado completo",
@@ -421,11 +421,11 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
     ],
     evidenceNote: {
       title: "Transparência sobre os dados do Raio-X da Banca",
-      body: "A FGV está cadastrada no Olivio AI com perfil institucional em expansão contínua. Não fabricamos estatísticas: combinamos as características reconhecidas da banca com o seu edital e seu histórico real de desempenho.",
+      body: "A FGV está cadastrada na MOY com perfil institucional em expansão contínua. Não fabricamos estatísticas: combinamos as características reconhecidas da banca com o seu edital e seu histórico real de desempenho.",
     },
     faqs: [
       {
-        pergunta: "O Olivio AI ajuda em concursos da FGV para Tribunais e Área Fiscal?",
+        pergunta: "A MOY ajuda em concursos da FGV para Tribunais e Área Fiscal?",
         resposta: "Sim. Você pode importar editais de TJs, SEFAZ, ISS, Receita e outros certames da FGV e gerenciar toda a preparação na plataforma.",
       },
       {
@@ -436,9 +436,9 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
     finalCta: {
       kicker: "Preparação de alto nível",
       title: "Encare a FGV com método, interpretação afiada e gestão de tempo.",
-      subtitle: "Experimente o Olivio AI gratuitamente por 7 dias sem cartão de crédito.",
+      subtitle: "Conheça a proposta da MOY e fale com nossa equipe para acompanhar o lançamento comercial.",
       buttonLabel: "Estudar para a FGV",
-      buttonHref: "/register?banca=fgv-final",
+      buttonHref: "/planos",
     },
     relatedLinks: [
       { label: "Concursos de Tribunais", href: "/concursos/tribunais", description: "Forte atuação da FGV em TJs e MPs." },
@@ -469,7 +469,7 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
     subtitle:
       "Tradicional em TRTs, TREs, Tribunais de Justiça e Defensorias Públicas. A FCC exige domínio consistente de legislação, gramática e clareza na prova discursiva.",
     primaryCtaLabel: "Estudar para a FCC",
-    primaryCtaHref: "/register?banca=fcc",
+    primaryCtaHref: "/planos",
     secondaryCtaLabel: "Experimentar 7 dias grátis",
     secondaryCtaHref: "/teste-gratis",
     trustBadges: [
@@ -521,7 +521,7 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
         solucao: "Pratique com temas no perfil FCC e receba avaliação de 0 a 100 em segundos.",
       },
     ],
-    benefitsTitle: "Como o Olivio AI potencializa seu estudo para a FCC",
+    benefitsTitle: "Como a MOY potencializa seu estudo para a FCC",
     benefits: [
       {
         titulo: "Edital Verticalizado de Técnico e Analista",
@@ -568,11 +568,11 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
     ],
     evidenceNote: {
       title: "Transparência sobre os dados do Raio-X da Banca",
-      body: "A FCC está cadastrada no Olivio AI com perfil institucional em evolução contínua. Não apresentamos números inventados: sua estratégia é guiada pelo seu edital real e pelo seu desempenho na plataforma.",
+      body: "A FCC está cadastrada na MOY com perfil institucional em evolução contínua. Não apresentamos números inventados: sua estratégia é guiada pelo seu edital real e pelo seu desempenho na plataforma.",
     },
     faqs: [
       {
-        pergunta: "O Olivio AI serve para TRTs e TREs organizados pela FCC?",
+        pergunta: "A MOY serve para TRTs e TREs organizados pela FCC?",
         resposta: "Sim. Você pode importar o PDF do edital do seu TRT, TRE ou TJ e organizar todo o plano de estudos, revisões e redações.",
       },
     ],
@@ -581,7 +581,7 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
       title: "Alcance a precisão que as provas da FCC exigem.",
       subtitle: "Experimente gratuitamente por 7 dias sem cartão de crédito.",
       buttonLabel: "Estudar para a FCC",
-      buttonHref: "/register?banca=fcc-final",
+      buttonHref: "/planos",
     },
     relatedLinks: [
       { label: "Concursos de Tribunais", href: "/concursos/tribunais", description: "Veja a estratégia completa para TJ, TRT e TRE." },
@@ -612,7 +612,7 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
     subtitle:
       "Principal organizadora de grandes certames em São Paulo e no Brasil — como TJ-SP, PC-SP, PM-SP e prefeituras. Múltipla escolha de 5 alternativas com cobrança objetiva e alta competitividade.",
     primaryCtaLabel: "Estudar para a VUNESP",
-    primaryCtaHref: "/register?banca=vunesp",
+    primaryCtaHref: "/planos",
     secondaryCtaLabel: "Experimentar 7 dias grátis",
     secondaryCtaHref: "/teste-gratis",
     trustBadges: [
@@ -664,7 +664,7 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
         solucao: "Edital Verticalizado mostra seu progresso real por disciplina e tópico.",
       },
     ],
-    benefitsTitle: "Como o Olivio AI acelera sua preparação para a VUNESP",
+    benefitsTitle: "Como a MOY acelera sua preparação para a VUNESP",
     benefits: [
       {
         titulo: "Edital Verticalizado pronto em minutos",
@@ -711,7 +711,7 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
     ],
     evidenceNote: {
       title: "Transparência sobre os dados do Raio-X da Banca",
-      body: "A VUNESP está cadastrada no Olivio AI com perfil inicial validado (múltipla escolha, 5 alternativas) em expansão contínua. Sua preparação combina esse perfil com o edital real e suas métricas pessoais.",
+      body: "A VUNESP está cadastrada na MOY com perfil inicial validado (múltipla escolha, 5 alternativas) em expansão contínua. Sua preparação combina esse perfil com o edital real e suas métricas pessoais.",
     },
     faqs: [
       {
@@ -724,7 +724,7 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
       title: "Prepare-se para a VUNESP com constância e controle total do edital.",
       subtitle: "Teste gratuitamente por 7 dias sem cartão de crédito.",
       buttonLabel: "Estudar para a VUNESP",
-      buttonHref: "/register?banca=vunesp-final",
+      buttonHref: "/planos",
     },
     relatedLinks: [
       { label: "Concursos de Tribunais", href: "/concursos/tribunais", description: "Estratégia dedicada para TJ-SP e tribunais." },
@@ -755,7 +755,7 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
     subtitle:
       "Banca com forte atuação em concursos municipais, estaduais, saúde, segurança pública e universidades em todo o Brasil. Estude com foco no conteúdo programático do seu edital.",
     primaryCtaLabel: "Estudar para o Instituto AOCP",
-    primaryCtaHref: "/register?banca=instituto-aocp",
+    primaryCtaHref: "/planos",
     secondaryCtaLabel: "Experimentar 7 dias grátis",
     secondaryCtaHref: "/teste-gratis",
     trustBadges: [
@@ -767,7 +767,7 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
     preview: {
       eyebrow: "Preparação orientada ao Instituto AOCP",
       title: "Método claro para vencer provas objetivas e específicas",
-      subtitle: "Banca cadastrada no Olivio AI com suporte a editais de todas as regiões do país.",
+      subtitle: "Banca cadastrada na MOY com suporte a editais de todas as regiões do país.",
       items: [
         {
           title: "Cobertura fiel ao edital",
@@ -807,7 +807,7 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
         solucao: "Simulados cronometrados revelam suas matérias mais frágeis com antecedência.",
       },
     ],
-    benefitsTitle: "Recursos do Olivio AI para sua prova do Instituto AOCP",
+    benefitsTitle: "Recursos da MOY para sua prova do Instituto AOCP",
     benefits: [
       {
         titulo: "Edital Verticalizado automático",
@@ -854,11 +854,11 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
     ],
     evidenceNote: {
       title: "Transparência sobre os dados do Raio-X da Banca",
-      body: "O Instituto AOCP está cadastrado no Olivio AI com perfil institucional em expansão. Não inventamos estatísticas: seu direcionamento é construído a partir do seu edital real e do seu histórico de prática.",
+      body: "O Instituto AOCP está cadastrado na MOY com perfil institucional em expansão. Não inventamos estatísticas: seu direcionamento é construído a partir do seu edital real e do seu histórico de prática.",
     },
     faqs: [
       {
-        pergunta: "Posso usar o Olivio AI para concursos da saúde e prefeituras do Instituto AOCP?",
+        pergunta: "Posso usar a MOY para concursos da saúde e prefeituras do Instituto AOCP?",
         resposta: "Sim. Basta enviar o PDF do edital do seu cargo para montar todo o plano de estudos, questões e flashcards.",
       },
     ],
@@ -867,7 +867,7 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
       title: "Domine o conteúdo do seu edital Instituto AOCP sem improvisos.",
       subtitle: "Comece seus 7 dias gratuitos sem cartão de crédito agora mesmo.",
       buttonLabel: "Estudar para o Instituto AOCP",
-      buttonHref: "/register?banca=instituto-aocp-final",
+      buttonHref: "/planos",
     },
     relatedLinks: [
       { label: "Concursos da Saúde", href: "/concursos/saude", description: "Forte atuação do Instituto AOCP em hospitais e prefeituras." },
@@ -898,7 +898,7 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
     subtitle:
       "Banca frequente em concursos policiais, penitenciários, área da saúde (como EBSERH) e certames municipais e estaduais. Estude com revisão constante e foco nos pontos do edital.",
     primaryCtaLabel: "Estudar para a IBFC",
-    primaryCtaHref: "/register?banca=ibfc",
+    primaryCtaHref: "/planos",
     secondaryCtaLabel: "Experimentar 7 dias grátis",
     secondaryCtaHref: "/teste-gratis",
     trustBadges: [
@@ -950,7 +950,7 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
         solucao: "Laboratório de Redação IA avalia seus textos com opção dedicada para a banca IBFC.",
       },
     ],
-    benefitsTitle: "Como o Olivio AI ajuda na sua preparação para a IBFC",
+    benefitsTitle: "Como a MOY ajuda na sua preparação para a IBFC",
     benefits: [
       {
         titulo: "Edital Verticalizado automático",
@@ -997,11 +997,11 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
     ],
     evidenceNote: {
       title: "Transparência sobre os dados do Raio-X da Banca",
-      body: "A IBFC está cadastrada no Olivio AI com perfil institucional em evolução contínua. Não exibimos estatísticas fabricadas: toda orientação parte do seu edital real e da sua evolução na plataforma.",
+      body: "A IBFC está cadastrada na MOY com perfil institucional em evolução contínua. Não exibimos estatísticas fabricadas: toda orientação parte do seu edital real e da sua evolução na plataforma.",
     },
     faqs: [
       {
-        pergunta: "O Olivio AI serve para concursos policiais e de saúde organizados pela IBFC?",
+        pergunta: "A MOY serve para concursos policiais e de saúde organizados pela IBFC?",
         resposta: "Sim. Basta enviar o PDF do seu edital para organizar o cronograma, questões, flashcards e redações.",
       },
     ],
@@ -1010,7 +1010,7 @@ export const BOARD_LANDING_PAGES: Record<string, LandingPageConfig> = {
       title: "Encare sua prova da IBFC com constância, dados e revisão ativa.",
       subtitle: "Comece seu teste gratuito de 7 dias sem cartão de crédito agora mesmo.",
       buttonLabel: "Estudar para a IBFC",
-      buttonHref: "/register?banca=ibfc-final",
+      buttonHref: "/planos",
     },
     relatedLinks: [
       { label: "Carreiras Policiais", href: "/concursos/policiais", description: "Forte atuação da IBFC em polícias estaduais e penais." },
