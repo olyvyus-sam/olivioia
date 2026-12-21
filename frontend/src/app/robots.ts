@@ -27,9 +27,9 @@ const PUBLIC_ALLOW = [
   "/concursos/saude",
   "/termos-de-uso",
   "/politica-de-privacidade",
+  "/verificar-contrato",
   "/preferencias-de-cookies",
   "/privacidade-e-dados",
-  "/verificar-contrato",
   "/llms.txt",
 ];
 
@@ -81,7 +81,52 @@ const SEARCH_RETRIEVAL_BOTS_ALLOW = [
   "Claude-SearchBot",
 ];
 
+const MOY_PUBLIC_ALLOW = [
+  "/",
+  "/planos",
+  "/sobre",
+  "/contato",
+  "/termos-de-uso-moy",
+  "/politica-de-privacidade-moy",
+  "/preferencias-de-cookies",
+  "/privacidade-e-dados",
+];
+
+const MOY_DISALLOW = [
+  "/design-system/",
+  "/api/",
+  "/admin",
+  "/gestao",
+  "/dashboard",
+  "/login",
+  "/register",
+  "/termos-de-uso",
+  "/politica-de-privacidade",
+  "/verificar-contrato",
+];
+
 export default function robots(): MetadataRoute.Robots {
+  if (process.env.NEXT_PUBLIC_MOY_INSTITUTIONAL === "true") {
+    if (process.env.NEXT_PUBLIC_MOY_ALLOW_INDEX !== "true") {
+      return {
+        rules: [{ userAgent: "*", disallow: "/" }],
+        sitemap: "https://moy.ia.br/sitemap.xml",
+        host: "https://moy.ia.br",
+      };
+    }
+    return {
+      rules: [
+        {
+          userAgent: "*",
+          allow: MOY_PUBLIC_ALLOW,
+          disallow: MOY_DISALLOW,
+        },
+      ],
+      sitemap: "https://moy.ia.br/sitemap.xml",
+      host: "https://moy.ia.br",
+    };
+  }
+
   return {
     rules: [
       ...SEARCH_RETRIEVAL_BOTS_ALLOW.map((userAgent) => ({

@@ -12,6 +12,20 @@ const BACKEND_INTERNAL_URL =
 const LAST_EDITORIAL_UPDATE = new Date("2026-12-06T00:00:00.000Z");
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  if (process.env.NEXT_PUBLIC_MOY_INSTITUTIONAL === "true") {
+    const MOY_LAST_UPDATE = new Date("2026-12-21T00:00:00.000Z");
+    return [
+      { url: "https://moy.ia.br", lastModified: MOY_LAST_UPDATE, changeFrequency: "weekly", priority: 1.0 },
+      { url: "https://moy.ia.br/planos", lastModified: MOY_LAST_UPDATE, changeFrequency: "weekly", priority: 0.9 },
+      { url: "https://moy.ia.br/sobre", lastModified: MOY_LAST_UPDATE, changeFrequency: "monthly", priority: 0.8 },
+      { url: "https://moy.ia.br/contato", lastModified: MOY_LAST_UPDATE, changeFrequency: "monthly", priority: 0.8 },
+      { url: "https://moy.ia.br/termos-de-uso-moy", lastModified: MOY_LAST_UPDATE, changeFrequency: "monthly", priority: 0.6 },
+      { url: "https://moy.ia.br/politica-de-privacidade-moy", lastModified: MOY_LAST_UPDATE, changeFrequency: "monthly", priority: 0.6 },
+      { url: "https://moy.ia.br/preferencias-de-cookies", lastModified: MOY_LAST_UPDATE, changeFrequency: "monthly", priority: 0.5 },
+      { url: "https://moy.ia.br/privacidade-e-dados", lastModified: MOY_LAST_UPDATE, changeFrequency: "monthly", priority: 0.6 },
+    ];
+  }
+
   const baseEntries: MetadataRoute.Sitemap = [
     { url: "https://olivio.com.br", lastModified: LAST_EDITORIAL_UPDATE, changeFrequency: "daily", priority: 1.0 },
     { url: "https://olivio.com.br/planos", lastModified: LAST_EDITORIAL_UPDATE, changeFrequency: "weekly", priority: 0.95 },

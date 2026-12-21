@@ -50,7 +50,6 @@ const LEGAL_LINKS: FooterLink[] = [
   { label: "Política de Privacidade", href: "/politica-de-privacidade-moy" },
   { label: "Preferências de Cookies", href: "/preferencias-de-cookies" },
   { label: "Privacidade e Proteção de Dados", href: "/privacidade-e-dados" },
-  { label: "Verificar Contrato", href: "/verificar-contrato" },
   { label: "Planos e Preços", href: "#planos" },
 ];
 

@@ -1,0 +1,28 @@
+FROM node:20-alpine AS base
+WORKDIR /app
+FROM base AS deps
+RUN apk add --no-cache libc6-compat
+COPY package.json ./
+RUN npm install
+FROM base AS builder
+COPY --from=deps /app/node_modules ./node_modules
+COPY . .
+ENV NEXT_TELEMETRY_DISABLED=1
+ARG NEXT_PUBLIC_MOY_INSTITUTIONAL=true
+ARG NEXT_PUBLIC_MOY_ALLOW_INDEX=true
+ENV NEXT_PUBLIC_MOY_INSTITUTIONAL=${NEXT_PUBLIC_MOY_INSTITUTIONAL}
+ENV NEXT_PUBLIC_MOY_ALLOW_INDEX=${NEXT_PUBLIC_MOY_ALLOW_INDEX}
+RUN node -e 'const fs=require("fs"),p="node_modules/next/dist/compiled/@next/font/dist/google/loader.js";let s=fs.readFileSync(p,"utf8");s=s.replace(/\.exec\(googleFontFileUrl\)\[1\]/g,".exec(googleFontFileUrl)?.[1]||\"woff2\"");fs.writeFileSync(p,s);' && npm run build
+FROM base AS runner
+ENV NODE_ENV=production
+ENV PORT=3000
+ENV HOSTNAME="0.0.0.0"
+RUN addgroup --system --gid 1001 nodejs
+RUN adduser --system --uid 1001 nextjs
+RUN mkdir -p ./public
+COPY --from=builder /app/public ./public
+COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
+COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+USER nextjs
+EXPOSE 3000
+CMD ["node", "server.js"]
