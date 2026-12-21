@@ -20,10 +20,22 @@ interface FaqItem {
 
 const FAQ_ITEMS: FaqItem[] = [
   {
+    id: "faq-o-que-e",
+    question: "O que é a MOY?",
+    answer:
+      "A MOY é uma plataforma brasileira de inteligência estratégica para preparação em concursos públicos. A partir do PDF do seu edital, organiza Edital Verticalizado, cronograma adaptativo, Raio-X da Banca e Questões Inéditas, Simulados Inteligentes, Caderno de Erros, Flashcards, Vade Mecum interativo, Resumos em Áudio e Correção de Redação e Discursivas.",
+  },
+  {
+    id: "faq-diferenciais",
+    question: "Quais são os diferenciais da MOY?",
+    answer:
+      "Em vez de oferecer apenas um banco genérico de questões ou aulas gravadas, a MOY unifica todo o ciclo de estudo orientado pelo seu edital e pela sua banca: análise de edital, questões sem repetição com comentário fundamentado, revisão inteligente, Vade Mecum interativo, Resumos em Áudio e Correção de Redação e Discursivas por critérios da banca.",
+  },
+  {
     id: "faq-cartao",
     question: "Preciso cadastrar cartão de crédito para o teste gratuito de 7 dias?",
     answer:
-      "Não. O teste gratuito de 7 dias não exige cartão de crédito nem dados de pagamento. Você cria sua conta, testa a plataforma e decide depois se deseja assinar.",
+      "Não. O teste gratuito de 7 dias não exige cartão de crédito nem dados de pagamento. Você cria sua conta, testa a plataforma completa e decide depois.",
   },
   {
     id: "faq-fim-teste",
@@ -32,32 +44,32 @@ const FAQ_ITEMS: FaqItem[] = [
       "Não há cobrança automática. Seu histórico, materiais e progresso permanecem preservados para quando você escolher um plano.",
   },
   {
-    id: "faq-pagamento",
-    question: "Como funcionam os descontos no PIX e as formas de pagamento?",
-    answer:
-      "Aceitamos PIX com descontos progressivos (5% no Trimestral, 8% no Semestral e 10% no Anual — válido 1× por CPF) e Cartão de Crédito com checkout seguro via AbacatePay.",
-    pendingNote:
-      "Pendente de confirmação comercial: política final de parcelamento no cartão, renovação e reembolso/cancelamento.",
-  },
-  {
-    id: "faq-celular",
-    question: "Posso estudar pelo celular, tablet e computador?",
-    answer:
-      "Sim. A plataforma é responsiva e funciona diretamente no navegador em qualquer dispositivo.",
-    pendingNote:
-      "Nota de conferência: a referência da Olivio AI cita instalação como aplicativo (PWA); confirmar se o PWA estará ativo no lançamento da MOY.",
-  },
-  {
     id: "faq-concursos",
-    question: "Para quais concursos públicos a plataforma funciona?",
+    question: "Para quais concursos públicos a MOY funciona?",
     answer:
-      "Para qualquer concurso público que possua edital em PDF. Basta enviar o edital para estruturar disciplinas, tópicos, cronograma e questões conforme o cargo.",
+      "Para qualquer concurso público que possua edital em PDF. Basta enviar o edital na plataforma para que a MOY estruture disciplinas, tópicos, cronograma e questões automaticamente.",
   },
   {
     id: "faq-fontes",
     question: "O Tutor Virtual inventa respostas fora do conteúdo?",
     answer:
       "Não. O Tutor Virtual responde com base nos materiais enviados, no conteúdo programático do edital e na legislação aplicável, sinalizando claramente quando algo não consta na fonte.",
+  },
+  {
+    id: "faq-pagamento",
+    question: "Como funcionam os descontos no PIX e as formas de pagamento?",
+    answer:
+      "Confirmado: aceitamos PIX com descontos progressivos (5% no Trimestral, 8% no Semestral e 10% no Anual — válido 1× por CPF) e checkout seguro via AbacatePay.",
+    pendingNote:
+      "A confirmar para a MOY: condições de pagamento no cartão de crédito, parcelamento, renovação, cancelamento e reembolso.",
+  },
+  {
+    id: "faq-celular",
+    question: "Posso estudar pelo celular, tablet e computador?",
+    answer:
+      "Confirmado: a plataforma é totalmente responsiva e funciona diretamente no navegador em qualquer dispositivo.",
+    pendingNote:
+      "A confirmar para a MOY: a referência da Olivio AI cita instalação como aplicativo (PWA); a disponibilidade do modo aplicativo no lançamento ainda precisa de confirmação.",
   },
 ];
 
@@ -80,11 +92,12 @@ export function MoyFaqSection({ id = "faq" }: { id?: string }) {
             Seção 6 (Etapa 06-E) · Perguntas Frequentes
           </p>
           <h2 id="moy-faq-heading" className="moy-faq-h2">
-            Dúvidas comuns antes de começar seus 7 dias grátis
+            Perguntas frequentes sobre a MOY
           </h2>
           <p className="moy-faq-lead">
-            Respostas diretas sobre o teste sem cartão, pagamento via PIX e
-            acesso em qualquer tela — baseadas no FAQ oficial da Olivio AI.
+            Lista completa na ordem oficial da Olivio AI, adaptada para a MOY e
+            com sinalização explícita das condições ainda pendentes de
+            confirmação.
           </p>
         </header>
 
