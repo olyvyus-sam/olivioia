@@ -453,7 +453,7 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
     seo: {
       title: "Inteligência Artificial para Concursos Públicos",
       description:
-        "Descubra como a inteligência artificial da MOY (com modelos Gemini) lê seu edital, personaliza seu plano de estudos, analisa bancas e tira dúvidas com base no seu material.",
+        "Descubra como a MOY IA lê seu edital, personaliza seu plano de estudos, analisa bancas e tira dúvidas com base no seu material.",
       keywords: [
         "inteligencia artificial para concursos",
         "ia para estudar para concurso",
@@ -461,17 +461,17 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
         "analise de edital com ia",
       ],
     },
-    kicker: "Tecnologia aplicada à aprovação • Modelos Gemini",
+    kicker: "Tecnologia aplicada à aprovação • MOY IA",
     h1: "Inteligência artificial feita",
     h1Accent: "exclusivamente para concurseiros.",
     subtitle:
-      "Enquanto chats genéricos dão respostas soltas, a MOY utiliza inteligência artificial Gemini integrada ao seu edital, ao seu desempenho e aos seus próprios materiais de estudo.",
+      "Enquanto chats genéricos dão respostas soltas, a plataforma utiliza a MOY IA integrada ao seu edital, ao seu desempenho e aos seus próprios materiais de estudo.",
     primaryCtaLabel: "Estude com inteligência artificial",
     primaryCtaHref: "/planos",
     secondaryCtaLabel: "Ver plano de estudos",
     secondaryCtaHref: "/plano-de-estudos",
     trustBadges: [
-      "Powered by Gemini (Google AI)",
+      "Tecnologia própria MOY IA",
       "Respostas baseadas no seu material",
       "Foco total em concursos brasileiros",
     ],
@@ -498,7 +498,7 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
         },
       ],
       metrics: [
-        { label: "Motor de IA", value: "Gemini", highlight: true },
+        { label: "Inteligência", value: "MOY IA", highlight: true },
         { label: "Base de resposta", value: "Seu edital + PDFs" },
         { label: "Disponibilidade", value: "24 horas" },
       ],
@@ -567,7 +567,7 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
     faqs: [
       {
         pergunta: "Qual inteligência artificial a MOY utiliza?",
-        resposta: "A MOY utiliza modelos Gemini por meio da API oficial do Google AI Studio, integrados a um fluxo pedagógico desenhado para concursos públicos brasileiros.",
+        resposta: "A MOY IA integra inteligência artificial a um fluxo pedagógico desenhado exclusivamente para concursos públicos brasileiros, conectado ao seu edital, desempenho e materiais.",
       },
       {
         pergunta: "Preciso saber usar prompts ou entender de tecnologia?",
