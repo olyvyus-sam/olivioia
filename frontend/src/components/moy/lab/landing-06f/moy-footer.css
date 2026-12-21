@@ -23,27 +23,56 @@
 .moy-footer-brand {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-}
-
-.moy-footer-logo-row {
-  display: inline-flex;
-  align-items: center;
   gap: 12px;
 }
 
-.moy-footer-logo-text {
+.moy-footer-brand-link {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  border-radius: 6px;
+}
+
+.moy-footer-brand-link:focus-visible {
+  outline: 2px solid #ea731a;
+  outline-offset: 4px;
+}
+
+.moy-footer-logo-picture {
+  display: inline-flex;
+  align-items: center;
+}
+
+.moy-footer-logo-img {
+  display: block;
+  width: 172px;
+  height: auto;
+  user-select: none;
+}
+
+.moy-footer-slogans {
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
-.moy-footer-tagline {
+.moy-footer-slogan-en {
   margin: 0;
+  font-family: var(--font-plus-jakarta), "Plus Jakarta Sans", system-ui, sans-serif;
   font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #ea731a;
+  line-height: 1.35;
+}
+
+.moy-footer-slogan-pt {
+  margin: 0;
+  font-size: 0.85rem;
   font-weight: 500;
   color: #f4f1e8;
-  line-height: 1.35;
+  line-height: 1.4;
 }
 
 .moy-footer-desc {

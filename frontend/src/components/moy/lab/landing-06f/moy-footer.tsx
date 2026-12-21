@@ -3,7 +3,6 @@
 import React from "react";
 import Link from "next/link";
 import { Headphones, Mail } from "lucide-react";
-import { MoyLogo } from "@/components/moy/brand/moy-brand";
 import "./moy-footer.css";
 
 interface FooterLink {
@@ -62,14 +61,31 @@ export function MoyFooter({ id = "rodape" }: { id?: string }) {
         <div className="moy-footer-grid">
           {/* Coluna 1: Marca */}
           <div className="moy-footer-brand">
-            <div className="moy-footer-logo-row">
-              <MoyLogo variant="app-icon" size="sm" onDarkSurface />
-              <div className="moy-footer-logo-text">
-                <MoyLogo variant="wordmark-text" size="sm" onDarkSurface />
-                <p className="moy-footer-tagline">
-                  Supere o ontem. Conquiste o amanhã.
-                </p>
-              </div>
+            <a
+              href="#inicio"
+              className="moy-footer-brand-link"
+              aria-label="MOY — Mind Over Yesterday. Supere o ontem. Conquiste o amanhã."
+            >
+              <picture className="moy-footer-logo-picture">
+                <source
+                  srcSet="/brand/moy/moy-header-dark.webp"
+                  type="image/webp"
+                />
+                <img
+                  src="/brand/moy/moy-header-dark.png"
+                  alt="MOY.ia"
+                  width={963}
+                  height={299}
+                  decoding="async"
+                  className="moy-footer-logo-img"
+                />
+              </picture>
+            </a>
+            <div className="moy-footer-slogans">
+              <p className="moy-footer-slogan-en">Mind Over Yesterday</p>
+              <p className="moy-footer-slogan-pt">
+                Supere o ontem. Conquiste o amanhã.
+              </p>
             </div>
             <p className="moy-footer-desc">
               Plataforma de inteligência estratégica aplicada à preparação para
