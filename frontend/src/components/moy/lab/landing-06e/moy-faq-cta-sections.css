@@ -1,0 +1,285 @@
+/* ==========================================================================
+   MOY — Etapa 06-E: Seção 6 (FAQ) e Seção 7 (Chamada Final)
+   Rota: /design-system/laboratorio/human-editorial/landing-06e
+   Paleta institucional estrita: #082446, #EA731A, #F4F1E8, #FFFFFF
+   Ritmo: 5ª Dobra (#082446) -> 6ª FAQ (#F4F1E8) -> 7ª Chamada Final (#082446)
+   ========================================================================== */
+
+/* ---------- SEÇÃO 6: PERGUNTAS FREQUENTES (FAQ) ---------- */
+.moy-faq-section {
+  --e-navy: #082446;
+  --e-navy-86: rgba(8, 36, 70, 0.86);
+  --e-navy-72: rgba(8, 36, 70, 0.72);
+  --e-navy-16: rgba(8, 36, 70, 0.16);
+  --e-ivory: #f4f1e8;
+  --e-white: #ffffff;
+  --e-orange: #ea731a;
+  --e-orange-ink: #9a3f04;
+  --e-display: var(--font-plus-jakarta), "Plus Jakarta Sans", system-ui, sans-serif;
+  --e-body: var(--font-inter), "Inter", system-ui, sans-serif;
+
+  background-color: var(--e-ivory);
+  color: var(--e-navy);
+  font-family: var(--e-body);
+  padding-block: clamp(56px, 7vw, 88px);
+  overflow-x: clip;
+}
+
+.moy-faq-section *,
+.moy-faq-section *::before,
+.moy-faq-section *::after {
+  box-sizing: border-box;
+}
+
+.moy-faq-section p,
+.moy-faq-section li {
+  text-align: left !important;
+  text-justify: auto !important;
+  hyphens: none !important;
+}
+
+.moy-faq-wrap {
+  width: 100%;
+  max-width: 860px;
+  margin-inline: auto;
+  padding-inline: clamp(16px, 3.2vw, 32px);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(24px, 3vw, 32px);
+}
+
+.moy-faq-head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+}
+
+.moy-faq-eyebrow {
+  font-family: var(--e-display);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--e-orange-ink);
+  margin: 0;
+}
+
+.moy-faq-h2 {
+  font-family: var(--e-display);
+  font-size: clamp(1.65rem, 3vw, 2.25rem);
+  font-weight: 800;
+  line-height: 1.18;
+  color: var(--e-navy);
+  margin: 0;
+}
+
+.moy-faq-lead {
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--e-navy-86);
+  margin: 0;
+  max-width: 64ch;
+}
+
+.moy-faq-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.moy-faq-item {
+  background-color: var(--e-white);
+  border: 1px solid var(--e-navy-16);
+  border-radius: 18px;
+  overflow: hidden;
+}
+
+.moy-faq-item[data-open="true"] {
+  border-color: var(--e-navy);
+  box-shadow: inset 5px 0 0 var(--e-orange);
+}
+
+.moy-faq-trigger {
+  appearance: none;
+  width: 100%;
+  background-color: transparent;
+  border: none;
+  color: var(--e-navy);
+  font-family: var(--e-display);
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.38;
+  text-align: left;
+  padding: 18px 20px;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  cursor: pointer;
+}
+
+.moy-faq-trigger:focus-visible {
+  outline: 3px solid var(--e-orange) !important;
+  outline-offset: -3px !important;
+  border-radius: 16px;
+}
+
+.moy-faq-chevron {
+  color: var(--e-orange-ink);
+  flex-shrink: 0;
+}
+
+.moy-faq-panel {
+  padding: 0 20px 20px;
+  border-top: 1px solid var(--e-navy-16);
+}
+
+.moy-faq-answer {
+  font-size: 0.9375rem;
+  line-height: 1.68;
+  color: var(--e-navy-86);
+  margin: 14px 0 0;
+  max-width: 66ch;
+}
+
+.moy-faq-pending-note {
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background-color: var(--e-ivory);
+  border: 1px solid var(--e-navy-16);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--e-navy);
+}
+
+/* ---------- SEÇÃO 7: CHAMADA FINAL PARA O TESTE ---------- */
+.moy-cta-final-section {
+  --c-navy: #082446;
+  --c-ivory: #f4f1e8;
+  --c-ivory-88: rgba(244, 241, 232, 0.88);
+  --c-ivory-22: rgba(244, 241, 232, 0.22);
+  --c-white: #ffffff;
+  --c-orange: #ea731a;
+  --c-display: var(--font-plus-jakarta), "Plus Jakarta Sans", system-ui, sans-serif;
+  --c-body: var(--font-inter), "Inter", system-ui, sans-serif;
+
+  background-color: var(--c-navy);
+  color: var(--c-white);
+  font-family: var(--c-body);
+  padding-block: clamp(56px, 7vw, 88px);
+  overflow-x: clip;
+}
+
+.moy-cta-final-section *,
+.moy-cta-final-section *::before,
+.moy-cta-final-section *::after {
+  box-sizing: border-box;
+}
+
+.moy-cta-final-wrap {
+  width: 100%;
+  max-width: 780px;
+  margin-inline: auto;
+  padding-inline: clamp(16px, 3.2vw, 32px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 18px;
+}
+
+.moy-cta-final-eyebrow {
+  font-family: var(--c-display);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--c-ivory);
+  margin: 0;
+}
+
+.moy-cta-final-h2 {
+  font-family: var(--c-display);
+  font-size: clamp(1.75rem, 3.2vw, 2.5rem);
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--c-white);
+  margin: 0;
+}
+
+.moy-cta-final-h2 em {
+  font-style: normal;
+  color: var(--c-orange);
+}
+
+.moy-cta-final-lead {
+  font-size: 1rem;
+  line-height: 1.62;
+  color: var(--c-ivory-88);
+  margin: 0;
+  max-width: 58ch;
+}
+
+.moy-cta-final-btn {
+  appearance: none;
+  border: none;
+  background-color: var(--c-orange);
+  color: var(--c-navy);
+  font-family: var(--c-display);
+  font-size: 1rem;
+  font-weight: 800;
+  padding: 15px 28px;
+  min-height: 52px;
+  border-radius: 14px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  max-width: 100%;
+}
+
+.moy-cta-final-btn:focus-visible {
+  outline: 3px solid var(--c-ivory) !important;
+  outline-offset: 3px !important;
+}
+
+.moy-cta-final-trust {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 20px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--c-ivory);
+}
+
+.moy-cta-final-trust span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.moy-cta-final-demo-msg {
+  width: 100%;
+  background-color: var(--c-ivory);
+  color: var(--c-navy);
+  border: 2px solid var(--c-orange);
+  border-radius: 16px;
+  padding: 14px 18px;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  text-align: left;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .moy-faq-section *,
+  .moy-cta-final-section * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
