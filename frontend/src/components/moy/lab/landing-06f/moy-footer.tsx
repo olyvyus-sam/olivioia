@@ -1,0 +1,193 @@
+"use client";
+
+import React from "react";
+import Link from "next/link";
+import { Headphones, Mail } from "lucide-react";
+import { MoyLogo } from "@/components/moy/brand/moy-brand";
+import "./moy-footer.css";
+
+interface FooterLink {
+  label: string;
+  href: string;
+  strong?: boolean;
+}
+
+const FERRAMENTAS_LINKS: FooterLink[] = [
+  { label: "Questões", href: "/questoes-de-concursos" },
+  { label: "Simulados", href: "/simulados-inteligentes" },
+  { label: "Inteligência Artificial", href: "/inteligencia-artificial" },
+  { label: "Plano de Estudos", href: "/plano-de-estudos" },
+  { label: "Flashcards", href: "/flashcards-para-concursos" },
+  { label: "Redação", href: "/redacao-para-concursos" },
+  { label: "Análise de Edital", href: "/analise-de-edital" },
+  { label: "Guias de Estudo", href: "/guias" },
+];
+
+const AREAS_LINKS: FooterLink[] = [
+  { label: "Educação", href: "/concursos/educacao" },
+  { label: "Policiais", href: "/concursos/policiais" },
+  { label: "Tribunais", href: "/concursos/tribunais" },
+  { label: "Fiscais", href: "/concursos/fiscais" },
+  { label: "Bancários", href: "/concursos/bancarios" },
+  { label: "Administrativos", href: "/concursos/administrativos" },
+  { label: "Saúde", href: "/concursos/saude" },
+];
+
+const BANCAS_LINKS: FooterLink[] = [
+  { label: "Todas as Bancas", href: "/bancas", strong: true },
+  { label: "Cebraspe", href: "/bancas/cebraspe" },
+  { label: "FGV", href: "/bancas/fgv" },
+  { label: "FCC", href: "/bancas/fcc" },
+  { label: "VUNESP", href: "/bancas/vunesp" },
+  { label: "Legalle", href: "/bancas/legalle" },
+  { label: "Instituto AOCP", href: "/bancas/instituto-aocp" },
+  { label: "IBFC", href: "/bancas/ibfc" },
+];
+
+const LEGAL_LINKS: FooterLink[] = [
+  { label: "Sobre a MOY", href: "/sobre" },
+  { label: "Central de Contato", href: "/contato" },
+  { label: "Termos de Uso", href: "/termos-de-uso" },
+  { label: "Política de Privacidade", href: "/politica-de-privacidade" },
+  { label: "Preferências de Cookies", href: "/preferencias-de-cookies" },
+  { label: "Privacidade e Proteção de Dados", href: "/privacidade-e-dados" },
+  { label: "Verificar Contrato", href: "/verificar-contrato" },
+  { label: "Planos e Preços", href: "#planos" },
+];
+
+export function MoyFooter({ id = "rodape" }: { id?: string }) {
+  return (
+    <footer id={id} className="moy-footer" aria-label="Rodapé MOY">
+      <div className="moy-footer-wrap">
+        <div className="moy-footer-grid">
+          {/* Coluna 1: Marca */}
+          <div className="moy-footer-brand">
+            <div className="moy-footer-logo-row">
+              <MoyLogo variant="app-icon" size="sm" onDarkSurface />
+              <div className="moy-footer-logo-text">
+                <MoyLogo variant="wordmark-text" size="sm" onDarkSurface />
+                <p className="moy-footer-tagline">
+                  Supere o ontem. Conquiste o amanhã.
+                </p>
+              </div>
+            </div>
+            <p className="moy-footer-desc">
+              Plataforma de inteligência estratégica aplicada à preparação para
+              concursos públicos brasileiros.
+            </p>
+          </div>
+
+          {/* Coluna 2: Ferramentas */}
+          <nav aria-label="Ferramentas">
+            <h3 className="moy-footer-heading">Ferramentas</h3>
+            <ul className="moy-footer-list">
+              {FERRAMENTAS_LINKS.map((item) => (
+                <li key={item.href}>
+                  <Link href={item.href} className="moy-footer-link">
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+
+          {/* Coluna 3: Áreas */}
+          <nav aria-label="Áreas">
+            <h3 className="moy-footer-heading">Áreas</h3>
+            <ul className="moy-footer-list">
+              {AREAS_LINKS.map((item) => (
+                <li key={item.href}>
+                  <Link href={item.href} className="moy-footer-link">
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+
+          {/* Coluna 4: Bancas */}
+          <nav aria-label="Bancas">
+            <h3 className="moy-footer-heading">Bancas</h3>
+            <ul className="moy-footer-list">
+              {BANCAS_LINKS.map((item) => (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    className={`moy-footer-link${item.strong ? " moy-footer-link--strong" : ""}`}
+                  >
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+
+          {/* Coluna 5: Legal e Privacidade */}
+          <nav aria-label="Legal e Privacidade">
+            <h3 className="moy-footer-heading">Legal e Privacidade</h3>
+            <ul className="moy-footer-list">
+              {LEGAL_LINKS.map((item) => (
+                <li key={item.label}>
+                  {item.href.startsWith("#") ? (
+                    <a href={item.href} className="moy-footer-link">
+                      {item.label}
+                    </a>
+                  ) : (
+                    <Link href={item.href} className="moy-footer-link">
+                      {item.label}
+                    </Link>
+                  )}
+                </li>
+              ))}
+
+              <li>
+                <div className="moy-footer-contact-wrap">
+                  <a
+                    href="mailto:olivioai.concursos@gmail.com"
+                    className="moy-footer-link"
+                    data-testid="f06-contato-link"
+                  >
+                    <Mail
+                      size={15}
+                      strokeWidth={1.8}
+                      className="moy-footer-icon"
+                      aria-hidden="true"
+                    />
+                    <span>Contato</span>
+                  </a>
+                  <span className="moy-footer-contact-email">
+                    olivioai.concursos@gmail.com
+                  </span>
+                </div>
+              </li>
+
+              <li>
+                <span
+                  className="moy-footer-support"
+                  aria-disabled="true"
+                  data-testid="f06-suporte-em-breve"
+                >
+                  <Headphones
+                    size={15}
+                    strokeWidth={1.8}
+                    className="moy-footer-icon"
+                    aria-hidden="true"
+                  />
+                  <span>Suporte Técnico</span>
+                  <span className="moy-footer-badge">Em breve</span>
+                </span>
+              </li>
+            </ul>
+          </nav>
+        </div>
+
+        <div className="moy-footer-bottom">
+          <span>
+            © 2026 MOY — Mind Over Yesterday. Supere o ontem. Conquiste o amanhã.
+          </span>
+          <span>CNPJ: 39.936.344/0001-42</span>
+        </div>
+      </div>
+    </footer>
+  );
+}
