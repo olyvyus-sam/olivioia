@@ -1,0 +1,470 @@
+/* ==========================================================================
+   MOY — Etapa 06-D: Arquitetura de Informação e Navegação
+   Rota: /design-system/laboratorio/arquitetura-navegacao
+   Base: Design System MOY 1.0 (06-C.8 · d652570a)
+   Paleta institucional estrita: #082446, #EA731A, #F4F1E8, #FFFFFF
+   ========================================================================== */
+
+.moy-06d-root {
+  --d-navy: #082446;
+  --d-navy-86: rgba(8, 36, 70, 0.86);
+  --d-navy-72: rgba(8, 36, 70, 0.72);
+  --d-navy-16: rgba(8, 36, 70, 0.16);
+  --d-ivory: #f4f1e8;
+  --d-ivory-88: rgba(244, 241, 232, 0.88);
+  --d-ivory-18: rgba(244, 241, 232, 0.18);
+  --d-white: #ffffff;
+  --d-orange: #ea731a;
+  --d-orange-ink: #9a3f04;
+  --d-display: var(--font-plus-jakarta), "Plus Jakarta Sans", system-ui, sans-serif;
+  --d-body: var(--font-inter), "Inter", system-ui, sans-serif;
+
+  min-height: 100vh;
+  background-color: var(--d-white);
+  color: var(--d-navy);
+  font-family: var(--d-body);
+  overflow-x: clip;
+}
+
+.moy-06d-root *,
+.moy-06d-root *::before,
+.moy-06d-root *::after {
+  box-sizing: border-box;
+}
+
+.moy-06d-root p,
+.moy-06d-root li {
+  text-align: left !important;
+  text-justify: auto !important;
+  hyphens: none !important;
+}
+
+/* Skip link acessível (WCAG 2.2 AA) */
+.moy-06d-skip {
+  position: absolute;
+  left: -9999px;
+  top: 8px;
+  z-index: 50;
+  background-color: var(--d-orange);
+  color: var(--d-navy);
+  font-family: var(--d-display);
+  font-size: 0.875rem;
+  font-weight: 800;
+  padding: 10px 16px;
+  border-radius: 10px;
+  text-decoration: none;
+}
+
+.moy-06d-skip:focus {
+  left: 16px;
+  outline: 3px solid var(--d-navy) !important;
+  outline-offset: 2px !important;
+}
+
+.moy-06d-wrap {
+  width: 100%;
+  max-width: 1240px;
+  margin-inline: auto;
+  padding-inline: clamp(16px, 3.2vw, 48px);
+}
+
+/* Faixa discreta de alternância do laboratório (Pública vs. Autenticada) */
+.moy-06d-lab-bar {
+  background-color: var(--d-navy);
+  color: var(--d-white);
+  padding-block: 10px;
+  border-bottom: 1px solid var(--d-ivory-18);
+}
+
+.moy-06d-lab-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+}
+
+.moy-06d-lab-label {
+  font-family: var(--d-display);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--d-ivory);
+  margin: 0;
+}
+
+.moy-06d-mode-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.moy-06d-mode-btn {
+  appearance: none;
+  border: 1px solid var(--d-ivory-18);
+  background-color: transparent;
+  color: var(--d-ivory);
+  font-family: var(--d-display);
+  font-size: 0.8125rem;
+  font-weight: 800;
+  padding: 8px 14px;
+  min-height: 44px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.moy-06d-mode-btn[aria-pressed="true"] {
+  background-color: var(--d-orange);
+  border-color: var(--d-orange);
+  color: var(--d-navy);
+}
+
+.moy-06d-mode-btn:focus-visible {
+  outline: 3px solid var(--d-ivory) !important;
+  outline-offset: 2px !important;
+}
+
+/* ==================== SHELL PÚBLICO (VISITANTE) ==================== */
+.moy-06d-pub-header {
+  background-color: var(--d-ivory);
+  border-bottom: 1px solid var(--d-navy-16);
+  padding-block: 14px;
+}
+
+.moy-06d-pub-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.moy-06d-brand {
+  display: block;
+  width: clamp(120px, 11vw, 156px);
+  height: auto;
+}
+
+.moy-06d-pub-nav-desktop {
+  display: none;
+  align-items: center;
+  gap: 6px;
+}
+
+@media (min-width: 920px) {
+  .moy-06d-root:not([data-text-zoom="high"]) .moy-06d-pub-nav-desktop {
+    display: flex;
+  }
+  .moy-06d-root:not([data-text-zoom="high"]) .moy-06d-mobile-toggle {
+    display: none;
+  }
+}
+
+.moy-06d-nav-link {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--d-navy);
+  font-family: var(--d-display);
+  font-size: 0.875rem;
+  font-weight: 700;
+  padding: 10px 14px;
+  min-height: 44px;
+  border-radius: 10px;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.moy-06d-nav-link[aria-current="page"] {
+  background-color: var(--d-white);
+  border-color: var(--d-navy-16);
+}
+
+.moy-06d-nav-link:focus-visible {
+  outline: 3px solid var(--d-orange) !important;
+  outline-offset: 2px !important;
+}
+
+.moy-06d-pub-ctas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.moy-06d-btn-secondary {
+  appearance: none;
+  border: 1px solid var(--d-navy);
+  background-color: var(--d-white);
+  color: var(--d-navy);
+  font-family: var(--d-display);
+  font-size: 0.875rem;
+  font-weight: 700;
+  padding: 10px 16px;
+  min-height: 44px;
+  border-radius: 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+}
+
+.moy-06d-btn-secondary:focus-visible {
+  outline: 3px solid var(--d-orange) !important;
+  outline-offset: 2px !important;
+}
+
+.moy-06d-btn-primary {
+  appearance: none;
+  border: none;
+  background-color: var(--d-orange);
+  color: var(--d-navy);
+  font-family: var(--d-display);
+  font-size: 0.875rem;
+  font-weight: 800;
+  padding: 10px 16px;
+  min-height: 44px;
+  border-radius: 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+}
+
+.moy-06d-btn-primary:focus-visible {
+  outline: 3px solid var(--d-navy) !important;
+  outline-offset: 2px !important;
+}
+
+.moy-06d-mobile-drawer {
+  background-color: var(--d-ivory);
+  border-bottom: 1px solid var(--d-navy-16);
+  padding-block: 14px 18px;
+}
+
+.moy-06d-mobile-nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* ==================== SHELL AUTENTICADO (ASSINANTE) ==================== */
+.moy-06d-auth-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: calc(100vh - 64px);
+}
+
+@media (min-width: 960px) {
+  .moy-06d-root:not([data-text-zoom="high"]) .moy-06d-auth-shell {
+    grid-template-columns: 268px minmax(0, 1fr);
+  }
+  .moy-06d-root:not([data-text-zoom="high"]) .moy-06d-auth-mobile-bar {
+    display: none;
+  }
+}
+
+.moy-06d-auth-mobile-bar {
+  background-color: var(--d-ivory);
+  border-bottom: 1px solid var(--d-navy-16);
+  padding: 12px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.moy-06d-sidebar {
+  display: none;
+  background-color: var(--d-navy);
+  color: var(--d-white);
+  padding: 24px 18px;
+  flex-direction: column;
+  gap: 20px;
+}
+
+@media (min-width: 960px) {
+  .moy-06d-root:not([data-text-zoom="high"]) .moy-06d-sidebar {
+    display: flex;
+  }
+}
+
+.moy-06d-sidebar--open {
+  display: flex;
+}
+
+.moy-06d-context-box {
+  background-color: rgba(244, 241, 232, 0.12);
+  border: 1px solid var(--d-ivory-18);
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.moy-06d-context-eyebrow {
+  font-family: var(--d-display);
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--d-ivory);
+  margin: 0;
+}
+
+.moy-06d-context-title {
+  font-family: var(--d-display);
+  font-size: 0.875rem;
+  font-weight: 800;
+  color: var(--d-white);
+  margin: 0;
+  overflow-wrap: break-word;
+}
+
+.moy-06d-side-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.moy-06d-side-btn {
+  appearance: none;
+  width: 100%;
+  text-align: left;
+  border: 1px solid transparent;
+  background-color: transparent;
+  color: var(--d-ivory);
+  font-family: var(--d-display);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  padding: 11px 14px;
+  min-height: 44px;
+  border-radius: 12px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.moy-06d-side-btn[aria-current="page"] {
+  background-color: var(--d-ivory);
+  color: var(--d-navy);
+  box-shadow: inset 5px 0 0 var(--d-orange);
+}
+
+.moy-06d-side-btn:focus-visible {
+  outline: 3px solid var(--d-orange) !important;
+  outline-offset: 2px !important;
+}
+
+/* ==================== CONTEÚDO PRINCIPAL E HIERARQUIA ==================== */
+.moy-06d-main {
+  padding-block: clamp(22px, 3vw, 36px) clamp(44px, 5vw, 64px);
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  min-width: 0;
+}
+
+.moy-06d-breadcrumb {
+  font-family: var(--d-display);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--d-navy-72);
+  margin: 0;
+}
+
+.moy-06d-eyebrow {
+  font-family: var(--d-display);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--d-orange-ink);
+  margin: 0;
+}
+
+.moy-06d-h1 {
+  font-family: var(--d-display);
+  font-size: clamp(1.45rem, 2.5vw, 2rem);
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--d-navy);
+  margin: 0;
+  overflow-wrap: break-word;
+}
+
+.moy-06d-h1:focus-visible {
+  outline: 3px solid var(--d-orange) !important;
+  outline-offset: 4px !important;
+  border-radius: 6px;
+}
+
+.moy-06d-prose {
+  font-size: 0.9375rem;
+  line-height: 1.65;
+  color: var(--d-navy-86);
+  max-width: 66ch;
+  margin: 0;
+  overflow-wrap: break-word;
+}
+
+.moy-06d-grid-2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+@media (min-width: 820px) {
+  .moy-06d-root:not([data-text-zoom="high"]) .moy-06d-grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.moy-06d-card {
+  background-color: var(--d-white);
+  border: 1px solid var(--d-navy-16);
+  border-radius: 18px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.moy-06d-card--ivory {
+  background-color: var(--d-ivory);
+}
+
+.moy-06d-card-title {
+  font-family: var(--d-display);
+  font-size: 1.0625rem;
+  font-weight: 800;
+  color: var(--d-navy);
+  margin: 0;
+}
+
+.moy-06d-footer {
+  border-top: 1px solid var(--d-navy-16);
+  padding-block: 18px 28px;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--d-navy-72);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 20px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .moy-06d-root * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
