@@ -6,8 +6,8 @@ import { CookiePreferencesCenter } from "@/components/legal/cookie-preferences-c
 export const metadata: Metadata = {
   title: "Preferências de Cookies",
   description:
-    "Gerencie suas preferências de cookies essenciais, de funcionalidade, análise e publicidade na plataforma Olívio AI.",
-  alternates: { canonical: "https://olivio.com.br/preferencias-de-cookies" },
+    "Gerencie suas preferências de cookies essenciais, de funcionalidade, análise e publicidade na plataforma MOY.",
+  alternates: { canonical: "https://moy.ia.br/preferencias-de-cookies" },
   robots: { index: true, follow: true },
 };
 
@@ -20,7 +20,7 @@ export default function PreferenciasDeCookiesPage() {
           <div className="olivio-kicker text-gold mb-2">Transparência • LGPD</div>
           <h1 className="h2 fw-bold text-cream mb-2">Central de Preferências de Cookies</h1>
           <p className="mb-0 small" style={{ color: "rgba(244, 241, 232, 0.84)", maxWidth: "680px" }}>
-            Controle quais categorias de cookies podem ser utilizadas durante sua navegação no Olívio AI. Você pode alterar ou revogar suas escolhas a qualquer momento.
+            Controle quais categorias de cookies podem ser utilizadas durante sua navegação no MOY. Você pode alterar ou revogar suas escolhas a qualquer momento.
           </p>
         </div>
       </section>

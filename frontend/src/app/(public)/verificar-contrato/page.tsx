@@ -6,8 +6,8 @@ import { ContractVerifierClient } from "@/components/contracts/contract-verifier
 export const metadata: Metadata = {
   title: "Verificar Integridade de Contrato",
   description:
-    "Verifique a autenticidade e integridade SHA-256 de contratos eletrônicos emitidos pela plataforma Olívio AI sem exposição de dados pessoais.",
-  alternates: { canonical: "https://olivio.com.br/verificar-contrato" },
+    "Verifique a autenticidade e integridade SHA-256 de contratos eletrônicos emitidos pela plataforma MOY sem exposição de dados pessoais.",
+  alternates: { canonical: "https://moy.ia.br/verificar-contrato" },
   robots: { index: true, follow: true },
 };
 
@@ -20,7 +20,7 @@ export default function VerificarContratoPage() {
           <div className="olivio-kicker text-gold mb-2">Transparência • Contratação Eletrônica</div>
           <h1 className="h2 fw-bold text-cream mb-2">Verificação de Integridade de Contrato</h1>
           <p className="mb-0 small" style={{ color: "rgba(244, 241, 232, 0.84)", maxWidth: "700px" }}>
-            Valide o código de verificação e o hash SHA-256 de um Contrato Eletrônico de Prestação de Serviços emitido pelo Olívio AI.
+            Valide o código de verificação e o hash SHA-256 de um Contrato Eletrônico de Prestação de Serviços emitido pelo MOY.
           </p>
         </div>
       </section>

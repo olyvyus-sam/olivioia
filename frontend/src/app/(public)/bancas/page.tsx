@@ -8,17 +8,17 @@ import { BOARD_LANDING_PAGES, VALIDATED_BOARD_SLUGS } from "@/lib/landing-boards
 export const metadata: Metadata = {
   title: "Bancas Examinadoras — Raio-X da Banca para Concursos",
   description:
-    "Explore a preparação orientada por banca examinadora no Olivio AI: Cebraspe, FGV, FCC, VUNESP, Legalle, Instituto AOCP e IBFC.",
-  alternates: { canonical: "https://olivio.com.br/bancas" },
+    "Explore a preparação orientada por banca examinadora na MOY: Cebraspe, FGV, FCC, VUNESP, Legalle, Instituto AOCP e IBFC.",
+  alternates: { canonical: "https://moy.ia.br/bancas" },
   openGraph: {
-    title: "Bancas Examinadoras para Concursos | OLIVIO AI",
+    title: "Bancas Examinadoras para Concursos | MOY",
     description:
       "Prepare-se no estilo exato da sua banca: Cebraspe, FGV, FCC, VUNESP, Legalle, Instituto AOCP e IBFC.",
-    url: "https://olivio.com.br/bancas",
+    url: "https://moy.ia.br/bancas",
     type: "website",
     locale: "pt_BR",
-    siteName: "OLIVIO AI",
-    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "Bancas Examinadoras Olivio AI" }],
+    siteName: "MOY",
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "Bancas Examinadoras MOY" }],
   },
 };
 
@@ -29,15 +29,15 @@ export default function BancasHubPage() {
     "@graph": [
       {
         "@type": "CollectionPage",
-        name: "Bancas Examinadoras — OLIVIO AI",
-        url: "https://olivio.com.br/bancas",
+        name: "Bancas Examinadoras — MOY",
+        url: "https://moy.ia.br/bancas",
         inLanguage: "pt-BR",
       },
       {
         "@type": "BreadcrumbList",
         itemListElement: [
-          { "@type": "ListItem", position: 1, name: "Início", item: "https://olivio.com.br" },
-          { "@type": "ListItem", position: 2, name: "Bancas Examinadoras", item: "https://olivio.com.br/bancas" },
+          { "@type": "ListItem", position: 1, name: "Início", item: "https://moy.ia.br" },
+          { "@type": "ListItem", position: 2, name: "Bancas Examinadoras", item: "https://moy.ia.br/bancas" },
         ],
       },
     ],
@@ -61,7 +61,7 @@ export default function BancasHubPage() {
               Domine o padrão exato da sua <span className="text-gold">banca examinadora.</span>
             </h1>
             <p className="lead mb-0" style={{ maxWidth: "760px", color: "rgba(244, 241, 232, 0.86)" }}>
-              Cada banca possui linguagem, nível de literalidade e armadilhas próprias. Escolha sua organizadora abaixo para ver a estratégia recomendada no Olivio AI.
+              Cada banca possui linguagem, nível de literalidade e armadilhas próprias. Escolha sua organizadora abaixo para ver a estratégia recomendada na MOY.
             </p>
           </div>
         </section>

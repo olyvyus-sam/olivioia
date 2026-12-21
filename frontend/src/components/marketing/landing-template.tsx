@@ -44,14 +44,14 @@ export function LandingTemplate({ config, extraContent }: LandingTemplateProps) 
   };
 
   const breadcrumbItems = [
-    { "@type": "ListItem", position: 1, name: "Início", item: "https://olivio.com.br" },
+    { "@type": "ListItem", position: 1, name: "Início", item: "https://moy.ia.br" },
     ...(config.breadcrumbParent
       ? [
           {
             "@type": "ListItem",
             position: 2,
             name: config.breadcrumbParent.label,
-            item: `https://olivio.com.br${config.breadcrumbParent.href}`,
+            item: `https://moy.ia.br${config.breadcrumbParent.href}`,
           },
         ]
       : []),
@@ -59,7 +59,7 @@ export function LandingTemplate({ config, extraContent }: LandingTemplateProps) 
       "@type": "ListItem",
       position: config.breadcrumbParent ? 3 : 2,
       name: config.seo.title,
-      item: `https://olivio.com.br${config.canonicalPath}`,
+      item: `https://moy.ia.br${config.canonicalPath}`,
     },
   ];
 
@@ -72,10 +72,10 @@ export function LandingTemplate({ config, extraContent }: LandingTemplateProps) 
       },
       {
         "@type": "SoftwareApplication",
-        name: "OLIVIO AI",
+        name: "MOY",
         applicationCategory: "EducationalApplication",
         operatingSystem: "Web",
-        url: `https://olivio.com.br${config.canonicalPath}`,
+        url: `https://moy.ia.br${config.canonicalPath}`,
         offers:
           config.slug === "planos"
             ? [
@@ -92,7 +92,7 @@ export function LandingTemplate({ config, extraContent }: LandingTemplateProps) 
                   price: (plan.price_cents / 100).toFixed(2),
                   priceCurrency: "BRL",
                   availability: "https://schema.org/InStock",
-                  url: "https://olivio.com.br/planos",
+                  url: "https://moy.ia.br/planos",
                   description: `${plan.name} (${plan.duration_months} meses) — ${plan.status_label}`,
                 })),
               ]
@@ -361,7 +361,7 @@ export function LandingTemplate({ config, extraContent }: LandingTemplateProps) 
                     >
                       <div className="d-inline-flex align-items-center gap-2 text-forest small fw-semibold mb-2">
                         <CheckCircle2 size={15} />
-                        <span>Como o Olivio AI resolve</span>
+                        <span>Como a MOY resolve</span>
                       </div>
                       <p className="small fw-medium text-navy mb-0" style={{ lineHeight: 1.6 }}>
                         {item.solucao}
@@ -514,7 +514,7 @@ export function LandingTemplate({ config, extraContent }: LandingTemplateProps) 
           <section className="py-4 bg-white" style={{ borderTop: "1px solid rgba(20, 43, 69, 0.08)" }}>
             <div className="container py-2">
               <div className="small fw-bold text-uppercase text-muted mb-3" style={{ letterSpacing: "0.06em" }}>
-                Continue explorando o Olivio AI
+                Continue explorando a MOY
               </div>
               <div className="row g-3">
                 {config.relatedLinks.map((link) => (

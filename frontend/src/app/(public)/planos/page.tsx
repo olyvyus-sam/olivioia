@@ -11,19 +11,19 @@ const PLANOS_CONFIG: LandingPageConfig = {
   seo: {
     title: "Planos e Preços — Trimestral, Semestral e Anual com Desconto no PIX",
     description:
-      "Compare os planos Trimestral, Semestral e Anual do Olivio AI. Comece com 7 dias grátis sem cartão de crédito e economize até 10% no PIX.",
+      "Compare os planos Trimestral, Semestral e Anual da MOY. Comece com 7 dias grátis sem cartão de crédito e economize até 10% no PIX.",
     keywords: [
-      "olivio ai planos",
-      "olivio ai preco",
+      "moy planos",
+      "moy preco",
       "quanto custa plataforma concurso ia",
-      "assinatura olivio ai",
+      "assinatura moy",
     ],
   },
   kicker: "Planos e Investimento • Sem surpresas",
   h1: "Planos transparentes para",
   h1Accent: "estudar com estratégia até a posse.",
   subtitle:
-    "Compare os planos Trimestral, Semestral e Anual do Olivio AI, veja a economia real no PIX e comece gratuitamente por 7 dias sem cadastrar cartão de crédito.",
+    "Compare os planos Trimestral, Semestral e Anual da MOY, veja a economia real no PIX e comece gratuitamente por 7 dias sem cadastrar cartão de crédito.",
   primaryCtaLabel: "Começar 7 dias grátis sem cartão",
   primaryCtaHref: "/register?origem=planos",
   secondaryCtaLabel: "Ver tabela comparativa",
@@ -61,7 +61,7 @@ const PLANOS_CONFIG: LandingPageConfig = {
       { label: "Cancelamento", value: "Sem multa" },
     ],
   },
-  problemsTitle: "Por que o Olivio AI substitui várias ferramentas pagas separadas",
+  problemsTitle: "Por que a MOY substitui várias ferramentas pagas separadas",
   problemsSubtitle: "Em vez de pagar separado por banco de questões, app de flashcards, corretor de redação e cronograma.",
   problemsSolutions: [
     {

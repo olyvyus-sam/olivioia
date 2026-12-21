@@ -5,19 +5,19 @@ import { PublicHeader } from "@/components/marketing/public-header";
 import { PublicFooter } from "@/components/marketing/public-footer";
 
 export const metadata: Metadata = {
-  title: "Sobre o Olivio AI — Inteligência Estratégica para Concursos",
+  title: "Sobre a MOY — Inteligência Estratégica para Concursos",
   description:
-    "Conheça o Olivio AI: plataforma brasileira de inteligência estratégica aplicada à preparação para concursos públicos, metodologia, transparência e conformidade LGPD.",
-  alternates: { canonical: "https://olivio.com.br/sobre" },
+    "Conheça a MOY: plataforma brasileira de inteligência estratégica aplicada à preparação para concursos públicos, metodologia, transparência e conformidade LGPD.",
+  alternates: { canonical: "https://moy.ia.br/sobre" },
   openGraph: {
-    title: "Sobre o Olivio AI | OLIVIO AI",
+    title: "Sobre a MOY | MOY",
     description:
       "Plataforma brasileira de inteligência estratégica aplicada à preparação para concursos públicos.",
-    url: "https://olivio.com.br/sobre",
+    url: "https://moy.ia.br/sobre",
     type: "website",
     locale: "pt_BR",
-    siteName: "OLIVIO AI",
-    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "Sobre o Olivio AI" }],
+    siteName: "MOY",
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "Sobre a MOY" }],
   },
 };
 
@@ -27,14 +27,14 @@ export default function SobrePage() {
     "@graph": [
       {
         "@type": "AboutPage",
-        name: "Sobre o Olivio AI",
-        url: "https://olivio.com.br/sobre",
+        name: "Sobre a MOY",
+        url: "https://moy.ia.br/sobre",
         inLanguage: "pt-BR",
         mainEntity: {
           "@type": "Organization",
-          name: "OLIVIO AI",
-          url: "https://olivio.com.br",
-          logo: { "@type": "ImageObject", url: "https://olivio.com.br/brand-logo.png", width: 512, height: 512 },
+          name: "MOY",
+          url: "https://moy.ia.br",
+          logo: { "@type": "ImageObject", url: "https://moy.ia.br/brand-logo.png", width: 512, height: 512 },
           slogan: "Inteligência para conquistar.",
           description:
             "Plataforma brasileira de inteligência estratégica aplicada à preparação para concursos públicos.",
@@ -43,8 +43,8 @@ export default function SobrePage() {
       {
         "@type": "BreadcrumbList",
         itemListElement: [
-          { "@type": "ListItem", position: 1, name: "Início", item: "https://olivio.com.br" },
-          { "@type": "ListItem", position: 2, name: "Sobre", item: "https://olivio.com.br/sobre" },
+          { "@type": "ListItem", position: 1, name: "Início", item: "https://moy.ia.br" },
+          { "@type": "ListItem", position: 2, name: "Sobre", item: "https://moy.ia.br/sobre" },
         ],
       },
     ],
@@ -63,12 +63,12 @@ export default function SobrePage() {
                 <li className="breadcrumb-item active text-cream" aria-current="page">Sobre</li>
               </ol>
             </nav>
-            <div className="olivio-kicker text-gold mb-2">Institucional • OLIVIO AI</div>
+            <div className="olivio-kicker text-gold mb-2">Institucional • MOY</div>
             <h1 className="olivio-hero-title text-cream mb-3">
               Inteligência estratégica para transformar <span className="text-gold">estudo em aprovação.</span>
             </h1>
             <p className="lead mb-0" style={{ color: "rgba(244, 241, 232, 0.86)" }}>
-              O Olivio AI nasceu para eliminar a desorganização e o estudo genérico na preparação para concursos públicos no Brasil, conectando o edital real, o estilo da banca e o ritmo de cada candidato em uma única plataforma.
+              A MOY nasceu para eliminar a desorganização e o estudo genérico na preparação para concursos públicos no Brasil, conectando o edital real, o estilo da banca e o ritmo de cada candidato em uma única plataforma.
             </p>
           </div>
         </section>
@@ -106,7 +106,7 @@ export default function SobrePage() {
             </div>
 
             <div className="bg-white rounded-4 p-4 p-md-5 shadow-sm mb-4" style={{ border: "1px solid rgba(20, 43, 69, 0.1)" }}>
-              <h2 className="h4 fw-bold text-navy font-display mb-3">O que está incluído no ecossistema Olivio AI</h2>
+              <h2 className="h4 fw-bold text-navy font-display mb-3">O que está incluído no ecossistema MOY</h2>
               <div className="row g-2 small text-charcoal">
                 {[
                   "Análise de Edital em PDF e Edital Verticalizado automático",

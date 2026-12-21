@@ -14,15 +14,15 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://olivio.com.br"),
+  metadataBase: new URL("https://moy.ia.br"),
   title: {
-    default: "OLIVIO AI — Inteligência para conquistar.",
-    template: "%s | OLIVIO AI",
+    default: "MOY — Mind Over Yesterday. Supere o ontem. Conquiste o amanhã.",
+    template: "%s | MOY",
   },
   description:
     "Plataforma de IA para concursos públicos: transforme editais em plano de estudos, questões comentadas, simulados, Raio-X da Banca, Vade Mecum e Flashcards.",
   keywords: [
-    "OLIVIO AI",
+    "MOY",
     "IA para concursos",
     "inteligência artificial para concursos públicos",
     "plataforma de estudos para concursos",
@@ -34,15 +34,15 @@ export const metadata: Metadata = {
     "concursos públicos 2026",
   ],
   alternates: {
-    canonical: "https://olivio.com.br",
+    canonical: "https://moy.ia.br",
   },
   manifest: "/manifest.webmanifest",
   openGraph: {
     type: "website",
     locale: "pt_BR",
-    url: "https://olivio.com.br",
-    siteName: "OLIVIO AI",
-    title: "OLIVIO AI — Inteligência para conquistar.",
+    url: "https://moy.ia.br",
+    siteName: "MOY",
+    title: "MOY — Mind Over Yesterday. Supere o ontem. Conquiste o amanhã.",
     description:
       "Plataforma de inteligência estratégica para concursos públicos: plano de estudos, Raio-X da Banca, questões comentadas, simulados, Vade Mecum e Flashcards.",
     images: [
@@ -50,13 +50,13 @@ export const metadata: Metadata = {
         url: "/og-image.png",
         width: 1200,
         height: 630,
-        alt: "OLIVIO AI — Inteligência para conquistar.",
+        alt: "MOY — Mind Over Yesterday. Supere o ontem. Conquiste o amanhã.",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "OLIVIO AI — Inteligência para conquistar.",
+    title: "MOY — Mind Over Yesterday. Supere o ontem. Conquiste o amanhã.",
     description:
       "Inteligência estratégica aplicada à preparação para concursos públicos. 7 dias grátis sem cartão.",
     images: ["/og-image.png"],

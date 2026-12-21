@@ -15,19 +15,19 @@ export function generateMetadata({ params }: { params: { slug: string } }): Meta
   if (!guide) {
     return { title: "Guia não encontrado", robots: { index: false, follow: true } };
   }
-  const url = `https://olivio.com.br/guias/${guide.slug}`;
+  const url = `https://moy.ia.br/guias/${guide.slug}`;
   return {
     title: guide.title,
     description: guide.description,
     keywords: guide.keywords,
     alternates: { canonical: url },
     openGraph: {
-      title: `${guide.title} | OLIVIO AI`,
+      title: `${guide.title} | MOY`,
       description: guide.description,
       url,
       type: "article",
       locale: "pt_BR",
-      siteName: "OLIVIO AI",
+      siteName: "MOY",
       images: [{ url: "/og-image.png", width: 1200, height: 630, alt: guide.title }],
     },
   };
@@ -37,7 +37,7 @@ export default function GuiaDetailPage({ params }: { params: { slug: string } })
   const guide = getEditorialGuide(params.slug);
   if (!guide) notFound();
 
-  const url = `https://olivio.com.br/guias/${guide.slug}`;
+  const url = `https://moy.ia.br/guias/${guide.slug}`;
   const jsonLd = {
     "@context": "https://schema.org",
     "@graph": [
@@ -49,19 +49,19 @@ export default function GuiaDetailPage({ params }: { params: { slug: string } })
         datePublished: guide.publishedAt,
         dateModified: guide.updatedAt,
         mainEntityOfPage: url,
-        author: { "@type": "Organization", name: "OLIVIO AI", url: "https://olivio.com.br" },
+        author: { "@type": "Organization", name: "MOY", url: "https://moy.ia.br" },
         publisher: {
           "@type": "Organization",
-          name: "OLIVIO AI",
-          logo: { "@type": "ImageObject", url: "https://olivio.com.br/brand-logo.png", width: 512, height: 512 },
+          name: "MOY",
+          logo: { "@type": "ImageObject", url: "https://moy.ia.br/brand-logo.png", width: 512, height: 512 },
         },
-        image: "https://olivio.com.br/og-image.png",
+        image: "https://moy.ia.br/og-image.png",
       },
       {
         "@type": "BreadcrumbList",
         itemListElement: [
-          { "@type": "ListItem", position: 1, name: "Início", item: "https://olivio.com.br" },
-          { "@type": "ListItem", position: 2, name: "Guias", item: "https://olivio.com.br/guias" },
+          { "@type": "ListItem", position: 1, name: "Início", item: "https://moy.ia.br" },
+          { "@type": "ListItem", position: 2, name: "Guias", item: "https://moy.ia.br/guias" },
           { "@type": "ListItem", position: 3, name: guide.shortTitle, item: url },
         ],
       },
@@ -115,7 +115,7 @@ export default function GuiaDetailPage({ params }: { params: { slug: string } })
 
               <div className="mt-5 p-4 rounded-4 bg-navy text-cream d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
                 <div>
-                  <h3 className="h5 fw-bold text-gold mb-1">Aplique este método automaticamente com o Olivio AI</h3>
+                  <h3 className="h5 fw-bold text-gold mb-1">Aplique este método automaticamente com a MOY</h3>
                   <p className="small mb-0" style={{ color: "rgba(244, 241, 232, 0.85)" }}>
                     Envie o PDF do seu edital e teste gratuitamente por 7 dias sem cartão de crédito.
                   </p>

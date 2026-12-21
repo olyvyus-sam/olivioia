@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { BrandLogo } from "@/components/ui/brand-logo";
 import { trackMarketingEvent } from "@/lib/tracking";
 import { ArrowRight, ChevronDown, LogIn, Menu, X } from "lucide-react";
 
@@ -95,7 +94,16 @@ export function PublicHeader() {
             onClick={closeAll}
             className="navbar-brand p-0 m-0 d-inline-flex align-items-center"
           >
-            <BrandLogo variant="horizontal" theme="dark" size={38} showTagline />
+            <picture className="d-inline-flex align-items-center">
+              <source srcSet="/brand/moy/moy-header-dark.webp" type="image/webp" />
+              <img
+                src="/brand/moy/moy-header-dark.png"
+                alt="MOY — Mind Over Yesterday"
+                width={963}
+                height={299}
+                style={{ width: 132, height: "auto", display: "block" }}
+              />
+            </picture>
           </Link>
 
           <button

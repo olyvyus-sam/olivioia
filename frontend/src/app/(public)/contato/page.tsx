@@ -8,16 +8,16 @@ import { TechnicalSupportTrigger } from "@/components/layout/technical-support-t
 export const metadata: Metadata = {
   title: "Contato e Suporte Oficial",
   description:
-    "Entre em contato com a equipe do Olivio AI para suporte técnico, dúvidas sobre planos, privacidade (LGPD) ou atendimento institucional.",
-  alternates: { canonical: "https://olivio.com.br/contato" },
+    "Entre em contato com a equipe da MOY para suporte técnico, dúvidas sobre planos, privacidade (LGPD) ou atendimento institucional.",
+  alternates: { canonical: "https://moy.ia.br/contato" },
   openGraph: {
-    title: "Contato e Suporte Oficial | OLIVIO AI",
-    description: "Canais oficiais de atendimento e suporte técnico do Olivio AI.",
-    url: "https://olivio.com.br/contato",
+    title: "Contato e Suporte Oficial | MOY",
+    description: "Canais oficiais de atendimento e suporte técnico da MOY.",
+    url: "https://moy.ia.br/contato",
     type: "website",
     locale: "pt_BR",
-    siteName: "OLIVIO AI",
-    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "Contato Olivio AI" }],
+    siteName: "MOY",
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "Contata MOY" }],
   },
 };
 
@@ -27,17 +27,17 @@ export default function ContatoPage() {
     "@graph": [
       {
         "@type": "ContactPage",
-        name: "Contato e Suporte — OLIVIO AI",
-        url: "https://olivio.com.br/contato",
+        name: "Contato e Suporte — MOY",
+        url: "https://moy.ia.br/contato",
         inLanguage: "pt-BR",
         mainEntity: {
           "@type": "Organization",
-          name: "OLIVIO AI",
-          url: "https://olivio.com.br",
+          name: "MOY",
+          url: "https://moy.ia.br",
           contactPoint: {
             "@type": "ContactPoint",
             contactType: "customer support",
-            email: "contato@olivio.com.br",
+            email: "suporte@moy.ia.br",
             availableLanguage: ["Portuguese"],
           },
         },
@@ -45,8 +45,8 @@ export default function ContatoPage() {
       {
         "@type": "BreadcrumbList",
         itemListElement: [
-          { "@type": "ListItem", position: 1, name: "Início", item: "https://olivio.com.br" },
-          { "@type": "ListItem", position: 2, name: "Contato", item: "https://olivio.com.br/contato" },
+          { "@type": "ListItem", position: 1, name: "Início", item: "https://moy.ia.br" },
+          { "@type": "ListItem", position: 2, name: "Contato", item: "https://moy.ia.br/contato" },
         ],
       },
     ],
@@ -67,7 +67,7 @@ export default function ContatoPage() {
             </nav>
             <div className="olivio-kicker text-gold mb-2">Canais Oficiais</div>
             <h1 className="olivio-hero-title text-cream mb-3">
-              Fale com a equipe do <span className="text-gold">Olivio AI.</span>
+              Fale com a equipe do <span className="text-gold">MOY.</span>
             </h1>
             <p className="lead mb-0" style={{ color: "rgba(244, 241, 232, 0.86)" }}>
               Utilize nossos canais oficiais para dúvidas sobre planos, suporte técnico ou solicitações relacionadas à privacidade e proteção de dados (LGPD).
@@ -85,8 +85,8 @@ export default function ContatoPage() {
                   <p className="small text-secondary mb-3" style={{ lineHeight: 1.65 }}>
                     Para dúvidas comerciais, parcerias, financeiro ou atendimento geral:
                   </p>
-                  <a href="mailto:contato@olivio.com.br" className="btn btn-navy btn-sm fw-semibold">
-                    contato@olivio.com.br
+                  <a href="mailto:suporte@moy.ia.br" className="btn btn-navy btn-sm fw-semibold">
+                    suporte@moy.ia.br
                   </a>
                 </div>
               </div>

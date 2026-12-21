@@ -9,16 +9,16 @@ export const metadata: Metadata = {
   title: "Guias de Preparação para Concursos Públicos",
   description:
     "Guias práticos e verificáveis sobre análise de edital, padrões de bancas examinadoras, revisão espaçada, Caderno de Erros e glossário de concursos públicos.",
-  alternates: { canonical: "https://olivio.com.br/guias" },
+  alternates: { canonical: "https://moy.ia.br/guias" },
   openGraph: {
-    title: "Guias de Preparação para Concursos Públicos | OLIVIO AI",
+    title: "Guias de Preparação para Concursos Públicos | MOY",
     description:
       "Conteúdo editorial prático sobre análise de edital, bancas examinadoras e métodos de estudo para concursos públicos.",
-    url: "https://olivio.com.br/guias",
+    url: "https://moy.ia.br/guias",
     type: "website",
     locale: "pt_BR",
-    siteName: "OLIVIO AI",
-    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "Guias Olivio AI" }],
+    siteName: "MOY",
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "Guias MOY" }],
   },
 };
 
@@ -28,15 +28,15 @@ export default function GuiasIndexPage() {
     "@graph": [
       {
         "@type": "CollectionPage",
-        name: "Guias de Preparação para Concursos Públicos — OLIVIO AI",
-        url: "https://olivio.com.br/guias",
+        name: "Guias de Preparação para Concursos Públicos — MOY",
+        url: "https://moy.ia.br/guias",
         inLanguage: "pt-BR",
       },
       {
         "@type": "BreadcrumbList",
         itemListElement: [
-          { "@type": "ListItem", position: 1, name: "Início", item: "https://olivio.com.br" },
-          { "@type": "ListItem", position: 2, name: "Guias", item: "https://olivio.com.br/guias" },
+          { "@type": "ListItem", position: 1, name: "Início", item: "https://moy.ia.br" },
+          { "@type": "ListItem", position: 2, name: "Guias", item: "https://moy.ia.br/guias" },
         ],
       },
     ],

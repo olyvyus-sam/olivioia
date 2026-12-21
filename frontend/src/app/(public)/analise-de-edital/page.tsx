@@ -23,7 +23,7 @@ const ANALISE_EDITAL_CONFIG: LandingPageConfig = {
   h1: "Transforme qualquer edital em PDF em um",
   h1Accent: "plano de estudos verticalizado em minutos.",
   subtitle:
-    "Pare de perder dias copiando conteúdo programático em planilhas. O Olivio AI lê seu edital, separa disciplinas e tópicos, identifica pesos e integra tudo ao seu cronograma, Vade Mecum e questões.",
+    "Pare de perder dias copiando conteúdo programático em planilhas. A MOY lê seu edital, separa disciplinas e tópicos, identifica pesos e integra tudo ao seu cronograma, Vade Mecum e questões.",
   primaryCtaLabel: "Analisar meu edital grátis (7 dias)",
   primaryCtaHref: "/register?origem=analise_edital",
   secondaryCtaLabel: "Ver planos e preços",
@@ -65,7 +65,7 @@ const ANALISE_EDITAL_CONFIG: LandingPageConfig = {
       solucao: "Cada tópico do edital conecta-se diretamente a questões comentadas, Flashcards e Vade Mecum.",
     },
   ],
-  benefitsTitle: "O que você ganha ao analisar seu edital no Olivio AI",
+  benefitsTitle: "O que você ganha ao analisar seu edital na MOY",
   benefits: [
     { titulo: "Velocidade pós-edital", descricao: "Comece a estudar no mesmo dia em que o edital é publicado." },
     { titulo: "Visão clara de progresso", descricao: "Acompanhe percentual concluído por disciplina e por tópico." },
@@ -85,7 +85,7 @@ const ANALISE_EDITAL_CONFIG: LandingPageConfig = {
     },
     {
       pergunta: "Preciso cadastrar cartão de crédito para testar a análise de edital?",
-      resposta: "Não. O Olivio AI oferece 7 dias gratuitos sem cartão de crédito e sem cobrança automática.",
+      resposta: "Não. A MOY oferece 7 dias gratuitos sem cartão de crédito e sem cobrança automática.",
     },
     {
       pergunta: "O Edital Verticalizado se conecta com as questões e o cronograma?",
