@@ -35,13 +35,13 @@ const FAQ_ITEMS: FaqItem[] = [
     id: "faq-cartao",
     question: "Preciso cadastrar cartão de crédito para o teste gratuito de 7 dias?",
     answer:
-      "Não. O teste gratuito de 7 dias previsto para a abertura da plataforma não exige cartão de crédito nem dados de pagamento. Neste momento institucional, o cadastro e a ativação serão liberados no lançamento oficial.",
+      "O teste gratuito de 7 dias ainda não está disponível e será liberado no lançamento comercial da MOY, sem anúncio de data nesta fase. Quando aberto, não exigirá cartão de crédito nem dados de pagamento.",
   },
   {
     id: "faq-fim-teste",
     question: "O que acontece quando os 7 dias gratuitos terminam?",
     answer:
-      "Não haverá cobrança automática. Quando o acesso for aberto no lançamento institucional, seu histórico, materiais e progresso permanecerão preservados para quando você escolher um plano.",
+      "O teste gratuito ainda não está disponível e será liberado no lançamento comercial da MOY. Quando estiver ativo, não haverá cobrança automática ao final dos 7 dias e seu histórico, materiais e progresso permanecerão preservados para quando você escolher um plano.",
   },
   {
     id: "faq-concursos",
@@ -59,7 +59,7 @@ const FAQ_ITEMS: FaqItem[] = [
     id: "faq-pagamento",
     question: "Como funcionam os descontos no PIX e as formas de pagamento?",
     answer:
-      "Confirmado para o lançamento: PIX com descontos progressivos (5% no Trimestral, 8% no Semestral e 10% no Anual — válido 1× por CPF) e checkout seguro via AbacatePay. As assinaturas serão liberadas na abertura institucional.",
+      "As assinaturas ainda não estão disponíveis e serão liberadas no lançamento comercial da MOY, sem data anunciada nesta fase. As condições confirmadas para a abertura comercial são PIX com descontos progressivos (5% no Trimestral, 8% no Semestral e 10% no Anual — válido 1× por CPF) e checkout seguro via AbacatePay.",
     pendingNote:
       "A confirmar para a MOY: condições de pagamento no cartão de crédito, parcelamento, renovação, cancelamento e reembolso.",
   },

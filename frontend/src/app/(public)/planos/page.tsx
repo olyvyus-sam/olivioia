@@ -23,7 +23,7 @@ const PLANOS_CONFIG: LandingPageConfig = {
   h1: "Planos transparentes para",
   h1Accent: "estudar com estratégia até a posse.",
   subtitle:
-    "Compare os planos Trimestral, Semestral e Anual da MOY, veja a economia real no PIX e comece gratuitamente por 7 dias sem cadastrar cartão de crédito.",
+    "Compare os planos informativos Trimestral, Semestral e Anual da MOY e as condições previstas no PIX. O teste gratuito e as assinaturas serão liberados no lançamento comercial.",
   primaryCtaLabel: "Conhecer os planos",
   primaryCtaHref: "#tabela-planos",
   secondaryCtaLabel: "Ver tabela comparativa",
