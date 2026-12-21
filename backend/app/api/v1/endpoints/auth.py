@@ -340,7 +340,7 @@ async def register(
         v_token = secrets.token_urlsafe(32)
         stored = await _store_email_verify_token(v_token, str(user.id), ttl_seconds=86400)
         if stored:
-            verify_url = f"https://olivio.com.br/verificar-email?token={v_token}"
+            verify_url = f"{settings.FRONTEND_BASE_URL.rstrip('/')}/verificar-email?token={v_token}"
             await asyncio.to_thread(
                 send_email_verification_email,
                 user.email,
@@ -404,7 +404,7 @@ async def resend_email_verification(
     v_token = secrets.token_urlsafe(32)
     stored = await _store_email_verify_token(v_token, str(current_user.id), ttl_seconds=86400)
     if stored:
-        verify_url = f"https://olivio.com.br/verificar-email?token={v_token}"
+        verify_url = f"{settings.FRONTEND_BASE_URL.rstrip('/')}/verificar-email?token={v_token}"
         await asyncio.to_thread(
             send_email_verification_email,
             current_user.email,
@@ -472,7 +472,7 @@ async def forgot_password_by_cpf(
         token = secrets.token_urlsafe(32)
         stored = await _store_reset_token(token, str(user.id), ttl_seconds=1800)
         if stored:
-            reset_url = f"https://olivio.com.br/redefinir-senha?token={token}"
+            reset_url = f"{settings.FRONTEND_BASE_URL.rstrip('/')}/redefinir-senha?token={token}"
             await asyncio.to_thread(
                 send_password_reset_email,
                 user.email,
@@ -616,7 +616,7 @@ async def admin_login_json(
     ident = login_data.email.strip()
     user = await _find_user_by_identifier(db, ident)
     if not user and "@" not in ident:
-        user = await _find_user_by_identifier(db, f"{ident}@olivio.com.br")
+        user = await _find_user_by_identifier(db, f"{ident}@{settings.ADMIN_LOGIN_DOMAIN}")
     if not user or not verify_password(login_data.password, user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

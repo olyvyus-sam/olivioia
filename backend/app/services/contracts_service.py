@@ -762,3 +762,110 @@ async def finalize_contract_on_payment_confirmed(
         contract_number=row["contract_number"],
     )
     return row["contract_number"]
+
+
+# ==============================================================================
+# MODELO VERSIONADO 1.0-MOY (HOMOLOGAÇÃO — INATIVO ATÉ APROVAÇÃO FINAL)
+# Preserva STANDARD_CONTRACT_V1_TEMPLATE (Olívio AI v1.0) e seu SHA-256 intactos.
+# ==============================================================================
+
+MOY_CLAUSE_13_PROPOSED = (
+    "A plataforma disponibiliza recursos de inteligência artificial sob a marca MOY IA, "
+    "solução desenvolvida exclusivamente para concursos públicos brasileiros, voltada à análise "
+    "de editais, geração de questões, resumos, correção de redações e apoio pedagógico. "
+    "O processamento técnico poderá utilizar infraestrutura e modelos de terceiros contratados "
+    "pela CONTRATADA sob cláusulas de confidencialidade e proteção de dados, conforme relação "
+    "atualizada na Política de Privacidade vigente (https://moy.ia.br/politica-de-privacidade-moy). "
+    "O CONTRATANTE não deve inserir senhas, dados bancários ou informações sigilosas de terceiros "
+    "nos comandos de IA. [REVISÃO JURÍDICA OBRIGATÓRIA ANTES DA ATIVAÇÃO COMERCIAL]"
+)
+
+def build_moy_v1_contract_template() -> str:
+    """Deriva a minuta 1.0-MOY a partir de v1.0 sem alterar o template histórico da Olívio AI."""
+    tpl = STANDARD_CONTRACT_V1_TEMPLATE
+    tpl = tpl.replace("OLÍVIO AI", "MOY")
+    tpl = tpl.replace("Olívio AI", "MOY")
+    tpl = tpl.replace("suporte@olivio.com.br", "suporte@moy.ia.br")
+    tpl = tpl.replace(
+        "https://olivio.com.br/politica-de-privacidade",
+        "https://moy.ia.br/politica-de-privacidade-moy",
+    )
+    tpl = tpl.replace("https://olivio.com.br", "https://moy.ia.br")
+    old_c13 = (
+        "A plataforma utiliza modelos de inteligência artificial (incluindo a API Gemini do Google) "
+        "para análise de editais, geração de questões, resumos, correção de redações e tutoria educacional. "
+        "O CONTRATANTE não deve inserir senhas, dados bancários ou informações sigilosas de terceiros nos comandos de IA."
+    )
+    if old_c13 in tpl:
+        tpl = tpl.replace(old_c13, MOY_CLAUSE_13_PROPOSED)
+    return tpl
+
+
+STANDARD_CONTRACT_MOY_V1_TEMPLATE = build_moy_v1_contract_template()
+
+
+async def seed_moy_contract_version(db: AsyncSession, activate: bool = False) -> Dict[str, Any]:
+    """
+    Cadastra a versão 1.0-MOY em contract_templates / contract_versions.
+    Por padrão nasce INATIVA (is_active=False) até aprovação formal da redação final (incl. Cláusula 13).
+    Nunca altera ou desativa o template histórico 'assinatura-padrao' (Olívio AI v1.0).
+    """
+    await ensure_contracts_schema(db)
+    t_row = (
+        await db.execute(
+            sa_text("SELECT id FROM contract_templates WHERE slug = 'assinatura-padrao-moy' LIMIT 1")
+        )
+    ).mappings().first()
+    if t_row:
+        template_id = t_row["id"]
+    else:
+        template_id = uuid.uuid4()
+        await db.execute(
+            sa_text(
+                """
+                INSERT INTO contract_templates (id, slug, name, is_active)
+                VALUES (:id, 'assinatura-padrao-moy', 'Contrato Padrão MOY (Homologação)', :active)
+                """
+            ),
+            {"id": template_id, "active": bool(activate)},
+        )
+
+    v_row = (
+        await db.execute(
+            sa_text(
+                "SELECT id, version, content_sha256, is_active FROM contract_versions "
+                "WHERE template_id = :tid AND version = '1.0-MOY' LIMIT 1"
+            ),
+            {"tid": template_id},
+        )
+    ).mappings().first()
+    sha = _sha256(STANDARD_CONTRACT_MOY_V1_TEMPLATE)
+    if not v_row:
+        ver_id = uuid.uuid4()
+        await db.execute(
+            sa_text(
+                """
+                INSERT INTO contract_versions
+                    (id, template_id, version, title, content_template, content_sha256, is_active)
+                VALUES
+                    (:id, :tid, '1.0-MOY',
+                     'Contrato Eletrônico de Assinatura — MOY (Minuta 1.0-MOY)',
+                     :content, :sha, :active)
+                """
+            ),
+            {
+                "id": ver_id,
+                "tid": template_id,
+                "content": STANDARD_CONTRACT_MOY_V1_TEMPLATE,
+                "sha": sha,
+                "active": bool(activate),
+            },
+        )
+        await db.commit()
+        return {"id": str(ver_id), "version": "1.0-MOY", "content_sha256": sha, "is_active": bool(activate)}
+    return {
+        "id": str(v_row["id"]),
+        "version": v_row["version"],
+        "content_sha256": v_row["content_sha256"],
+        "is_active": bool(v_row["is_active"]),
+    }

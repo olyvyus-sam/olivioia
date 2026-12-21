@@ -230,9 +230,30 @@ async def create_pix_checkout(
 async def check_pix_payment_status(
     payment_id: str,
     current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
 ):
-    """Consulta status em tempo real de uma cobrança PIX na AbacatePay."""
-    return await payment_provider.check_transparent_status(payment_id)
+    """Consulta status em tempo real de uma cobrança PIX na AbacatePay e sincroniza estados terminais não pagos."""
+    result = await payment_provider.check_transparent_status(payment_id)
+    raw_status = str(
+        (result.get("data") or {}).get("status")
+        if isinstance(result, dict) and isinstance(result.get("data"), dict)
+        else (result.get("status") if isinstance(result, dict) else "")
+    ).strip().upper()
+    if raw_status in ("EXPIRED", "FAILED", "CANCELLED"):
+        await db.execute(
+            sa_text(
+                "UPDATE pix_discount_usages SET status = :st, updated_at = NOW() "
+                "WHERE provider_payment_id = :pid AND status = 'PENDING'"
+            ),
+            {"st": raw_status, "pid": payment_id},
+        )
+        db.add(SubscriptionEvent(
+            user_id=current_user.id,
+            event_type=f"ABACATEPAY_STATUS_{raw_status}",
+            event_metadata={"payment_id": payment_id, "source": "polling"},
+        ))
+        await db.commit()
+    return result
 
 
 # ==============================================================================
@@ -710,14 +731,91 @@ async def abacatepay_payment_webhook(
         existing_sub = (
             await db.execute(select(Subscription).where(Subscription.external_payment_id == payment_id))
         ).scalar_one_or_none()
-        if existing_sub and existing_sub.status == "active":
-            existing_sub.status = AccessStateEnum.SUBSCRIPTION_EXPIRED.value
-            db.add(SubscriptionEvent(
-                user_id=existing_sub.user_id, event_type=f"ABACATEPAY_{event_name.upper()}",
-                event_metadata={"payment_id": payment_id, "subscription_id": str(existing_sub.id)},
-            ))
-            await db.commit()
-            return {"received": True, "action": "subscription_revoked"}
+        if not existing_sub:
+            return {"received": True, "action": "refund_unmatched_ignored", "payment_id": payment_id}
+        if existing_sub.status == AccessStateEnum.SUBSCRIPTION_EXPIRED.value:
+            return {"received": True, "action": "already_refunded", "subscription_id": str(existing_sub.id)}
+
+        # Atualiza assinatura, revoga SOMENTE o entitlement desta compra e marca uso PIX na MESMA transação
+        existing_sub.status = AccessStateEnum.SUBSCRIPTION_EXPIRED.value
+        target_source = f"abacatepay_webhook:{payment_id}"
+        ents_to_revoke = list(
+            (
+                await db.execute(
+                    select(AccessEntitlement).where(
+                        AccessEntitlement.user_id == existing_sub.user_id,
+                        AccessEntitlement.source == target_source,
+                        AccessEntitlement.status == AccessStateEnum.SUBSCRIPTION_ACTIVE.value,
+                    )
+                )
+            ).scalars().all()
+        )
+        for ent in ents_to_revoke:
+            ent.status = AccessStateEnum.SUBSCRIPTION_EXPIRED.value
+            if ent.expires_at and ent.expires_at > now:
+                ent.expires_at = now
+
+        await db.execute(
+            sa_text(
+                "UPDATE pix_discount_usages SET status = 'REFUNDED', updated_at = NOW() "
+                "WHERE provider_payment_id = :pid AND status IN ('PENDING', 'CONFIRMED')"
+            ),
+            {"pid": payment_id},
+        )
+        db.add(SubscriptionEvent(
+            user_id=existing_sub.user_id,
+            event_type=f"ABACATEPAY_{event_name.upper()}",
+            event_metadata={
+                "payment_id": payment_id,
+                "subscription_id": str(existing_sub.id),
+                "revoked_entitlements": len(ents_to_revoke),
+                "source_filter": target_source,
+            },
+        ))
+        await db.commit()
+        return {
+            "received": True,
+            "action": "subscription_and_entitlement_revoked",
+            "subscription_id": str(existing_sub.id),
+            "revoked_entitlements": len(ents_to_revoke),
+        }
+
+    terminal_non_paid_map = {
+        "checkout.lost": "DISPUTED_LOST",
+        "transparent.lost": "DISPUTED_LOST",
+        "transparent.expired": "EXPIRED",
+        "checkout.expired": "EXPIRED",
+        "billing.expired": "EXPIRED",
+        "pix.expired": "EXPIRED",
+        "transparent.failed": "FAILED",
+        "checkout.failed": "FAILED",
+        "billing.failed": "FAILED",
+        "transparent.cancelled": "CANCELLED",
+        "checkout.cancelled": "CANCELLED",
+        "billing.cancelled": "CANCELLED",
+    }
+    if event_name in terminal_non_paid_map:
+        new_st = terminal_non_paid_map[event_name]
+        await db.execute(
+            sa_text(
+                "UPDATE pix_discount_usages SET status = :st, updated_at = NOW() "
+                "WHERE provider_payment_id = :pid AND status = 'PENDING'"
+            ),
+            {"st": new_st, "pid": payment_id},
+        )
+        uid_val = None
+        if metadata.get("user_id"):
+            try:
+                uid_val = uuid.UUID(str(metadata["user_id"]))
+            except Exception:
+                uid_val = None
+        db.add(SubscriptionEvent(
+            user_id=uid_val,
+            event_type=f"ABACATEPAY_{event_name.upper().replace('.', '_')}",
+            event_metadata={"payment_id": payment_id, "terminal_status": new_st},
+        ))
+        await db.commit()
+        return {"received": True, "action": "terminal_non_paid_recorded", "status": new_st}
 
     return {"received": True, "action": "event_ignored", "event": event_name}
 

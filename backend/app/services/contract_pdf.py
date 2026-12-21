@@ -1,3 +1,4 @@
+from app.core.config import settings
 """
 Gerador nativo de Contrato Eletrônico em PDF (A4, texto selecionável, fonte >= 12pt — Art. 54 §3º CDC)
 utilizando ReportLab (open-source, gratuito).
@@ -62,8 +63,8 @@ def generate_contract_pdf(
         rightMargin=18 * mm,
         topMargin=22 * mm,
         bottomMargin=22 * mm,
-        title=f"Contrato Eletrônico Olívio AI — {contract_number}",
-        author="Olívio AI — Olivio Pereira Ferreira",
+        title=f"Contrato Eletrônico {settings.BRAND_NAME} — {contract_number}",
+        author=f"{settings.BRAND_NAME} — {settings.BRAND_LEGAL_NAME}",
     )
 
     styles = getSampleStyleSheet()
@@ -134,11 +135,11 @@ def generate_contract_pdf(
     header_table = Table(
         [
             [
-                Paragraph("OLÍVIO AI — CONTRATO ELETRÔNICO DE PRESTAÇÃO DE SERVIÇOS", title_style),
+                Paragraph(f"{_escape(settings.BRAND_NAME.upper())} — CONTRATO ELETRÔNICO DE PRESTAÇÃO DE SERVIÇOS", title_style),
             ],
             [
                 Paragraph(
-                    f"Contrato nº {_escape(contract_number)}  •  Modelo v{_escape(contract_version)}  •  https://olivio.com.br",
+                    f"Contrato nº {_escape(contract_number)}  •  Modelo v{_escape(contract_version)}  •  {_escape(settings.FRONTEND_BASE_URL.rstrip('/'))}",
                     subtitle_style,
                 ),
             ],
@@ -226,7 +227,7 @@ def generate_contract_pdf(
         ("Número do Contrato", contract_number),
         ("Data/Hora do Aceite (UTC)", str(acceptance_info.get("accepted_at") or "—")),
         ("Método de Formalização", "Aceite eletrônico expresso em área autenticada (MP nº 2.200-2/2001)"),
-        ("Código de Verificação", f"{verification_code} (consulta em https://olivio.com.br/verificar-contrato)"),
+        ("Código de Verificação", f"{verification_code} (consulta em {settings.FRONTEND_BASE_URL.rstrip('/')}/verificar-contrato)"),
         ("Hash SHA-256 (Integridade)", content_sha256),
         ("Observação Legal", "O hash SHA-256 assegura a integridade do texto contratual formalizado e não constitui assinatura digital certificada ICP-Brasil."),
     ]
@@ -258,7 +259,7 @@ def generate_contract_pdf(
         canvas.drawString(
             18 * mm,
             11.5 * mm,
-            f"Olívio AI • CNPJ 39.936.344/0001-42 • Contrato {contract_number} • SHA-256: {content_sha256[:16]}...",
+            f"{settings.BRAND_NAME} • CNPJ {settings.BRAND_CNPJ} • Contrato {contract_number} • SHA-256: {content_sha256[:16]}...",
         )
         canvas.drawRightString(192 * mm, 11.5 * mm, f"Página {canvas.getPageNumber()}")
         canvas.restoreState()

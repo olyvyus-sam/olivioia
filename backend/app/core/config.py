@@ -7,6 +7,15 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = "development"
     SQL_ECHO: bool = False
     PROJECT_NAME: str = "Plataforma Concursos IA"
+
+    # Parametrização Multi-Marca (padrão preserva Olívio AI integralmente)
+    BRAND_NAME: str = "Olívio AI"
+    BRAND_LEGAL_NAME: str = "Olivio Pereira Ferreira"
+    BRAND_CNPJ: str = "39.936.344/0001-42"
+    SUPPORT_EMAIL: str = "suporte@olivio.com.br"
+    CONTACT_EMAIL: str = "contato@olivio.com.br"
+    ADMIN_LOGIN_DOMAIN: str = "olivio.com.br"
+    MOY_CONTRACT_ACTIVE: bool = False
     API_V1_STR: str = "/api/v1"
 
     # Segurança & JWT
