@@ -106,7 +106,7 @@ export function DashboardShell({
     <EntitlementsProvider>
     <StudyProvider>
       <QuestionModalProvider>
-      <div className="min-vh-100 d-flex flex-column bg-cream text-charcoal">
+      <div className="min-vh-100 d-flex flex-column bg-light text-charcoal">
         {!focusMode && (
           <Sidebar
             isOpen={mobileMenuOpen}
@@ -134,11 +134,11 @@ export function DashboardShell({
               <div
                 className={`px-3 px-md-4 py-2 border-bottom d-flex align-items-center justify-content-center gap-2 small fw-semibold ${
                   accessStatus.is_ending_soon
-                    ? "bg-warning bg-opacity-25 text-navy border-gold"
-                    : "bg-navy text-cream border-gold"
+                    ? "bg-warning bg-opacity-25 text-navy border-secondary border-opacity-25"
+                    : "bg-navy text-cream border-secondary border-opacity-25"
                 }`}
               >
-                <Clock className="w-4 h-4 text-gold shrink-0" />
+                <Clock className="w-4 h-4 shrink-0" style={{ color: "#EA731A" }} />
                 <span>{accessStatus.banner_message}</span>
               </div>
             )}
@@ -174,11 +174,11 @@ export function DashboardShell({
             {isExpiredOrBlocked && isTryingPremiumRoute ? (
               <div className="py-5 my-4">
                 <div
-                  className="card card-premium bg-white border-2 border-gold rounded-4 p-4 p-sm-5 mx-auto text-center shadow-lg"
+                  className="card card-premium bg-white border-2 border-secondary border-opacity-25 rounded-4 p-4 p-sm-5 mx-auto text-center shadow-lg"
                   style={{ maxWidth: "620px" }}
                 >
                   <div
-                    className="rounded-4 bg-navy border border-gold text-gold d-flex align-items-center justify-content-center mx-auto mb-4 shadow-sm"
+                    className="rounded-4 bg-navy border border-secondary border-opacity-25 text-white d-flex align-items-center justify-content-center mx-auto mb-4 shadow-sm"
                     style={{ width: "64px", height: "64px" }}
                   >
                     <ShieldCheck className="w-8 h-8" />
@@ -203,14 +203,14 @@ export function DashboardShell({
                     <div className="row g-3 mb-4 text-start">
                       {publicPlans.map((plan) => (
                         <div className="col-12 col-md-4" key={plan.code}>
-                          <div className="border border-gold rounded-3 p-3 h-100 d-flex flex-column justify-content-between bg-cream">
+                          <div className="border border-secondary border-opacity-25 rounded-3 p-3 h-100 d-flex flex-column justify-content-between bg-light">
                             <div>
                               <div className="fw-extrabold text-navy small">{plan.name}</div>
                               <div className="h5 fw-extrabold text-forest my-1">
                                 {plan.pix_price_formatted || plan.price_formatted}
                               </div>
                               {plan.pix_label && (
-                                <span className="badge bg-navy text-gold mb-2">
+                                <span className="badge bg-navy text-white mb-2">
                                   {plan.pix_label}
                                 </span>
                               )}
@@ -260,9 +260,9 @@ export function DashboardShell({
             bottom: "74px",
             right: "16px",
             zIndex: 1038,
-            backgroundColor: focusMode ? "#24674E" : "#132D43",
-            color: focusMode ? "#FFFFFF" : "#D4B46A",
-            border: "1px solid #D4B46A",
+            backgroundColor: focusMode ? "#082446" : "#082446",
+            color: focusMode ? "#FFFFFF" : "#EA731A",
+            border: "1px solid #EA731A",
             fontSize: "12px",
             padding: "6px 12px",
           }}

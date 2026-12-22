@@ -1,19 +1,49 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Link from "next/link";
 import {
   AlertCircle,
   Briefcase,
   CheckCircle2,
-  ChevronDown,
+  Clock,
   DollarSign,
+  FileText,
   GraduationCap,
   Loader2,
-  Sparkles,
-  Users,
+  MapPin,
   X,
 } from "lucide-react";
-import { useStudyContext, PositionItem } from "@/contexts/study-context";
+import { useStudyContext } from "@/contexts/study-context";
+
+type EnrichedPosition = {
+  id: string;
+  title: string;
+  area?: string | null;
+  locality?: string | null;
+  workload?: string | null;
+  vacancy_status?: string | null;
+  vacancies_direct?: number;
+  vacancies_cr?: boolean;
+  education_level?: string;
+  requirements?: string;
+  salary_raw?: string;
+  source_url?: string | null;
+  syllabus_pending?: boolean;
+};
+
+function formatOptionMeta(pos: EnrichedPosition): string {
+  const parts: string[] = [];
+  if (pos.workload) parts.push(pos.workload);
+  if ((pos.vacancies_direct || 0) > 0) {
+    parts.push(`${pos.vacancies_direct} ${pos.vacancies_direct === 1 ? "vaga" : "vagas"}`);
+  } else if (pos.vacancies_cr) {
+    parts.push("Cadastro de reserva");
+  } else if (pos.vacancy_status === "ZERO_VACANCIES") {
+    parts.push("0 vagas");
+  }
+  return parts.length > 0 ? ` (${parts.join(" • ")})` : "";
+}
 
 export function SelectPositionModal() {
   const {
@@ -27,24 +57,27 @@ export function SelectPositionModal() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Inicializa a seleção com o cargo já ativo ou o primeiro disponível
   useEffect(() => {
     if (selectorModal.isOpen && selectorModal.positions.length > 0) {
       const activeId = activeContext?.position?.id;
       const foundActive = selectorModal.positions.find((p) => p.id === activeId);
-      if (foundActive) {
-        setSelectedPositionId(foundActive.id);
-      } else {
-        setSelectedPositionId(selectorModal.positions[0].id);
-      }
+      setSelectedPositionId(foundActive ? foundActive.id : selectorModal.positions[0].id);
     }
   }, [selectorModal.isOpen, selectorModal.positions, activeContext]);
 
+  useEffect(() => {
+    if (!selectorModal.isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !submitting) closeSelectorModal();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selectorModal.isOpen, submitting, closeSelectorModal]);
+
   if (!selectorModal.isOpen) return null;
 
-  const selectedPosition = selectorModal.positions.find(
-    (p) => p.id === selectedPositionId
-  );
+  const positions = selectorModal.positions as EnrichedPosition[];
+  const selectedPosition = positions.find((p) => p.id === selectedPositionId);
 
   const handleConfirm = async () => {
     if (!selectorModal.examId) {
@@ -57,7 +90,7 @@ export function SelectPositionModal() {
       await selectExamAndPosition(selectorModal.examId, selectedPositionId || undefined);
       closeSelectorModal();
     } catch (err: any) {
-      setErrorMsg(err.message || "Erro ao salvar cargo selecionado.");
+      setErrorMsg(err?.message || "Erro ao salvar cargo selecionado.");
     } finally {
       setSubmitting(false);
     }
@@ -66,164 +99,211 @@ export function SelectPositionModal() {
   return (
     <div
       className="modal fade show d-block"
-      style={{ backgroundColor: "rgba(10, 25, 47, 0.75)", zIndex: 1090 }}
+      style={{ backgroundColor: "rgba(8, 36, 70, 0.72)", zIndex: 1090 }}
       tabIndex={-1}
       role="dialog"
+      aria-modal="true"
+      aria-labelledby="moy-select-position-title"
     >
       <div className="modal-dialog modal-dialog-centered modal-lg" role="document">
-        <div className="modal-content bg-cream border-2 border-gold rounded-4 shadow-2xl overflow-hidden">
+        <div
+          className="modal-content rounded-4 overflow-hidden"
+          style={{ backgroundColor: "#FFFFFF", border: "1px solid #CFD6E0", boxShadow: "0 20px 50px rgba(8,36,70,0.22)" }}
+        >
           {/* Header */}
-          <div className="modal-header bg-navy text-cream border-bottom border-gold py-3 px-4 d-flex align-items-center justify-content-between">
-            <div className="d-flex align-items-center gap-2">
+          <div
+            className="modal-header py-3 px-4 d-flex align-items-center justify-content-between"
+            style={{ backgroundColor: "#082446", color: "#FFFFFF", borderBottom: "3px solid #EA731A" }}
+          >
+            <div className="d-flex align-items-center gap-2.5">
               <div
-                className="rounded-3 bg-forest border border-gold d-flex align-items-center justify-content-center text-gold shadow-sm"
-                style={{ width: "36px", height: "36px" }}
+                className="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0"
+                style={{ width: "36px", height: "36px", backgroundColor: "rgba(255,255,255,0.10)" }}
               >
-                <GraduationCap className="w-5 h-5 text-gold" />
+                <GraduationCap className="w-5 h-5" style={{ color: "#EA731A" }} />
               </div>
               <div>
-                <h5 className="modal-title fw-extrabold text-cream mb-0 lh-1 fs-6">
-                  Personalização de Preparação por Cargo
+                <h5 id="moy-select-position-title" className="modal-title fw-bold mb-0 lh-1 fs-6 text-white">
+                  Selecionar cargo e área
                 </h5>
-                <span className="text-gold-light" style={{ fontSize: "11px" }}>
+                <span style={{ fontSize: "11.5px", color: "rgba(244, 241, 232, 0.80)" }}>
                   Edital oficial verificado pela MOY
                 </span>
               </div>
             </div>
             <button
               type="button"
-              className="btn btn-sm btn-link text-cream p-1"
               onClick={closeSelectorModal}
               disabled={submitting}
-              aria-label="Fechar"
+              aria-label="Fechar seleção de cargo"
+              className="btn btn-sm p-1 border-0 text-white opacity-75"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
 
           {/* Body */}
-          <div className="modal-body p-4 text-charcoal">
-            {/* Mensagem de Edital Localizado */}
-            <div className="alert alert-success bg-emerald bg-opacity-10 border border-emerald rounded-3 p-3 mb-4 d-flex align-items-start gap-3">
-              <CheckCircle2 className="w-5 h-5 text-emerald shrink-0 mt-0.5" />
-              <div>
-                <div className="fw-bold text-navy small mb-1">
-                  Edital localizado na base de conhecimento!
+          <div className="modal-body p-4" style={{ backgroundColor: "#F4F1E8" }}>
+            <div
+              className="rounded-3 p-3 mb-4 d-flex align-items-start gap-2.5"
+              style={{ backgroundColor: "#FFFFFF", border: "1px solid #E2DDD0" }}
+            >
+              <CheckCircle2 className="w-5 h-5 flex-shrink-0 mt-0.5" style={{ color: "#1D4F38" }} />
+              <div className="small">
+                <div className="fw-bold mb-0.5" style={{ color: "#082446" }}>
+                  Edital localizado na MOY
                 </div>
-                <div className="text-charcoal small lh-sm">
+                <div style={{ color: "#4A5A6E", lineHeight: 1.45 }}>
                   {selectorModal.initialMessage ||
-                    "Edital oficial localizado. Selecione seu cargo e sua área para personalizar sua preparação."}
+                    "Selecione seu cargo e sua área para personalizar a Central de Estudos e o Copiloto."}
                 </div>
                 {selectorModal.examTitle && (
-                  <div className="mt-2 pt-2 border-top border-emerald border-opacity-25 small fw-bold text-navy">
-                    📖 Concurso: <span className="text-forest">{selectorModal.examTitle}</span>
+                  <div className="mt-2 pt-2 border-top fw-semibold" style={{ color: "#082446", borderColor: "#EEF1F5" }}>
+                    Concurso: {selectorModal.examTitle}
                   </div>
                 )}
               </div>
             </div>
 
             {errorMsg && (
-              <div className="alert alert-danger py-2 px-3 small rounded-3 mb-3 d-flex align-items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0" />
+              <div className="alert alert-danger d-flex align-items-center gap-2 py-2 px-3 small rounded-3 mb-3">
+                <AlertCircle className="w-4 h-4 flex-shrink-0" />
                 <span>{errorMsg}</span>
               </div>
             )}
 
             {selectorModal.loading ? (
               <div className="py-5 text-center">
-                <Loader2 className="w-8 h-8 animate-spin text-navy mx-auto mb-2" />
-                <p className="small text-secondary mb-0">
-                  Carregando os cargos identificados no edital...
+                <Loader2 className="w-7 h-7 animate-spin mx-auto mb-2" style={{ color: "#EA731A" }} />
+                <p className="fw-semibold small mb-0" style={{ color: "#082446" }}>
+                  Buscando cargos e áreas na fonte oficial...
                 </p>
               </div>
-            ) : selectorModal.positions.length === 0 ? (
-              <div className="alert alert-warning border border-gold rounded-3 p-3 small text-center my-3">
-                <AlertCircle className="w-6 h-6 text-warning mx-auto mb-2" />
-                <div className="fw-bold text-navy mb-1">
-                  Nenhum cargo específico identificado automaticamente
-                </div>
-                <p className="text-secondary mb-0">
-                  Este edital não possui cargos específicos estruturados. A seleção precisa ser revisada pela equipe pedagógica.
+            ) : positions.length === 0 ? (
+              <div
+                className="rounded-3 p-4 text-center small"
+                style={{ backgroundColor: "#FEF2E6", border: "1px solid #F5C69A", color: "#9A4306" }}
+              >
+                <AlertCircle className="w-6 h-6 mx-auto mb-2" />
+                <p className="fw-bold mb-1">Nenhuma opção comprovada disponível para seleção</p>
+                <p className="mb-3" style={{ color: "#526277" }}>
+                  A busca automática ainda não encontrou registros de cargo e área vinculados a este edital.
+                  Abra os documentos do concurso para acompanhar ou complementar o link oficial.
                 </p>
+                <Link
+                  href="/concursos/disponiveis"
+                  onClick={closeSelectorModal}
+                  className="btn btn-sm fw-semibold d-inline-flex align-items-center gap-1.5 rounded-3 px-3 py-2"
+                  style={{ backgroundColor: "#082446", color: "#FFFFFF" }}
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  Abrir documentos do concurso
+                </Link>
               </div>
             ) : (
               <div>
-                {/* Dropdown de Seleção de Cargo */}
-                <div className="mb-4">
-                  <label className="form-label fw-bold text-navy small d-flex align-items-center gap-1 mb-2">
-                    <Briefcase className="w-4 h-4 text-forest" />
-                    Selecione o cargo desejado:
+                <div className="mb-3">
+                  <label
+                    htmlFor="moy-position-select"
+                    className="form-label fw-bold small d-flex align-items-center gap-1.5 mb-2"
+                    style={{ color: "#082446" }}
+                  >
+                    <Briefcase className="w-4 h-4" style={{ color: "#EA731A" }} />
+                    Selecione seu cargo e sua área ({positions.length} opções verificadas)
                   </label>
-                  <div className="position-relative">
-                    <select
-                      className="form-select form-select-lg bg-white border-2 border-gold rounded-3 text-navy fw-semibold py-2.5 px-3 fs-6 shadow-sm"
-                      value={selectedPositionId}
-                      onChange={(e) => setSelectedPositionId(e.target.value)}
-                      disabled={submitting}
-                    >
-                      <option value="" disabled>
-                        [ Selecione seu cargo ▼ ]
+                  <select
+                    id="moy-position-select"
+                    className="form-select form-select-lg rounded-3 fw-semibold py-2.5 px-3"
+                    style={{ backgroundColor: "#FFFFFF", color: "#082446", border: "1px solid #BFC9D6", fontSize: "14px" }}
+                    value={selectedPositionId}
+                    onChange={(e) => setSelectedPositionId(e.target.value)}
+                    disabled={submitting}
+                  >
+                    <option value="" disabled>
+                      Selecione seu cargo e sua área
+                    </option>
+                    {positions.map((pos) => (
+                      <option key={pos.id} value={pos.id}>
+                        {pos.title}
+                        {formatOptionMeta(pos)}
                       </option>
-                      {selectorModal.positions.map((pos) => (
-                        <option key={pos.id} value={pos.id}>
-                          {pos.title}
-                          {pos.education_level ? ` — (${pos.education_level})` : ""}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="form-text text-secondary" style={{ fontSize: "12px" }}>
-                    Cargos extraídos fielmente do edital oficial cadastrado no sistema.
-                  </div>
+                    ))}
+                  </select>
                 </div>
 
-                {/* Card de Detalhes do Cargo Selecionado */}
                 {selectedPosition && (
-                  <div className="card bg-white border border-forest border-opacity-30 rounded-3 p-3 shadow-sm mb-4">
-                    <div className="d-flex align-items-center justify-content-between border-bottom pb-2 mb-2">
-                      <span className="fw-extrabold text-navy small text-uppercase">
-                        Informações do Cargo Escolhido
+                  <div
+                    className="rounded-3 p-3"
+                    style={{ backgroundColor: "#FFFFFF", border: "1px solid #E2DDD0" }}
+                  >
+                    <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 pb-2 mb-2 border-bottom" style={{ borderColor: "#EEF1F5" }}>
+                      <span className="fw-bold small" style={{ color: "#082446" }}>
+                        Detalhes do cargo selecionado
                       </span>
-                      {selectedPosition.vacancies_direct !== undefined && (
-                        <span className="badge bg-forest text-gold fw-bold px-2 py-1" style={{ fontSize: "11px" }}>
-                          {selectedPosition.vacancies_direct} {selectedPosition.vacancies_direct === 1 ? "Vaga" : "Vagas"}
-                          {selectedPosition.vacancies_cr ? " + CR" : ""}
-                        </span>
-                      )}
+                      <span
+                        className="badge rounded-pill px-2.5 py-1 fw-semibold"
+                        style={{
+                          backgroundColor: (selectedPosition.vacancies_direct || 0) > 0 ? "#EAF3EE" : "#EEF4FA",
+                          color: (selectedPosition.vacancies_direct || 0) > 0 ? "#1D4F38" : "#082446",
+                          fontSize: "11px",
+                        }}
+                      >
+                        {(selectedPosition.vacancies_direct || 0) > 0
+                          ? `${selectedPosition.vacancies_direct} ${selectedPosition.vacancies_direct === 1 ? "vaga aberta" : "vagas abertas"}`
+                          : selectedPosition.vacancies_cr
+                            ? "Cadastro de reserva"
+                            : "0 vagas registradas"}
+                      </span>
                     </div>
 
                     <div className="row g-2 small">
-                      <div className="col-12 col-sm-6">
-                        <span className="text-secondary d-block" style={{ fontSize: "11px" }}>
-                          Escolaridade Exigida:
-                        </span>
-                        <strong className="text-charcoal d-flex align-items-center gap-1 mt-0.5">
-                          <GraduationCap className="w-3.5 h-3.5 text-forest shrink-0" />
-                          {selectedPosition.education_level || "Conforme edital"}
-                        </strong>
-                      </div>
-
-                      <div className="col-12 col-sm-6">
-                        <span className="text-secondary d-block" style={{ fontSize: "11px" }}>
-                          Remuneração / Salário:
-                        </span>
-                        <strong className="text-emerald d-flex align-items-center gap-1 mt-0.5">
-                          <DollarSign className="w-3.5 h-3.5 shrink-0" />
-                          {selectedPosition.salary_raw || "Conforme edital"}
-                        </strong>
-                      </div>
-
-                      {selectedPosition.requirements && (
-                        <div className="col-12 mt-2 pt-2 border-top">
-                          <span className="text-secondary d-block mb-1" style={{ fontSize: "11px" }}>
-                            Requisitos e Atribuições:
+                      {selectedPosition.locality && (
+                        <div className="col-12 col-sm-6">
+                          <span className="d-block" style={{ fontSize: "11px", color: "#526277" }}>
+                            Unidade / Departamento
                           </span>
-                          <p className="text-charcoal mb-0" style={{ fontSize: "12px", lineHeight: "1.4" }}>
-                            {selectedPosition.requirements}
-                          </p>
+                          <strong className="d-inline-flex align-items-center gap-1" style={{ color: "#082446" }}>
+                            <MapPin className="w-3.5 h-3.5 flex-shrink-0" style={{ color: "#082446" }} />
+                            {selectedPosition.locality}
+                          </strong>
+                        </div>
+                      )}
+                      {selectedPosition.workload && (
+                        <div className="col-12 col-sm-6">
+                          <span className="d-block" style={{ fontSize: "11px", color: "#526277" }}>
+                            Carga horária
+                          </span>
+                          <strong className="d-inline-flex align-items-center gap-1" style={{ color: "#082446" }}>
+                            <Clock className="w-3.5 h-3.5 flex-shrink-0" style={{ color: "#082446" }} />
+                            {selectedPosition.workload}
+                          </strong>
+                        </div>
+                      )}
+                      {selectedPosition.salary_raw && selectedPosition.salary_raw !== "não informado" && (
+                        <div className="col-12 col-sm-6">
+                          <span className="d-block" style={{ fontSize: "11px", color: "#526277" }}>
+                            Remuneração
+                          </span>
+                          <strong className="d-inline-flex align-items-center gap-1" style={{ color: "#1D4F38" }}>
+                            <DollarSign className="w-3.5 h-3.5 flex-shrink-0" />
+                            {selectedPosition.salary_raw}
+                          </strong>
                         </div>
                       )}
                     </div>
+
+                    {selectedPosition.syllabus_pending && (
+                      <div
+                        className="mt-3 rounded-3 p-2.5 d-flex align-items-start gap-2 small"
+                        style={{ backgroundColor: "#FEF2E6", border: "1px solid #F5C69A", color: "#9A4306" }}
+                      >
+                        <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                        <span>
+                          Você pode salvar este cargo agora. A geração de plano, resumos e flashcards
+                          permanecerá bloqueada até que o programa oficial desta área seja validado.
+                        </span>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -231,7 +311,10 @@ export function SelectPositionModal() {
           </div>
 
           {/* Footer */}
-          <div className="modal-footer bg-white border-top border-forest border-opacity-20 py-3 px-4 d-flex align-items-center justify-content-between">
+          <div
+            className="modal-footer py-3 px-4 d-flex align-items-center justify-content-between"
+            style={{ backgroundColor: "#FFFFFF", borderTop: "1px solid #E2E6EC" }}
+          >
             <button
               type="button"
               className="btn btn-outline-secondary px-4 py-2 rounded-3 small fw-semibold"
@@ -243,19 +326,25 @@ export function SelectPositionModal() {
 
             <button
               type="button"
-              className="btn btn-navy text-gold fw-extrabold px-4 py-2 rounded-3 shadow-sm d-flex align-items-center gap-2"
+              className="btn fw-bold px-4 py-2 rounded-3 d-flex align-items-center gap-2"
+              style={{
+                backgroundColor: "#EA731A",
+                color: "#FFFFFF",
+                border: "none",
+                opacity: submitting || !selectedPositionId || positions.length === 0 ? 0.6 : 1,
+              }}
               onClick={handleConfirm}
-              disabled={submitting || !selectedPositionId || selectorModal.positions.length === 0}
+              disabled={submitting || !selectedPositionId || positions.length === 0}
             >
               {submitting ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin text-gold" />
-                  Personalizando Plataforma...
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Salvando seleção...
                 </>
               ) : (
                 <>
-                  <Sparkles className="w-4 h-4 text-gold" />
-                  Confirmar e Personalizar Minha Preparação
+                  <CheckCircle2 className="w-4 h-4" />
+                  Confirmar cargo e área
                 </>
               )}
             </button>

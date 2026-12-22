@@ -195,8 +195,8 @@ export function Sidebar({
                   <button
                     type="button"
                     onClick={() => toggleGroup(group.label)}
-                    className="btn btn-link text-decoration-none w-100 d-flex align-items-center justify-content-between px-3 py-1 mb-1 text-uppercase fw-bold text-gold-light opacity-85"
-                    style={{ fontSize: "10.5px", letterSpacing: "0.1em" }}
+                    className="btn btn-link text-decoration-none w-100 d-flex align-items-center justify-content-between px-3 py-1 mb-1 text-uppercase fw-semibold"
+                    style={{ fontSize: "10.5px", letterSpacing: "0.1em", color: "rgba(244, 241, 232, 0.62)" }}
                   >
                     <span>{group.label}</span>
                     {(openGroups[group.label] || visibleItems.some((it) => pathname === it.href || pathname?.startsWith(`${it.href}/`))) ? (
@@ -219,20 +219,20 @@ export function Sidebar({
                           onClick={onClose}
                           title={item.name}
                           aria-current={isActive ? "page" : undefined}
+                          style={isActive ? { backgroundColor: "rgba(255,255,255,0.10)", borderLeft: "3px solid #EA731A", color: "#FFFFFF" } : { borderLeft: "3px solid transparent", color: "rgba(244,241,232,0.82)" }}
                           className={`nav-link d-flex align-items-center ${
                             isCollapsedDesktop ? "justify-content-center px-2" : "gap-3 px-3"
                           } py-2 rounded-3 small fw-semibold ${
                             isActive
-                              ? "bg-forest text-gold border-start border-4 border-gold shadow-sm"
+                              ? "text-white fw-bold"
                               : "text-cream opacity-80 hover:opacity-100"
                           }`}
                         >
                           <Icon
                             size={17}
                             strokeWidth={1.85}
-                            className={`flex-shrink-0 ${
-                              isActive ? "text-gold" : "text-cream"
-                            }`}
+                            className="flex-shrink-0"
+                            style={{ color: isActive ? "#EA731A" : "rgba(244, 241, 232, 0.78)" }}
                           />
                           {!isCollapsedDesktop && (
                             <span className="text-truncate">{item.name}</span>
@@ -249,11 +249,11 @@ export function Sidebar({
         </div>
 
         {/* Rodapé da Sidebar */}
-        <div className="p-3 border-top border-forest bg-navy-deep small flex-shrink-0">
+        <div className="p-3 border-top border-white border-opacity-10 small flex-shrink-0">
           <div
             className={`d-flex align-items-center ${
               isCollapsedDesktop ? "justify-content-center" : "gap-2"
-            } text-gold fw-bold`}
+            } text-cream fw-semibold`}
             title="MOY — Ambiente Ativo"
           >
             <span

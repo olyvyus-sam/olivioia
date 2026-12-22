@@ -375,7 +375,7 @@ export default function DashboardPage() {
         <div className="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2 mb-3">
           <div>
             <span
-              className="text-gold-deep fw-extrabold text-uppercase"
+              className="text-navy fw-extrabold text-uppercase"
               style={{ fontSize: "11px", letterSpacing: "0.14em" }}
             >
               MOY • Painel Estratégico de Preparação
@@ -416,7 +416,7 @@ export default function DashboardPage() {
                   onKeyDown={(e) => e.key === "Enter" && setSelectedExamId(exam.id)}
                   className={`card h-100 rounded-4 p-3.5 transition-all cursor-pointer ${
                     isSelected
-                      ? "bg-navy text-cream border-2 border-gold shadow-lg"
+                      ? "bg-navy text-cream border-2 border-secondary border-opacity-25 shadow-lg"
                       : "bg-white text-charcoal border border-secondary-subtle shadow-sm card-premium"
                   }`}
                   style={{ cursor: "pointer" }}
@@ -428,14 +428,14 @@ export default function DashboardPage() {
                           className={`badge rounded-pill ${
                             isSelected
                               ? "bg-gold text-navy fw-extrabold"
-                              : "bg-forest text-cream"
+                              : "bg-navy text-cream"
                           }`}
                         >
                           {isSelected ? "● Painel Aberto" : "Selecionar Painel"}
                         </span>
                         <span
                           className={`small fw-bold ${
-                            isSelected ? "text-gold-light" : "text-secondary"
+                            isSelected ? "text-white" : "text-secondary"
                           }`}
                         >
                           {exam.state || "BR"} • {exam.year}
@@ -463,7 +463,7 @@ export default function DashboardPage() {
                     <div
                       className={`pt-2 border-top d-flex align-items-center justify-content-between small ${
                         isSelected
-                          ? "border-secondary border-opacity-25 text-gold"
+                          ? "border-secondary border-opacity-25 text-white"
                           : "border-light text-forest"
                       }`}
                     >
@@ -484,12 +484,12 @@ export default function DashboardPage() {
           <div className="col">
             <Link
               href="/concursos/disponiveis"
-              className="card h-100 rounded-4 p-3.5 bg-white border-2 border-dashed border-gold d-flex align-items-center justify-content-center text-center card-premium text-decoration-none"
+              className="card h-100 rounded-4 p-3.5 bg-white border-2 border-dashed border-secondary border-opacity-25 d-flex align-items-center justify-content-center text-center card-premium text-decoration-none"
               style={{ cursor: "pointer", minHeight: "155px" }}
             >
               <div className="p-2">
                 <div
-                  className="rounded-circle bg-navy text-gold d-flex align-items-center justify-content-center mx-auto mb-2 shadow-sm"
+                  className="rounded-circle bg-navy text-white d-flex align-items-center justify-content-center mx-auto mb-2 shadow-sm"
                   style={{ width: "42px", height: "42px" }}
                 >
                   <Plus className="w-5 h-5" />
@@ -514,17 +514,17 @@ export default function DashboardPage() {
       {selectedExam && (
         <div className="space-y-4">
           {/* Banner Hero do Concurso Selecionado + CONTADOR REGRESSIVO OFICIAL ATÉ A DATA DA PROVA */}
-          <div className="card bg-navy text-cream border border-gold rounded-4 shadow-lg p-4 p-lg-5 mb-4">
+          <div className="card bg-navy text-cream border border-secondary border-opacity-25 rounded-4 shadow-lg p-4 p-lg-5 mb-4">
             <div className="row align-items-center g-4">
               <div className="col-12 col-lg-7">
                 <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
-                  <span className="badge rounded-pill bg-forest text-emerald border border-success px-3 py-1.5">
+                  <span className="badge rounded-pill bg-navy text-emerald border border-success px-3 py-1.5">
                     Concurso Selecionado •{" "}
                     {latestNotice
                       ? `Edital ${latestNotice.notice_number}`
                       : `Ano ${selectedExam.year}`}
                   </span>
-                  <span className="badge rounded-pill bg-navy-deep text-gold border border-gold px-3 py-1.5">
+                  <span className="badge rounded-pill bg-navy-deep text-white border border-secondary border-opacity-25 px-3 py-1.5">
                     {selectedExam.state || "BR"} • {selectedExam.year}
                   </span>
                   {effectiveSalary && (
@@ -562,14 +562,14 @@ export default function DashboardPage() {
                     href="/tutor"
                     className="btn btn-forest d-inline-flex align-items-center justify-content-center gap-1.5 rounded-3 px-3 py-2 small"
                   >
-                    <Sparkles className="w-4 h-4 text-gold" />
+                    <Sparkles className="w-4 h-4 text-white" />
                     <span>Tutor Virtual</span>
                   </Link>
                   <Link
                     href="/concursos/disponiveis"
-                    className="btn btn-outline-light border-gold text-cream d-inline-flex align-items-center justify-content-center gap-1.5 rounded-3 px-3 py-2 small"
+                    className="btn btn-outline-light border-secondary border-opacity-25 text-cream d-inline-flex align-items-center justify-content-center gap-1.5 rounded-3 px-3 py-2 small"
                   >
-                    <BookOpen className="w-4 h-4 text-gold" />
+                    <BookOpen className="w-4 h-4 text-white" />
                     <span>Concursos Disponíveis</span>
                   </Link>
                 </div>
@@ -577,10 +577,10 @@ export default function DashboardPage() {
 
               {/* CONTADOR REGRESSIVO EM TEMPO REAL ATÉ A DATA DO CONCURSO SELECIONADO */}
               <div className="col-12 col-lg-5">
-                <div className="p-3 p-md-4 rounded-4 bg-navy-deep border border-gold shadow-sm">
+                <div className="p-3 p-md-4 rounded-4 bg-navy-deep border border-secondary border-opacity-25 shadow-sm">
                   <div className="d-flex align-items-center justify-content-between mb-2">
-                    <span className="small fw-extrabold text-gold d-flex align-items-center gap-1.5 text-uppercase">
-                      <Timer className="w-4 h-4 text-gold" />
+                    <span className="small fw-extrabold text-white d-flex align-items-center gap-1.5 text-uppercase">
+                      <Timer className="w-4 h-4 text-white" />
                       Contagem Regressiva para a Prova
                     </span>
                     <button
@@ -622,8 +622,8 @@ export default function DashboardPage() {
                     <>
                       <div className="row g-2 text-center my-2">
                         <div className="col-3">
-                          <div className="p-2 rounded-3 bg-navy border border-gold">
-                            <div className="h3 fw-extrabold text-gold mb-0 font-monospace">
+                          <div className="p-2 rounded-3 bg-navy border border-secondary border-opacity-25">
+                            <div className="h3 fw-extrabold text-white mb-0 font-monospace">
                               {countdown.days}
                             </div>
                             <div className="text-cream opacity-75" style={{ fontSize: "10px" }}>
@@ -632,7 +632,7 @@ export default function DashboardPage() {
                           </div>
                         </div>
                         <div className="col-3">
-                          <div className="p-2 rounded-3 bg-navy border border-gold">
+                          <div className="p-2 rounded-3 bg-navy border border-secondary border-opacity-25">
                             <div className="h3 fw-extrabold text-cream mb-0 font-monospace">
                               {String(countdown.hours).padStart(2, "0")}
                             </div>
@@ -642,7 +642,7 @@ export default function DashboardPage() {
                           </div>
                         </div>
                         <div className="col-3">
-                          <div className="p-2 rounded-3 bg-navy border border-gold">
+                          <div className="p-2 rounded-3 bg-navy border border-secondary border-opacity-25">
                             <div className="h3 fw-extrabold text-cream mb-0 font-monospace">
                               {String(countdown.minutes).padStart(2, "0")}
                             </div>
@@ -652,7 +652,7 @@ export default function DashboardPage() {
                           </div>
                         </div>
                         <div className="col-3">
-                          <div className="p-2 rounded-3 bg-navy border border-gold">
+                          <div className="p-2 rounded-3 bg-navy border border-secondary border-opacity-25">
                             <div className="h3 fw-extrabold text-emerald mb-0 font-monospace">
                               {String(countdown.seconds).padStart(2, "0")}
                             </div>
@@ -666,10 +666,10 @@ export default function DashboardPage() {
                       <div className="mt-2 pt-2 border-top border-secondary border-opacity-25 small">
                         <div className="d-flex align-items-center justify-content-between text-cream">
                           <span>
-                            <Calendar className="w-3.5 h-3.5 text-gold me-1 d-inline" />
+                            <Calendar className="w-3.5 h-3.5 text-white me-1 d-inline" />
                             Data Oficial da Prova:
                           </span>
-                          <strong className="text-gold">
+                          <strong className="text-white">
                             {realStats?.exam_countdown?.test_date_display}
                           </strong>
                         </div>
@@ -756,12 +756,12 @@ export default function DashboardPage() {
               <div className="card card-premium h-100 bg-white p-3.5">
                 <div className="d-flex align-items-center justify-content-between mb-2">
                   <span className="small fw-bold text-secondary">Flashcards</span>
-                  <Layers className="w-4 h-4 text-gold-deep" />
+                  <Layers className="w-4 h-4 text-navy" />
                 </div>
                 <div className="h3 fw-extrabold text-navy mb-1">
                   {realStats ? `${realStats.flashcards.total_cards}` : 0}
                 </div>
-                <div className="small text-gold-deep fw-semibold">
+                <div className="small text-navy fw-semibold">
                   {realStats
                     ? `${realStats.flashcards.due_cards} para revisar hoje • ${realStats.flashcards.reviewed_cards} revisados`
                     : "Carregando..."}
@@ -797,7 +797,7 @@ export default function DashboardPage() {
                 <div className="d-flex flex-wrap align-items-center justify-content-between gap-3 pb-3 mb-3 border-bottom">
                   <div>
                     <h3 className="h5 fw-extrabold text-navy d-flex align-items-center gap-2 mb-1">
-                      <Target className="w-5 h-5 text-gold-deep" />
+                      <Target className="w-5 h-5 text-navy" />
                       <span>Estrutura da Prova &amp; Desempenho Real por Matéria</span>
                     </h3>
                     <p className="text-secondary small mb-0">
@@ -808,7 +808,7 @@ export default function DashboardPage() {
                   <div className="d-flex flex-wrap gap-2">
                     <Link
                       href="/edital-verticalizado"
-                      className="btn btn-sm btn-navy text-gold rounded-3 small fw-bold"
+                      className="btn btn-sm btn-navy text-white rounded-3 small fw-bold"
                     >
                       Edital Verticalizado
                     </Link>
@@ -896,7 +896,7 @@ export default function DashboardPage() {
                       const corrCount = rd?.correct_count ?? 0;
                       const topics = (rd?.topics ?? disc.topics ?? []) as RealTopicStat[];
 
-                      const barColors = ["bg-navy", "bg-forest", "bg-emerald"];
+                      const barColors = ["bg-navy", "bg-navy", "bg-emerald"];
                       const barColor = barColors[idx % barColors.length];
 
                       return (
@@ -904,7 +904,7 @@ export default function DashboardPage() {
                           key={disc.id}
                           className={`p-3 rounded-3 border ${
                             isPriority
-                              ? "border-gold border-2"
+                              ? "border-secondary border-opacity-25 border-2"
                               : "border-navy"
                           }`}
                           style={{
@@ -916,7 +916,7 @@ export default function DashboardPage() {
                           {/* Header: nome, badges */}
                           <div className="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
                             <div className="d-flex align-items-center gap-2 flex-wrap">
-                              <Award className="w-4 h-4 text-gold-deep shrink-0" />
+                              <Award className="w-4 h-4 text-navy shrink-0" />
                               <span className="fw-extrabold text-navy small">
                                 {disc.name}
                               </span>
@@ -1112,7 +1112,7 @@ export default function DashboardPage() {
                     })}
                   </div>
                 ) : (
-                  <div className="text-center py-5 px-3 bg-cream rounded-4 border border-dashed border-gold">
+                  <div className="text-center py-5 px-3 bg-cream rounded-4 border border-dashed border-secondary border-opacity-25">
                     <FileCheck2 className="w-8 h-8 text-navy mx-auto mb-2" />
                     <h4 className="h6 fw-extrabold text-navy mb-1">
                       Nenhum edital PDF importado para este concurso ainda
@@ -1136,7 +1136,7 @@ export default function DashboardPage() {
               <div className="card card-premium h-100 bg-white p-4">
                 <div className="pb-3 mb-3 border-bottom">
                   <h3 className="h5 fw-extrabold text-navy d-flex align-items-center gap-2 mb-1">
-                    <Sparkles className="w-5 h-5 text-gold-deep" />
+                    <Sparkles className="w-5 h-5 text-navy" />
                     <span>Ferramentas de Estudo deste Concurso</span>
                   </h3>
                   <p className="text-secondary small mb-0">
@@ -1151,7 +1151,7 @@ export default function DashboardPage() {
                   >
                     <div className="d-flex align-items-center gap-3">
                       <div
-                        className="rounded-3 bg-navy text-gold d-flex align-items-center justify-content-center shrink-0"
+                        className="rounded-3 bg-navy text-white d-flex align-items-center justify-content-center shrink-0"
                         style={{ width: "40px", height: "40px" }}
                       >
                         <Bot className="w-5 h-5" />
@@ -1177,7 +1177,7 @@ export default function DashboardPage() {
                   >
                     <div className="d-flex align-items-center gap-3">
                       <div
-                        className="rounded-3 bg-forest text-cream d-flex align-items-center justify-content-center shrink-0"
+                        className="rounded-3 bg-navy text-cream d-flex align-items-center justify-content-center shrink-0"
                         style={{ width: "40px", height: "40px" }}
                       >
                         <CheckCircle2 className="w-5 h-5 text-emerald" />
@@ -1203,7 +1203,7 @@ export default function DashboardPage() {
                   >
                     <div className="d-flex align-items-center gap-3">
                       <div
-                        className="rounded-3 bg-navy text-gold d-flex align-items-center justify-content-center shrink-0"
+                        className="rounded-3 bg-navy text-white d-flex align-items-center justify-content-center shrink-0"
                         style={{ width: "40px", height: "40px" }}
                       >
                         <Calendar className="w-5 h-5" />
@@ -1229,7 +1229,7 @@ export default function DashboardPage() {
                   >
                     <div className="d-flex align-items-center gap-3">
                       <div
-                        className="rounded-3 bg-forest text-gold d-flex align-items-center justify-content-center shrink-0"
+                        className="rounded-3 bg-navy text-white d-flex align-items-center justify-content-center shrink-0"
                         style={{ width: "40px", height: "40px" }}
                       >
                         <BookOpen className="w-5 h-5" />
@@ -1291,7 +1291,7 @@ export default function DashboardPage() {
           style={{ backgroundColor: "rgba(20, 43, 69, 0.75)", zIndex: 1055 }}
         >
           <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content bg-cream text-charcoal border border-gold rounded-4 shadow-lg">
+            <div className="modal-content bg-cream text-charcoal border border-secondary border-opacity-25 rounded-4 shadow-lg">
               <div className="modal-header border-bottom border-navy px-4 pt-4 pb-3">
                 <div>
                   <h5 className="modal-title fw-extrabold text-navy mb-0">

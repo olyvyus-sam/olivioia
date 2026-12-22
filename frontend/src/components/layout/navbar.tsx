@@ -194,7 +194,7 @@ export function Navbar({
               aria-label="Alternar tema"
               className="btn btn-sm btn-light rounded-circle p-2 text-navy border"
             >
-              {darkMode ? <Sun className="w-4 h-4 text-gold" /> : <Moon className="w-4 h-4" />}
+              {darkMode ? <Sun className="w-4 h-4 text-navy" /> : <Moon className="w-4 h-4" />}
             </button>
 
             <button
@@ -230,7 +230,7 @@ export function Navbar({
                   className="card shadow-lg border-navy position-absolute end-0 mt-2 rounded-4 overflow-hidden"
                   style={{ width: "min(340px, 90vw)", zIndex: 1080 }}
                 >
-                  <div className="card-header bg-navy text-gold d-flex align-items-center justify-content-between py-2 px-3">
+                  <div className="card-header bg-navy text-white d-flex align-items-center justify-content-between py-2 px-3">
                     <span className="small fw-bold">Notificações da Plataforma</span>
                     <span className="badge bg-gold text-navy rounded-pill" style={{ fontSize: "10px" }}>
                       {notifications.length}
@@ -278,7 +278,7 @@ export function Navbar({
               <a
                 href="/perfil"
                 title="Meu Perfil, Metas Diárias e Segurança"
-                className="rounded-3 bg-navy border border-gold text-gold fw-bold d-flex align-items-center justify-content-center shadow-sm flex-shrink-0 text-decoration-none"
+                className="rounded-3 bg-navy text-white fw-bold d-flex align-items-center justify-content-center shadow-sm flex-shrink-0 text-decoration-none"
                 style={{ width: "34px", height: "34px", fontSize: "13px" }}
               >
                 {profile?.full_name ? profile.full_name.charAt(0).toUpperCase() : "O"}

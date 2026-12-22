@@ -18,7 +18,7 @@ export function MobileBottomNav() {
   return (
     <nav
       aria-label="Navegação rápida mobile"
-      className="d-lg-none position-fixed bottom-0 start-0 end-0 bg-navy border-top border-gold olivio-bottom-nav shadow-lg"
+      className="d-lg-none position-fixed bottom-0 start-0 end-0 border-top border-white border-opacity-10 moy-bottom-nav shadow-lg"
       style={{ zIndex: 1035 }}
     >
       <div className="d-flex align-items-center justify-content-around h-100 px-1">
@@ -32,13 +32,13 @@ export function MobileBottomNav() {
               href={tab.href}
               aria-current={isActive ? "page" : undefined}
               className={`d-flex flex-column align-items-center justify-content-center gap-0.5 px-2 py-1 rounded-3 text-decoration-none transition-all ${
-                isActive ? "text-gold fw-bold" : "text-cream opacity-80"
+                isActive ? "text-white fw-bold" : "text-cream opacity-75"
               }`}
               style={{ minWidth: "58px" }}
             >
               <div
                 className={`d-flex align-items-center justify-content-center rounded-pill px-2.5 py-0.5 ${
-                  isActive ? "bg-forest border border-gold" : ""
+                  isActive ? "rounded-3" : ""
                 }`}
               >
                 <Icon size={17} strokeWidth={1.85} aria-hidden="true" />
