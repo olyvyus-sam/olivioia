@@ -523,6 +523,46 @@ async def investigate_exam_official_sources(
         queue = list(candidate_urls[:MAX_URLS_PER_INVESTIGATION])
         visited = set()
 
+    # Enriquecimento estruturado via adaptadores de portal oficial (SIGRH, FGV, Cebraspe, etc.)
+    # Acionado automaticamente sempre que faltar cargo/vaga, programa ou houver pendência aberta.
+    portal_enrichment_summary = None
+    needs_portal_enrichment = (
+        len(target_notice.positions or []) == 0
+        or disc_count == 0
+        or bool(detected_deps)
+    )
+    if needs_portal_enrichment and candidate_urls:
+        try:
+            from app.services.official_portal_enrichment import enrich_exam_from_official_portal
+            portal_res = await enrich_exam_from_official_portal(
+                db,
+                exam_obj=exam_obj,
+                notice_obj=target_notice,
+                candidate_urls=candidate_urls,
+                persist=True,
+            )
+            if portal_res is not None:
+                portal_enrichment_summary = portal_res.to_summary_dict()
+                urls_inspected.append({
+                    "url": portal_res.source_url,
+                    "status": "portal_enriched" if portal_res.records or portal_res.attachments else "portal_inconclusive",
+                    "portal_name": portal_res.portal_name,
+                    "records_found": len(portal_res.records),
+                    "attachments_found": len(portal_res.attachments),
+                    "reconciled": portal_res.reconciliation.get("reconciled", False),
+                })
+                if portal_res.records:
+                    dependencies_resolved += 1
+        except Exception as enrich_exc:
+            logger.warning("Official portal enrichment failed for exam %s: %s", exam_id, enrich_exc)
+
+    async with httpx.AsyncClient(
+        timeout=HTTP_TIMEOUT_SECONDS,
+        follow_redirects=False,
+        trust_env=False,
+        headers={"User-Agent": "MOY-OfficialDocVerifier/1.0 (+https://moy.ia.br)"},
+    ) as client:
+
         while queue and len(urls_inspected) < MAX_URLS_PER_INVESTIGATION:
             url = queue.pop(0)
             if url in visited:
@@ -756,6 +796,7 @@ async def investigate_exam_official_sources(
         "urls_inspected": urls_inspected,
         "documents_discovered": docs_discovered,
         "dependencies_resolved": dependencies_resolved,
+        "portal_enrichment": portal_enrichment_summary,
         "ssot": ssot,
     }
 

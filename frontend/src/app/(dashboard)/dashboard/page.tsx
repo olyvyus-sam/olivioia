@@ -794,7 +794,7 @@ export default function DashboardPage() {
             {/* Coluna Esquerda: Disciplinas e Pesos do Concurso Selecionado */}
             <div className="col-12 col-lg-7">
               <div className="card card-premium h-100 bg-white p-4">
-                <div className="d-flex align-items-center justify-content-between pb-3 mb-3 border-bottom">
+                <div className="d-flex flex-wrap align-items-center justify-content-between gap-3 pb-3 mb-3 border-bottom">
                   <div>
                     <h3 className="h5 fw-extrabold text-navy d-flex align-items-center gap-2 mb-1">
                       <Target className="w-5 h-5 text-gold-deep" />

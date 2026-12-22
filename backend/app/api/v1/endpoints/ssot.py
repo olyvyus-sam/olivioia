@@ -224,32 +224,94 @@ async def get_study_copilot_next_action(
 
     ssot = await get_latest_ssot_snapshot(db, exam_id, position_id=pos_id, auto_compute=True)
 
-    # 2. Se o concurso tem múltiplos cargos e o aluno ainda não escolheu o cargo
-    if not pos_id and (ssot.get("official_facts", {}).get("positions_count", 0) > 1):
+    positions_count = int(ssot.get("official_facts", {}).get("positions_count") or 0)
+    exam_title = ssot.get("official_facts", {}).get("title") or "seu edital"
+
+    selected_position_label = None
+    if pos_id:
+        pos_row = (
+            await db.execute(
+                text("SELECT title, area, locality FROM exam_positions WHERE id = :pid LIMIT 1"),
+                {"pid": pos_id},
+            )
+        ).mappings().first()
+        if pos_row:
+            selected_position_label = (
+                f"{pos_row['title']} — {pos_row['area']}"
+                if pos_row.get("area")
+                else pos_row["title"]
+            )
+
+    # 2a. Se há cargos verificados no edital e o aluno ainda não escolheu
+    if not pos_id and positions_count > 0:
         return {
             "student_state": "needs_position_selection",
             "title": "Selecione o cargo que você vai disputar",
             "justification": (
-                f"Identificamos {ssot['official_facts']['positions_count']} cargos oficiais neste edital. "
-                "Escolher seu cargo garante que seu plano e suas questões sigam apenas o que cai para você."
+                f"Identificamos {positions_count} opção(ões) oficial(is) de cargo/área vinculadas ao edital. "
+                "Selecione seu cargo aqui mesmo para personalizar sua Central de Estudos e o Copiloto."
             ),
             "basis": "dados_oficiais",
-            "cta_label": "Escolher meu cargo agora",
+            "cta_label": "Selecionar cargo",
             "cta_url": "/concursos/disponiveis",
+            "secondary_cta_label": "Abrir documentos do concurso",
+            "secondary_cta_url": "/concursos/disponiveis",
+            "exam_id": str(exam_id),
+            "exam_title": exam_title,
+            "positions_count": positions_count,
+            "selected_position_label": None,
             "estimated_minutes": 2,
+            "available_minutes": available_minutes,
+            "ssot": ssot,
+        }
+
+    # 2b. Se não há cargos disponíveis para seleção após a ingestão/busca oficial
+    if not pos_id and positions_count == 0:
+        return {
+            "student_state": "positions_unavailable",
+            "title": "Os cargos deste edital ainda não estão disponíveis para seleção",
+            "justification": (
+                "Ainda não conseguimos confirmar a lista oficial de cargos e vagas deste edital automaticamente. "
+                "Abra os documentos do concurso para acompanhar o status da busca oficial ou envie o link/anexo "
+                "complementar apenas se a página oficial não estiver disponível."
+            ),
+            "basis": "situacao_documental",
+            "cta_label": "Abrir documentos do concurso",
+            "cta_url": "/concursos/disponiveis",
+            "exam_id": str(exam_id),
+            "exam_title": exam_title,
+            "positions_count": 0,
+            "selected_position_label": None,
+            "estimated_minutes": 3,
             "available_minutes": available_minutes,
             "ssot": ssot,
         }
 
     # 3. Se o conteúdo programático ainda não foi validado (Fail Closed transparente!)
     if not ssot.get("has_validated_syllabus"):
+        pending_title = (
+            f"Programa oficial pendente para o cargo selecionado"
+            if selected_position_label
+            else "Complemente o programa da prova para liberar seu plano"
+        )
+        pending_just = (
+            f"Cargo selecionado: {selected_position_label}. "
+            "A geração de plano, resumos e flashcards permanece bloqueada até que o conteúdo programático "
+            "oficial desta área seja localizado e validado com fonte comprovada."
+            if selected_position_label
+            else ssot.get("friendly_message")
+        )
         return {
             "student_state": "documentation_incomplete",
-            "title": "Complemente o programa da prova para liberar seu plano",
-            "justification": ssot.get("friendly_message"),
+            "title": pending_title,
+            "justification": pending_just,
             "basis": "situacao_documental",
-            "cta_label": "Abrir documentos do meu concurso",
+            "cta_label": "Abrir documentos do concurso",
             "cta_url": "/concursos/disponiveis",
+            "exam_id": str(exam_id),
+            "exam_title": exam_title,
+            "positions_count": positions_count,
+            "selected_position_label": selected_position_label,
             "estimated_minutes": 3,
             "available_minutes": available_minutes,
             "ssot": ssot,

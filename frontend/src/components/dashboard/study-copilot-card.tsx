@@ -13,6 +13,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { fetchApi } from "@/lib/api";
+import { useStudyContext } from "@/contexts/study-context";
 
 interface CopilotResponse {
   student_state: string;
@@ -21,6 +22,12 @@ interface CopilotResponse {
   basis: string;
   cta_label: string;
   cta_url: string;
+  secondary_cta_label?: string | null;
+  secondary_cta_url?: string | null;
+  exam_id?: string | null;
+  exam_title?: string | null;
+  positions_count?: number;
+  selected_position_label?: string | null;
   estimated_minutes: number;
   available_minutes: number;
   ssot?: {
@@ -45,6 +52,7 @@ interface CopilotResponse {
 const TIME_OPTIONS = [10, 15, 20, 30, 45, 60];
 
 export function StudyCopilotCard({ examId }: { examId?: string | null }) {
+  const { openSelectorModal } = useStudyContext();
   const [minutes, setMinutes] = useState<number>(30);
   const [data, setData] = useState<CopilotResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -68,6 +76,7 @@ export function StudyCopilotCard({ examId }: { examId?: string | null }) {
   }, [minutes, examId, loadRecommendation]);
 
   const isDocPending = data?.student_state === "documentation_incomplete";
+  const isPosUnavailable = data?.student_state === "positions_unavailable";
   const isNeedsPos = data?.student_state === "needs_position_selection";
   const isReady = data?.student_state === "ready";
 
@@ -75,7 +84,7 @@ export function StudyCopilotCard({ examId }: { examId?: string | null }) {
     <div
       className="card border rounded-4 shadow-sm mb-4 overflow-hidden"
       style={{
-        borderColor: isDocPending ? "#D4B46A" : "#E5DEC9",
+        borderColor: isDocPending || isPosUnavailable ? "#D4B46A" : "#E5DEC9",
         backgroundColor: "#FFFFFF",
       }}
     >
@@ -160,6 +169,21 @@ export function StudyCopilotCard({ examId }: { examId?: string | null }) {
               <p className="small text-secondary mb-2" style={{ lineHeight: 1.55 }}>
                 {data.justification}
               </p>
+              {data.selected_position_label && (
+                <div className="mb-2">
+                  <span
+                    className="badge rounded-pill px-3 py-1.5 fw-semibold"
+                    style={{
+                      backgroundColor: "#EEF4FA",
+                      color: "#082446",
+                      border: "1px solid #C6D8EB",
+                      fontSize: "12px",
+                    }}
+                  >
+                    Cargo selecionado: {data.selected_position_label}
+                  </span>
+                </div>
+              )}
               {data.ssot?.official_facts?.title && (
                 <div className="d-flex flex-wrap gap-3 text-secondary" style={{ fontSize: "12.5px" }}>
                   <span className="d-inline-flex align-items-center gap-1">
@@ -182,20 +206,51 @@ export function StudyCopilotCard({ examId }: { examId?: string | null }) {
             </div>
 
             <div className="col-12 col-lg-4 d-flex flex-column align-items-lg-end gap-2">
-              <Link
-                href={data.cta_url || "/concursos/disponiveis"}
-                className="btn fw-bold d-inline-flex align-items-center justify-content-center gap-2 px-4 py-2.5 rounded-3 shadow-sm w-100 w-lg-auto"
-                style={{
-                  backgroundColor: isReady ? "#24674E" : "#132D43",
-                  color: isReady ? "#FFFFFF" : "#D4B46A",
-                }}
-              >
-                <span>{data.cta_label || "Começar meu estudo"}</span>
-                <ArrowRight className="w-4 h-4" />
-              </Link>
+              {isNeedsPos ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openSelectorModal(
+                        data.exam_id || examId || undefined,
+                        data.exam_title || data.ssot?.official_facts?.title || undefined
+                      )
+                    }
+                    className="btn fw-bold d-inline-flex align-items-center justify-content-center gap-2 px-4 py-2.5 rounded-3 shadow-sm w-100 w-lg-auto"
+                    style={{
+                      backgroundColor: "#EA731A",
+                      color: "#FFFFFF",
+                    }}
+                  >
+                    <span>{data.cta_label || "Selecionar cargo"}</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                  <Link
+                    href={data.secondary_cta_url || "/concursos/disponiveis"}
+                    className="btn btn-sm btn-outline-secondary fw-semibold d-inline-flex align-items-center justify-content-center gap-1.5 px-3 py-1.5 rounded-3 w-100 w-lg-auto"
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    <span>{data.secondary_cta_label || "Abrir documentos do concurso"}</span>
+                  </Link>
+                </>
+              ) : (
+                <Link
+                  href={data.cta_url || "/concursos/disponiveis"}
+                  className="btn fw-bold d-inline-flex align-items-center justify-content-center gap-2 px-4 py-2.5 rounded-3 shadow-sm w-100 w-lg-auto"
+                  style={{
+                    backgroundColor: isReady ? "#24674E" : "#082446",
+                    color: "#FFFFFF",
+                  }}
+                >
+                  <span>{data.cta_label || "Começar meu estudo"}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+              )}
               {isNeedsPos && (
                 <span className="text-secondary" style={{ fontSize: "11.5px" }}>
-                  Leva menos de 1 minuto
+                  {(data.positions_count || 0) > 0
+                    ? `${data.positions_count} opção(ões) verificada(s) no edital`
+                    : "Leva menos de 1 minuto"}
                 </span>
               )}
               {isReady && (

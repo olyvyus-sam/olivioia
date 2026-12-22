@@ -86,7 +86,7 @@ export function SelectPositionModal() {
                   Personalização de Preparação por Cargo
                 </h5>
                 <span className="text-gold-light" style={{ fontSize: "11px" }}>
-                  Edital Conhecido e Validado pelo Olivio AI
+                  Edital oficial verificado pela MOY
                 </span>
               </div>
             </div>
