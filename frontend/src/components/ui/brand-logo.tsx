@@ -41,57 +41,17 @@ export function BrandMarkSvg({
   compact?: boolean;
   className?: string;
 }) {
-  const c = getSymbolPalette(theme);
-
-  if (compact) {
-    return (
-      <svg
-        width={size}
-        height={size}
-        viewBox="0 0 120 120"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        role="img"
-        aria-label="MOY"
-        className={`flex-shrink-0 ${className}`}
-      >
-        <rect x="4" y="4" width="112" height="112" rx="28" fill="#142B45" />
-        <g transform="translate(10 10) scale(0.8333)">
-          <circle cx="60" cy="60" r="46" stroke={c.ring} strokeWidth="7" />
-          <path
-            d="M34.5 62.5L52 80L86 38.5"
-            stroke={c.check}
-            strokeWidth="8.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <circle cx="94.5" cy="27.5" r="7.75" fill={c.nodeFill} stroke={c.nodeStroke} strokeWidth="4" />
-        </g>
-      </svg>
-    );
-  }
-
+  void theme;
+  void compact;
   return (
-    <svg
+    <img
+      src="/brand/moy-favicon/icon-192.png"
+      alt="MOY"
       width={size}
       height={size}
-      viewBox="0 0 120 120"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      role="img"
-      aria-label="MOY"
       className={`flex-shrink-0 ${className}`}
-    >
-      <circle cx="60" cy="60" r="46" stroke={c.ring} strokeWidth="7" />
-      <path
-        d="M34.5 62.5L52 80L86 38.5"
-        stroke={c.check}
-        strokeWidth="8.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle cx="94.5" cy="27.5" r="7.75" fill={c.nodeFill} stroke={c.nodeStroke} strokeWidth="4" />
-    </svg>
+      style={{ width: size, height: size, objectFit: "contain", borderRadius: Math.round(size * 0.22) }}
+    />
   );
 }
 
