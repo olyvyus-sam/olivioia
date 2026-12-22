@@ -29,7 +29,7 @@ def _is_selectable_position(position: ExamPosition) -> bool:
     official portal with confirmed edital binding provenance.
     Syllabus-gated AI generation remains strictly fail-closed until the syllabus is VALIDATED.
     """
-    if _is_selectable_position(position):
+    if position.validation_status == "VALIDATED":
         return True
     if position.validation_status == "EXTRACTED":
         prov = (position.test_stages or {}).get("official_portal_provenance") or {}
