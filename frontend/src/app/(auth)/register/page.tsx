@@ -232,7 +232,7 @@ export default function RegisterPage() {
                   <Link href="/politica-de-privacidade" target="_blank" className="text-forest fw-bold text-decoration-underline">
                     Política de Privacidade
                   </Link>{" "}
-                  do Olívio AI.
+                  da MOY.
                 </label>
               </div>
             </div>
@@ -261,7 +261,7 @@ export default function RegisterPage() {
                   className="form-check-label small text-secondary"
                   style={{ lineHeight: 1.45, cursor: "pointer" }}
                 >
-                  Desejo receber novidades, informações sobre concursos, conteúdos educacionais e ofertas do Olívio AI. <span className="text-muted">(opcional)</span>
+                  Desejo receber novidades, informações sobre concursos, conteúdos educacionais e ofertas da MOY. <span className="text-muted">(opcional)</span>
                 </label>
               </div>
             </div>

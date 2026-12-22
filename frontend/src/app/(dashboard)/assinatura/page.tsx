@@ -591,7 +591,7 @@ export default function AssinaturaPage() {
                     Cancelar assinatura / Solicitar arrependimento (7 dias)
                   </button>
                   <span className="text-muted" style={{ fontSize: "0.78rem" }}>
-                    Atendimento também por suporte@olivio.com.br
+                    Atendimento também por suporte@moy.ia.br
                   </span>
                 </div>
               </div>

@@ -517,7 +517,9 @@ async def generate_next_contract_number(db: AsyncSession) -> str:
     year = datetime.now(timezone.utc).year
     await db.execute(sa_text(f"CREATE SEQUENCE IF NOT EXISTS contract_seq_{year} START 1 INCREMENT 1"))
     seq_val = (await db.execute(sa_text(f"SELECT nextval('contract_seq_{year}')"))).scalar_one()
-    return f"OLV-{year}-{int(seq_val):06d}"
+    from app.core.config import settings as _settings
+    prefix = "MOY" if (_settings.BRAND_NAME.strip().upper() == "MOY" or _settings.MOY_CONTRACT_ACTIVE) else "OLV"
+    return f"{prefix}-{year}-{int(seq_val):06d}"
 
 
 async def create_and_persist_contract(
@@ -638,7 +640,9 @@ async def create_and_persist_contract(
     )
 
     # Gerar PDF A4 privado imediatamente
-    filename = f"Contrato_OlivioAI_{contract_number}.pdf"
+    from app.core.config import settings as _settings
+    brand_tag = "MOY" if (_settings.BRAND_NAME.strip().upper() == "MOY" or _settings.MOY_CONTRACT_ACTIVE) else "OlivioAI"
+    filename = f"Contrato_{brand_tag}_{contract_number}.pdf"
     pdf_path = os.path.join(CONTRACTS_STORAGE_DIR, filename)
     summary_rows = [
         ("Contratada", f"{COMPANY_INFO['razao_social']} (Olívio AI) — CNPJ {COMPANY_INFO['cnpj']}"),

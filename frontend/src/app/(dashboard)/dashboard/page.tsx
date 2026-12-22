@@ -378,7 +378,7 @@ export default function DashboardPage() {
               className="text-gold-deep fw-extrabold text-uppercase"
               style={{ fontSize: "11px", letterSpacing: "0.14em" }}
             >
-              OLIVIO AI • Painel Estratégico de Preparação
+              MOY • Painel Estratégico de Preparação
             </span>
             <h1 className="h4 fw-extrabold text-navy mb-0">
               Meus Concursos

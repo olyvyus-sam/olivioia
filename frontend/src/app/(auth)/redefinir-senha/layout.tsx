@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Redefinir Senha",
-  description: "Defina uma nova senha para acessar sua conta no Olivio AI.",
+  description: "Defina uma nova senha para acessar sua conta no MOY.",
   robots: { index: false, follow: false },
 };
 

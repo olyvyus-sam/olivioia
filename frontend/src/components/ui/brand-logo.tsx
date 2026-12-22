@@ -52,7 +52,7 @@ export function BrandMarkSvg({
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         role="img"
-        aria-label="OLIVIO AI"
+        aria-label="MOY"
         className={`flex-shrink-0 ${className}`}
       >
         <rect x="4" y="4" width="112" height="112" rx="28" fill="#142B45" />
@@ -79,7 +79,7 @@ export function BrandMarkSvg({
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       role="img"
-      aria-label="OLIVIO AI"
+      aria-label="MOY"
       className={`flex-shrink-0 ${className}`}
     >
       <circle cx="60" cy="60" r="46" stroke={c.ring} strokeWidth="7" />
@@ -154,7 +154,7 @@ export function BrandLogo({
                 letterSpacing: "0.01em",
               }}
             >
-              Inteligência para conquistar.
+              Mind Over Yesterday.
             </span>
           )}
         </div>
@@ -192,7 +192,7 @@ export function BrandLogo({
               letterSpacing: "0.01em",
             }}
           >
-            Inteligência para conquistar.
+            Mind Over Yesterday.
           </span>
         )}
       </div>

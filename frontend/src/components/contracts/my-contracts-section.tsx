@@ -7,8 +7,12 @@ import { fetchApi } from "@/lib/api";
 export interface CustomerContractSummary {
   id: string;
   contract_number: string;
-  verification_code: string;
-  contract_version_label: string;
+  verification_code?: string;
+  contract_version_label?: string;
+  contract_version?: string;
+  amount_formatted?: string;
+  has_pdf?: boolean;
+  pdf_filename?: string;
   contract_status: string;
   payment_status: string;
   subscription_status: string;
@@ -17,7 +21,7 @@ export interface CustomerContractSummary {
   plan_name: string;
   duration_months: number;
   final_price_cents: number;
-  final_price_formatted: string;
+  final_price_formatted?: string;
   payment_method: string;
   starts_at: string | null;
   expires_at: string | null;
@@ -81,8 +85,16 @@ export function MyContractsSection({ refreshTrigger = 0 }: { refreshTrigger?: nu
     setLoading(true);
     setError(null);
     try {
-      const res = await fetchApi<{ contracts: CustomerContractSummary[] }>("/contracts/me");
-      setContracts(res.contracts || []);
+      const res = await fetchApi<CustomerContractSummary[] | { contracts?: CustomerContractSummary[] }>("/contracts/me");
+      const rawList = Array.isArray(res) ? res : (Array.isArray(res?.contracts) ? res.contracts : null);
+      if (!rawList) {
+        throw new Error("Resposta inesperada ao consultar seus contratos.");
+      }
+      setContracts(rawList.map((item) => ({
+        ...item,
+        contract_version_label: item.contract_version_label || item.contract_version || "1.0",
+        final_price_formatted: item.final_price_formatted || item.amount_formatted || "",
+      })));
     } catch (err: any) {
       setError(err?.message || "Não foi possível carregar seus contratos.");
     } finally {
@@ -125,7 +137,7 @@ export function MyContractsSection({ refreshTrigger = 0 }: { refreshTrigger?: nu
     win.document.write(`
       <html>
         <head>
-          <title>Contrato ${selectedDetail.contract_number} — Olívio AI</title>
+          <title>Contrato ${selectedDetail.contract_number} — MOY</title>
           <style>
             body { font-family: Georgia, serif; max-width: 800px; margin: 32px auto; color: #111827; line-height: 1.6; font-size: 13pt; }
             pre { white-space: pre-wrap; font-family: inherit; }
@@ -175,7 +187,7 @@ export function MyContractsSection({ refreshTrigger = 0 }: { refreshTrigger?: nu
 
       {loading ? (
         <div className="small text-secondary py-3">Carregando seus contratos...</div>
-      ) : contracts.length === 0 ? (
+      ) : error ? null : contracts.length === 0 ? (
         <div className="p-3 rounded-3 bg-cream border small text-secondary">
           Nenhum contrato eletrônico de assinatura emitido até o momento. Ao contratar um plano acima, seu contrato numerado em PDF ficará disponível permanentemente aqui.
         </div>

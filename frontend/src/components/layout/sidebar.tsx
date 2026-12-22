@@ -162,7 +162,7 @@ export function Sidebar({
             href="/dashboard"
             onClick={onClose}
             className="d-flex align-items-center text-decoration-none"
-            title="OLIVIO AI — Inteligência para conquistar."
+            title="MOY — Mind Over Yesterday."
           >
             {isCollapsedDesktop ? (
               <BrandLogo variant="compact" size={38} theme="dark" />
@@ -254,7 +254,7 @@ export function Sidebar({
             className={`d-flex align-items-center ${
               isCollapsedDesktop ? "justify-content-center" : "gap-2"
             } text-gold fw-bold`}
-            title="OLIVIO AI — Ambiente Ativo"
+            title="MOY — Ambiente Ativo"
           >
             <span
               className="rounded-circle bg-emerald d-inline-block flex-shrink-0"

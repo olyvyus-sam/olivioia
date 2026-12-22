@@ -59,7 +59,7 @@ function ResetPasswordForm() {
           </div>
           <h1 className="h4 fw-extrabold text-navy mb-1">Criar nova senha</h1>
           <p className="text-secondary small mb-0">
-            Digite abaixo sua nova senha de acesso ao Olivio AI
+            Digite abaixo sua nova senha de acesso à MOY
           </p>
         </div>
 

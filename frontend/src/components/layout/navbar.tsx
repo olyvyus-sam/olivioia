@@ -286,7 +286,7 @@ export function Navbar({
 
               <div className="d-none d-md-flex flex-column">
                 <span className="small fw-bold text-navy lh-1">
-                  {profile?.full_name || "Olívio"}
+                  {profile?.full_name || "Aluno MOY"}
                 </span>
                 <div className="mt-1">
                   <span className="text-secondary" style={{ fontSize: "11px" }}>
