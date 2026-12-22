@@ -104,7 +104,7 @@ class AbacatePayPaymentProvider(PaymentProvider):
                     "data": {
                         "amount": amount_cents,
                         "expiresIn": 3600,
-                        "description": f"Olivio AI — Plano {code.title()} (PIX)",
+                        "description": f"{settings.BRAND_NAME} - Plano {code.title()} (PIX)",
                         "externalId": external_id,
                         "metadata": {
                             "user_id": str(user_id),
