@@ -546,12 +546,8 @@ export default function DashboardPage() {
                       • Cargo: <strong>{effectivePositionTitle}</strong>
                     </>
                   )}
-                  {realStats?.exam_metadata?.board_name && (
-                    <>
-                      {" "}
-                      • Banca: <strong>{realStats.exam_metadata.board_name}</strong>
-                    </>
-                  )}
+                  {" "}
+                  • Banca: <strong>{realStats?.exam_metadata?.board_name || "Banca não informada"}</strong>
                 </p>
 
                 <div className="d-flex flex-wrap gap-2">
@@ -818,7 +814,7 @@ export default function DashboardPage() {
                     </Link>
                     <Link
                       href="/concursos/disponiveis"
-                      className="btn btn-sm btn-outline-secondary rounded-3 small fw-bold"
+                      className="btn btn-sm btn-outline-secondary rounded-3 small fw-bold flex-shrink-0 text-nowrap"
                     >
                       Gerenciar Concursos
                     </Link>

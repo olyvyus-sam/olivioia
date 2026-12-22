@@ -29,6 +29,7 @@ interface Flashcard extends ModalFlashcardItem {
 export default function FlashcardsPage() {
   const [cards, setCards] = useState<Flashcard[]>([]);
   const [loading, setLoading] = useState(true);
+  const [contextNotice, setContextNotice] = useState<string | null>(null);
   const [reviewedCount, setReviewedCount] = useState(0);
   const [submittingReview, setSubmittingReview] = useState(false);
 
@@ -53,6 +54,7 @@ export default function FlashcardsPage() {
       return;
     }
     setLoading(true);
+    setContextNotice(null);
     try {
       const endpoint = forceNewBatch
         ? "/flashcards/daily-batch?force_new=true"
@@ -68,7 +70,12 @@ export default function FlashcardsPage() {
         setRunnerOpen(true);
       }
     } catch (err) {
-      console.error("Erro ao carregar flashcards:", err);
+      const msg = err instanceof Error ? err.message : String(err || "");
+      if (/cargo|programa|SYLLABUS_PENDING|POSITION_SELECTION/i.test(msg)) {
+        setContextNotice("Selecione um cargo e valide o programa oficial do edital para liberar os flashcards deste concurso.");
+      } else {
+        console.error("Erro ao carregar flashcards:", err);
+      }
     } finally {
       setLoading(false);
     }
@@ -229,6 +236,9 @@ export default function FlashcardsPage() {
       </div>
 
       {/* Fila Compacta (zero cartões abertos inline na página) */}
+      {contextNotice && (
+        <div className="alert alert-warning py-2 px-3 small mb-3">{contextNotice}</div>
+      )}
       {loading ? (
         <div className="card bg-white border border-gold rounded-4 p-5 text-center text-secondary">
           Preparando seu lote de Flashcards...
