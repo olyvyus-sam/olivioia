@@ -6,10 +6,14 @@ import app.models  # Garante registro de todos os modelos no metadata
 from app.api.v1.api import api_router
 from app.core.config import settings
 from app.core.database import Base, engine
+from app.core.log_redact import install_webhook_log_redaction
 from app.services.catalog_pipeline import catalog_pipeline_service
 from app.services.contest_dna_service import daily_maintenance_loop
 from app.services.document_research_agent import continuous_ssot_monitoring_loop
 from app.services.security_middleware import SecurityAndRateLimitMiddleware
+
+
+install_webhook_log_redaction()
 
 
 @asynccontextmanager
