@@ -50,6 +50,7 @@ export interface AcceptAndCheckoutResponse {
     url?: string;
     pix_copy_paste?: string;
     pix_qr_code_url?: string;
+    amount_cents?: number;
     value?: number;
     status?: string;
   };

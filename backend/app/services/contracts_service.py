@@ -25,16 +25,17 @@ from app.models.user import User
 from app.services.contract_pdf import generate_contract_pdf
 from app.services.email_service import send_contract_confirmed_email, send_payment_pending_email
 from app.services.privacy_service import get_active_documents, hash_ip
+from app.services.plan_pricing import PIX_DISCOUNT_PERCENTAGES, pix_price_cents
 
 CONTRACTS_STORAGE_DIR = os.path.join(settings.STORAGE_DIR, "contracts")
 
 COMPANY_INFO = {
-    "razao_social": "Olivio Pereira Ferreira",
-    "nome_fantasia": "Olívio AI",
-    "cnpj": "39.936.344/0001-42",
+    "razao_social": settings.BRAND_LEGAL_NAME,
+    "nome_fantasia": settings.BRAND_NAME,
+    "cnpj": settings.BRAND_CNPJ,
     "endereco": "Rua Ernestina Monteiro Pordeus, 113, Manaíra, João Pessoa - PB",
-    "email": "suporte@olivio.com.br",
-    "site": "https://olivio.com.br",
+    "email": settings.SUPPORT_EMAIL,
+    "site": settings.FRONTEND_BASE_URL.rstrip("/"),
 }
 
 PLAN_CONTRACT_CATALOG: Dict[str, Dict[str, Any]] = {
@@ -42,9 +43,6 @@ PLAN_CONTRACT_CATALOG: Dict[str, Dict[str, Any]] = {
         "name": "Plano Trimestral",
         "duration_months": 3,
         "duration_days": 90,
-        "original_price_cents": 12990,
-        "pix_discount_percentage": 5,
-        "pix_price_cents": 12340,
         "modality": "pagamento_unico",
         "modality_label": "Pagamento único por período determinado (3 meses) — sem renovação automática",
         "auto_renew": False,
@@ -66,9 +64,6 @@ PLAN_CONTRACT_CATALOG: Dict[str, Dict[str, Any]] = {
         "name": "Plano Semestral",
         "duration_months": 6,
         "duration_days": 180,
-        "original_price_cents": 23990,
-        "pix_discount_percentage": 8,
-        "pix_price_cents": 22071,
         "modality": "pagamento_unico",
         "modality_label": "Pagamento único por período determinado (6 meses) — sem renovação automática",
         "auto_renew": False,
@@ -90,9 +85,6 @@ PLAN_CONTRACT_CATALOG: Dict[str, Dict[str, Any]] = {
         "name": "Plano Anual",
         "duration_months": 12,
         "duration_days": 365,
-        "original_price_cents": 39990,
-        "pix_discount_percentage": 10,
-        "pix_price_cents": 35991,
         "modality": "pagamento_unico",
         "modality_label": "Pagamento único por período determinado (12 meses) — sem renovação automática",
         "auto_renew": False,
@@ -400,16 +392,23 @@ async def ensure_contracts_schema(db: AsyncSession) -> None:
 
 async def get_active_contract_version(db: AsyncSession) -> Dict[str, Any]:
     await ensure_contracts_schema(db)
+    brand_slug = (
+        "assinatura-padrao-moy"
+        if settings.BRAND_NAME.strip().casefold() == "moy"
+        else "assinatura-padrao"
+    )
     row = (
         await db.execute(
             sa_text("""
-                SELECT id, template_id, version, title, content_template, content_sha256,
-                       change_summary, published_at
-                FROM contract_versions
-                WHERE status = 'active'
+                SELECT cv.id, cv.template_id, cv.version, cv.title, cv.content_template,
+                       cv.content_sha256, cv.change_summary, cv.published_at
+                FROM contract_versions cv
+                JOIN contract_templates ct ON ct.id = cv.template_id
+                WHERE cv.status = 'active' AND ct.is_active = TRUE AND ct.slug = :brand_slug
                 ORDER BY published_at DESC
                 LIMIT 1
-            """)
+            """),
+            {"brand_slug": brand_slug},
         )
     ).mappings().first()
     if not row:
@@ -435,9 +434,11 @@ async def build_dynamic_contract_preview(
     db_plan = (
         await db.execute(select(SubscriptionPlan).where(SubscriptionPlan.code == code))
     ).scalar_one_or_none()
-    original_cents = db_plan.price_cents if db_plan else plan_meta["original_price_cents"]
-    disc_pct = plan_meta["pix_discount_percentage"]
-    final_cents = round(original_cents * (1 - disc_pct / 100.0))
+    if not db_plan or not db_plan.is_active:
+        raise ValueError("Plano indisponível para contratação.")
+    original_cents = int(db_plan.price_cents)
+    disc_pct = PIX_DISCOUNT_PERCENTAGES[code]
+    final_cents = pix_price_cents(code, original_cents)
 
     now = datetime.now(timezone.utc)
     ends_at = now + timedelta(days=plan_meta["duration_days"])
@@ -773,10 +774,11 @@ MOY_CLAUSE_13_FINAL = (
     "A plataforma disponibiliza recursos de inteligência artificial sob a marca MOY IA "
     "para análise de editais, geração de questões, resumos, correção de redações e apoio "
     "pedagógico em concursos públicos brasileiros. Conforme a funcionalidade e a disponibilidade "
-    "operacional, o processamento pode ocorrer em infraestrutura local dedicada e/ou mediante "
-    "provedores de inteligência artificial de terceiros contratados (incluindo a API Gemini "
-    "do Google), com minimização de dados pessoais e observância da Política de Privacidade "
-    "vigente em https://moy.ia.br/politica-de-privacidade-moy. O CONTRATANTE não deve inserir "
+    "operacional, documentos, trechos e instruções necessários à prestação dessas ferramentas "
+    "podem ser processados em infraestrutura local dedicada e/ou por provedores especializados "
+    "de inteligência artificial contratados. O tratamento observará a minimização de dados "
+    "pessoais e a Política de Privacidade vigente em https://moy.ia.br/politica-de-privacidade-moy. "
+    "O CONTRATANTE não deve inserir "
     "senhas, dados bancários ou informações sigilosas de terceiros nos comandos de IA."
 )
 
@@ -807,7 +809,7 @@ STANDARD_CONTRACT_MOY_V1_TEMPLATE = build_moy_v1_contract_template()
 async def seed_moy_contract_version(db: AsyncSession, activate: bool = False) -> Dict[str, Any]:
     """
     Cadastra a versão 1.0-MOY em contract_templates / contract_versions.
-    Por padrão nasce INATIVA (is_active=False) até aprovação formal da redação final (incl. Cláusula 13).
+    Por padrão o template fica inativo e a versão em rascunho.
     Nunca altera ou desativa o template histórico 'assinatura-padrao' (Olívio AI v1.0).
     """
     await ensure_contracts_schema(db)
@@ -818,6 +820,11 @@ async def seed_moy_contract_version(db: AsyncSession, activate: bool = False) ->
     ).mappings().first()
     if t_row:
         template_id = t_row["id"]
+        if activate:
+            await db.execute(
+                sa_text("UPDATE contract_templates SET is_active = TRUE WHERE id = :id"),
+                {"id": template_id},
+            )
     else:
         template_id = uuid.uuid4()
         await db.execute(
@@ -833,7 +840,7 @@ async def seed_moy_contract_version(db: AsyncSession, activate: bool = False) ->
     v_row = (
         await db.execute(
             sa_text(
-                "SELECT id, version, content_sha256, is_active FROM contract_versions "
+                "SELECT id, version, content_sha256, status FROM contract_versions "
                 "WHERE template_id = :tid AND version = '1.0-MOY' LIMIT 1"
             ),
             {"tid": template_id},
@@ -846,11 +853,12 @@ async def seed_moy_contract_version(db: AsyncSession, activate: bool = False) ->
             sa_text(
                 """
                 INSERT INTO contract_versions
-                    (id, template_id, version, title, content_template, content_sha256, is_active)
+                    (id, template_id, version, title, content_template, content_sha256,
+                     change_summary, status, published_by)
                 VALUES
                     (:id, :tid, '1.0-MOY',
                      'Contrato Eletrônico de Assinatura — MOY (Minuta 1.0-MOY)',
-                     :content, :sha, :active)
+                     :content, :sha, 'Minuta comercial MOY 1.0-MOY', :version_status, 'system')
                 """
             ),
             {
@@ -858,14 +866,20 @@ async def seed_moy_contract_version(db: AsyncSession, activate: bool = False) ->
                 "tid": template_id,
                 "content": STANDARD_CONTRACT_MOY_V1_TEMPLATE,
                 "sha": sha,
-                "active": bool(activate),
+                "version_status": "active" if activate else "draft",
             },
         )
         await db.commit()
         return {"id": str(ver_id), "version": "1.0-MOY", "content_sha256": sha, "is_active": bool(activate)}
+    if activate and v_row["status"] != "active":
+        await db.execute(
+            sa_text("UPDATE contract_versions SET status = 'active' WHERE id = :id"),
+            {"id": v_row["id"]},
+        )
+        await db.commit()
     return {
         "id": str(v_row["id"]),
         "version": v_row["version"],
         "content_sha256": v_row["content_sha256"],
-        "is_active": bool(v_row["is_active"]),
+        "is_active": bool(activate or v_row["status"] == "active"),
     }

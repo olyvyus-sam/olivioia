@@ -110,8 +110,16 @@ export const MOY_PRIVACY_POLICY_DOC: LegalDocumentData = {
       ]
     },
     {
+      id: "moy-ia-comercial",
+      heading: "4. Processamento pela MOY IA na futura operação comercial",
+      paragraphs: [
+        "Os recursos comerciais da MOY IA permanecem inativos nesta fase institucional. Quando forem ativados, documentos, trechos de documentos, comandos e outros dados enviados pelo usuário que sejam necessários à ferramenta poderão ser processados em infraestrutura local dedicada e, conforme o recurso, por provedores especializados de inteligência artificial contratados.",
+        "A MOY deverá limitar os dados compartilhados ao necessário para a funcionalidade solicitada, adotar controles de segurança e informar, antes da ativação comercial, os fornecedores envolvidos, as condições aplicáveis de armazenamento e eventual processamento internacional. Não inclua senhas, dados bancários ou informações sigilosas de terceiros nos comandos."
+      ]
+    },
+    {
       id: "direitos",
-      heading: "4. Direitos do Titular (LGPD — Art. 18)",
+      heading: "5. Direitos do Titular (LGPD — Art. 18)",
       paragraphs: [
         "O titular pode solicitar confirmação de tratamento, acesso, correção, anonimização, bloqueio, eliminação, portabilidade, informação sobre compartilhamento e revogação do consentimento.",
         "As solicitações poderão ser encaminhadas para o canal proposto suporte@moy.ia.br (ativação oficial pendente do teste de recebimento)."
@@ -119,7 +127,7 @@ export const MOY_PRIVACY_POLICY_DOC: LegalDocumentData = {
     },
     {
       id: "preservacao",
-      heading: "5. Documentos Históricos da Olívio AI",
+      heading: "6. Documentos Históricos da Olívio AI",
       paragraphs: [
         "Os documentos jurídicos históricos (Política de Privacidade versão 1.0 de https://olivio.com.br), contratos emitidos e hashes SHA-256 vinculados à Olívio AI permanecem preservados integralmente."
       ]

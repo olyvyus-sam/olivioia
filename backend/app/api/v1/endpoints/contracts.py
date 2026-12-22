@@ -13,6 +13,7 @@ from sqlalchemy import text as sa_text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
+from app.core.config import settings
 from app.core.database import get_db
 from app.models.user import User, UserRoleEnum
 from app.services.access_control import payment_provider
@@ -25,6 +26,14 @@ from app.services.contracts_service import (
 )
 
 router = APIRouter()
+
+
+def _require_active_moy_contract() -> None:
+    if settings.BRAND_NAME.strip().casefold() == "moy" and not settings.MOY_CONTRACT_ACTIVE:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="A contratação comercial da MOY ainda não está ativa.",
+        )
 
 
 def _require_admin(user: User) -> None:
@@ -113,6 +122,7 @@ async def preview_electronic_contract(
     db: AsyncSession = Depends(get_db),
 ):
     """Gera prévia dinâmica do contrato com dados reais validados exclusivamente no backend."""
+    _require_active_moy_contract()
     try:
         return await build_dynamic_contract_preview(db, current_user, body.plan_code)
     except ValueError as exc:
@@ -130,6 +140,7 @@ async def accept_contract_and_start_checkout(
     Valida aceite eletrônico expresso no backend, formaliza o registro contratual + PDF A4
     e inicia o pagamento na AbacatePay vinculando o external_payment_id.
     """
+    _require_active_moy_contract()
     if not body.accepted_contract:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -141,7 +152,7 @@ async def accept_contract_and_start_checkout(
         raise HTTPException(status_code=400, detail="Plano inválido.")
 
     # 1. Inicia cobrança AbacatePay primeiro para obter external_payment_id real
-    checkout = await payment_provider.create_checkout_session(current_user.id, code)
+    checkout = await payment_provider.create_checkout_session(db, current_user.id, code)
     payment_id = checkout.get("payment_id") or None
 
     # 2. Persiste contrato, snapshot comercial, aceite eletrônico e gera PDF A4 privado

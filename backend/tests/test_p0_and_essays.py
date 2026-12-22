@@ -1,6 +1,7 @@
 import pytest
 from httpx import ASGITransport, AsyncClient
 from app.main import app
+from app.core.database import get_db
 
 
 @pytest.mark.asyncio
@@ -15,8 +16,19 @@ async def test_health_monitors_all_six_services():
 
 @pytest.mark.asyncio
 async def test_abacatepay_webhook_rejects_unauthenticated():
-    async with AsyncClient(base_url="http://127.0.0.1:8000") as client:
-        res = await client.post("/api/v1/subscriptions/webhooks/abacatepay", json={"event": "transparent.completed"})
+    async def no_db():
+        yield None
+
+    app.dependency_overrides[get_db] = no_db
+    try:
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            res = await client.post(
+                "/api/v1/subscriptions/webhooks/abacatepay",
+                json={"event": "transparent.completed"},
+            )
+    finally:
+        app.dependency_overrides.pop(get_db, None)
     assert res.status_code == 401
 
 

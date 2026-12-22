@@ -144,7 +144,7 @@ async def run_all_18_scenarios() -> None:
         assert all(p.checkout_enabled is False for p in plans)
         checkout_blocked = False
         try:
-            await payment_provider.create_checkout_session(student.id, "ANUAL")
+            await payment_provider.create_checkout_session(db, student.id, "ANUAL")
         except HTTPException as exc:
             checkout_blocked = exc.status_code == 503
         assert checkout_blocked is True

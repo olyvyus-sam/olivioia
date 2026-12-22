@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  DEFAULT_PUBLIC_PLANS,
   PLAN_COMPARISON_ROWS,
   PLAN_OFFERS,
   type PublicPlan,
@@ -12,7 +11,8 @@ import { trackMarketingEvent } from "@/lib/tracking";
 import { ArrowRight, Check, CheckCircle2, Minus, ShieldCheck } from "lucide-react";
 
 export function PlansShowcase() {
-  const [plans, setPlans] = useState<PublicPlan[]>(DEFAULT_PUBLIC_PLANS);
+  const [plans, setPlans] = useState<PublicPlan[]>([]);
+  const [plansLoaded, setPlansLoaded] = useState(false);
 
   useEffect(() => {
     trackMarketingEvent("view_plans", { source: "planos_page" });
@@ -21,10 +21,12 @@ export function PlansShowcase() {
         const res = await fetch("/api/v1/subscriptions/public/plans");
         if (res.ok) {
           const data: PublicPlan[] = await res.json();
-          if (Array.isArray(data) && data.length > 0) setPlans(data);
+          if (Array.isArray(data)) setPlans(data);
         }
       } catch {
-        /* mantém fallback centralizado */
+        /* sem fallback de preço local; o backend é a fonte autoritativa */
+      } finally {
+        setPlansLoaded(true);
       }
     }
     loadPlans();
@@ -45,7 +47,12 @@ export function PlansShowcase() {
           </p>
         </div>
 
-        {/* Cards dos 3 planos */}
+        {/* Cards usam exclusivamente os valores fornecidos pela API comercial. */}
+        {!plans.length ? (
+          <p className="text-center text-muted py-4" role="status">
+            {plansLoaded ? "Os valores dos planos estão temporariamente indisponíveis." : "Carregando condições dos planos…"}
+          </p>
+        ) : null}
         <div className="row g-4 align-items-stretch mb-5">
           {plans.map((plan) => {
             const meta = PLAN_OFFERS[plan.code] || PLAN_OFFERS.TRIMESTRAL;

@@ -8,7 +8,6 @@ import { PublicFooter } from "./public-footer";
 import { MobileStickyCta } from "./mobile-sticky-cta";
 import { ModuleIcon } from "@/components/ui/module-icon";
 import { trackMarketingEvent } from "@/lib/tracking";
-import { DEFAULT_PUBLIC_PLANS } from "@/lib/plan-offers";
 import {
   AlertTriangle,
   ArrowRight,
@@ -75,32 +74,6 @@ export function LandingTemplate({ config, extraContent }: LandingTemplateProps) 
         applicationCategory: "EducationalApplication",
         operatingSystem: "Web",
         url: `https://moy.ia.br${config.canonicalPath}`,
-        offers:
-          config.slug === "planos"
-            ? [
-                {
-                  "@type": "Offer",
-                  name: "Teste Gratuito de 7 Dias",
-                  price: "0",
-                  priceCurrency: "BRL",
-                  description: "Teste gratuito de 7 dias sem cartão de crédito.",
-                },
-                ...DEFAULT_PUBLIC_PLANS.map((plan) => ({
-                  "@type": "Offer",
-                  name: plan.name,
-                  price: (plan.price_cents / 100).toFixed(2),
-                  priceCurrency: "BRL",
-                  availability: "https://schema.org/InStock",
-                  url: "https://moy.ia.br/planos",
-                  description: `${plan.name} (${plan.duration_months} meses) — ${plan.status_label}`,
-                })),
-              ]
-            : {
-                "@type": "Offer",
-                price: "0",
-                priceCurrency: "BRL",
-                description: "Teste gratuito de 7 dias sem cartão de crédito.",
-              },
       },
       ...(config.faqs.length > 0
         ? [

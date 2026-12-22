@@ -21,6 +21,7 @@ from app.models.subscription import (
 from app.models.user import User, UserRoleEnum
 from app.services.access_control import access_control_service, payment_provider
 from app.services.entitlement_service import entitlement_service, PLAN_TIERS
+from app.services.plan_pricing import PIX_DISCOUNT_PERCENTAGES, pix_price_cents
 
 router = APIRouter()
 
@@ -115,13 +116,11 @@ async def get_public_plans(
     )
     plans = (await db.execute(stmt)).scalars().all()
 
-    PIX_DISCOUNTS = {"TRIMESTRAL": 5, "SEMESTRAL": 8, "ANUAL": 10}
-
     out: List[PublicPlanRead] = []
     for p in plans:
         monthly_cents = round(p.price_cents / max(1, p.duration_months))
-        disc_pct = PIX_DISCOUNTS.get(p.code, 0)
-        pix_price = round(p.price_cents * (1 - disc_pct / 100)) if disc_pct else p.price_cents
+        disc_pct = PIX_DISCOUNT_PERCENTAGES.get(p.code, 0)
+        pix_price = pix_price_cents(p.code, p.price_cents) if disc_pct else p.price_cents
         pix_label = f"PIX com {disc_pct}% OFF" if disc_pct else "Pagar com PIX"
         out.append(
             PublicPlanRead(
@@ -169,11 +168,12 @@ async def get_my_access_status(
 async def create_abacatepay_checkout(
     plan_code: str,
     current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
 ):
     """
-    Cria sessão de checkout ou PIX transparente na AbacatePay para o plano escolhido.
+    Cria cobrança PIX transparente na AbacatePay com o valor calculado do plano persistido.
     """
-    return await payment_provider.create_checkout_session(current_user.id, plan_code)
+    return await payment_provider.create_checkout_session(db, current_user.id, plan_code)
 
 
 @router.get("/pix/eligibility", response_model=PixEligibilityResponse)

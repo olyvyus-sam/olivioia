@@ -22,13 +22,18 @@ from app.models.subscription import (
     SubscriptionPlan,
 )
 from app.models.user import User, UserRoleEnum
+from app.services.plan_pricing import (
+    DEFAULT_PLAN_PRICE_CENTS,
+    PIX_DISCOUNT_PERCENTAGES,
+    pix_price_cents,
+)
 
 
 class PaymentProvider(ABC):
     """Interface abstrata para gateway de pagamentos (AbacatePay)."""
 
     @abstractmethod
-    async def create_checkout_session(self, user_id: uuid.UUID, plan_code: str) -> Dict[str, Any]:
+    async def create_checkout_session(self, db: AsyncSession, user_id: uuid.UUID, plan_code: str) -> Dict[str, Any]:
         raise NotImplementedError
 
     @abstractmethod
@@ -49,7 +54,7 @@ class StandbyPaymentProvider(PaymentProvider):
                 },
             )
 
-    async def create_checkout_session(self, user_id: uuid.UUID, plan_code: str) -> Dict[str, Any]:
+    async def create_checkout_session(self, db: AsyncSession, user_id: uuid.UUID, plan_code: str) -> Dict[str, Any]:
         self._ensure_disabled()
         raise HTTPException(status_code=503, detail="Checkout indisponível.")
 
@@ -59,19 +64,7 @@ class StandbyPaymentProvider(PaymentProvider):
 
 
 class AbacatePayPaymentProvider(PaymentProvider):
-    """Gateway AbacatePay (API v2) com suporte a Checkout Hospedado e PIX Transparente."""
-
-    PIX_DISCOUNTS = {
-        "TRIMESTRAL": 0.05,   # 5%
-        "SEMESTRAL":  0.08,   # 8%
-        "ANUAL":      0.10,   # 10%
-    }
-
-    PLAN_PRICES = {
-        "TRIMESTRAL": 12990,  # R$ 129,90
-        "SEMESTRAL":  23990,  # R$ 239,90
-        "ANUAL":      39990,  # R$ 399,90
-    }
+    """Gateway AbacatePay v2 para cobranças PIX transparentes."""
 
     def _get_headers(self) -> Dict[str, str]:
         api_key = (settings.ABACATEPAY_API_KEY or "").strip()
@@ -85,68 +78,31 @@ class AbacatePayPaymentProvider(PaymentProvider):
             "Content-Type": "application/json",
         }
 
-    def _get_product_id(self, plan_code: str) -> str:
-        mapping = {
-            "TRIMESTRAL": (settings.ABACATEPAY_PRODUCT_TRIMESTRAL or "").strip(),
-            "SEMESTRAL": (settings.ABACATEPAY_PRODUCT_SEMESTRAL or "").strip(),
-            "ANUAL": (settings.ABACATEPAY_PRODUCT_ANUAL or "").strip(),
-        }
-        return mapping.get(plan_code.upper(), "")
-
-    async def create_checkout_session(self, user_id: uuid.UUID, plan_code: str) -> Dict[str, Any]:
-        """Cria sessão de checkout hospedado AbacatePay v2 (POST /checkouts/create) ou PIX transparente."""
+    async def create_checkout_session(self, db: AsyncSession, user_id: uuid.UUID, plan_code: str) -> Dict[str, Any]:
+        """Cria cobrança PIX transparente com preço derivado do plano persistido."""
         import httpx
 
         code = plan_code.upper()
-        if code not in self.PLAN_PRICES:
+        if not settings.PAYMENTS_ENABLED or not settings.CHECKOUT_ENABLED or settings.PAYMENT_PROVIDER == "none":
+            raise HTTPException(status_code=503, detail="Pagamentos indisponíveis.")
+        if code not in PIX_DISCOUNT_PERCENTAGES:
             raise HTTPException(status_code=400, detail="Plano inválido.")
+        plan = (await db.execute(select(SubscriptionPlan).where(SubscriptionPlan.code == code))).scalar_one_or_none()
+        if not plan or not plan.is_active:
+            raise HTTPException(status_code=404, detail="Plano indisponível.")
 
         headers = self._get_headers()
-        product_id = self._get_product_id(code)
         base_url = settings.ABACATEPAY_API_URL.rstrip("/")
         external_id = f"olivio-{code.lower()}-{user_id}-{int(datetime.now(timezone.utc).timestamp())}"
-
+        amount_cents = pix_price_cents(code, int(plan.price_cents))
         async with httpx.AsyncClient(timeout=20.0) as client:
-            if product_id:
-                resp = await client.post(
-                    f"{base_url}/checkouts/create",
-                    headers=headers,
-                    json={
-                        "items": [{"id": product_id, "quantity": 1}],
-                        "methods": ["PIX", "CARD"],
-                        "returnUrl": f"{settings.FRONTEND_BASE_URL}/assinatura",
-                        "completionUrl": f"{settings.FRONTEND_BASE_URL}/assinatura?pagamento=sucesso&plano={code.lower()}",
-                        "externalId": external_id,
-                        "metadata": {
-                            "user_id": str(user_id),
-                            "plan_code": code,
-                        },
-                    },
-                )
-                body = resp.json()
-                if resp.status_code >= 400 or body.get("error"):
-                    raise HTTPException(
-                        status_code=502,
-                        detail=f"Erro ao criar checkout na AbacatePay: {body.get('error') or resp.text}",
-                    )
-                data = body.get("data") or {}
-                return {
-                    "url": data.get("url", ""),
-                    "payment_id": data.get("id", ""),
-                    "provider": "abacatepay",
-                    "mode": "hosted_checkout",
-                }
-
-            # Fallback imediato: Checkout Transparente PIX v2 (não exige cadastro prévio de produto)
-            disc_pct = self.PIX_DISCOUNTS.get(code, 0.0)
-            value_cents = round(self.PLAN_PRICES[code] * (1 - disc_pct))
             resp = await client.post(
                 f"{base_url}/transparents/create",
                 headers=headers,
                 json={
                     "method": "PIX",
                     "data": {
-                        "amount": value_cents,
+                        "amount": amount_cents,
                         "expiresIn": 3600,
                         "description": f"Olivio AI — Plano {code.title()} (PIX)",
                         "externalId": external_id,
@@ -170,7 +126,8 @@ class AbacatePayPaymentProvider(PaymentProvider):
                 "pix_copy_paste": data.get("brCode"),
                 "pix_qr_code_url": data.get("brCodeBase64"),
                 "expires_at": data.get("expiresAt"),
-                "value": round(value_cents / 100.0, 2),
+                "amount_cents": amount_cents,
+                "value": amount_cents / 100,
                 "status": data.get("status", "PENDING"),
                 "provider": "abacatepay",
                 "mode": "transparent_pix",
@@ -192,13 +149,19 @@ class AbacatePayPaymentProvider(PaymentProvider):
         )
         already_used = result.scalar_one_or_none() is not None
 
-        discount_pct = self.PIX_DISCOUNTS.get(plan_code, 0.0)
-        original = self.PLAN_PRICES.get(plan_code, 0)
-        discounted = round(original * (1 - discount_pct)) if not already_used else original
+        code = plan_code.upper().strip()
+        plan = (await db.execute(select(SubscriptionPlan).where(SubscriptionPlan.code == code))).scalar_one_or_none()
+        if not plan or not plan.is_active:
+            raise HTTPException(status_code=404, detail="Plano indisponível.")
+        discount_pct = PIX_DISCOUNT_PERCENTAGES.get(code)
+        if discount_pct is None:
+            raise HTTPException(status_code=400, detail="Plano inválido.")
+        original = int(plan.price_cents)
+        discounted = pix_price_cents(code, original) if not already_used else original
 
         return {
             "eligible": not already_used,
-            "discount_percentage": round(discount_pct * 100),
+            "discount_percentage": discount_pct,
             "original_price_cents": original,
             "discounted_price_cents": discounted,
         }
@@ -213,7 +176,7 @@ class AbacatePayPaymentProvider(PaymentProvider):
         clean_cpf = cpf.replace(".", "").replace("-", "").strip()
         eligibility = await self.check_pix_discount_eligibility(db, user_id, clean_cpf, plan_code)
         value_cents = eligibility["discounted_price_cents"]
-        value_brl = round(value_cents / 100.0, 2)
+        value_brl = value_cents / 100
         headers = self._get_headers()
         base_url = settings.ABACATEPAY_API_URL.rstrip("/")
         external_id = f"pix-{plan_code.lower()}-{clean_cpf[-4:]}-{int(datetime.now(timezone.utc).timestamp())}"
@@ -282,6 +245,7 @@ class AbacatePayPaymentProvider(PaymentProvider):
             "pix_copy_paste": payment.get("brCode"),
             "pix_qr_code_url": payment.get("brCodeBase64"),
             "expires_at": payment.get("expiresAt"),
+            "amount_cents": value_cents,
             "value": value_brl,
             "discount_applied": eligibility["eligible"],
             "discount_percentage": eligibility["discount_percentage"],
@@ -324,7 +288,7 @@ class AccessControlService:
                 "code": "TRIMESTRAL",
                 "name": "Plano Trimestral",
                 "duration_months": 3,
-                "price_cents": 12990,
+                "price_cents": DEFAULT_PLAN_PRICE_CENTS["TRIMESTRAL"],
                 "currency": "BRL",
                 "is_active": True,
                 "checkout_enabled": False,
@@ -334,7 +298,7 @@ class AccessControlService:
                 "code": "SEMESTRAL",
                 "name": "Plano Semestral",
                 "duration_months": 6,
-                "price_cents": 23990,
+                "price_cents": DEFAULT_PLAN_PRICE_CENTS["SEMESTRAL"],
                 "currency": "BRL",
                 "is_active": True,
                 "checkout_enabled": False,
@@ -344,7 +308,7 @@ class AccessControlService:
                 "code": "ANUAL",
                 "name": "Plano Anual",
                 "duration_months": 12,
-                "price_cents": 39990,
+                "price_cents": DEFAULT_PLAN_PRICE_CENTS["ANUAL"],
                 "currency": "BRL",
                 "is_active": True,
                 "checkout_enabled": False,
