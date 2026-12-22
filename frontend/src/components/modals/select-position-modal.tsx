@@ -112,7 +112,7 @@ export function SelectPositionModal() {
                 </div>
                 <div className="text-charcoal small lh-sm">
                   {selectorModal.initialMessage ||
-                    "Edital localizado! O Olivio AI já possui este edital em sua base de conhecimento. Agora selecione o cargo para personalizarmos sua preparação."}
+                    "Edital oficial localizado. Selecione seu cargo e sua área para personalizar sua preparação."}
                 </div>
                 {selectorModal.examTitle && (
                   <div className="mt-2 pt-2 border-top border-emerald border-opacity-25 small fw-bold text-navy">

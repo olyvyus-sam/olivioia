@@ -224,7 +224,33 @@ async def get_study_copilot_next_action(
 
     ssot = await get_latest_ssot_snapshot(db, exam_id, position_id=pos_id, auto_compute=True)
 
-    positions_count = int(ssot.get("official_facts", {}).get("positions_count") or 0)
+    # Compute selectable options using the exact same rule as GET /context/exam/{id}/positions
+    # so dashboard count and modal list never diverge.
+    pos_rows_all = (
+        await db.execute(
+            text("""
+                SELECT ep.id, ep.validation_status, ep.vacancies_direct, ep.vacancies_cr, ep.test_stages
+                FROM exam_positions ep
+                JOIN exam_notices en ON en.id = ep.notice_id
+                WHERE en.exam_id = :eid
+                  AND en.version_sequence = (
+                      SELECT MAX(version_sequence) FROM exam_notices WHERE exam_id = :eid
+                  )
+            """),
+            {"eid": exam_id},
+        )
+    ).mappings().all()
+
+    selectable_rows = []
+    for pr in pos_rows_all:
+        st = pr["validation_status"]
+        prov = ((pr["test_stages"] or {}).get("official_portal_provenance") or {})
+        if st == "VALIDATED" or (st == "EXTRACTED" and prov.get("edital_binding_confirmed") is True):
+            selectable_rows.append(pr)
+
+    records_total = len(pos_rows_all)
+    positions_count = len(selectable_rows)
+    open_vacancies_sum = sum(int(pr["vacancies_direct"] or 0) for pr in selectable_rows)
     exam_title = ssot.get("official_facts", {}).get("title") or "seu edital"
 
     selected_position_label = None
@@ -259,6 +285,8 @@ async def get_study_copilot_next_action(
             "exam_id": str(exam_id),
             "exam_title": exam_title,
             "positions_count": positions_count,
+            "records_total": records_total,
+            "open_vacancies_sum": open_vacancies_sum,
             "selected_position_label": None,
             "estimated_minutes": 2,
             "available_minutes": available_minutes,

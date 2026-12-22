@@ -23,15 +23,50 @@ from app.services.ssot_engine import get_latest_ssot_snapshot
 router = APIRouter()
 
 
+def _is_selectable_position(position: ExamPosition) -> bool:
+    """
+    A position is selectable when it is either fully VALIDATED or EXTRACTED from an
+    official portal with confirmed edital binding provenance.
+    Syllabus-gated AI generation remains strictly fail-closed until the syllabus is VALIDATED.
+    """
+    if _is_selectable_position(position):
+        return True
+    if position.validation_status == "EXTRACTED":
+        prov = (position.test_stages or {}).get("official_portal_provenance") or {}
+        return prov.get("edital_binding_confirmed") is True
+    return False
+
+
 def _position_context_fields(position: Optional[ExamPosition]) -> Dict[str, Any]:
     if position is None:
         return {}
-    # The current schema has no field-level provenance for these metadata values.
+    prov = (position.test_stages or {}).get("official_portal_provenance") or {}
+    area = position.area or None
+    display_title = f"{position.title} — {area}" if area else position.title
+    vacancy_status = prov.get("vacancy_status") or (
+        "OPEN" if (position.vacancies_direct or 0) > 0 else ("CR" if position.vacancies_cr else "ZERO_VACANCIES")
+    )
     return {
-        "id": str(position.id), "title": position.title,
-        "education_level": "não informado", "requirements": "não informado",
-        "salary_raw": "não informado", "vacancies_direct": 0,
-        "vacancies_cr": False, "stages": [],
+        "id": str(position.id),
+        "title": display_title,
+        "role_title": position.title,
+        "area": area,
+        "locality": position.locality,
+        "workload": prov.get("workload"),
+        "vacancy_class": prov.get("vacancy_class"),
+        "vacancy_status": vacancy_status,
+        "education_level": position.education_level or "não informado",
+        "requirements": position.requirements or "não informado",
+        "salary_raw": position.salary_raw or "não informado",
+        "vacancies_direct": int(position.vacancies_direct or 0),
+        "vacancies_cr": bool(position.vacancies_cr),
+        "source_url": prov.get("source_url"),
+        "evidence_excerpt": prov.get("evidence_excerpt"),
+        "has_syllabus_link": bool(prov.get("has_syllabus_link")),
+        "syllabus_url": prov.get("syllabus_url"),
+        "syllabus_pending": position.validation_status != "VALIDATED",
+        "validation_status": position.validation_status,
+        "stages": [],
     }
 
 
@@ -229,7 +264,7 @@ async def get_current_study_context(
     # Todos os cargos disponíveis no edital
     current_positions = [
         p for p in (latest_notice.positions if latest_notice else [])
-        if p.validation_status == "VALIDATED"
+        if _is_selectable_position(p)
     ]
     all_positions = [_position_context_fields(p) for p in current_positions]
 
@@ -238,7 +273,7 @@ async def get_current_study_context(
     if user_exam.position_id:
         p_stmt = select(ExamPosition).where(ExamPosition.id == user_exam.position_id)
         p = (await db.execute(p_stmt)).scalars().first()
-        if p and latest_notice and p.notice_id == latest_notice.id and p.validation_status == "VALIDATED":
+        if p and latest_notice and p.notice_id == latest_notice.id and _is_selectable_position(p):
             active_pos_dict = _position_context_fields(p)
     
     ssot_snapshot = None
@@ -311,7 +346,7 @@ async def select_study_context(
     latest_notice_for_selection = max(exam.notices, key=lambda notice: notice.version_sequence) if exam.notices else None
     all_positions: List[ExamPosition] = [
         position for position in (latest_notice_for_selection.positions if latest_notice_for_selection else [])
-        if position.validation_status == "VALIDATED"
+        if _is_selectable_position(position)
     ]
 
     if body.position_id:
@@ -461,7 +496,7 @@ async def get_exam_positions(
     latest_notice = max(exam.notices, key=lambda notice: notice.version_sequence) if exam.notices else None
     positions = [
         _position_context_fields(p) for p in (latest_notice.positions if latest_notice else [])
-        if p.validation_status == "VALIDATED"
+        if _is_selectable_position(p)
     ]
 
     return {
@@ -480,7 +515,7 @@ async def check_edital_ingested(
     db: AsyncSession = Depends(get_db),
 ) -> Any:
     """
-    Verifica se um edital já foi ingerido e processado na base do Olivio AI.
+    Verifica se um edital já foi ingerido e processado na base da MOY.
     Retorna a mensagem oficial de localização e a lista de cargos extraídos para o dropdown.
     """
     clean_id = body.identifier.strip()
@@ -545,12 +580,12 @@ async def check_edital_ingested(
     latest_notice = max(found_exam.notices, key=lambda notice: notice.version_sequence) if found_exam.notices else None
     positions = [
         _position_context_fields(p) for p in (latest_notice.positions if latest_notice else [])
-        if p.validation_status == "VALIDATED"
+        if _is_selectable_position(p)
     ]
 
     return {
         "found": True,
-        "message": "Edital localizado! O Olivio AI já possui este edital em sua base de conhecimento. Agora selecione o cargo para personalizarmos sua preparação.",
+        "message": "Edital localizado na base oficial da MOY. Selecione seu cargo e sua área para personalizar sua preparação.",
         "exam": {
             "id": str(found_exam.id),
             "title": found_exam.title,

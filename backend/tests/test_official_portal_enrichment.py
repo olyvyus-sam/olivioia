@@ -257,3 +257,54 @@ if __name__ == "__main__":
     test_sigrh_rejects_records_without_edital_binding()
     test_fgv_second_official_portal_attachments_and_binding()
     print("ALL_PORTAL_ENRICHMENT_TESTS_PASSED")
+
+
+def test_selectable_position_parity_and_no_legacy_brand_in_modal():
+    from pathlib import Path
+    from types import SimpleNamespace
+    from app.api.v1.endpoints.context import _is_selectable_position, _position_context_fields
+
+    validated = SimpleNamespace(
+        id='1', title='ANALISTA', area='TI', locality='DF',
+        validation_status='VALIDATED', education_level='Superior',
+        requirements='Graduação', salary_raw='R$ 10.000',
+        vacancies_direct=2, vacancies_cr=False, test_stages={},
+    )
+    portal_ok = SimpleNamespace(
+        id='2', title='PROFESSOR', area='FILOSOFIA GERAL', locality='UFRN',
+        validation_status='EXTRACTED', education_level='não informado',
+        requirements='não informado', salary_raw='não informado',
+        vacancies_direct=2, vacancies_cr=False,
+        test_stages={'official_portal_provenance': {
+            'edital_binding_confirmed': True,
+            'vacancy_status': 'OPEN',
+            'workload': '40H',
+            'source_url': 'https://sigrh.ufrn.br/publico/concursos/354?previousLink=abertos&page=0&aba=vagas',
+            'has_syllabus_link': True,
+            'syllabus_url': 'https://sigrh.ufrn.br/publico/concursos/354/vaga/4826/conteudo',
+        }},
+    )
+    portal_unbound = SimpleNamespace(
+        id='3', title='PROFESSOR', area='DESCONHECIDA', locality='OUTRA',
+        validation_status='EXTRACTED', test_stages={},
+    )
+    legacy = SimpleNamespace(
+        id='4', title='LEGADO', area=None, locality=None,
+        validation_status='LEGACY_UNVERIFIED', test_stages={},
+    )
+
+    assert _is_selectable_position(validated) is True
+    assert _is_selectable_position(portal_ok) is True
+    assert _is_selectable_position(portal_unbound) is False
+    assert _is_selectable_position(legacy) is False
+
+    fields = _position_context_fields(portal_ok)
+    assert fields['title'] == 'PROFESSOR — FILOSOFIA GERAL'
+    assert fields['vacancies_direct'] == 2
+    assert fields['workload'] == '40H'
+    assert fields['syllabus_pending'] is True
+
+    # Ensure no legacy Olivio AI copy remains in the modal component
+    modal_file = Path('/app/../frontend/src/components/modals/select-position-modal.tsx')
+    if modal_file.exists():
+        assert 'olivio ai' not in modal_file.read_text(encoding='utf-8').lower()
