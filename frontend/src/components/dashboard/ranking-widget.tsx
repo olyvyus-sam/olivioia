@@ -61,7 +61,7 @@ export function RankingWidget() {
 
       {!ranking || ranking.top_students.length === 0 ? (
         <div className="p-3 rounded-3 bg-cream text-center small text-secondary">
-          Responda questões este mês para inaugurar o pódio do Ranking OLIVIO AI!
+          Responda questões este mês para inaugurar o pódio do Ranking MOY!
         </div>
       ) : (
         <div className="d-flex flex-column gap-2">

@@ -141,7 +141,7 @@ export function BrandLogo({
               color: wordmarkPrimary,
             }}
           >
-            OLIVIO <span style={{ color: wordmarkAccent }}>AI</span>
+            MOY
           </span>
           {showTagline && (
             <span
@@ -178,7 +178,7 @@ export function BrandLogo({
             color: wordmarkPrimary,
           }}
         >
-          OLIVIO <span style={{ color: wordmarkAccent }}>AI</span>
+          MOY
         </span>
         {showTagline && (
           <span

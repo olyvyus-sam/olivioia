@@ -310,7 +310,7 @@ export function OnboardingJourneyModal({
           <div>
             <div className="small text-gold fw-bold text-uppercase d-inline-flex align-items-center gap-1 mb-1">
               <Sparkles className="w-4 h-4" />
-              <span>Assistente de Preparação Olívio AI</span>
+              <span>Assistente de Preparação MOY</span>
             </div>
             <h2 id="onboarding-journey-title" className="h4 fw-extrabold mb-1 text-cream">
               {step === "preparing"
@@ -320,7 +320,7 @@ export function OnboardingJourneyModal({
             <p className="small mb-0 text-cream opacity-75">
               {step === "preparing"
                 ? "Acompanhe em tempo real a organização do seu ambiente de estudos."
-                : "Informe o concurso que você deseja prestar e deixe o Olívio AI organizar sua preparação."}
+                : "Informe o concurso que você deseja prestar e deixe a MOY organizar sua preparação."}
             </p>
           </div>
           <button

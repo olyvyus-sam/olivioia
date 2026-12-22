@@ -126,7 +126,7 @@ export function ContestDnaPanel({ onContextUpdated }: { onContextUpdated?: () =>
 
         {!dna?.has_dna ? (
           <div className="p-3 rounded-3 bg-cream border small text-secondary">
-            Envie o PDF do seu edital, cole o link oficial ou selecione um concurso disponível. O Olívio AI identifica seu cargo, organiza todas as disciplinas e prepara seu plano, questões, simulados e materiais em um só lugar.
+            Envie o PDF do seu edital, cole o link oficial ou selecione um concurso disponível. A MOY identifica seu cargo, organiza todas as disciplinas e prepara seu plano, questões, simulados e materiais em um só lugar.
           </div>
         ) : (
           <>

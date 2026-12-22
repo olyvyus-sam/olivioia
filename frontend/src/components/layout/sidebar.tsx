@@ -268,7 +268,7 @@ export function Sidebar({
           </div>
           {!isCollapsedDesktop && (
             <div className="text-cream opacity-75 mt-1" style={{ fontSize: "11px" }}>
-              Inteligência para conquistar.
+              Mind Over Yesterday.
             </div>
           )}
         </div>
