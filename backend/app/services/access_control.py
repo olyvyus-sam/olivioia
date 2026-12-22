@@ -191,10 +191,10 @@ class AbacatePayPaymentProvider(PaymentProvider):
                         "amount": value_cents,
                         "expiresIn": 3600,
                         "description": (
-                            f"Olivio AI — {plan_code} "
+                            f"{settings.BRAND_NAME} - {plan_code} "
                             f"(PIX com {eligibility['discount_percentage']}% OFF)"
                             if eligibility["eligible"]
-                            else f"Olivio AI — {plan_code}"
+                            else f"{settings.BRAND_NAME} - {plan_code}"
                         ),
                         "externalId": external_id,
                         "metadata": {
