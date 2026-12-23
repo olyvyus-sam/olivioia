@@ -364,8 +364,9 @@ export default function DashboardPage() {
   };
 
   const hasActiveExam = Boolean(activeContext?.has_active_context && activeContext?.exam?.id);
+  const effectiveExamId = selectedExamId || activeContext?.exam?.id || "";
   const selectedExam = hasActiveExam
-    ? (exams.find((x) => x.id === activeContext?.exam?.id) ||
+    ? (exams.find((x) => x.id === effectiveExamId) ||
         (activeContext?.exam
           ? {
               id: activeContext.exam.id,
