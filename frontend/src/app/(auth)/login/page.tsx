@@ -104,6 +104,9 @@ export default function LoginPage() {
   return (
     <div className="min-vh-100 d-flex align-items-start align-items-md-center justify-content-center px-3 pt-4 px-sm-4 pt-sm-4 pb-md-4 bg-navy moy-login-shell">
       <style>{`
+        .moy-login-shell {
+          padding-bottom: 15rem !important;
+        }
         @media (max-width: 767.98px) {
           .moy-login-shell {
             padding-bottom: 26rem !important;
