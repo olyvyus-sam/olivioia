@@ -502,8 +502,9 @@ small {
 }
 
 @media (max-width: 991.98px) {
+  main#moy-main-content.olivio-main-container,
   .olivio-main-container {
-    padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px) + 1rem) !important;
+    padding-bottom: calc(var(--bottom-nav-height, 66px) + env(safe-area-inset-bottom, 0px) + 1.5rem) !important;
   }
 }
 
