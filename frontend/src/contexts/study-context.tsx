@@ -208,11 +208,13 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
       }));
     } catch (err: any) {
       const msg = String(err?.message || "");
-      const statusCode = Number(err?.status || err?.statusCode || 0);
+      // Reserve "A fonte oficial está indisponível" STRICTLY for explicit backend confirmation.
+      // A generic HTTP 503 (proxy, restart, DB hiccup) must NOT blame the official source.
+      const detailCode = String(err?.code || err?.detail?.code || "");
       const isConfirmedOfficialSourceDown =
-        statusCode === 503 ||
         err?.source_unavailable === true ||
-        err?.code === "OFFICIAL_SOURCE_UNAVAILABLE" ||
+        err?.detail?.source_unavailable === true ||
+        detailCode === "OFFICIAL_SOURCE_UNAVAILABLE" ||
         msg.toLowerCase().includes("fonte oficial está indisponível") ||
         msg.toLowerCase().includes("official_source_unavailable");
 
