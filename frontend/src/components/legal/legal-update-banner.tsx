@@ -36,15 +36,11 @@ export function LegalUpdateBanner() {
 
   return (
     <div
-      className="alert mb-4 rounded-4 p-3 p-md-4 d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3"
-      style={{
-        backgroundColor: "#FAF8F3",
-        border: "1px solid rgba(214, 180, 106, 0.7)",
-        color: "#142B45",
-      }}
+      className="moy-surface-notice mb-3 rounded-4 px-3 py-2.5 p-md-3 d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-2.5 shadow-sm"
+      style={{ borderLeft: "3px solid #EA731A" }}
     >
       <div className="d-flex align-items-start gap-3">
-        <ShieldCheck size={22} className="text-forest flex-shrink-0 mt-1" />
+        <ShieldCheck size={20} className="flex-shrink-0 mt-1" style={{ color: "#EA731A" }} aria-hidden="true" />
         <div className="small">
           <div className="fw-bold text-navy mb-1">
             Atualizamos nossos Termos de Uso e nossa Política de Privacidade (v1.0)

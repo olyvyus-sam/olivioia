@@ -106,7 +106,7 @@ export function DashboardShell({
     <EntitlementsProvider>
     <StudyProvider>
       <QuestionModalProvider>
-      <div className="min-vh-100 d-flex flex-column bg-light text-charcoal">
+      <div className="min-vh-100 d-flex flex-column bg-moy-canvas text-charcoal">
         {!focusMode && (
           <Sidebar
             isOpen={mobileMenuOpen}
@@ -119,12 +119,14 @@ export function DashboardShell({
         <div
           className={`flex-grow-1 d-flex flex-column olivio-shell-content ${
             sidebarCollapsed ? "is-collapsed" : ""
-          }`}
+          } ${focusMode ? "is-focus-mode" : ""}`}
         >
           <Navbar
             onToggleMenu={() => setMobileMenuOpen((prev) => !prev)}
             sidebarCollapsed={sidebarCollapsed}
             onToggleCollapse={toggleSidebarCollapse}
+            focusMode={focusMode}
+            onToggleFocusMode={() => setFocusMode((v) => !v)}
           />
           <ActiveStudyContextBar />
 
@@ -134,8 +136,8 @@ export function DashboardShell({
               <div
                 className={`px-3 px-md-4 py-2 border-bottom d-flex align-items-center justify-content-center gap-2 small fw-semibold ${
                   accessStatus.is_ending_soon
-                    ? "bg-warning bg-opacity-25 text-navy border-secondary border-opacity-25"
-                    : "bg-navy text-cream border-secondary border-opacity-25"
+                    ? "moy-status-strip"
+                    : "bg-navy text-cream border-white border-opacity-10"
                 }`}
               >
                 <Clock className="w-4 h-4 shrink-0" style={{ color: "#EA731A" }} />
@@ -252,25 +254,6 @@ export function DashboardShell({
         </div>
 
         {!focusMode && <MobileBottomNav />}
-        <button
-          type="button"
-          onClick={() => setFocusMode((v) => !v)}
-          className="btn btn-sm shadow-sm rounded-pill d-inline-flex align-items-center gap-1.5 fw-bold position-fixed"
-          style={{
-            bottom: "74px",
-            right: "16px",
-            zIndex: 1038,
-            backgroundColor: focusMode ? "#082446" : "#082446",
-            color: focusMode ? "#FFFFFF" : "#EA731A",
-            border: "1px solid #EA731A",
-            fontSize: "12px",
-            padding: "6px 12px",
-          }}
-          title={focusMode ? "Sair do Modo Foco" : "Ativar Modo Foco (ocultar menus)"}
-        >
-          {focusMode ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-          <span>{focusMode ? "Sair do Modo Foco" : "Modo Foco"}</span>
-        </button>
         <SelectPositionModal />
       </div>
           </QuestionModalProvider>

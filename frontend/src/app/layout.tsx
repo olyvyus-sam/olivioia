@@ -8,8 +8,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 5,
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#142B45" },
-    { media: "(prefers-color-scheme: dark)", color: "#0F2136" },
+    { media: "(prefers-color-scheme: light)", color: "#082446" },
+    { media: "(prefers-color-scheme: dark)", color: "#061B35" },
   ],
 };
 
@@ -67,12 +67,14 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: "/brand/marca_check.svg", type: "image/svg+xml" },
-      { url: "/favicon.ico?v=3", sizes: "any" },
-      { url: "/favicon-32x32.png?v=3", sizes: "32x32", type: "image/png" },
-      { url: "/icon.png?v=3", sizes: "512x512", type: "image/png" },
+      { url: "/brand/moy-favicon/favicon.ico?v=4", sizes: "any" },
+      { url: "/brand/moy-favicon/favicon-32x32.png?v=4", sizes: "32x32", type: "image/png" },
+      { url: "/brand/moy-favicon/favicon-16x16.png?v=4", sizes: "16x16", type: "image/png" },
+      { url: "/brand/moy-favicon/icon-192.png?v=4", sizes: "192x192", type: "image/png" },
+      { url: "/brand/moy-favicon/icon-512.png?v=4", sizes: "512x512", type: "image/png" },
     ],
-    apple: "/apple-touch-icon.png?v=3",
+    shortcut: "/brand/moy-favicon/favicon.ico?v=4",
+    apple: "/brand/moy-favicon/apple-touch-icon.png?v=4",
   },
 };
 

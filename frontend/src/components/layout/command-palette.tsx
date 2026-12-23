@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { RefObject, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Award,
@@ -48,32 +48,18 @@ const COMMAND_ITEMS = [
   { name: "Tutoriais", href: "/tutoriais", group: "Conta", icon: BookOpen },
 ];
 
-export function CommandPalette({
-  open,
-  onClose,
-}: {
+interface CommandPaletteProps {
   open: boolean;
   onClose: () => void;
-}) {
+  returnFocusRef?: RefObject<HTMLElement | null>;
+}
+
+export function CommandPalette({ open, onClose, returnFocusRef }: CommandPaletteProps) {
   const router = useRouter();
   const [query, setQuery] = useState("");
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        if (open) onClose();
-        else window.dispatchEvent(new CustomEvent("olivio:open-command-palette"));
-      }
-      if (e.key === "Escape" && open) {
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose]);
-
-  if (!open) return null;
+  const [activeIndex, setActiveIndex] = useState(0);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   const q = query.trim().toLowerCase();
   const filtered = COMMAND_ITEMS.filter(
@@ -84,67 +70,151 @@ export function CommandPalette({
       it.href.toLowerCase().includes(q)
   );
 
+  const handleClose = () => {
+    onClose();
+    setQuery("");
+    setActiveIndex(0);
+    window.requestAnimationFrame(() => {
+      const target = returnFocusRef?.current || previousFocusRef.current;
+      if (target && typeof target.focus === "function") {
+        target.focus();
+      }
+    });
+  };
+
+  useEffect(() => {
+    if (open) {
+      previousFocusRef.current = document.activeElement as HTMLElement | null;
+      setActiveIndex(0);
+      window.requestAnimationFrame(() => {
+        inputRef.current?.focus();
+      });
+    }
+  }, [open]);
+
+  useEffect(() => {
+    setActiveIndex(0);
+  }, [query]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        if (open) handleClose();
+        else window.dispatchEvent(new CustomEvent("olivio:open-command-palette"));
+        return;
+      }
+      if (!open) return;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        handleClose();
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        setActiveIndex((prev) => (filtered.length > 0 ? (prev + 1) % filtered.length : 0));
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        setActiveIndex((prev) => (filtered.length > 0 ? (prev - 1 + filtered.length) % filtered.length : 0));
+      } else if (e.key === "Enter" && filtered[activeIndex]) {
+        e.preventDefault();
+        const chosen = filtered[activeIndex];
+        handleClose();
+        router.push(chosen.href);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, filtered, activeIndex, router]);
+
+  if (!open) return null;
+
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Busca rápida"
       className="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-start justify-content-center pt-5 px-3"
-      style={{ backgroundColor: "rgba(10, 20, 35, 0.65)", zIndex: 2000 }}
-      onClick={onClose}
+      style={{ backgroundColor: "rgba(8, 20, 35, 0.65)", zIndex: 2000 }}
+      onClick={handleClose}
     >
       <div
-        className="card bg-white border-2 border-gold rounded-4 shadow-lg w-100 overflow-hidden"
-        style={{ maxWidth: "560px" }}
+        className="card moy-surface-notice rounded-4 shadow-lg w-100 overflow-hidden"
+        style={{ maxWidth: "560px", border: "1px solid rgba(234, 115, 26, 0.45)" }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="d-flex align-items-center gap-2 px-3 py-2.5 border-bottom bg-navy text-cream">
-          <Search className="w-4 h-4 text-gold" />
+          <Search className="w-4 h-4 flex-shrink-0" style={{ color: "#EA731A" }} aria-hidden="true" />
           <input
+            ref={inputRef}
             autoFocus
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            aria-label="Pesquisar páginas e ferramentas"
             placeholder="Ir para página, ferramenta, Vade Mecum, Caderno de Erros..."
             className="form-control form-control-sm bg-transparent border-0 text-cream shadow-none"
+            style={{ color: "#F4F1E8" }}
           />
           <button
             type="button"
-            onClick={onClose}
-            className="btn btn-sm btn-link text-cream p-0"
+            onClick={handleClose}
+            className="btn btn-sm btn-link text-cream p-1"
             aria-label="Fechar busca rápida"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="list-group list-group-flush" style={{ maxHeight: "360px", overflowY: "auto" }}>
+        <div
+          role="listbox"
+          aria-label="Resultados da busca rápida"
+          className="list-group list-group-flush"
+          style={{ maxHeight: "360px", overflowY: "auto" }}
+        >
           {filtered.length === 0 ? (
             <div className="p-4 text-center small text-secondary">
               Nenhum atalho encontrado para &ldquo;{query}&rdquo;.
             </div>
           ) : (
-            filtered.map((item) => {
+            filtered.map((item, idx) => {
               const Icon = item.icon;
+              const isSelected = idx === activeIndex;
               return (
                 <button
                   key={item.href}
                   type="button"
+                  role="option"
+                  aria-selected={isSelected}
+                  onMouseEnter={() => setActiveIndex(idx)}
                   onClick={() => {
-                    onClose();
-                    setQuery("");
+                    handleClose();
                     router.push(item.href);
                   }}
                   className="list-group-item list-group-item-action d-flex align-items-center justify-content-between px-3 py-2.5"
+                  style={
+                    isSelected
+                      ? {
+                          backgroundColor: "rgba(234, 115, 26, 0.14)",
+                          borderLeft: "3px solid #EA731A",
+                        }
+                      : { borderLeft: "3px solid transparent" }
+                  }
                 >
                   <span className="d-flex align-items-center gap-2 small fw-semibold text-navy">
-                    <Icon className="w-4 h-4 text-gold" />
+                    <Icon className="w-4 h-4 flex-shrink-0" style={{ color: "#EA731A" }} aria-hidden="true" />
                     {item.name}
                   </span>
-                  <span className="badge bg-cream text-secondary border" style={{ fontSize: "10px" }}>
+                  <span className="badge moy-surface-subtle rounded-pill" style={{ fontSize: "10.5px" }}>
                     {item.group}
                   </span>
                 </button>
               );
             })
           )}
+        </div>
+
+        <div className="px-3 py-2 border-top d-flex align-items-center justify-content-between small text-secondary" style={{ fontSize: "11px" }}>
+          <span>Use ↑ ↓ para navegar • Enter para abrir • Esc para fechar</span>
+          <span>MOY</span>
         </div>
       </div>
     </div>
@@ -200,13 +270,13 @@ export function FeedbackModal({
       onClick={onClose}
     >
       <div
-        className="card bg-white border-2 border-gold rounded-4 shadow-lg w-100 overflow-hidden"
+        className="card bg-white border-2 border-navy rounded-4 shadow-lg w-100 overflow-hidden"
         style={{ maxWidth: "460px" }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="card-header bg-navy text-cream d-flex align-items-center justify-content-between py-3 px-4">
           <span className="fw-extrabold small d-flex align-items-center gap-2">
-            <MessageSquareWarning className="w-4 h-4 text-gold" />
+            <MessageSquareWarning className="w-4 h-4 text-cream" />
             Relatar Problema ou Sugestão
           </span>
           <button
@@ -256,7 +326,7 @@ export function FeedbackModal({
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="btn btn-sm btn-gold text-navy fw-bold px-3"
+                  className="btn btn-sm moy-btn-accent text-navy fw-bold px-3"
                 >
                   {submitting ? "Enviando..." : "Enviar Relato"}
                 </button>

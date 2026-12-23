@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   applyConsentToGoogle,
   getSavedCookiePreferences,
@@ -10,6 +11,7 @@ import {
 import { ShieldCheck, Sliders } from "lucide-react";
 
 export function CookieConsentBanner() {
+  const pathname = usePathname();
   const [visible, setVisible] = useState(false);
   const [showCustom, setShowCustom] = useState(false);
   const [functional, setFunctional] = useState(true);
@@ -50,28 +52,38 @@ export function CookieConsentBanner() {
     setVisible(false);
   };
 
+  const isAuthOrPublic =
+    !pathname ||
+    pathname === "/" ||
+    pathname.startsWith("/login") ||
+    pathname.startsWith("/register") ||
+    pathname.startsWith("/redefinir-senha") ||
+    pathname.startsWith("/verificar-email");
+
   return (
     <div
       role="dialog"
       aria-modal="false"
       aria-label="Preferências de cookies"
-      className="position-fixed bottom-0 start-0 end-0 p-3 d-print-none"
-      style={{ zIndex: 1080 }}
+      className={`position-fixed bottom-0 start-0 end-0 p-2 p-md-3 d-print-none ${
+        isAuthOrPublic ? "" : "moy-cookie-dock"
+      }`}
+      style={{ zIndex: 1080, pointerEvents: "none" }}
     >
       <div
-        className="container bg-white rounded-4 shadow-lg p-4"
+        className="container moy-surface-notice moy-cookie-card rounded-4 shadow-lg p-3 p-md-4"
         style={{
-          maxWidth: "960px",
-          border: "1px solid rgba(20, 43, 69, 0.18)",
+          maxWidth: isAuthOrPublic ? "960px" : "860px",
+          pointerEvents: "auto",
         }}
       >
         <div className="d-flex flex-column gap-3">
           <div className="d-flex align-items-start gap-3">
             <div
               className="rounded-3 p-2 flex-shrink-0"
-              style={{ backgroundColor: "rgba(23, 77, 58, 0.1)" }}
+              style={{ backgroundColor: "rgba(234, 115, 26, 0.14)" }}
             >
-              <ShieldCheck size={20} className="text-forest" />
+              <ShieldCheck size={20} style={{ color: "#EA731A" }} aria-hidden="true" />
             </div>
             <div>
               <h2 className="h6 fw-bold text-navy mb-1">Sua privacidade importa</h2>
@@ -91,8 +103,7 @@ export function CookieConsentBanner() {
 
           {showCustom && (
             <div
-              className="rounded-3 p-3 d-flex flex-column gap-2 small"
-              style={{ backgroundColor: "#FAF8F3", border: "1px solid rgba(20, 43, 69, 0.1)" }}
+              className="moy-surface-subtle rounded-3 p-3 d-flex flex-column gap-2 small"
             >
               <div className="d-flex justify-content-between align-items-center">
                 <div>
@@ -101,7 +112,7 @@ export function CookieConsentBanner() {
                     Autenticação, segurança e funcionamento básico. Sempre ativos.
                   </div>
                 </div>
-                <span className="badge bg-navy text-gold">Obrigatórios</span>
+                <span className="badge bg-navy text-cream">Obrigatórios</span>
               </div>
 
               <label className="d-flex justify-content-between align-items-center pt-2 border-top" style={{ cursor: "pointer" }}>

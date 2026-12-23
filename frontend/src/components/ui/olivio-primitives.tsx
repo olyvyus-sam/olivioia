@@ -338,7 +338,7 @@ export function ErrorState({
 }
 
 /* ── LOADING SCREEN ── */
-export function LoadingScreen({ message = "Carregando ambiente OLIVIO AI..." }: { message?: string }) {
+export function LoadingScreen({ message = "Carregando ambiente MOY..." }: { message?: string }) {
   return (
     <div
       className="min-vh-100 d-flex flex-column align-items-center justify-content-center bg-cream text-center p-4"

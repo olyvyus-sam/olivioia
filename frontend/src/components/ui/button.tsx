@@ -12,8 +12,8 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     const variants: Record<string, string> = {
       default: "btn btn-navy shadow-sm",
       secondary: "btn btn-forest shadow-sm",
-      accent: "btn btn-emerald shadow-sm",
-      gold: "btn btn-gold shadow-sm",
+      accent: "btn moy-btn-accent shadow-sm",
+      gold: "btn moy-btn-accent shadow-sm",
       outline: "btn btn-outline-secondary bg-surface text-charcoal border-navy",
       ghost: "btn btn-link text-decoration-none text-charcoal",
       destructive: "btn btn-danger shadow-sm",

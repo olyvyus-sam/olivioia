@@ -227,7 +227,7 @@ export function ContactModal({ isOpen, onClose }: ContactModalProps) {
                 className="h5 fw-bold mb-0 font-display"
                 style={{ color: "#F4F1E8" }}
               >
-                Fale com a OLIVIO AI
+                Fale com a MOY
               </h2>
               <p
                 id={descId}

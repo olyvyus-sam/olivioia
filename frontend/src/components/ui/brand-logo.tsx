@@ -17,16 +17,16 @@ const BODY_FONT = "'Inter', system-ui, Arial, sans-serif";
 function getSymbolPalette(theme: BrandLogoTheme) {
   switch (theme) {
     case "mono-navy":
-      return { ring: "#142B45", check: "#142B45", nodeFill: "#F4F1E8", nodeStroke: "#142B45" };
+      return { ring: "#082446", check: "#082446", nodeFill: "#F4F1E8", nodeStroke: "#082446" };
     case "mono-white":
-      return { ring: "#F4F1E8", check: "#F4F1E8", nodeFill: "#142B45", nodeStroke: "#F4F1E8" };
+      return { ring: "#F4F1E8", check: "#F4F1E8", nodeFill: "#082446", nodeStroke: "#F4F1E8" };
     case "mono-gold":
-      return { ring: "#D6B46A", check: "#D6B46A", nodeFill: "#D6B46A", nodeStroke: "#A9853F" };
+      return { ring: "#EA731A", check: "#EA731A", nodeFill: "#EA731A", nodeStroke: "#C85A0D" };
     case "dark":
-      return { ring: "#D6B46A", check: "#D6B46A", nodeFill: "#D6B46A", nodeStroke: "#0F2136" };
+      return { ring: "#EA731A", check: "#EA731A", nodeFill: "#EA731A", nodeStroke: "#061B35" };
     case "light":
     default:
-      return { ring: "#D6B46A", check: "#D6B46A", nodeFill: "#D6B46A", nodeStroke: "#142B45" };
+      return { ring: "#EA731A", check: "#EA731A", nodeFill: "#EA731A", nodeStroke: "#082446" };
   }
 }
 
@@ -63,16 +63,16 @@ export function BrandLogo({
   className = "",
 }: BrandLogoProps) {
   const isLight = theme === "light" || theme === "mono-navy";
-  const wordmarkPrimary = isLight ? "#142B45" : "#F4F1E8";
+  const wordmarkPrimary = isLight ? "#082446" : "#F4F1E8";
   const wordmarkAccent =
     theme === "mono-navy"
-      ? "#142B45"
+      ? "#082446"
       : theme === "mono-white"
       ? "#F4F1E8"
       : isLight
-      ? "#A9853F"
-      : "#D6B46A";
-  const taglineColor = isLight ? "#174D3A" : "#E8D5A5";
+      ? "#C85A0D"
+      : "#EA731A";
+  const taglineColor = isLight ? "#4A5D73" : "rgba(244, 241, 232, 0.78)";
 
   if (variant === "mark" || variant === "compact") {
     return (

@@ -73,7 +73,7 @@ export function ActiveStudyContextBar() {
             <div className="d-flex align-items-center gap-1.5 fw-bold text-cream">
               <GraduationCap className="w-4 h-4 text-white shrink-0" />
               <span>{exam.title}</span>
-              <span className="text-secondary opacity-75 d-none d-sm-inline">
+              <span className="d-none d-sm-inline" style={{ color: "rgba(244, 241, 232, 0.72)" }}>
                 ({exam.board_name})
               </span>
             </div>
@@ -82,8 +82,8 @@ export function ActiveStudyContextBar() {
 
             {/* Cargo Ativo */}
             <div className="d-flex align-items-center gap-1.5">
-              <Briefcase className="w-3.5 h-3.5 text-navy shrink-0" />
-              <span className="badge bg-gold text-navy fw-extrabold px-2 py-0.5 rounded-3">
+              <Briefcase className="w-3.5 h-3.5 shrink-0" style={{ color: "#EA731A" }} aria-hidden="true" />
+              <span className="badge fw-bold px-2.5 py-1 rounded-3 text-wrap text-start" style={{ backgroundColor: "rgba(244, 241, 232, 0.14)", color: "#F4F1E8", border: "1px solid rgba(244, 241, 232, 0.24)" }}>
                 {position?.title || "Cargo não selecionado"}
               </span>
               {position?.salary_raw && (
@@ -108,7 +108,7 @@ export function ActiveStudyContextBar() {
             <button
               type="button"
               onClick={() => openSelectorModal()}
-              className="btn btn-sm btn-outline-light border-gold text-white hover:bg-gold hover:text-navy px-3 py-1 rounded-3 small fw-bold d-inline-flex align-items-center gap-1.5 transition-all"
+              className="btn btn-sm btn-outline-light px-3 py-1 rounded-3 small fw-semibold d-inline-flex align-items-center gap-1.5 transition-all"
               title="Trocar de cargo ou edital mantendo seu progresso"
             >
               <RefreshCw className="w-3 h-3 text-white" />
@@ -117,9 +117,9 @@ export function ActiveStudyContextBar() {
           ) : (
             <Link
               href="/concursos"
-              className="btn btn-sm btn-gold text-navy px-3 py-1 rounded-3 small fw-extrabold d-inline-flex align-items-center gap-1 shadow-sm"
+              className="btn btn-sm moy-btn-accent px-3 py-1 rounded-3 small fw-bold d-inline-flex align-items-center gap-1 shadow-sm"
             >
-              <Sparkles className="w-3 h-3 text-navy" />
+              <Sparkles className="w-3 h-3 text-white" />
               <span>Escolher Concurso & Cargo</span>
               <ChevronRight className="w-3 h-3" />
             </Link>
@@ -130,7 +130,7 @@ export function ActiveStudyContextBar() {
         <section
           role="status"
           aria-label="Situação da validação do edital"
-          className="bg-warning-subtle text-navy border-bottom px-3 px-md-4 py-2 small"
+          className="moy-status-strip px-3 px-md-4 py-1.5 small"
         >
           <div className="fw-semibold">{activeContext.document_status.message}</div>
           {activeContext.document_status.pending_fields.length > 0 && (

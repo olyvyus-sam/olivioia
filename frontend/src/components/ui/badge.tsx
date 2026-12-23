@@ -9,10 +9,10 @@ export function Badge({ className, variant = "default", ...props }: BadgeProps) 
   const variants: Record<string, string> = {
     default: "badge rounded-pill bg-navy text-cream",
     secondary: "badge rounded-pill bg-forest text-cream",
-    accent: "badge rounded-pill bg-emerald text-white",
-    gold: "badge rounded-pill bg-gold text-navy",
+    accent: "badge rounded-pill moy-btn-accent",
+    gold: "badge rounded-pill moy-btn-accent",
     success: "badge rounded-pill bg-emerald text-white",
-    warning: "badge rounded-pill bg-gold text-navy",
+    warning: "badge rounded-pill moy-surface-subtle",
     error: "badge rounded-pill text-bg-danger",
     info: "badge rounded-pill text-bg-primary",
     outline: "badge rounded-pill border border-navy text-charcoal bg-transparent",

@@ -32,16 +32,19 @@ export function MobileBottomNav() {
               href={tab.href}
               aria-current={isActive ? "page" : undefined}
               className={`d-flex flex-column align-items-center justify-content-center gap-0.5 px-2 py-1 rounded-3 text-decoration-none transition-all ${
-                isActive ? "text-white fw-bold" : "text-cream opacity-75"
+                isActive ? "text-white fw-bold" : "text-cream opacity-80"
               }`}
-              style={{ minWidth: "58px" }}
+              style={{ minWidth: "58px", color: isActive ? "#FFFFFF" : "rgba(244, 241, 232, 0.78)" }}
             >
               <div
-                className={`d-flex align-items-center justify-content-center rounded-pill px-2.5 py-0.5 ${
-                  isActive ? "rounded-3" : ""
-                }`}
+                className="d-flex align-items-center justify-content-center rounded-pill px-2.5 py-0.5"
+                style={
+                  isActive
+                    ? { backgroundColor: "rgba(234, 115, 26, 0.22)", color: "#EA731A" }
+                    : { color: "rgba(244, 241, 232, 0.8)" }
+                }
               >
-                <Icon size={17} strokeWidth={1.85} aria-hidden="true" />
+                <Icon size={17} strokeWidth={1.9} aria-hidden="true" />
               </div>
               <span style={{ fontSize: "10.5px", lineHeight: 1.15 }}>{tab.name}</span>
             </Link>

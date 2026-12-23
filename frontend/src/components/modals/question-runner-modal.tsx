@@ -387,7 +387,7 @@ export function QuestionRunnerModal({
             </span>
             <div className="min-w-0">
               <div className="fw-extrabold small text-cream text-truncate">
-                {config.title || "Caderno de Questões OLIVIO AI"}
+                {config.title || "Caderno de Questões MOY"}
               </div>
               {config.subtitle && (
                 <div className="text-gold-light text-truncate" style={{ fontSize: "11px" }}>

@@ -182,7 +182,7 @@ export function Sidebar({
         </div>
 
         {/* Navegação Agrupada */}
-        <div className="flex-grow-1 overflow-auto px-2 py-3 d-flex flex-column gap-3">
+        <div className="flex-grow-1 overflow-auto px-2 py-3 pb-5 d-flex flex-column gap-3">
           {NAV_GROUPS.map((group) => {
             const visibleItems = group.items.filter(
               (item) => !item.adminOnly || userRole === "admin"
@@ -194,6 +194,7 @@ export function Sidebar({
                 {!isCollapsedDesktop && (
                   <button
                     type="button"
+                    aria-expanded={openGroups[group.label] || visibleItems.some((it) => pathname === it.href || pathname?.startsWith(`${it.href}/`))}
                     onClick={() => toggleGroup(group.label)}
                     className="btn btn-link text-decoration-none w-100 d-flex align-items-center justify-content-between px-3 py-1 mb-1 text-uppercase fw-semibold"
                     style={{ fontSize: "10.5px", letterSpacing: "0.1em", color: "rgba(244, 241, 232, 0.62)" }}
@@ -258,7 +259,7 @@ export function Sidebar({
           >
             <span
               className="rounded-circle  d-inline-block flex-shrink-0"
-              style={{ width: "8px", height: "8px" }}
+              style={{ width: "8px", height: "8px", backgroundColor: "#EA731A" }}
             />
             {!isCollapsedDesktop && (
               <span className="text-truncate" style={{ fontSize: "12px" }}>

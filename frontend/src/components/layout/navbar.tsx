@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Bell,
   CheckCircle2,
   LogOut,
+  Maximize2,
   Menu,
+  Minimize2,
   MessageSquareWarning,
   Moon,
   PanelLeftClose,
@@ -40,13 +42,18 @@ interface NavbarProps {
   onToggleMenu?: () => void;
   sidebarCollapsed?: boolean;
   onToggleCollapse?: () => void;
+  focusMode?: boolean;
+  onToggleFocusMode?: () => void;
 }
 
 export function Navbar({
   onToggleMenu,
   sidebarCollapsed = false,
   onToggleCollapse,
+  focusMode = false,
+  onToggleFocusMode,
 }: NavbarProps) {
+  const searchTriggerRef = useRef<HTMLButtonElement>(null);
   const router = useRouter();
   const pathname = usePathname();
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -73,6 +80,7 @@ export function Navbar({
       const isDark = saved === "dark";
       setDarkMode(isDark);
       document.documentElement.setAttribute("data-bs-theme", isDark ? "dark" : "light");
+      document.documentElement.classList.toggle("dark", isDark);
     }
 
     const openCmd = () => setCmdOpen(true);
@@ -101,6 +109,7 @@ export function Navbar({
     if (typeof window !== "undefined") {
       localStorage.setItem("olivio-theme", next ? "dark" : "light");
       document.documentElement.setAttribute("data-bs-theme", next ? "dark" : "light");
+      document.documentElement.classList.toggle("dark", next);
     }
   };
 
@@ -164,7 +173,11 @@ export function Navbar({
             )}
 
             <button
+              ref={searchTriggerRef}
               type="button"
+              aria-label="Abrir busca rápida"
+              aria-haspopup="dialog"
+              aria-expanded={cmdOpen}
               onClick={() => setCmdOpen(true)}
               className="btn btn-sm bg-white border text-secondary d-flex align-items-center justify-content-between gap-2 w-100 px-2.5 px-sm-3 py-1.5 rounded-3 shadow-sm"
               style={{ minWidth: 0 }}
@@ -185,8 +198,25 @@ export function Navbar({
             </button>
           </div>
 
-          {/* Direita: Tema + Feedback + Notificações + Perfil */}
+          {/* Direita: Modo Foco + Tema + Feedback + Notificações + Perfil */}
           <div className="d-flex align-items-center gap-1.5 gap-sm-2 position-relative flex-shrink-0">
+            {onToggleFocusMode && (
+              <button
+                type="button"
+                onClick={onToggleFocusMode}
+                aria-pressed={focusMode}
+                title={focusMode ? "Sair do Modo Foco" : "Ativar Modo Foco (ocultar menus)"}
+                aria-label={focusMode ? "Sair do Modo Foco" : "Modo Foco"}
+                className={`btn btn-sm rounded-3 d-inline-flex align-items-center gap-1.5 fw-semibold px-2 px-sm-2.5 py-1.5 ${
+                  focusMode ? "moy-btn-accent" : "btn-light border text-navy"
+                }`}
+                style={{ fontSize: "12px" }}
+              >
+                {focusMode ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+                <span className="d-none d-xl-inline">{focusMode ? "Sair do Modo Foco" : "Modo Foco"}</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={toggleTheme}
@@ -232,7 +262,7 @@ export function Navbar({
                 >
                   <div className="card-header bg-navy text-white d-flex align-items-center justify-content-between py-2 px-3">
                     <span className="small fw-bold">Notificações da Plataforma</span>
-                    <span className="badge text-white rounded-pill" style={{ fontSize: "10px" }}>
+                    <span className="badge bg-white bg-opacity-25 text-white rounded-pill" style={{ fontSize: "10px" }}>
                       {notifications.length}
                     </span>
                   </div>
@@ -257,7 +287,7 @@ export function Navbar({
                               <button
                                 type="button"
                                 onClick={() => handleActionClick(n)}
-                                className="btn btn-sm btn-gold text-white fw-bold w-100"
+                                className="btn btn-sm moy-btn-accent w-100"
                                 style={{ fontSize: "11px" }}
                               >
                                 {n.action_label || "ACESSAR MEU PLANO DE ESTUDOS"}
@@ -281,7 +311,7 @@ export function Navbar({
                 className="rounded-3 bg-navy text-white fw-bold d-flex align-items-center justify-content-center shadow-sm flex-shrink-0 text-decoration-none"
                 style={{ width: "34px", height: "34px", fontSize: "13px" }}
               >
-                {profile?.full_name ? profile.full_name.charAt(0).toUpperCase() : "O"}
+                {profile?.full_name ? profile.full_name.charAt(0).toUpperCase() : "M"}
               </a>
 
               <div className="d-none d-md-flex flex-column">
@@ -290,7 +320,7 @@ export function Navbar({
                 </span>
                 <div className="mt-1">
                   <span className="text-secondary" style={{ fontSize: "11px" }}>
-                    {profile?.role === "admin" ? "Administrador" : (profile?.role || "Estudante")}
+                    {profile?.role === "admin" ? "Administrador" : (!profile?.role || profile.role.toLowerCase() === "student" || profile.role.toLowerCase() === "user" ? "Estudante" : profile.role)}
                   </span>
                 </div>
               </div>
@@ -298,7 +328,7 @@ export function Navbar({
               <button
                 type="button"
                 onClick={handleLogout}
-                className="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1 rounded-3"
+                className="btn btn-sm moy-btn-logout d-inline-flex align-items-center gap-1 rounded-3"
                 title="Encerrar sessão"
               >
                 <LogOut className="w-3.5 h-3.5" />
@@ -309,7 +339,7 @@ export function Navbar({
         </div>
       </header>
 
-      <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} />
+      <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} returnFocusRef={searchTriggerRef} />
       <FeedbackModal
         open={feedbackOpen}
         onClose={() => setFeedbackOpen(false)}
