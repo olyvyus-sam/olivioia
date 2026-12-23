@@ -6,11 +6,21 @@ import { fetchApi } from "@/lib/api";
 export interface PositionItem {
   id: string;
   title: string;
+  role_title?: string;
+  area?: string | null;
+  locality?: string | null;
+  workload?: string | null;
+  vacancy_class?: string | null;
+  vacancy_status?: string | null;
   education_level?: string;
   requirements?: string;
   salary_raw?: string;
   vacancies_direct?: number;
   vacancies_cr?: boolean;
+  syllabus_pending?: boolean;
+  validation_status?: string;
+  source_url?: string | null;
+  evidence_excerpt?: string | null;
   stages?: string[];
 }
 
@@ -68,6 +78,7 @@ interface SelectorModalState {
   examTitle?: string;
   positions: PositionItem[];
   loading: boolean;
+  sourceUnavailable?: boolean;
   initialMessage?: string;
 }
 
@@ -180,6 +191,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
       examTitle: targetTitle,
       positions: [],
       loading: true,
+      sourceUnavailable: false,
       initialMessage,
     });
 
@@ -189,11 +201,13 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
         ...prev,
         positions: data.positions || [],
         loading: false,
+        sourceUnavailable: false,
       }));
     } catch {
       setSelectorModal((prev) => ({
         ...prev,
         loading: false,
+        sourceUnavailable: true,
         initialMessage: "Não foi possível carregar os cargos deste edital.",
       }));
     }

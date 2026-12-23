@@ -20,6 +20,7 @@ export function SelectPositionModal() {
     selectorModal,
     closeSelectorModal,
     selectExamAndPosition,
+    openSelectorModal,
     activeContext,
   } = useStudyContext();
 
@@ -103,21 +104,49 @@ export function SelectPositionModal() {
 
           {/* Body */}
           <div className="modal-body p-4 text-charcoal">
-            {/* Mensagem de Edital Localizado */}
-            <div className="alert alert-success bg-emerald bg-opacity-10 border border-emerald rounded-3 p-3 mb-4 d-flex align-items-start gap-3">
-              <CheckCircle2 className="w-5 h-5 text-emerald shrink-0 mt-0.5" />
+            {/* Status documental: o edital, as opções e o programa têm estados distintos. */}
+            <div className={`alert ${selectorModal.loading ? "alert-info border border-info" : selectorModal.sourceUnavailable || selectorModal.positions.length === 0 ? "alert-warning border border-gold" : "alert-success bg-emerald bg-opacity-10 border border-emerald"} rounded-3 p-3 mb-4 d-flex align-items-start gap-3`}>
+              {selectorModal.loading ? (
+                <Loader2 className="w-5 h-5 text-navy shrink-0 mt-0.5 animate-spin" />
+              ) : selectorModal.sourceUnavailable || selectorModal.positions.length === 0 ? (
+                <AlertCircle className="w-5 h-5 text-warning shrink-0 mt-0.5" />
+              ) : (
+                <CheckCircle2 className="w-5 h-5 text-emerald shrink-0 mt-0.5" />
+              )}
               <div>
                 <div className="fw-bold text-navy small mb-1">
-                  Edital localizado na base de conhecimento!
+                  {selectorModal.loading
+                    ? "Buscando cargos e áreas na fonte oficial"
+                    : selectorModal.sourceUnavailable
+                      ? "A fonte oficial está indisponível"
+                      : selectorModal.positions.length > 0
+                        ? `${selectorModal.positions.length} opções disponíveis para seleção`
+                        : "Edital localizado; opções aguardam confirmação"}
                 </div>
                 <div className="text-charcoal small lh-sm">
                   {selectorModal.initialMessage ||
-                    "Edital oficial localizado. Selecione seu cargo e sua área para personalizar sua preparação."}
+                    (selectorModal.loading
+                      ? "Estamos consultando as publicações oficiais vinculadas ao concurso."
+                      : selectorModal.sourceUnavailable
+                        ? "Não foi possível confirmar as opções agora. Tente consultar novamente; não vamos presumir cargos ou vagas."
+                        : selectorModal.positions.length > 0
+                          ? "Selecione seu cargo e sua área. O programa é validado separadamente antes de liberar a preparação contextualizada."
+                          : "Ainda não encontramos opções elegíveis confirmadas. Envie o link ou documento oficial complementar para continuar a análise.")}
                 </div>
                 {selectorModal.examTitle && (
                   <div className="mt-2 pt-2 border-top border-emerald border-opacity-25 small fw-bold text-navy">
                     📖 Concurso: <span className="text-forest">{selectorModal.examTitle}</span>
                   </div>
+                )}
+                {selectorModal.sourceUnavailable && selectorModal.examId && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-navy mt-2"
+                    onClick={() => void openSelectorModal(selectorModal.examId, selectorModal.examTitle)}
+                    disabled={selectorModal.loading}
+                  >
+                    Tentar novamente
+                  </button>
                 )}
               </div>
             </div>
@@ -133,7 +162,7 @@ export function SelectPositionModal() {
               <div className="py-5 text-center">
                 <Loader2 className="w-8 h-8 animate-spin text-navy mx-auto mb-2" />
                 <p className="small text-secondary mb-0">
-                  Carregando os cargos identificados no edital...
+                  Buscando cargos e áreas na fonte oficial
                 </p>
               </div>
             ) : selectorModal.positions.length === 0 ? (
@@ -143,7 +172,7 @@ export function SelectPositionModal() {
                   Nenhum cargo específico identificado automaticamente
                 </div>
                 <p className="text-secondary mb-0">
-                  Este edital não possui cargos específicos estruturados. A seleção precisa ser revisada pela equipe pedagógica.
+                  A publicação oficial ainda não confirmou opções de cargo e área selecionáveis. Não estamos tratando isso como ausência definitiva no edital.
                 </p>
               </div>
             ) : (
@@ -152,7 +181,7 @@ export function SelectPositionModal() {
                 <div className="mb-4">
                   <label className="form-label fw-bold text-navy small d-flex align-items-center gap-1 mb-2">
                     <Briefcase className="w-4 h-4 text-forest" />
-                    Selecione o cargo desejado:
+                    Selecione seu cargo e sua área:
                   </label>
                   <div className="position-relative">
                     <select
@@ -186,13 +215,28 @@ export function SelectPositionModal() {
                       </span>
                       {selectedPosition.vacancies_direct !== undefined && (
                         <span className="badge bg-forest text-gold fw-bold px-2 py-1" style={{ fontSize: "11px" }}>
-                          {selectedPosition.vacancies_direct} {selectedPosition.vacancies_direct === 1 ? "Vaga" : "Vagas"}
-                          {selectedPosition.vacancies_cr ? " + CR" : ""}
+                          {selectedPosition.vacancy_status === "CR"
+                            ? "Cadastro de reserva"
+                            : selectedPosition.vacancy_status === "ZERO_VACANCIES"
+                              ? "Sem vaga imediata"
+                              : `${selectedPosition.vacancies_direct} ${selectedPosition.vacancies_direct === 1 ? "Vaga" : "Vagas"}${selectedPosition.vacancies_cr ? " + CR" : ""}`}
                         </span>
                       )}
                     </div>
 
                     <div className="row g-2 small">
+                      {selectedPosition.workload && (
+                        <div className="col-12 col-sm-6">
+                          <span className="text-secondary d-block" style={{ fontSize: "11px" }}>Carga horária:</span>
+                          <strong className="text-charcoal">{selectedPosition.workload}</strong>
+                        </div>
+                      )}
+                      {selectedPosition.locality && (
+                        <div className="col-12 col-sm-6">
+                          <span className="text-secondary d-block" style={{ fontSize: "11px" }}>Unidade:</span>
+                          <strong className="text-charcoal">{selectedPosition.locality}</strong>
+                        </div>
+                      )}
                       <div className="col-12 col-sm-6">
                         <span className="text-secondary d-block" style={{ fontSize: "11px" }}>
                           Escolaridade Exigida:
@@ -221,6 +265,11 @@ export function SelectPositionModal() {
                           <p className="text-charcoal mb-0" style={{ fontSize: "12px", lineHeight: "1.4" }}>
                             {selectedPosition.requirements}
                           </p>
+                        </div>
+                      )}
+                      {selectedPosition.syllabus_pending && (
+                        <div className="col-12 mt-2 alert alert-warning py-2 px-3 mb-0 small">
+                          Cargo e área identificados. O conteúdo programático ainda está pendente de validação; salvar a seleção não libera plano nem geração contextualizada.
                         </div>
                       )}
                     </div>
