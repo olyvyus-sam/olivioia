@@ -304,7 +304,13 @@ def test_selectable_position_parity_and_no_legacy_brand_in_modal():
     assert fields['workload'] == '40H'
     assert fields['syllabus_pending'] is True
 
-    # Ensure no legacy Olivio AI copy remains in the modal component
-    modal_file = Path('/app/../frontend/src/components/modals/select-position-modal.tsx')
-    if modal_file.exists():
-        assert 'olivio ai' not in modal_file.read_text(encoding='utf-8').lower()
+    # Resolve from this test file so the assertion cannot silently skip in CI/worktrees.
+    repo_root = Path(__file__).resolve().parents[2]
+    modal_file = repo_root / 'frontend/src/components/modals/select-position-modal.tsx'
+    modal_source = modal_file.read_text(encoding='utf-8').lower()
+    assert 'olivio ai' not in modal_source
+    assert 'buscando cargos e áreas na fonte oficial' in modal_source
+    assert 'selecione seu cargo e sua área' in modal_source
+    assert 'carga horária' in modal_source
+    assert 'permanecerá bloqueada até que o programa oficial desta área seja validado' in modal_source
+    assert '/concursos/disponiveis' in modal_source

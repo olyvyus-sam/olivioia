@@ -146,16 +146,37 @@ export function SelectPositionModal() {
           <div className="modal-body p-4" style={{ backgroundColor: "#F4F1E8" }}>
             <div
               className="rounded-3 p-3 mb-4 d-flex align-items-start gap-2.5"
-              style={{ backgroundColor: "#FFFFFF", border: "1px solid #E2DDD0" }}
+              style={{
+                backgroundColor: selectorModal.loading ? "#EEF4FA" : selectorModal.sourceUnavailable || positions.length === 0 ? "#FEF2E6" : "#FFFFFF",
+                border: `1px solid ${selectorModal.loading ? "#BFC9D6" : selectorModal.sourceUnavailable || positions.length === 0 ? "#F5C69A" : "#E2DDD0"}`,
+              }}
             >
-              <CheckCircle2 className="w-5 h-5 flex-shrink-0 mt-0.5" style={{ color: "#1D4F38" }} />
+              {selectorModal.loading ? (
+                <Loader2 className="w-5 h-5 flex-shrink-0 mt-0.5 animate-spin" style={{ color: "#EA731A" }} />
+              ) : selectorModal.sourceUnavailable || positions.length === 0 ? (
+                <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" style={{ color: "#EA731A" }} />
+              ) : (
+                <CheckCircle2 className="w-5 h-5 flex-shrink-0 mt-0.5" style={{ color: "#1D4F38" }} />
+              )}
               <div className="small">
                 <div className="fw-bold mb-0.5" style={{ color: "#082446" }}>
-                  Edital localizado na MOY
+                  {selectorModal.loading
+                    ? "Buscando cargos e áreas na fonte oficial"
+                    : selectorModal.sourceUnavailable
+                      ? "A fonte oficial está indisponível"
+                      : positions.length > 0
+                        ? `${positions.length} opções comprovadas disponíveis`
+                        : "Edital localizado; opções aguardam confirmação"}
                 </div>
                 <div style={{ color: "#4A5A6E", lineHeight: 1.45 }}>
                   {selectorModal.initialMessage ||
-                    "Selecione seu cargo e sua área para personalizar a Central de Estudos e o Copiloto."}
+                    (selectorModal.loading
+                      ? "Estamos consultando as publicações oficiais vinculadas ao concurso."
+                      : selectorModal.sourceUnavailable
+                        ? "Não foi possível confirmar as opções agora. Consulte os documentos do concurso; não vamos presumir cargos ou vagas."
+                        : positions.length > 0
+                          ? "Selecione seu cargo e sua área. O programa é verificado separadamente antes de liberar a preparação contextualizada."
+                          : "Ainda não foi possível confirmar opções elegíveis. Consulte os documentos vinculados ao concurso ou envie um link oficial complementar.")}
                 </div>
                 {selectorModal.examTitle && (
                   <div className="mt-2 pt-2 border-top fw-semibold" style={{ color: "#082446", borderColor: "#EEF1F5" }}>
