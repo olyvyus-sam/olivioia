@@ -150,7 +150,7 @@ async def get_exams_summary(
                 organization=ex.organization,
                 year=ex.year,
                 state=ex.state,
-                board_name=ex.board.name if ex.board else "LEGALLE",
+                board_name=ex.board.name if ex.board else "Banca não informada",
                 total_documents=total_docs,
                 total_chunks=total_chunks,
                 disciplines=disciplines_summary,

@@ -92,34 +92,65 @@ async def get_agent_workspace_context(
                 "title": ex.title,
                 "organization": ex.organization,
                 "year": ex.year,
-                "board_name": ex.board.name if ex.board else "LEGALLE CONCURSOS",
+                "board_name": ex.board.name if ex.board else "Banca não informada",
                 "disciplines": disc_list,
             }
         )
 
-    # Identifica o concurso e cargo prioritário do aluno
+    # Identifica o concurso e cargo prioritário do aluno (nunca adota concurso do catálogo sem vínculo ativo)
     active_ue_stmt = (
         select(UserExam)
         .where(UserExam.user_id == current_user.id, UserExam.is_primary == True)
         .options(selectinload(UserExam.position))
     )
     active_ue = (await db.execute(active_ue_stmt)).scalars().first()
-    
-    selected_target = exams_out[0]
-    active_position_dict = None
 
-    if active_ue:
-        for eo in exams_out:
-            if eo["id"] == str(active_ue.exam_id):
-                selected_target = eo
-                break
-        if active_ue.position:
-            active_position_dict = {
-                "id": str(active_ue.position.id),
-                "title": active_ue.position.title,
-                "education_level": active_ue.position.education_level,
-                "salary_raw": active_ue.position.salary_raw,
-            }
+    if not active_ue:
+        return {
+            "exam": None,
+            "disciplines": [],
+            "exams": exams_out,
+            "active_position": None,
+            "context_source": "free_mode",
+        }
+
+    selected_target = None
+    for eo in exams_out:
+        if eo["id"] == str(active_ue.exam_id):
+            selected_target = eo
+            break
+
+    if not selected_target:
+        return {
+            "exam": None,
+            "disciplines": [],
+            "exams": exams_out,
+            "active_position": None,
+            "context_source": "free_mode",
+        }
+
+    active_position_dict = None
+    scoped_disciplines = []
+    if active_ue.position:
+        from app.api.v1.endpoints.context import _position_context_fields
+        from app.services.ssot_engine import get_latest_ssot_snapshot
+        active_position_dict = _position_context_fields(active_ue.position)
+        snap = await get_latest_ssot_snapshot(
+            db, active_ue.exam_id, position_id=active_ue.position.id, auto_compute=False
+        )
+        if snap and snap.get("has_validated_syllabus"):
+            for vd in ((snap.get("official_facts") or {}).get("validated_disciplines") or []):
+                scoped_disciplines.append(
+                    {
+                        "id": str(vd["id"]),
+                        "name": vd["name"],
+                        "weight": float(vd.get("weight") or 1.0),
+                        "topics": [
+                            {"id": str(t["id"]), "title": t.get("title") or "", "order_index": idx}
+                            for idx, t in enumerate(vd.get("topics") or [])
+                        ],
+                    }
+                )
 
     return {
         "exam": {
@@ -130,9 +161,10 @@ async def get_agent_workspace_context(
             "board_name": selected_target["board_name"],
             "active_position": active_position_dict,
         },
-        "disciplines": selected_target["disciplines"],
+        "disciplines": scoped_disciplines,
         "exams": exams_out,
         "active_position": active_position_dict,
+        "context_source": "active_exam",
     }
 
 

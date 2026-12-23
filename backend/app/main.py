@@ -66,10 +66,31 @@ if settings.ALLOWED_ORIGINS:
 app.include_router(api_router, prefix=settings.API_V1_STR)
 
 
+def _read_build_git_sha() -> str:
+    import os
+    from pathlib import Path as _P
+    sha_file = _P("/app/BUILD_GIT_SHA")
+    if sha_file.exists():
+        val = sha_file.read_text(encoding="utf-8").strip()
+        if val:
+            return val
+    return os.environ.get("GIT_COMMIT_SHA", "unknown")
+
+
 @app.get("/", tags=["Root"])
 async def root():
     return {
         "project": settings.PROJECT_NAME,
         "status": "online",
+        "git_sha": _read_build_git_sha(),
         "docs": f"{settings.API_V1_STR}/docs",
+    }
+
+
+@app.get(f"{settings.API_V1_STR}/health", tags=["Health"])
+async def api_health():
+    return {
+        "status": "ok",
+        "project": settings.PROJECT_NAME,
+        "git_sha": _read_build_git_sha(),
     }

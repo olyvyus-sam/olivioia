@@ -14,6 +14,7 @@ import {
   Target,
 } from "lucide-react";
 import { fetchApi } from "@/lib/api";
+import { useStudyContext } from "@/contexts/study-context";
 
 interface TopicRow {
   id: string;
@@ -36,7 +37,10 @@ interface DisciplineGroup {
 }
 
 interface VerticalizedResponse {
-  exam: { id: string; title: string; organization?: string; year?: number } | null;
+  exam: { id: string; title: string; organization?: string; year?: number; board_name?: string } | null;
+  position?: { id: string; title: string; area?: string | null; syllabus_pending?: boolean } | null;
+  has_validated_syllabus?: boolean;
+  syllabus_message?: string | null;
   summary: {
     total_topics: number;
     scheduled_topics: number;
@@ -48,13 +52,21 @@ interface VerticalizedResponse {
 }
 
 export default function EditalVerticalizadoPage() {
+  const { activeContext, loading: contextLoading } = useStudyContext();
   const [data, setData] = useState<VerticalizedResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<"all" | "unstudied" | "attention" | "mastered">("all");
   const [openDiscs, setOpenDiscs] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
-    fetchApi<VerticalizedResponse>("/study-plans/verticalized")
+    if (contextLoading) return;
+    if (!activeContext?.has_active_context || !activeContext.exam?.id) {
+      setData(null);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    fetchApi<VerticalizedResponse>(`/study-plans/verticalized?exam_id=${encodeURIComponent(activeContext.exam.id)}`)
       .then((res) => {
         setData(res);
         const init: Record<string, boolean> = {};
@@ -63,9 +75,9 @@ export default function EditalVerticalizadoPage() {
         });
         setOpenDiscs(init);
       })
-      .catch(() => {})
+      .catch(() => setData(null))
       .finally(() => setLoading(false));
-  }, []);
+  }, [contextLoading, activeContext?.has_active_context, activeContext?.exam?.id, activeContext?.position?.id]);
 
   const statusBadge = (st: TopicRow["status"], score: number) => {
     if (st === "mastered")
@@ -77,8 +89,32 @@ export default function EditalVerticalizadoPage() {
     return <span className="badge bg-secondary bg-opacity-50 text-charcoal">Pendente</span>;
   };
 
+  if (!contextLoading && (!activeContext?.has_active_context || !activeContext.exam?.id)) {
+    return (
+      <div className="card bg-white border rounded-4 p-5 text-center shadow-sm" data-verticalized-state="no_exam">
+        <ListChecks className="w-10 h-10 mx-auto mb-3" style={{ color: "#082446" }} />
+        <h1 className="h5 fw-extrabold mb-2" style={{ color: "#082446" }}>
+          Nenhum concurso ativo selecionado
+        </h1>
+        <p className="small text-secondary mx-auto mb-4" style={{ maxWidth: "52ch" }}>
+          Escolha seu concurso e seu cargo no painel inicial para acompanhar o Edital Verticalizado com os tópicos validados.
+        </p>
+        <div>
+          <Link href="/dashboard" className="btn fw-bold px-4 py-2 rounded-3" style={{ backgroundColor: "#EA731A", color: "#FFFFFF" }}>
+            Escolher meu concurso
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="d-flex flex-column gap-4">
+    <div
+      className="d-flex flex-column gap-4"
+      data-verticalized-state={data?.has_validated_syllabus ? "validated" : "pending"}
+      data-active-exam-id={activeContext?.exam?.id || ""}
+      data-active-position-id={activeContext?.position?.id || ""}
+    >
       <div className="card bg-navy text-cream border border-gold rounded-4 p-4 shadow-sm">
         <div className="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
           <div>
@@ -87,8 +123,18 @@ export default function EditalVerticalizadoPage() {
               <span>EDITAL VERTICALIZADO VIVO</span>
             </div>
             <h1 className="h4 fw-extrabold text-cream mb-1">
-              {data?.exam?.title || "Mapa Item a Item do Seu Edital"}
+              {data?.exam?.title || activeContext?.exam?.title || "Mapa Item a Item do Seu Edital"}
             </h1>
+            {(data?.position?.title || activeContext?.position?.title) && (
+              <div className="small fw-semibold mb-1" style={{ color: "#F4F1E8" }}>
+                Cargo selecionado: {data?.position?.title || activeContext?.position?.title}
+              </div>
+            )}
+            {data && !data.has_validated_syllabus && data.syllabus_message && (
+              <div className="mt-2 rounded-3 p-2.5 small fw-semibold" style={{ backgroundColor: "#FEF2E6", color: "#9A4306", border: "1px solid #F5C69A" }}>
+                {data.syllabus_message}
+              </div>
+            )}
             <p className="small text-cream opacity-75 mb-0">
               Acompanhe a cobertura real de cada tópico do conteúdo programático cruzada com seu domínio em questões e cronograma.
             </p>

@@ -180,80 +180,103 @@ export default function TutorPage() {
   const [loading, setLoading] = useState(false);
   const [activeChunk, setActiveChunk] = useState<RetrievedChunk | null>(null);
 
+  const [localOverrideExamId, setLocalOverrideExamId] = useState<string>("");
+
   useEffect(() => {
     async function loadExams() {
       try {
         const data = await fetchApi<ExamSummaryItem[]>("/questions/exams-summary");
-        if (data && data.length > 0) {
-          setExams(data);
-          setSelectedExamId(data[0].id);
-        } else {
-          const fallback: ExamSummaryItem = {
-            id: "41a61fc9-49df-43be-9bd3-8efb0d64cd82",
-            title: "Fundação Liberato — Professor de Sociologia",
-            organization: "Fundação Escola Técnica Liberato Salzano Vieira da Cunha - RS",
-            year: 2026,
-            state: "RS",
-            board_name: "LEGALLE CONCURSOS",
-            disciplines: [],
-          };
-          setExams([fallback]);
-          setSelectedExamId(fallback.id);
-        }
+        setExams(Array.isArray(data) ? data : []);
       } catch {
-        const fallback: ExamSummaryItem = {
-          id: "41a61fc9-49df-43be-9bd3-8efb0d64cd82",
-          title: "Fundação Liberato — Professor de Sociologia",
-          organization: "Fundação Escola Técnica Liberato Salzano Vieira da Cunha - RS",
-          year: 2026,
-          state: "RS",
-          board_name: "LEGALLE CONCURSOS",
-          disciplines: [],
-        };
-        setExams([fallback]);
-        setSelectedExamId(fallback.id);
+        setExams([]);
       }
     }
     loadExams();
   }, []);
 
-  const currentExam = exams.find((e) => e.id === selectedExamId) || exams[0];
-  const currentBoard = currentExam?.board_name || "LEGALLE CONCURSOS";
-
-  // Atualiza mensagem de boas-vindas sincronizada com o certame e banca setados
   useEffect(() => {
-    if (!currentExam) return;
+    if (localOverrideExamId) {
+      setSelectedExamId(localOverrideExamId);
+    } else if (activeContext?.has_active_context && activeContext.exam?.id) {
+      setSelectedExamId(activeContext.exam.id);
+    } else {
+      setSelectedExamId("");
+    }
+  }, [activeContext?.has_active_context, activeContext?.exam?.id, activeContext?.position?.id, localOverrideExamId]);
+
+  const contextMode: "active_exam" | "tutor_local" | "free_mode" = localOverrideExamId
+    ? "tutor_local"
+    : activeContext?.has_active_context && activeContext.exam?.id
+      ? "active_exam"
+      : "free_mode";
+
+  const currentExam: ExamSummaryItem | null =
+    contextMode === "free_mode"
+      ? null
+      : exams.find((e) => e.id === selectedExamId) ||
+        (contextMode === "active_exam" && activeContext?.exam
+          ? {
+              id: activeContext.exam.id,
+              title: activeContext.exam.title,
+              organization: activeContext.exam.organization,
+              year: activeContext.exam.year,
+              state: activeContext.exam.state,
+              board_name: activeContext.exam.board_name || "Banca não informada",
+              disciplines: (activeContext.disciplines || []).map((d) => ({
+                id: d.id,
+                name: d.name,
+                weight: d.weight,
+                topics_count: d.topics_count,
+                topics: d.topics,
+              })),
+            }
+          : null);
+
+  const currentBoard = currentExam?.board_name || "Banca não informada";
+  const activePositionForTutor = contextMode === "active_exam" ? activeContext?.position || null : null;
+
+  // Atualiza mensagem de boas-vindas sincronizada com o modo real de contexto
+  useEffect(() => {
     setMessages((prev) => {
       if (prev.length > 1) return prev;
+      if (contextMode === "free_mode" || !currentExam) {
+        return [
+          {
+            id: "initial",
+            sender: "tutor",
+            text: "Olá! Você está no **Modo livre** do Tutor Virtual da MOY (nenhum concurso ativo selecionado).\n\nVocê pode tirar dúvidas gerais de estudo aqui ou escolher um concurso no painel inicial para ancorar as respostas no seu edital e cargo.",
+          },
+        ];
+      }
+      const cargoLine = activePositionForTutor ? ` • **Cargo:** ${activePositionForTutor.title}` : "";
+      const scopeNote =
+        contextMode === "tutor_local"
+          ? " *(seleção temporária apenas nesta conversa do Tutor)*"
+          : "";
       return [
         {
           id: "initial",
           sender: "tutor",
-          text: `Olá! Sou seu **Tutor Virtual** calibrado para o certame **${currentExam.title}** (**Banca ${currentBoard}**).\n\nTodas as minhas explicações são fundamentadas nas apostilas, leis e edital cadastrados no seu acervo, com citação de páginas e foco no perfil de cobrança da **${currentBoard}**. Qual tema vamos estudar agora?`,
+          text: `Olá! Sou seu **Tutor Virtual** calibrado para **${currentExam.title}**${cargoLine} (**${currentBoard}**)${scopeNote}.\n\nTodas as minhas explicações usam os documentos e o programa cadastrados para este contexto. Qual tema vamos estudar agora?`,
         },
       ];
     });
-  }, [currentExam?.id, currentBoard]);
+  }, [contextMode, currentExam?.id, currentBoard, activePositionForTutor?.id]);
 
-  // Perguntas sugeridas dinâmicas alinhadas com a banca setada (ex: Legalle Concursos) e o certame
-  const isSociologiaLiberato =
-    !currentExam ||
-    currentExam.title.toLowerCase().includes("liberato") ||
-    currentExam.title.toLowerCase().includes("sociologia");
-
-  const starterQuestions = isSociologiaLiberato
-    ? [
-        `Como a banca ${currentBoard} cobra as diferenças entre Durkheim, Marx e Weber?`,
-        `Quais os pontos essenciais da LDB (Lei 9.394/96) e BNCC para a prova da ${currentBoard}?`,
-        `Explique os conceitos de Capital Cultural e Violência Simbólica em Pierre Bourdieu.`,
-        `Como o Art. 37 da CF/88 e o ECA (Lei 8.069/90) costumam cair nas provas da ${currentBoard}?`,
-      ]
-    : [
-        `Como a banca ${currentBoard} costuma cobrar os tópicos de maior peso de ${currentExam?.title}?`,
-        `Quais são os conceitos e prazos legais mais cobrados pela banca ${currentBoard}?`,
-        `Faça uma síntese comparativa dos pontos críticos do edital para a prova da ${currentBoard}.`,
-        `Quais as principais pegadinhas da banca ${currentBoard} nesta disciplina?`,
-      ];
+  const starterQuestions =
+    contextMode === "free_mode" || !currentExam
+      ? [
+          "Como organizar uma rotina semanal de revisões espaçadas?",
+          "Qual a diferença entre estudo ativo por questões e leitura passiva?",
+          "Como estruturar um plano de estudos quando o edital ainda não foi publicado?",
+          "Como montar flashcards eficientes para memorização de longo prazo?",
+        ]
+      : [
+          `Quais são os tópicos prioritários do programa de ${currentExam.title}?`,
+          `Faça uma síntese dos conceitos essenciais para ${activePositionForTutor?.title || currentExam.title}.`,
+          `Como revisar de forma prática os temas mais cobrados neste concurso?`,
+          `Quais conexões importantes existem entre as referências do programa atual?`,
+        ];
 
   const handleSendMessage = async (textToSend?: string) => {
     const query = textToSend || inputQuery;
@@ -368,9 +391,24 @@ export default function TutorPage() {
                   <h1 className="h5 fw-extrabold text-cream mb-0">
                     Tutor Virtual e Tira-Dúvidas
                   </h1>
-                  <span className="badge rounded-pill bg-gold text-navy fw-extrabold">
-                    Banca {currentBoard}
+                  <span
+                    className="badge rounded-pill fw-extrabold"
+                    style={{ backgroundColor: "#EA731A", color: "#FFFFFF" }}
+                    data-tutor-context-mode={contextMode}
+                    data-active-exam-id={currentExam?.id || ""}
+                    data-active-position-id={activePositionForTutor?.id || ""}
+                  >
+                    {contextMode === "free_mode"
+                      ? "Modo livre"
+                      : contextMode === "tutor_local"
+                        ? "Seleção apenas nesta conversa do Tutor"
+                        : "Contexto ativo do concurso"}
                   </span>
+                  {currentExam && (
+                    <span className="badge rounded-pill bg-white text-navy fw-bold">
+                      {currentBoard}
+                    </span>
+                  )}
                 </div>
                 <p className="small text-cream opacity-80 mb-0 mt-0.5">
                   Tire qualquer dúvida da matéria com explicações passo a passo baseadas nas suas apostilas e no estilo da banca
@@ -418,11 +456,14 @@ export default function TutorPage() {
                 <select
                   value={selectedExamId}
                   onChange={(e) => {
-                    setSelectedExamId(e.target.value);
+                    const val = e.target.value;
+                    setLocalOverrideExamId(val && val !== activeContext?.exam?.id ? val : "");
+                    setSelectedExamId(val);
                     setSelectedDisciplineId("");
                   }}
                   className="form-select bg-white text-navy fw-bold border-gold"
                 >
+                  <option value="">Modo livre (sem concurso selecionado)</option>
                   {exams.map((ex) => (
                     <option key={ex.id} value={ex.id}>
                       {ex.title} • Banca {ex.board_name || "LEGALLE CONCURSOS"} ({ex.year})

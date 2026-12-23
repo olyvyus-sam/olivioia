@@ -100,6 +100,7 @@ const StudyContext = createContext<StudyContextType | undefined>(undefined);
 export function StudyProvider({ children }: { children: React.ReactNode }) {
   const [activeContext, setActiveContext] = useState<ActiveContextData | null>(null);
   const reqSeqRef = useRef<number>(0);
+  const modalReqSeqRef = useRef<number>(0);
   const [loading, setLoading] = useState(true);
   const [confirmationBanner, setConfirmationBanner] = useState<ConfirmationBannerData | null>(null);
 
@@ -161,6 +162,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
     preloadedPositions?: PositionItem[],
     initialMessage?: string
   ) => {
+    const modalSeq = ++modalReqSeqRef.current;
     const targetExamId = examId || activeContext?.exam?.id;
     const targetTitle = examTitle || activeContext?.exam?.title || "Edital do Concurso";
 
@@ -171,6 +173,8 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
         examTitle: targetTitle,
         positions: preloadedPositions,
         loading: false,
+        sourceUnavailable: false,
+        loadError: null,
         initialMessage,
       });
       return;
@@ -181,6 +185,8 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
         isOpen: true,
         positions: [],
         loading: false,
+        sourceUnavailable: false,
+        loadError: null,
         initialMessage: "Nenhum edital ativo. Selecione um concurso no catálogo.",
       });
       return;
@@ -198,15 +204,23 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
     });
 
     try {
-      const data = await fetchApi<{ positions: PositionItem[] }>(`/context/exam/${targetExamId}/positions`);
+      const data = await fetchApi<{ positions: PositionItem[]; source_unavailable?: boolean; code?: string }>(
+        `/context/exam/${targetExamId}/positions`
+      );
+      if (modalSeq !== modalReqSeqRef.current) return;
+      const isOfficialDown =
+        data?.source_unavailable === true || data?.code === "OFFICIAL_SOURCE_UNAVAILABLE";
       setSelectorModal((prev) => ({
         ...prev,
+        examId: targetExamId,
+        examTitle: targetTitle,
         positions: data.positions || [],
         loading: false,
-        sourceUnavailable: Boolean((data as any)?.source_unavailable),
+        sourceUnavailable: isOfficialDown,
         loadError: null,
       }));
     } catch (err: any) {
+      if (modalSeq !== modalReqSeqRef.current) return;
       // Reserve "A fonte oficial está indisponível" STRICTLY for explicit backend confirmation.
       // A generic HTTP 503 (proxy, restart, DB hiccup) must NOT blame the official source.
       const detailCode = String(err?.code || err?.detail?.code || "");
@@ -217,6 +231,8 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
 
       setSelectorModal((prev) => ({
         ...prev,
+        examId: targetExamId,
+        examTitle: targetTitle,
         loading: false,
         sourceUnavailable: isConfirmedOfficialSourceDown,
         loadError: isConfirmedOfficialSourceDown
@@ -230,6 +246,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
   };
 
   const closeSelectorModal = () => {
+    modalReqSeqRef.current += 1;
     setSelectorModal((prev) => ({ ...prev, isOpen: false }));
   };
 

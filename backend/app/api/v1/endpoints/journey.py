@@ -233,20 +233,14 @@ async def list_available_exams_for_journey(
 
     exams = (await db.execute(stmt)).scalars().all()
     out: List[Dict[str, Any]] = []
+    from app.api.v1.endpoints.context import _is_selectable_position, _position_context_fields
     for ex in exams:
-        positions = []
-        for n in ex.notices:
-            for p in n.positions:
-                positions.append(
-                    {
-                        "id": str(p.id),
-                        "title": p.title,
-                        "education_level": p.education_level,
-                        "salary_raw": p.salary_raw,
-                        "vacancies_direct": p.vacancies_direct,
-                        "vacancies_cr": p.vacancies_cr,
-                    }
-                )
+        latest_notice = max(ex.notices, key=lambda n: n.version_sequence) if ex.notices else None
+        positions = [
+            _position_context_fields(p)
+            for p in (latest_notice.positions if latest_notice else [])
+            if _is_selectable_position(p)
+        ]
         if not positions:
             continue
         out.append(
@@ -269,7 +263,29 @@ async def select_position_journey(
     current_user: Annotated[User, Depends(get_current_user)],
     db: AsyncSession = Depends(get_db),
 ) -> Dict[str, Any]:
-    """Seleciona o cargo, ativa o contexto global e dispara/reutiliza o DNA do Concurso."""
+    """Seleciona o cargo, valida vínculo e elegibilidade, ativa o contexto global e dispara/reutiliza o DNA do Concurso."""
+    from app.api.v1.endpoints.context import _is_selectable_position
+    ex_res = await db.execute(
+        select(Exam)
+        .where(Exam.id == body.exam_id)
+        .options(selectinload(Exam.notices).selectinload(ExamNotice.positions))
+    )
+    exam = ex_res.scalars().first()
+    if not exam:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Concurso não encontrado.")
+    latest_notice = max(exam.notices, key=lambda n: n.version_sequence) if exam.notices else None
+    matched = next(
+        (
+            p for p in (latest_notice.positions if latest_notice else [])
+            if p.id == body.position_id and _is_selectable_position(p)
+        ),
+        None,
+    )
+    if not matched:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="O cargo selecionado não pertence à versão vigente deste edital ou não está elegível para seleção.",
+        )
     return await select_position_and_trigger_dna(
         db=db,
         user=current_user,

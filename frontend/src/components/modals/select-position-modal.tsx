@@ -19,6 +19,7 @@ import { useStudyContext } from "@/contexts/study-context";
 type EnrichedPosition = {
   id: string;
   title: string;
+  role_title?: string;
   area?: string | null;
   locality?: string | null;
   workload?: string | null;
@@ -55,6 +56,7 @@ export function SelectPositionModal() {
   } = useStudyContext();
 
   const [selectedPositionId, setSelectedPositionId] = useState<string>("");
+  const [positionFilter, setPositionFilter] = useState<string>("");
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -78,6 +80,14 @@ export function SelectPositionModal() {
   if (!selectorModal.isOpen) return null;
 
   const positions = selectorModal.positions as EnrichedPosition[];
+  const normalizedFilter = positionFilter.trim().toLowerCase();
+  const filteredPositions = normalizedFilter
+    ? positions.filter((p) =>
+        `${p.title || ""} ${p.role_title || ""} ${p.area || ""} ${p.locality || ""}`
+          .toLowerCase()
+          .includes(normalizedFilter)
+      )
+    : positions;
   const selectedPosition = positions.find((p) => p.id === selectedPositionId);
 
   const handleConfirm = async () => {
@@ -256,24 +266,59 @@ export function SelectPositionModal() {
                     <Briefcase className="w-4 h-4" style={{ color: "#EA731A" }} />
                     Selecione seu cargo e sua área ({positions.length} opções verificadas)
                   </label>
-                  <select
-                    id="moy-position-select"
-                    className="form-select form-select-lg rounded-3 fw-semibold py-2.5 px-3"
-                    style={{ backgroundColor: "#FFFFFF", color: "#082446", border: "1px solid #BFC9D6", fontSize: "14px" }}
-                    value={selectedPositionId}
-                    onChange={(e) => setSelectedPositionId(e.target.value)}
-                    disabled={submitting}
-                  >
-                    <option value="" disabled>
-                      Selecione seu cargo e sua área
-                    </option>
-                    {positions.map((pos) => (
-                      <option key={pos.id} value={pos.id}>
-                        {pos.title}
-                        {formatOptionMeta(pos)}
+                  <div className="mb-2">
+                    <input
+                      type="search"
+                      aria-label="Filtrar cargo ou área"
+                      className="form-control form-control-sm rounded-3 py-2 px-3"
+                      style={{ backgroundColor: "#FFFFFF", color: "#082446", border: "1px solid #CFD6E0" }}
+                      placeholder="Filtrar cargo, área ou unidade..."
+                      value={positionFilter}
+                      onChange={(e) => setPositionFilter(e.target.value)}
+                      disabled={submitting}
+                    />
+                  </div>
+                  {filteredPositions.length === 0 ? (
+                    <div
+                      className="rounded-3 p-3 text-center small"
+                      style={{ backgroundColor: "#FFFFFF", border: "1px solid #E2DDD0", color: "#4A5A6E" }}
+                      data-testid="modal-filter-no-match"
+                    >
+                      <p className="fw-bold mb-1" style={{ color: "#082446" }}>
+                        Nenhuma opção corresponde ao filtro &ldquo;{positionFilter.trim()}&rdquo;
+                      </p>
+                      <p className="mb-2">
+                        O edital possui {positions.length} opções verificadas, mas nenhuma coincide com o termo buscado.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setPositionFilter("")}
+                        className="btn btn-sm fw-semibold rounded-3 px-3"
+                        style={{ backgroundColor: "#082446", color: "#FFFFFF" }}
+                      >
+                        Limpar filtro
+                      </button>
+                    </div>
+                  ) : (
+                    <select
+                      id="moy-position-select"
+                      className="form-select form-select-lg rounded-3 fw-semibold py-2.5 px-3"
+                      style={{ backgroundColor: "#FFFFFF", color: "#082446", border: "1px solid #BFC9D6", fontSize: "14px" }}
+                      value={selectedPositionId}
+                      onChange={(e) => setSelectedPositionId(e.target.value)}
+                      disabled={submitting}
+                    >
+                      <option value="" disabled>
+                        Selecione seu cargo e sua área
                       </option>
-                    ))}
-                  </select>
+                      {filteredPositions.map((pos) => (
+                        <option key={pos.id} value={pos.id}>
+                          {pos.title}
+                          {formatOptionMeta(pos)}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </div>
 
                 {selectedPosition && (

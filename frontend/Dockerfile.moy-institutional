@@ -14,7 +14,10 @@ ENV NEXT_PUBLIC_MOY_INSTITUTIONAL=${NEXT_PUBLIC_MOY_INSTITUTIONAL}
 ENV NEXT_PUBLIC_MOY_ALLOW_INDEX=${NEXT_PUBLIC_MOY_ALLOW_INDEX}
 RUN node -e 'const fs=require("fs"),p="node_modules/next/dist/compiled/@next/font/dist/google/loader.js";let s=fs.readFileSync(p,"utf8");s=s.replace(/\.exec\(googleFontFileUrl\)\[1\]/g,".exec(googleFontFileUrl)?.[1]||\"woff2\"");fs.writeFileSync(p,s);' && npm run build
 FROM base AS runner
+ARG GIT_COMMIT_SHA=unknown
+LABEL org.opencontainers.image.revision="${GIT_COMMIT_SHA}"
 ENV NODE_ENV=production
+ENV GIT_COMMIT_SHA=${GIT_COMMIT_SHA}
 ENV PORT=3000
 ENV HOSTNAME="0.0.0.0"
 RUN addgroup --system --gid 1001 nodejs
@@ -23,6 +26,7 @@ RUN mkdir -p ./public
 COPY --from=builder /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+RUN printf "%s\n" "${GIT_COMMIT_SHA}" > /app/BUILD_GIT_SHA
 USER nextjs
 EXPOSE 3000
 CMD ["node", "server.js"]
