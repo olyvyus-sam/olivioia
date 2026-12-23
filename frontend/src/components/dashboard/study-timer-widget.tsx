@@ -70,11 +70,11 @@ export function StudyTimerWidget() {
   const secs = String(seconds % 60).padStart(2, "0");
 
   return (
-    <div className="card bg-navy text-cream border border-gold rounded-4 p-4 shadow-sm h-100 d-flex flex-column justify-content-between">
+    <div className="card bg-navy text-cream border border-white border-opacity-10 rounded-4 p-4 shadow-sm h-100 d-flex flex-column justify-content-between">
       <div>
         <div className="d-flex align-items-center justify-content-between gap-2 mb-3">
           <div>
-            <h3 className="h6 fw-extrabold text-gold mb-0 d-flex align-items-center gap-2">
+            <h3 className="h6 fw-extrabold text-white mb-0 d-flex align-items-center gap-2">
               <Timer className="w-4 h-4" />
               Cronômetro de Estudo Focado
             </h3>
@@ -82,8 +82,8 @@ export function StudyTimerWidget() {
               Registre blocos sem distração
             </small>
           </div>
-          <span className="badge rounded-pill bg-forest text-emerald border border-success d-inline-flex align-items-center gap-1">
-            <Flame className="w-3 h-3 text-gold" />
+          <span className="badge rounded-pill bg-white bg-opacity-10 text-white border border-white border-opacity-25 d-inline-flex align-items-center gap-1">
+            <Flame className="w-3 h-3 text-white" />
             Hoje: {todayMinutes} min
           </span>
         </div>
@@ -100,7 +100,7 @@ export function StudyTimerWidget() {
               onClick={() => switchMode(m.id as TimerMode)}
               className={`btn btn-sm rounded-pill px-2.5 fw-bold ${
                 mode === m.id
-                  ? "btn-gold text-navy"
+                  ? "btn-gold text-white"
                   : "btn-outline-light border-secondary text-cream opacity-75"
               }`}
               style={{ fontSize: "11px" }}
@@ -121,7 +121,7 @@ export function StudyTimerWidget() {
         <button
           type="button"
           onClick={() => setRunning((r) => !r)}
-          className="btn btn-gold text-navy fw-extrabold px-4 d-inline-flex align-items-center gap-2"
+          className="btn btn-gold text-white fw-extrabold px-4 d-inline-flex align-items-center gap-2"
         >
           {running ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
           <span>{running ? "Pausar" : "Iniciar Sessão"}</span>

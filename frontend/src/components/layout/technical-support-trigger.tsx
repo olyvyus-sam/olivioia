@@ -39,7 +39,7 @@ export function TechnicalSupportTrigger({
         <Headset
           size={16}
           strokeWidth={1.8}
-          className="text-gold flex-shrink-0"
+          className="text-navy flex-shrink-0"
           aria-hidden="true"
         />
         <span>{label}</span>
@@ -73,7 +73,7 @@ export function TechnicalSupportTrigger({
         <Headset
           size={16}
           strokeWidth={1.8}
-          className="text-gold flex-shrink-0"
+          className="text-navy flex-shrink-0"
           aria-hidden="true"
         />
         <span>{label}</span>
@@ -92,7 +92,7 @@ export function TechnicalSupportTrigger({
       <Headset
         size={16}
         strokeWidth={1.8}
-        className="text-gold flex-shrink-0"
+        className="text-navy flex-shrink-0"
         aria-hidden="true"
       />
       <span>{label}</span>

@@ -30,13 +30,13 @@ export function ActiveStudyContextBar() {
     <>
       {/* ═══ BANNER DE SUCESSO: SUA PREPARAÇÃO ESTÁ CONFIGURADA ═══ */}
       {confirmationBanner && (
-        <div className="bg-emerald text-white px-3 px-md-4 py-3 shadow-md border-bottom border-gold d-flex align-items-center justify-content-between animate-fadeIn">
+        <div className="bg-navy text-white px-3 px-md-4 py-3 shadow-sm border-bottom d-flex align-items-center justify-content-between animate-fadeIn">
           <div className="d-flex align-items-start gap-3">
-            <div className="rounded-circle bg-white text-emerald p-2 mt-0.5 shrink-0 shadow-sm">
-              <CheckCircle2 className="w-5 h-5 text-emerald" />
+            <div className="rounded-circle bg-white text-navy p-2 mt-0.5 shrink-0 shadow-sm">
+              <CheckCircle2 className="w-5 h-5 text-navy" />
             </div>
             <div>
-              <div className="fw-extrabold fs-6 tracking-tight mb-1 text-gold-light">
+              <div className="fw-extrabold fs-6 tracking-tight mb-1 text-white">
                 {confirmationBanner.title}
               </div>
               <div className="small text-white opacity-95">
@@ -60,34 +60,34 @@ export function ActiveStudyContextBar() {
       )}
 
       {/* ═══ BARRA PERMANENTE DE CONTEXTO ATIVO ═══ */}
-      <div className="bg-navy text-cream border-bottom border-forest px-3 px-md-4 py-2 d-flex flex-wrap align-items-center justify-content-between gap-2 shadow-sm">
+      <div className="bg-navy text-cream border-bottom border-white border-opacity-10 px-3 px-md-4 py-2 d-flex flex-wrap align-items-center justify-content-between gap-2 shadow-sm">
         {hasActiveContext ? (
           <div className="d-flex flex-wrap align-items-center gap-2 gap-md-3 small">
             {/* Tag de Foco */}
-            <span className="badge rounded-pill bg-forest text-gold border border-gold px-2.5 py-1 d-inline-flex align-items-center gap-1.5 fw-bold">
-              <Target className="w-3.5 h-3.5 text-gold" />
+            <span className="badge rounded-pill bg-white bg-opacity-10 text-white border border-white border-opacity-25 px-2.5 py-1 d-inline-flex align-items-center gap-1.5 fw-bold">
+              <Target className="w-3.5 h-3.5 text-white" />
               PREPARAÇÃO ATIVA
             </span>
 
             {/* Nome do Concurso */}
             <div className="d-flex align-items-center gap-1.5 fw-bold text-cream">
-              <GraduationCap className="w-4 h-4 text-gold shrink-0" />
+              <GraduationCap className="w-4 h-4 text-white shrink-0" />
               <span>{exam.title}</span>
               <span className="text-secondary opacity-75 d-none d-sm-inline">
                 ({exam.board_name})
               </span>
             </div>
 
-            <span className="text-forest opacity-50 d-none d-sm-inline">|</span>
+            <span className="text-white opacity-50 d-none d-sm-inline">|</span>
 
             {/* Cargo Ativo */}
             <div className="d-flex align-items-center gap-1.5">
-              <Briefcase className="w-3.5 h-3.5 text-emerald shrink-0" />
+              <Briefcase className="w-3.5 h-3.5 text-navy shrink-0" />
               <span className="badge bg-gold text-navy fw-extrabold px-2 py-0.5 rounded-3">
                 {position?.title || "Cargo não selecionado"}
               </span>
               {position?.salary_raw && (
-                <span className="text-gold-light opacity-90 d-none d-md-inline" style={{ fontSize: "11px" }}>
+                <span className="text-white opacity-90 d-none d-md-inline" style={{ fontSize: "11px" }}>
                   • {position.salary_raw}
                 </span>
               )}
@@ -108,10 +108,10 @@ export function ActiveStudyContextBar() {
             <button
               type="button"
               onClick={() => openSelectorModal()}
-              className="btn btn-sm btn-outline-light border-gold text-gold hover:bg-gold hover:text-navy px-3 py-1 rounded-3 small fw-bold d-inline-flex align-items-center gap-1.5 transition-all"
+              className="btn btn-sm btn-outline-light border-gold text-white hover:bg-gold hover:text-navy px-3 py-1 rounded-3 small fw-bold d-inline-flex align-items-center gap-1.5 transition-all"
               title="Trocar de cargo ou edital mantendo seu progresso"
             >
-              <RefreshCw className="w-3 h-3 text-gold" />
+              <RefreshCw className="w-3 h-3 text-white" />
               <span>Alterar Cargo</span>
             </button>
           ) : (

@@ -142,7 +142,7 @@ export function Sidebar({
 
       <aside
         aria-label="Menu principal"
-        className={`bg-navy text-cream border-end border-forest d-flex flex-column position-fixed top-0 start-0 vh-100 shadow-lg ${
+        className={`bg-navy text-cream border-end border-white border-opacity-10 d-flex flex-column position-fixed top-0 start-0 vh-100 shadow-lg ${
           isOpen ? "d-flex" : "d-none d-lg-flex"
         }`}
         style={{
@@ -155,7 +155,7 @@ export function Sidebar({
         <div
           className={`d-flex align-items-center ${
             isCollapsedDesktop ? "justify-content-center px-2" : "justify-content-between px-3"
-          } border-bottom border-forest bg-navy-deep flex-shrink-0`}
+          } border-bottom border-white border-opacity-10  flex-shrink-0`}
           style={{ height: "var(--navbar-height)" }}
         >
           <Link
@@ -257,7 +257,7 @@ export function Sidebar({
             title="MOY — Ambiente Ativo"
           >
             <span
-              className="rounded-circle bg-emerald d-inline-block flex-shrink-0"
+              className="rounded-circle  d-inline-block flex-shrink-0"
               style={{ width: "8px", height: "8px" }}
             />
             {!isCollapsedDesktop && (

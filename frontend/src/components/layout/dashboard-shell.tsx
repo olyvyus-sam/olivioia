@@ -196,7 +196,7 @@ export function DashboardShell({
                     Seus materiais e seu histórico de estudos continuam preservados.
                   </p>
 
-                  <p className="fw-extrabold text-forest mb-4">
+                  <p className="fw-extrabold text-navy mb-4">
                     Escolha um plano para continuar sua preparação com IA ilimitada:
                   </p>
                   {publicPlans.length > 0 && (
@@ -206,7 +206,7 @@ export function DashboardShell({
                           <div className="border border-secondary border-opacity-25 rounded-3 p-3 h-100 d-flex flex-column justify-content-between bg-light">
                             <div>
                               <div className="fw-extrabold text-navy small">{plan.name}</div>
-                              <div className="h5 fw-extrabold text-forest my-1">
+                              <div className="h5 fw-extrabold text-navy my-1">
                                 {plan.pix_price_formatted || plan.price_formatted}
                               </div>
                               {plan.pix_label && (

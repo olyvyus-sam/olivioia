@@ -232,7 +232,7 @@ export function Navbar({
                 >
                   <div className="card-header bg-navy text-white d-flex align-items-center justify-content-between py-2 px-3">
                     <span className="small fw-bold">Notificações da Plataforma</span>
-                    <span className="badge bg-gold text-navy rounded-pill" style={{ fontSize: "10px" }}>
+                    <span className="badge text-white rounded-pill" style={{ fontSize: "10px" }}>
                       {notifications.length}
                     </span>
                   </div>
@@ -248,7 +248,7 @@ export function Navbar({
                           className={`list-group-item p-3 ${!n.is_read ? "bg-cream" : "bg-white"}`}
                         >
                           <div className="d-flex align-items-start gap-2 mb-1">
-                            <CheckCircle2 className="w-4 h-4 text-emerald flex-shrink-0 mt-1" />
+                            <CheckCircle2 className="w-4 h-4 text-navy flex-shrink-0 mt-1" />
                             <div>
                               <div className="fw-bold text-navy small">{n.title}</div>
                               <p className="text-secondary mb-2" style={{ fontSize: "12px" }}>
@@ -257,7 +257,7 @@ export function Navbar({
                               <button
                                 type="button"
                                 onClick={() => handleActionClick(n)}
-                                className="btn btn-sm btn-gold text-navy fw-bold w-100"
+                                className="btn btn-sm btn-gold text-white fw-bold w-100"
                                 style={{ fontSize: "11px" }}
                               >
                                 {n.action_label || "ACESSAR MEU PLANO DE ESTUDOS"}
