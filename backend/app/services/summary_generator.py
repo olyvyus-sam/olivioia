@@ -9,6 +9,31 @@ from app.services.ollama_client import ollama_service
 from app.services.qdrant_client import qdrant_service
 
 
+PROVIDER_UNAVAILABLE_MARKERS = (
+    "os motores de ia estão temporariamente ocupados",
+    "os motores de ia estao temporariamente ocupados",
+    "nenhum provedor de ia respondeu",
+    "[tutor concurso ia]",
+)
+
+
+class SummaryGenerationUnavailableError(RuntimeError):
+    """Raised when the AI provider times out, is unavailable, or returns no useful content."""
+
+    def __init__(self, message: str = "Não foi possível gerar o resumo porque o motor de IA está temporariamente indisponível. Tente novamente em instantes.", code: str = "AI_PROVIDER_UNAVAILABLE"):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+def is_invalid_summary_output(text: str | None) -> bool:
+    clean = (text or "").strip()
+    if len(clean) < 80:
+        return True
+    low = clean.lower()
+    return any(marker in low for marker in PROVIDER_UNAVAILABLE_MARKERS)
+
+
 class SummaryGeneratorService:
     @staticmethod
     def get_summary_prompt_instructions(summary_type: SummaryTypeEnum, topic_title: str) -> str:
@@ -346,21 +371,20 @@ Foco exclusivo em:
 
         user_prompt = f"FONTES DOCUMENTAIS:\n{assembled_context}\n\nSOLICITAÇÃO:\n{instructions}"
 
+        import os as _os
+        gen_timeout = float(_os.getenv("SUMMARY_GENERATION_TIMEOUT_SECONDS", "110.0"))
+        gen_predict = int(_os.getenv("SUMMARY_GENERATION_NUM_PREDICT", "900"))
         generated_markdown = await ollama_service.generate_chat_response(
             user_prompt=user_prompt,
             system_prompt=system_prompt,
             temperature=0.25,
             num_ctx=4096,
-            num_predict=2200,
-            timeout=30.0,
+            num_predict=gen_predict,
+            timeout=gen_timeout,
         )
 
-        if "[Tutor Concurso IA]" in generated_markdown or len(generated_markdown.strip()) < 80:
-            generated_markdown = self._build_extractive_summary(
-                topic_title=topic_title,
-                summary_type=summary_type,
-                chunks_data=combined_chunks,
-            )
+        if is_invalid_summary_output(generated_markdown):
+            raise SummaryGenerationUnavailableError()
 
         return {
             "title": f"Resumo ({summary_type.value.replace('_', ' ').title()}): {topic_title}",

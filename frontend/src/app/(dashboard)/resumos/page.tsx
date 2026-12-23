@@ -25,6 +25,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { fetchApi } from "@/lib/api";
+import { useStudyContext } from "@/contexts/study-context";
 
 interface SummaryItem {
   id: string;
@@ -46,7 +47,9 @@ export default function ResumosPage() {
   // Form states
   const [topicTitle, setTopicTitle] = useState("");
   const [summaryType, setSummaryType] = useState<string>("topicos");
+  const { activeContext } = useStudyContext();
   const [generating, setGenerating] = useState(false);
+  const [generateError, setGenerateError] = useState<string | null>(null);
 
   const loadSummaries = async () => {
     try {
@@ -64,27 +67,41 @@ export default function ResumosPage() {
     loadSummaries();
   }, []);
 
-  const handleGenerateSummary = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!topicTitle.trim()) return;
-
+  const submitGenerateSummary = async () => {
+    if (!topicTitle.trim() || generating) return;
     setGenerating(true);
+    setGenerateError(null);
     try {
+      const payload: Record<string, any> = {
+        topic_title: topicTitle.trim(),
+        summary_type: summaryType,
+      };
+      if (activeContext?.has_active_context && activeContext.exam?.id && activeContext.position?.id) {
+        payload.exam_id = activeContext.exam.id;
+        payload.position_id = activeContext.position.id;
+      }
       await fetchApi("/summaries/generate", {
         method: "POST",
-        body: JSON.stringify({
-          topic_title: topicTitle,
-          summary_type: summaryType,
-        }),
+        body: JSON.stringify(payload),
       });
       setShowGenerateModal(false);
       setTopicTitle("");
-      loadSummaries();
+      setGenerateError(null);
+      await loadSummaries();
     } catch (err: any) {
-      alert(err.message || "Erro ao gerar resumo.");
+      const msg =
+        err?.detail?.message ||
+        err?.message ||
+        "Não foi possível gerar o resumo agora. Tente novamente em instantes.";
+      setGenerateError(msg);
     } finally {
       setGenerating(false);
     }
+  };
+
+  const handleGenerateSummary = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await submitGenerateSummary();
   };
 
   const handleDelete = async (id: string) => {
@@ -263,6 +280,24 @@ export default function ResumosPage() {
             </CardHeader>
             <CardContent>
               <form onSubmit={handleGenerateSummary} className="space-y-4">
+                {generateError && (
+                  <div
+                    className="rounded-xl p-3 text-sm border"
+                    style={{ backgroundColor: "#FEF2E6", borderColor: "#F5C69A", color: "#9A4306" }}
+                    data-testid="summary-generate-error"
+                  >
+                    <p className="font-semibold mb-2">{generateError}</p>
+                    <button
+                      type="button"
+                      onClick={() => void submitGenerateSummary()}
+                      disabled={generating}
+                      className="px-3 py-1.5 rounded-lg text-xs font-bold text-white"
+                      style={{ backgroundColor: "#EA731A" }}
+                    >
+                      Tentar novamente
+                    </button>
+                  </div>
+                )}
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold">Tema ou Assunto do Resumo</label>
                   <Input
