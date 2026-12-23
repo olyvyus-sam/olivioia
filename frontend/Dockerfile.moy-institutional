@@ -8,12 +8,12 @@ FROM base AS builder
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
-ENV NODE_OPTIONS="--dns-result-order=ipv4first"
+ENV NODE_OPTIONS="--dns-result-order=ipv4first --no-network-family-autoselection"
 ARG NEXT_PUBLIC_MOY_INSTITUTIONAL=true
 ARG NEXT_PUBLIC_MOY_ALLOW_INDEX=true
 ENV NEXT_PUBLIC_MOY_INSTITUTIONAL=${NEXT_PUBLIC_MOY_INSTITUTIONAL}
 ENV NEXT_PUBLIC_MOY_ALLOW_INDEX=${NEXT_PUBLIC_MOY_ALLOW_INDEX}
-RUN node -e 'const fs=require("fs"),p="node_modules/next/dist/compiled/@next/font/dist/google/loader.js";let s=fs.readFileSync(p,"utf8");s=s.replace(/\.exec\(googleFontFileUrl\)\[1\]/g,".exec(googleFontFileUrl)?.[1]||\"woff2\"");fs.writeFileSync(p,s);' && npm run build
+RUN node -e 'const fs=require("fs");for(const f of ["loader.js","fetch-font-file.js","fetch-css-from-google-fonts.js"]){const p="node_modules/next/dist/compiled/@next/font/dist/google/"+f;if(fs.existsSync(p)){let s=fs.readFileSync(p,"utf8");s=s.replace(/\.exec\(googleFontFileUrl\)\[1\]/g,".exec(googleFontFileUrl)?.[1]||\"woff2\"");s=s.replace(/timeout:\s*3000\b/g,"timeout: 20000");fs.writeFileSync(p,s);}}' && npm run build
 FROM base AS runner
 ARG GIT_COMMIT_SHA=unknown
 LABEL org.opencontainers.image.revision="${GIT_COMMIT_SHA}"
