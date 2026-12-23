@@ -597,22 +597,42 @@ small {
   color: #FFFFFF;
 }
 
-/* Cookie banner responsive clearance */
+/* Cookie banner responsive clearance (real Bootstrap lg breakpoint: 992px) */
 .moy-cookie-dock {
   pointer-events: none;
   z-index: 1080;
+  transition: padding-left 0.24s cubic-bezier(0.22, 1, 0.36, 1), bottom 0.2s ease;
 }
 .moy-cookie-dock > .moy-cookie-card {
   pointer-events: auto;
+  width: 100%;
+  max-width: min(860px, 100%) !important;
+  max-height: calc(100dvh - 140px);
+  overflow-y: auto;
 }
 @media (min-width: 992px) {
   .moy-cookie-dock {
     padding-left: calc(var(--sidebar-width) + 1rem) !important;
+    padding-right: 1rem !important;
+  }
+  html[data-moy-sidebar="collapsed"] .moy-cookie-dock {
+    padding-left: calc(var(--sidebar-collapsed-width) + 1rem) !important;
+  }
+  html[data-moy-sidebar="hidden"] .moy-cookie-dock {
+    padding-left: 1rem !important;
   }
 }
 @media (max-width: 991.98px) {
   .moy-cookie-dock {
-    bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px) + 6px) !important;
+    bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px) + 8px) !important;
+    padding-left: 0.75rem !important;
+    padding-right: 0.75rem !important;
+  }
+  html[data-moy-sidebar="hidden"] .moy-cookie-dock {
+    bottom: 0.75rem !important;
+  }
+  html[data-moy-mobile-drawer="open"] .moy-cookie-dock {
+    z-index: 1036 !important;
   }
 }
 

@@ -68,7 +68,7 @@ export function CookieConsentBanner() {
       className={`position-fixed bottom-0 start-0 end-0 p-2 p-md-3 d-print-none ${
         isAuthOrPublic ? "" : "moy-cookie-dock"
       }`}
-      style={{ zIndex: 1080, pointerEvents: "none" }}
+      style={{ zIndex: isAuthOrPublic ? 1080 : undefined, pointerEvents: "none" }}
     >
       <div
         className="container moy-surface-notice moy-cookie-card rounded-4 shadow-lg p-3 p-md-4"

@@ -58,6 +58,7 @@ export function CommandPalette({ open, onClose, returnFocusRef }: CommandPalette
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
@@ -70,16 +71,29 @@ export function CommandPalette({ open, onClose, returnFocusRef }: CommandPalette
       it.href.toLowerCase().includes(q)
   );
 
-  const handleClose = () => {
+  const handleClose = (restoreTriggerFocus = true) => {
     onClose();
     setQuery("");
     setActiveIndex(0);
-    window.requestAnimationFrame(() => {
-      const target = returnFocusRef?.current || previousFocusRef.current;
-      if (target && typeof target.focus === "function") {
-        target.focus();
+    if (restoreTriggerFocus) {
+      window.requestAnimationFrame(() => {
+        const target = returnFocusRef?.current || previousFocusRef.current;
+        if (target && typeof target.focus === "function") {
+          target.focus();
+        }
+      });
+    }
+  };
+
+  const handleNavigate = (href: string) => {
+    handleClose(false);
+    router.push(href);
+    window.setTimeout(() => {
+      const mainEl = document.getElementById("moy-main-content") || document.querySelector("main");
+      if (mainEl && typeof (mainEl as HTMLElement).focus === "function") {
+        (mainEl as HTMLElement).focus();
       }
-    });
+    }, 120);
   };
 
   useEffect(() => {
@@ -107,7 +121,29 @@ export function CommandPalette({ open, onClose, returnFocusRef }: CommandPalette
       if (!open) return;
       if (e.key === "Escape") {
         e.preventDefault();
-        handleClose();
+        handleClose(true);
+      } else if (e.key === "Tab") {
+        const container = dialogRef.current;
+        if (!container) return;
+        const focusables = Array.from(
+          container.querySelectorAll<HTMLElement>(
+            'input:not([disabled]), button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
+          )
+        ).filter((el) => el.offsetParent !== null);
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement as HTMLElement | null;
+        if (!active || !container.contains(active)) {
+          e.preventDefault();
+          first.focus();
+        } else if (e.shiftKey && active === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && active === last) {
+          e.preventDefault();
+          first.focus();
+        }
       } else if (e.key === "ArrowDown") {
         e.preventDefault();
         setActiveIndex((prev) => (filtered.length > 0 ? (prev + 1) % filtered.length : 0));
@@ -115,10 +151,11 @@ export function CommandPalette({ open, onClose, returnFocusRef }: CommandPalette
         e.preventDefault();
         setActiveIndex((prev) => (filtered.length > 0 ? (prev - 1 + filtered.length) % filtered.length : 0));
       } else if (e.key === "Enter" && filtered[activeIndex]) {
-        e.preventDefault();
-        const chosen = filtered[activeIndex];
-        handleClose();
-        router.push(chosen.href);
+        const activeTag = (document.activeElement as HTMLElement | null)?.tagName;
+        if (activeTag === "INPUT" || document.activeElement === dialogRef.current) {
+          e.preventDefault();
+          handleNavigate(filtered[activeIndex].href);
+        }
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -134,9 +171,10 @@ export function CommandPalette({ open, onClose, returnFocusRef }: CommandPalette
       aria-label="Busca rápida"
       className="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-start justify-content-center pt-5 px-3"
       style={{ backgroundColor: "rgba(8, 20, 35, 0.65)", zIndex: 2000 }}
-      onClick={handleClose}
+      onClick={() => handleClose(true)}
     >
       <div
+        ref={dialogRef}
         className="card moy-surface-notice rounded-4 shadow-lg w-100 overflow-hidden"
         style={{ maxWidth: "560px", border: "1px solid rgba(234, 115, 26, 0.45)" }}
         onClick={(e) => e.stopPropagation()}
@@ -156,7 +194,7 @@ export function CommandPalette({ open, onClose, returnFocusRef }: CommandPalette
           />
           <button
             type="button"
-            onClick={handleClose}
+            onClick={() => handleClose(true)}
             className="btn btn-sm btn-link text-cream p-1"
             aria-label="Fechar busca rápida"
           >
@@ -185,10 +223,7 @@ export function CommandPalette({ open, onClose, returnFocusRef }: CommandPalette
                   role="option"
                   aria-selected={isSelected}
                   onMouseEnter={() => setActiveIndex(idx)}
-                  onClick={() => {
-                    handleClose();
-                    router.push(item.href);
-                  }}
+                  onClick={() => handleNavigate(item.href)}
                   className="list-group-item list-group-item-action d-flex align-items-center justify-content-between px-3 py-2.5"
                   style={
                     isSelected

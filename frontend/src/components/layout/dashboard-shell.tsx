@@ -60,6 +60,17 @@ export function DashboardShell({
     }
   }, []);
 
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const state = focusMode ? "hidden" : sidebarCollapsed ? "collapsed" : "expanded";
+    document.documentElement.dataset.moySidebar = state;
+    document.documentElement.dataset.moyMobileDrawer = mobileMenuOpen ? "open" : "closed";
+    return () => {
+      delete document.documentElement.dataset.moySidebar;
+      delete document.documentElement.dataset.moyMobileDrawer;
+    };
+  }, [focusMode, sidebarCollapsed, mobileMenuOpen]);
+
   const toggleSidebarCollapse = () => {
     setSidebarCollapsed((prev) => {
       const next = !prev;
@@ -145,7 +156,7 @@ export function DashboardShell({
               </div>
             )}
 
-          <main className="flex-grow-1 container-fluid olivio-main-container py-3 py-md-4 px-2 px-sm-3 px-md-4">
+          <main id="moy-main-content" tabIndex={-1} className="flex-grow-1 container-fluid olivio-main-container py-3 py-md-4 px-2 px-sm-3 px-md-4">
                       {emailUnverified && (
             <div className="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 py-2 px-3 small rounded-3">
               <span>
