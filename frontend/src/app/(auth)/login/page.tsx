@@ -102,7 +102,14 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-vh-100 d-flex align-items-center justify-content-center p-3 p-sm-4 bg-navy">
+    <div className="min-vh-100 d-flex align-items-start align-items-md-center justify-content-center px-3 pt-4 px-sm-4 pt-sm-4 pb-md-4 bg-navy moy-login-shell">
+      <style>{`
+        @media (max-width: 767.98px) {
+          .moy-login-shell {
+            padding-bottom: 26rem !important;
+          }
+        }
+      `}</style>
       <div className="card bg-cream text-charcoal border border-gold rounded-4 shadow-lg w-100" style={{ maxWidth: "440px" }}>
         <div className="card-header bg-transparent border-0 text-center pt-4 px-4 pb-2">
           <div className="d-flex justify-content-center mb-3">
