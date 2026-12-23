@@ -79,6 +79,7 @@ interface SelectorModalState {
   positions: PositionItem[];
   loading: boolean;
   sourceUnavailable?: boolean;
+  loadError?: string | null;
   initialMessage?: string;
 }
 
@@ -192,6 +193,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
       positions: [],
       loading: true,
       sourceUnavailable: false,
+      loadError: null,
       initialMessage,
     });
 
@@ -201,14 +203,29 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
         ...prev,
         positions: data.positions || [],
         loading: false,
-        sourceUnavailable: false,
+        sourceUnavailable: Boolean((data as any)?.source_unavailable),
+        loadError: null,
       }));
-    } catch {
+    } catch (err: any) {
+      const msg = String(err?.message || "");
+      const statusCode = Number(err?.status || err?.statusCode || 0);
+      const isConfirmedOfficialSourceDown =
+        statusCode === 503 ||
+        err?.source_unavailable === true ||
+        err?.code === "OFFICIAL_SOURCE_UNAVAILABLE" ||
+        msg.toLowerCase().includes("fonte oficial está indisponível") ||
+        msg.toLowerCase().includes("official_source_unavailable");
+
       setSelectorModal((prev) => ({
         ...prev,
         loading: false,
-        sourceUnavailable: true,
-        initialMessage: "Não foi possível carregar os cargos deste edital.",
+        sourceUnavailable: isConfirmedOfficialSourceDown,
+        loadError: isConfirmedOfficialSourceDown
+          ? null
+          : "Não foi possível carregar as opções deste edital agora. Verifique sua conexão ou sessão e tente novamente.",
+        initialMessage: isConfirmedOfficialSourceDown
+          ? "O backend confirmou que a fonte oficial está temporariamente indisponível."
+          : undefined,
       }));
     }
   };

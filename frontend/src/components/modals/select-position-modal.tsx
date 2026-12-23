@@ -48,6 +48,7 @@ function formatOptionMeta(pos: EnrichedPosition): string {
 export function SelectPositionModal() {
   const {
     selectorModal,
+    openSelectorModal,
     closeSelectorModal,
     selectExamAndPosition,
     activeContext,
@@ -164,9 +165,11 @@ export function SelectPositionModal() {
                     ? "Buscando cargos e áreas na fonte oficial"
                     : selectorModal.sourceUnavailable
                       ? "A fonte oficial está indisponível"
-                      : positions.length > 0
-                        ? `${positions.length} opções comprovadas disponíveis`
-                        : "Edital localizado; opções aguardam confirmação"}
+                      : selectorModal.loadError
+                        ? "Não foi possível carregar as opções"
+                        : positions.length > 0
+                          ? `${positions.length} opções comprovadas disponíveis`
+                          : "Edital localizado; opções aguardam confirmação"}
                 </div>
                 <div style={{ color: "#4A5A6E", lineHeight: 1.45 }}>
                   {selectorModal.initialMessage ||
@@ -174,9 +177,11 @@ export function SelectPositionModal() {
                       ? "Estamos consultando as publicações oficiais vinculadas ao concurso."
                       : selectorModal.sourceUnavailable
                         ? "Não foi possível confirmar as opções agora. Consulte os documentos do concurso; não vamos presumir cargos ou vagas."
-                        : positions.length > 0
-                          ? "Selecione seu cargo e sua área. O programa é verificado separadamente antes de liberar a preparação contextualizada."
-                          : "Ainda não foi possível confirmar opções elegíveis. Consulte os documentos vinculados ao concurso ou envie um link oficial complementar.")}
+                        : selectorModal.loadError
+                          ? selectorModal.loadError
+                          : positions.length > 0
+                            ? "Selecione seu cargo e sua área. O programa é verificado separadamente antes de liberar a preparação contextualizada."
+                            : "Ainda não foi possível confirmar opções elegíveis. Consulte os documentos vinculados ao concurso ou envie um link oficial complementar.")}
                 </div>
                 {selectorModal.examTitle && (
                   <div className="mt-2 pt-2 border-top fw-semibold" style={{ color: "#082446", borderColor: "#EEF1F5" }}>
@@ -199,6 +204,25 @@ export function SelectPositionModal() {
                 <p className="fw-semibold small mb-0" style={{ color: "#082446" }}>
                   Buscando cargos e áreas na fonte oficial...
                 </p>
+              </div>
+            ) : selectorModal.loadError ? (
+              <div
+                className="rounded-3 p-4 text-center small"
+                style={{ backgroundColor: "#FEF2E6", border: "1px solid #F5C69A", color: "#9A4306" }}
+              >
+                <AlertCircle className="w-6 h-6 mx-auto mb-2" />
+                <p className="fw-bold mb-1">Não foi possível carregar as opções</p>
+                <p className="mb-3" style={{ color: "#526277" }}>
+                  {selectorModal.loadError}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => openSelectorModal(selectorModal.examId, selectorModal.examTitle)}
+                  className="btn btn-sm fw-bold rounded-3 px-4 py-2"
+                  style={{ backgroundColor: "#EA731A", color: "#FFFFFF", border: "none" }}
+                >
+                  Tentar novamente
+                </button>
               </div>
             ) : positions.length === 0 ? (
               <div
