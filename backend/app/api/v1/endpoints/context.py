@@ -23,6 +23,51 @@ from app.services.ssot_engine import get_latest_ssot_snapshot
 router = APIRouter()
 
 
+async def resolve_user_exam_context(
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    exam_id: Optional[uuid.UUID] = None,
+) -> Optional[UserExam]:
+    """
+    Resolução canônica do vínculo de concurso do estudante:
+    - Com exam_id explícito: retorna apenas o vínculo daquele concurso (sem alterar is_primary).
+    - Sem exam_id: retorna estritamente o vínculo marcado com is_primary=True.
+      Um concurso apenas salvo (is_primary=False) nunca é promovido automaticamente.
+    """
+    if exam_id is not None:
+        stmt = (
+            select(UserExam)
+            .where(UserExam.user_id == user_id, UserExam.exam_id == exam_id)
+            .limit(1)
+        )
+        return (await db.execute(stmt)).scalars().first()
+
+    stmt = (
+        select(UserExam)
+        .where(UserExam.user_id == user_id, UserExam.is_primary == True)  # noqa: E712
+        .order_by(UserExam.updated_at.desc().nullslast(), UserExam.created_at.desc())
+        .limit(1)
+    )
+    return (await db.execute(stmt)).scalars().first()
+
+
+def resolve_valid_position_for_notice(
+    position: Optional[ExamPosition],
+    latest_notice: Optional[ExamNotice],
+) -> Optional[ExamPosition]:
+    """
+    Retorna o cargo somente se existir, pertencer à versão vigente do edital
+    (latest_notice) e continuar elegível para seleção segundo _is_selectable_position.
+    """
+    if position is None or latest_notice is None:
+        return None
+    if position.notice_id != latest_notice.id:
+        return None
+    if not _is_selectable_position(position):
+        return None
+    return position
+
+
 def _is_selectable_position(position: ExamPosition) -> bool:
     """
     A position is selectable when it is either fully VALIDATED or EXTRACTED from an
@@ -211,25 +256,8 @@ async def get_current_study_context(
     Retorna o contexto ativo de preparação do estudante (edital e cargo selecionados).
     Este contexto é a fonte única da verdade para todas as ferramentas da plataforma.
     """
-    # 1. Busca o UserExam primário ativo do estudante
-    ue_stmt = (
-        select(UserExam)
-        .where(UserExam.user_id == current_user.id)
-        .where(UserExam.is_primary == True)
-    )
-    user_exam = (await db.execute(ue_stmt)).scalars().first()
-
-    # Se não houver nenhum primário marcado, busca o mais recente e marca como primário
-    if not user_exam:
-        fallback_stmt = (
-            select(UserExam)
-            .where(UserExam.user_id == current_user.id)
-            .order_by(UserExam.created_at.desc())
-        )
-        user_exam = (await db.execute(fallback_stmt)).scalars().first()
-        if user_exam:
-            user_exam.is_primary = True
-            await db.commit()
+    # 1. Resolução canônica: somente o concurso primário ativo (nunca promove concurso apenas salvo)
+    user_exam = await resolve_user_exam_context(db, current_user.id, exam_id=None)
 
     if not user_exam:
         return ActiveContextResponse(
@@ -268,18 +296,23 @@ async def get_current_study_context(
     ]
     all_positions = [_position_context_fields(p) for p in current_positions]
 
-    # Cargo selecionado
+    # Cargo selecionado — validado estritamente contra a versão vigente e regra de elegibilidade
+    active_pos_obj: Optional[ExamPosition] = None
     active_pos_dict: Optional[Dict[str, Any]] = None
+    position_invalidated = False
     if user_exam.position_id:
         p_stmt = select(ExamPosition).where(ExamPosition.id == user_exam.position_id)
         p = (await db.execute(p_stmt)).scalars().first()
-        if p and latest_notice and p.notice_id == latest_notice.id and _is_selectable_position(p):
-            active_pos_dict = _position_context_fields(p)
-    
+        active_pos_obj = resolve_valid_position_for_notice(p, latest_notice)
+        if active_pos_obj is not None:
+            active_pos_dict = _position_context_fields(active_pos_obj)
+        else:
+            position_invalidated = True
+
     ssot_snapshot = None
-    if user_exam.position_id and latest_notice:
+    if active_pos_obj is not None and latest_notice is not None:
         ssot_snapshot = await get_latest_ssot_snapshot(
-            db, ex.id, position_id=user_exam.position_id, notice_id=latest_notice.id, auto_compute=False,
+            db, ex.id, position_id=active_pos_obj.id, notice_id=latest_notice.id, auto_compute=False,
         )
     disciplines_out = _validated_context_disciplines(ssot_snapshot)
 
@@ -303,7 +336,17 @@ async def get_current_study_context(
         position=active_pos_dict,
         available_positions=all_positions,
         disciplines=disciplines_out,
-        document_status=_student_document_status(ssot_snapshot),
+        document_status=(
+            {
+                "status": "position_invalidated",
+                "message": "O cargo selecionado anteriormente pertence a uma versão anterior do edital ou não está mais elegível. Selecione seu cargo novamente para continuar.",
+                "pending_fields": [],
+                "pending_fields_total": 0,
+                "tools": [],
+            }
+            if position_invalidated
+            else _student_document_status(ssot_snapshot)
+        ),
         study_plan_id=None,
         joined_at=user_exam.created_at.isoformat() if user_exam.created_at else None,
     )

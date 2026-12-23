@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
@@ -59,23 +59,38 @@ export function StudyCopilotCard({ examId }: { examId?: string | null }) {
   const [minutes, setMinutes] = useState<number>(30);
   const [data, setData] = useState<CopilotResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const copilotReqSeqRef = useRef<number>(0);
+  const copilotAbortRef = useRef<AbortController | null>(null);
 
   const loadRecommendation = useCallback(async (mins: number, eid?: string | null) => {
+    const seq = ++copilotReqSeqRef.current;
+    copilotAbortRef.current?.abort();
+    const controller = new AbortController();
+    copilotAbortRef.current = controller;
     setLoading(true);
     try {
       const qs = new URLSearchParams({ available_minutes: String(mins) });
       if (eid) qs.set("exam_id", eid);
-      const res = await fetchApi<CopilotResponse>(`/ssot/copilot/next-action?${qs.toString()}`);
+      const res = await fetchApi<CopilotResponse>(`/ssot/copilot/next-action?${qs.toString()}`, {
+        signal: controller.signal,
+      });
+      if (seq !== copilotReqSeqRef.current) return;
       setData(res);
     } catch {
+      if (seq !== copilotReqSeqRef.current) return;
       setData(null);
     } finally {
-      setLoading(false);
+      if (seq === copilotReqSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    loadRecommendation(minutes, examId);
+    void loadRecommendation(minutes, examId);
+    return () => {
+      copilotAbortRef.current?.abort();
+    };
   }, [minutes, examId, activePositionId, loadRecommendation]);
 
   const isDocPending = data?.student_state === "documentation_incomplete";
@@ -92,6 +107,8 @@ export function StudyCopilotCard({ examId }: { examId?: string | null }) {
   return (
     <section
       aria-label="Próxima ação de estudo"
+      data-copilot-exam-id={data?.exam_id || examId || ""}
+      data-copilot-state={data?.student_state || ""}
       className="card rounded-4 mb-4 overflow-hidden"
       style={{
         backgroundColor: "#FFFFFF",

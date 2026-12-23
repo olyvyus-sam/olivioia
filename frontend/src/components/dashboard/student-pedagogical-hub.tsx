@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
@@ -55,19 +55,32 @@ export function StudentPedagogicalHub({ examId }: { examId?: string | null }) {
   const [hub, setHub] = useState<HubData | null>(null);
   const [replanningBusy, setReplanningBusy] = useState(false);
   const [replanFeedback, setReplanFeedback] = useState<string | null>(null);
+  const hubReqSeqRef = useRef<number>(0);
+  const hubAbortRef = useRef<AbortController | null>(null);
 
   const loadHub = useCallback(async () => {
+    const seq = ++hubReqSeqRef.current;
+    hubAbortRef.current?.abort();
+    const controller = new AbortController();
+    hubAbortRef.current = controller;
     try {
       const qs = examId ? `?exam_id=${examId}` : "";
-      const res = await fetchApi<HubData>(`/ssot/student/hub${qs}`);
+      const res = await fetchApi<HubData>(`/ssot/student/hub${qs}`, {
+        signal: controller.signal,
+      });
+      if (seq !== hubReqSeqRef.current) return;
       setHub(res);
     } catch {
+      if (seq !== hubReqSeqRef.current) return;
       setHub(null);
     }
   }, [examId]);
 
   useEffect(() => {
-    loadHub();
+    void loadHub();
+    return () => {
+      hubAbortRef.current?.abort();
+    };
   }, [loadHub]);
 
   const handleAutoReplan = async () => {

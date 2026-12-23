@@ -39,6 +39,7 @@ interface DisciplineGroup {
 interface VerticalizedResponse {
   exam: { id: string; title: string; organization?: string; year?: number; board_name?: string } | null;
   position?: { id: string; title: string; area?: string | null; syllabus_pending?: boolean } | null;
+  position_invalidated?: boolean;
   has_validated_syllabus?: boolean;
   syllabus_message?: string | null;
   summary: {
@@ -52,7 +53,7 @@ interface VerticalizedResponse {
 }
 
 export default function EditalVerticalizadoPage() {
-  const { activeContext, loading: contextLoading } = useStudyContext();
+  const { activeContext, loading: contextLoading, openSelectorModal } = useStudyContext();
   const [data, setData] = useState<VerticalizedResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<"all" | "unstudied" | "attention" | "mastered">("all");
@@ -131,8 +132,22 @@ export default function EditalVerticalizadoPage() {
               </div>
             )}
             {data && !data.has_validated_syllabus && data.syllabus_message && (
-              <div className="mt-2 rounded-3 p-2.5 small fw-semibold" style={{ backgroundColor: "#FEF2E6", color: "#9A4306", border: "1px solid #F5C69A" }}>
-                {data.syllabus_message}
+              <div
+                className="mt-2 rounded-3 p-2.5 small fw-semibold d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2"
+                style={{ backgroundColor: "#FEF2E6", color: "#9A4306", border: "1px solid #F5C69A" }}
+                data-position-invalidated={data.position_invalidated ? "true" : "false"}
+              >
+                <span>{data.syllabus_message}</span>
+                {data.position_invalidated && (
+                  <button
+                    type="button"
+                    onClick={() => openSelectorModal(activeContext?.exam?.id, activeContext?.exam?.title)}
+                    className="btn btn-sm fw-bold rounded-3 px-3 flex-shrink-0"
+                    style={{ backgroundColor: "#EA731A", color: "#FFFFFF", border: "none" }}
+                  >
+                    Selecionar cargo novamente
+                  </button>
+                )}
               </div>
             )}
             <p className="small text-cream opacity-75 mb-0">

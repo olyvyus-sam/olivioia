@@ -184,52 +184,32 @@ async def get_study_copilot_next_action(
     await access_control_service.enforce_active_access(db, current_user)
     await ensure_ssot_schema(db)
 
-    # 1. Identifica o concurso ativo do estudante
+    # 1. Resolução canônica do concurso ativo (sem exam_id exige is_primary=True)
+    from app.api.v1.endpoints.context import resolve_user_exam_context
+    ue_obj = await resolve_user_exam_context(db, current_user.id, exam_id=exam_id)
     if not exam_id:
-        row_ue = (
-            await db.execute(
-                text(
-                    """
-                    SELECT exam_id, position_id FROM user_exams
-                    WHERE user_id = :uid
-                    ORDER BY is_primary DESC, updated_at DESC NULLS LAST, created_at DESC
-                    LIMIT 1
-                    """
-                ),
-                {"uid": current_user.id},
-            )
-        ).mappings().first()
-        if not row_ue:
+        if not ue_obj:
             return {
                 "student_state": "no_exam",
                 "title": "Escolha ou envie seu primeiro edital",
-                "justification": "Você ainda não vinculou um concurso aos seus estudos. Ao escolher um edital, organizamos automaticamente seus conteúdos e metas.",
+                "justification": "Você ainda não definiu um concurso ativo. Escolha seu concurso para organizarmos conteúdos e metas.",
                 "basis": "estado_inicial",
-                "cta_label": "Explorar concursos disponíveis",
-                "cta_url": "/concursos/disponiveis",
+                "cta_label": "Escolher meu concurso",
+                "cta_url": "/dashboard",
                 "estimated_minutes": 5,
                 "available_minutes": available_minutes,
                 "ssot": None,
             }
-        exam_id = row_ue["exam_id"]
-        pos_id = row_ue["position_id"]
+        exam_id = ue_obj.exam_id
+        pos_id = ue_obj.position_id
     else:
-        row_ue = (
-            await db.execute(
-                text("SELECT position_id FROM user_exams WHERE user_id = :uid AND exam_id = :eid LIMIT 1"),
-                {"uid": current_user.id, "eid": exam_id},
-            )
-        ).mappings().first()
-        pos_id = row_ue["position_id"] if row_ue else None
+        pos_id = ue_obj.position_id if ue_obj else None
 
-    ssot = await get_latest_ssot_snapshot(db, exam_id, position_id=pos_id, auto_compute=True)
-
-    # Compute selectable options using the exact same rule as GET /context/exam/{id}/positions
-    # so dashboard count and modal list never diverge.
+    # Compute selectable options on the latest notice version BEFORE querying SSOT
     pos_rows_all = (
         await db.execute(
             text("""
-                SELECT ep.id, ep.validation_status, ep.vacancies_direct, ep.vacancies_cr, ep.test_stages
+                SELECT ep.id, ep.title, ep.area, ep.locality, ep.validation_status, ep.vacancies_direct, ep.vacancies_cr, ep.test_stages
                 FROM exam_positions ep
                 JOIN exam_notices en ON en.id = ep.notice_id
                 WHERE en.exam_id = :eid
@@ -248,25 +228,26 @@ async def get_study_copilot_next_action(
         if st == "VALIDATED" or (st == "EXTRACTED" and prov.get("edital_binding_confirmed") is True):
             selectable_rows.append(pr)
 
+    selectable_by_id = {str(pr["id"]): pr for pr in selectable_rows}
     records_total = len(pos_rows_all)
     positions_count = len(selectable_rows)
     open_vacancies_sum = sum(int(pr["vacancies_direct"] or 0) for pr in selectable_rows)
-    exam_title = ssot.get("official_facts", {}).get("title") or "seu edital"
 
     selected_position_label = None
     if pos_id:
-        pos_row = (
-            await db.execute(
-                text("SELECT title, area, locality FROM exam_positions WHERE id = :pid LIMIT 1"),
-                {"pid": pos_id},
-            )
-        ).mappings().first()
-        if pos_row:
+        matched_pos = selectable_by_id.get(str(pos_id))
+        if matched_pos:
             selected_position_label = (
-                f"{pos_row['title']} — {pos_row['area']}"
-                if pos_row.get("area")
-                else pos_row["title"]
+                f"{matched_pos['title']} — {matched_pos['area']}"
+                if matched_pos.get("area")
+                else matched_pos["title"]
             )
+        else:
+            # Cargo pertence a versão anterior do edital ou ficou inelegível: não consultar SSOT desse cargo!
+            pos_id = None
+
+    ssot = await get_latest_ssot_snapshot(db, exam_id, position_id=pos_id, auto_compute=True)
+    exam_title = ssot.get("official_facts", {}).get("title") or "seu edital"
 
     # 2a. Se há cargos verificados no edital e o aluno ainda não escolheu
     if not pos_id and positions_count > 0:
@@ -453,16 +434,9 @@ async def get_student_pedagogical_hub(
     await ensure_ssot_schema(db)
 
     if not exam_id:
-        ue = (
-            await db.execute(
-                text(
-                    "SELECT exam_id, position_id FROM user_exams WHERE user_id = :uid "
-                    "ORDER BY is_primary DESC, created_at DESC LIMIT 1"
-                ),
-                {"uid": current_user.id},
-            )
-        ).mappings().first()
-        exam_id = ue["exam_id"] if ue else None
+        from app.api.v1.endpoints.context import resolve_user_exam_context
+        ue_hub = await resolve_user_exam_context(db, current_user.id, exam_id=None)
+        exam_id = ue_hub.exam_id if ue_hub else None
 
     # 1. Continue de onde parou (sessões / simulados / flashcards / questões)
     continue_activity: Optional[Dict[str, Any]] = None

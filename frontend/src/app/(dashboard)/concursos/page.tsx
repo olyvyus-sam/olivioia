@@ -3,7 +3,7 @@
 import { useStudyContext } from "@/contexts/study-context";
 import { useEntitlements } from "@/contexts/entitlements-context";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -160,6 +160,7 @@ export default function ConcursosCatalogPage() {
   const [jobs, setJobs] = useState<ProcessingJobItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const catalogReqSeqRef = useRef<number>(0);
   const [successBanner, setSuccessBanner] = useState<string | null>(null);
 
   // Filtros do Catálogo Centralizado
@@ -221,7 +222,28 @@ export default function ConcursosCatalogPage() {
     }
   }, []);
 
+  const hasActiveFilters = Boolean(
+    search.trim() ||
+    filterBoard.trim() ||
+    filterOrg.trim() ||
+    filterPosition.trim() ||
+    filterYear.trim() ||
+    filterState.trim()
+  );
+
+  const clearCatalogFilters = () => {
+    setSearch("");
+    setFilterBoard("");
+    setFilterOrg("");
+    setFilterPosition("");
+    setFilterYear("");
+    setFilterState("");
+  };
+
   const loadAllData = async () => {
+    const seq = ++catalogReqSeqRef.current;
+    setLoading(true);
+    setErrorMsg(null);
     try {
       const params = new URLSearchParams();
       if (search.trim()) params.set("search", search.trim());
@@ -236,15 +258,20 @@ export default function ConcursosCatalogPage() {
         fetchApi<MyExamItem[]>("/catalog/my-exams"),
         fetchApi<ProcessingJobItem[]>("/catalog/jobs"),
       ]);
+      if (seq !== catalogReqSeqRef.current) return;
 
       setExams(Array.isArray(catalogRes) ? catalogRes : []);
       setMyExams(Array.isArray(myRes) ? myRes : []);
       setJobs(Array.isArray(jobsRes) ? jobsRes : []);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Erro ao carregar o catálogo de concursos.";
+      if (seq !== catalogReqSeqRef.current) return;
+      const msg = err instanceof Error ? err.message : "Não foi possível carregar o catálogo de concursos.";
+      setExams([]);
       setErrorMsg(msg);
     } finally {
-      setLoading(false);
+      if (seq === catalogReqSeqRef.current) {
+        setLoading(false);
+      }
     }
   };
 
@@ -1018,16 +1045,68 @@ export default function ConcursosCatalogPage() {
               <Loader2 className="w-8 h-8 text-navy animate-spin mx-auto mb-2" />
               <p className="text-secondary small">Consultando catálogo de concursos...</p>
             </div>
+          ) : errorMsg ? (
+            <div
+              className="card border shadow-sm rounded-4 p-5 text-center"
+              style={{ backgroundColor: "#FEF2E6", borderColor: "#F5C69A" }}
+              data-testid="catalog-error-state"
+            >
+              <p className="fw-bold mb-1" style={{ color: "#9A4306" }}>
+                Não foi possível carregar o catálogo de concursos
+              </p>
+              <p className="small mb-3" style={{ color: "#4A5A6E" }}>
+                {errorMsg}
+              </p>
+              <div>
+                <button
+                  type="button"
+                  onClick={() => void loadAllData()}
+                  className="btn fw-bold px-4 py-2 rounded-3"
+                  style={{ backgroundColor: "#EA731A", color: "#FFFFFF", border: "none" }}
+                >
+                  Tentar novamente
+                </button>
+              </div>
+            </div>
+          ) : exams.length === 0 && hasActiveFilters ? (
+            <div
+              className="card border shadow-sm rounded-4 p-5 text-center bg-white"
+              data-testid="catalog-filter-empty-state"
+            >
+              <p className="fw-bold mb-1" style={{ color: "#082446" }}>
+                Nenhum concurso corresponde aos filtros aplicados
+              </p>
+              <p className="small text-secondary mb-3">
+                Ajuste ou limpe os filtros para voltar a visualizar os concursos disponíveis.
+              </p>
+              <div className="d-flex justify-content-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={clearCatalogFilters}
+                  className="btn fw-bold px-4 py-2 rounded-3"
+                  style={{ backgroundColor: "#082446", color: "#FFFFFF", border: "none" }}
+                >
+                  Limpar filtros
+                </button>
+              </div>
+            </div>
           ) : exams.length === 0 ? (
-            <div className="card border-0 shadow-sm rounded-4 p-5 text-center bg-white">
-              <p className="text-secondary mb-3">
-                Nenhum concurso encontrado para os filtros selecionados.
+            <div
+              className="card border shadow-sm rounded-4 p-5 text-center bg-white"
+              data-testid="catalog-empty-state"
+            >
+              <p className="fw-bold mb-1" style={{ color: "#082446" }}>
+                Nenhum concurso disponível no catálogo no momento
+              </p>
+              <p className="small text-secondary mb-3">
+                Envie o PDF oficial do seu edital para adicioná-lo e iniciar sua preparação.
               </p>
               <div>
                 <button
                   type="button"
                   onClick={() => setShowUploadForm(true)}
-                  className="btn btn-navy text-gold fw-bold px-4 py-2 rounded-3"
+                  className="btn fw-bold px-4 py-2 rounded-3"
+                  style={{ backgroundColor: "#EA731A", color: "#FFFFFF", border: "none" }}
                 >
                   Enviar Novo Edital para o Catálogo
                 </button>

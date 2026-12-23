@@ -3,7 +3,7 @@ import { RankingWidget } from "@/components/dashboard/ranking-widget";
 import { StudyTimerWidget } from "@/components/dashboard/study-timer-widget";
 import { ContestDnaPanel } from "@/components/journey/contest-dna-panel";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
@@ -199,21 +199,38 @@ export default function DashboardPage() {
   const [expandedDisciplines, setExpandedDisciplines] = useState<Record<string, boolean>>({});
   const { activeContext, loading: contextLoading, refreshContext } = useStudyContext();
   const [onboardingModalOpen, setOnboardingModalOpen] = useState(false);
+  const examsReqSeqRef = useRef<number>(0);
+  const statsReqSeqRef = useRef<number>(0);
+  const examsAbortRef = useRef<AbortController | null>(null);
+  const statsAbortRef = useRef<AbortController | null>(null);
 
   const loadRealStats = async (examId?: string) => {
+    const seq = ++statsReqSeqRef.current;
+    statsAbortRef.current?.abort();
+    const controller = new AbortController();
+    statsAbortRef.current = controller;
     try {
       const q = examId ? `?exam_id=${encodeURIComponent(examId)}` : "";
-      const st = await fetchApi<RealDashboardStats>(`/catalog/dashboard-stats${q}`);
+      const st = await fetchApi<RealDashboardStats>(`/catalog/dashboard-stats${q}`, {
+        signal: controller.signal,
+      });
+      if (seq !== statsReqSeqRef.current) return;
       setRealStats(st);
     } catch {
-      // mantém estado atual
+      // Descarta silenciosamente falhas tardias ou abortadas de requisições obsoletas
+      if (seq !== statsReqSeqRef.current) return;
     }
   };
 
   const loadAllExams = async (selectIdAfter?: string) => {
+    const seq = ++examsReqSeqRef.current;
+    examsAbortRef.current?.abort();
+    const controller = new AbortController();
+    examsAbortRef.current = controller;
     try {
       setLoading(true);
-      const data = await fetchApi<ExamItem[]>("/exams");
+      const data = await fetchApi<ExamItem[]>("/exams", { signal: controller.signal });
+      if (seq !== examsReqSeqRef.current) return;
       const list = Array.isArray(data) ? data : [];
       setExams(list);
       const targetId = selectIdAfter || activeContext?.exam?.id || null;
@@ -225,9 +242,12 @@ export default function DashboardPage() {
         setRealStats(null);
       }
     } catch {
+      if (seq !== examsReqSeqRef.current) return;
       setExams([]);
     } finally {
-      setLoading(false);
+      if (seq === examsReqSeqRef.current) {
+        setLoading(false);
+      }
     }
   };
 
@@ -237,6 +257,10 @@ export default function DashboardPage() {
       setSelectedExamId(activeContext.exam.id);
       void loadAllExams(activeContext.exam.id);
     } else {
+      examsReqSeqRef.current += 1;
+      statsReqSeqRef.current += 1;
+      examsAbortRef.current?.abort();
+      statsAbortRef.current?.abort();
       setSelectedExamId("");
       setRealStats(null);
       setLoading(false);
@@ -245,9 +269,20 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (selectedExamId) {
-      loadRealStats(selectedExamId);
+      void loadRealStats(selectedExamId);
+    } else {
+      statsReqSeqRef.current += 1;
+      statsAbortRef.current?.abort();
+      setRealStats(null);
     }
   }, [selectedExamId]);
+
+  useEffect(() => {
+    return () => {
+      examsAbortRef.current?.abort();
+      statsAbortRef.current?.abort();
+    };
+  }, []);
 
   // Contador regressivo real em tempo real (tick de 1 segundo até a data oficial da prova)
   useEffect(() => {
@@ -467,6 +502,8 @@ export default function DashboardPage() {
       data-dashboard-state="active_exam"
       data-active-exam-id={activeContext?.exam?.id || ""}
       data-active-position-id={activeContext?.position?.id || ""}
+      data-selected-exam-id={selectedExam?.id || ""}
+      data-stats-exam-id={realStats?.exam_id || ""}
     >
       <ContestDnaPanel
         onContextUpdated={() => {

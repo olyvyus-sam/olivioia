@@ -7,11 +7,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.api.v1.endpoints.auth import get_current_user
-from app.api.v1.endpoints.context import _is_selectable_position, _position_context_fields
+from app.api.v1.endpoints.context import (
+    _position_context_fields,
+    resolve_user_exam_context,
+    resolve_valid_position_for_notice,
+)
 from app.core.database import get_db
 from app.models.adaptive import StudentTopicMastery, StudyPlan, StudyPlanItem
-from app.models.catalog import UserExam
-from app.models.exam import Exam, ExamNotice, ExamPosition
+from app.models.exam import Exam, ExamPosition
 from app.models.user import User
 from app.services.ssot_engine import get_latest_ssot_snapshot
 
@@ -23,11 +26,13 @@ def _empty_verticalized(
     exam_dict: Optional[dict] = None,
     position_dict: Optional[dict] = None,
     has_validated_syllabus: bool = False,
+    position_invalidated: bool = False,
     syllabus_message: Optional[str] = None,
 ) -> dict:
     return {
         "exam": exam_dict,
         "position": position_dict,
+        "position_invalidated": position_invalidated,
         "has_validated_syllabus": has_validated_syllabus,
         "syllabus_message": syllabus_message,
         "summary": {
@@ -43,38 +48,19 @@ def _empty_verticalized(
 
 @router.get("/verticalized")
 async def get_verticalized_edital(
-    exam_id: Optional[UUID] = Query(None, description="ID do concurso (opcional; usa o contexto ativo do aluno)"),
+    exam_id: Optional[UUID] = Query(None, description="ID do concurso (opcional; usa o contexto primário ativo do aluno)"),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> Any:
     """
     Edital Verticalizado Vivo:
-    Lê estritamente o contexto ativo do aluno (UserExam primário) e o snapshot SSOT
-    do cargo selecionado. Nunca adota automaticamente um concurso quando o aluno
-    não possui vínculo ativo.
+    - Sem exam_id explícito: usa estritamente a regra canônica de contexto ativo (is_primary=True).
+      Um concurso apenas salvo não se torna ativo por ser o mais recente.
+    - Com exam_id explícito: respeita o vínculo daquele concurso sem alterar o primário da conta.
+    - Valida que o cargo pertence ao concurso e à versão vigente do edital e segue elegível
+      ANTES de consultar o snapshot SSOT. Nunca retorna position=None com has_validated_syllabus=True.
     """
-    if exam_id:
-        ue_stmt = (
-            select(UserExam)
-            .where(UserExam.user_id == current_user.id, UserExam.exam_id == exam_id)
-            .limit(1)
-        )
-    else:
-        ue_stmt = (
-            select(UserExam)
-            .where(UserExam.user_id == current_user.id, UserExam.is_primary == True)  # noqa: E712
-            .limit(1)
-        )
-    user_exam = (await db.execute(ue_stmt)).scalars().first()
-    if not user_exam and not exam_id:
-        user_exam = (
-            await db.execute(
-                select(UserExam)
-                .where(UserExam.user_id == current_user.id)
-                .order_by(UserExam.created_at.desc())
-                .limit(1)
-            )
-        ).scalars().first()
+    user_exam = await resolve_user_exam_context(db, current_user.id, exam_id=exam_id)
 
     if not user_exam:
         return _empty_verticalized(
@@ -98,31 +84,48 @@ async def get_verticalized_edital(
         "organization": exam.organization,
         "year": exam.year,
         "board_name": exam.board.name if exam.board else "Banca não informada",
+        "notice_id": str(latest_notice.id) if latest_notice else None,
+        "notice_version": latest_notice.version_sequence if latest_notice else None,
     }
 
-    position_dict = None
-    position_obj = None
-    if user_exam.position_id:
-        position_obj = await db.get(ExamPosition, user_exam.position_id)
-        if position_obj and latest_notice and position_obj.notice_id == latest_notice.id and _is_selectable_position(position_obj):
-            position_dict = _position_context_fields(position_obj)
-
-    if not position_obj or not latest_notice:
+    if not user_exam.position_id or not latest_notice:
         return _empty_verticalized(
             exam_dict=exam_dict,
-            position_dict=position_dict,
+            position_dict=None,
             has_validated_syllabus=False,
+            position_invalidated=False,
             syllabus_message="Selecione seu cargo e sua área para visualizar o conteúdo programático correspondente.",
         )
+
+    raw_position = await db.get(ExamPosition, user_exam.position_id)
+    valid_position = resolve_valid_position_for_notice(raw_position, latest_notice)
+    if valid_position is None:
+        return _empty_verticalized(
+            exam_dict=exam_dict,
+            position_dict=None,
+            has_validated_syllabus=False,
+            position_invalidated=True,
+            syllabus_message=(
+                "O cargo selecionado anteriormente pertence a uma versão anterior do edital "
+                "ou não está mais elegível. Selecione seu cargo novamente para continuar."
+            ),
+        )
+
+    position_dict = _position_context_fields(valid_position)
 
     snapshot = await get_latest_ssot_snapshot(
         db,
         exam.id,
-        position_id=position_obj.id,
+        position_id=valid_position.id,
         notice_id=latest_notice.id,
         auto_compute=False,
     )
-    has_validated_syllabus = bool(snapshot and snapshot.get("has_validated_syllabus"))
+    snapshot_matches_scope = bool(
+        snapshot
+        and str(snapshot.get("position_id") or "") == str(valid_position.id)
+        and str(snapshot.get("notice_id") or "") == str(latest_notice.id)
+    )
+    has_validated_syllabus = bool(snapshot_matches_scope and snapshot.get("has_validated_syllabus"))
     validated_discs = ((snapshot or {}).get("official_facts") or {}).get("validated_disciplines") or []
 
     if not has_validated_syllabus or not validated_discs:
@@ -130,17 +133,18 @@ async def get_verticalized_edital(
             exam_dict=exam_dict,
             position_dict=position_dict,
             has_validated_syllabus=False,
+            position_invalidated=False,
             syllabus_message="O programa oficial deste cargo ainda precisa ser validado antes de exibir os tópicos do edital verticalizado.",
         )
 
-    # Active study plan for this exam/position
     active_plan = (
         await db.execute(
             select(StudyPlan)
             .where(
                 StudyPlan.user_id == current_user.id,
                 StudyPlan.exam_id == exam.id,
-                StudyPlan.position_id == position_obj.id,
+                StudyPlan.position_id == valid_position.id,
+                StudyPlan.notice_id == latest_notice.id,
                 StudyPlan.is_active == True,  # noqa: E712
             )
             .order_by(StudyPlan.created_at.desc())
@@ -243,6 +247,7 @@ async def get_verticalized_edital(
     return {
         "exam": exam_dict,
         "position": position_dict,
+        "position_invalidated": False,
         "has_validated_syllabus": True,
         "syllabus_message": None,
         "summary": {
