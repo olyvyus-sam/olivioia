@@ -258,18 +258,10 @@ async def list_catalog_exams(
         positions_list: List[Dict[str, Any]] = []
         disciplines_list: List[Dict[str, Any]] = []
 
+        from app.api.v1.endpoints.context import _is_selectable_position, _position_context_fields
         for p in (latest_notice.positions if latest_notice else []):
-            if p.validation_status == "VALIDATED":
-                positions_list.append(
-                    {
-                        "id": str(p.id),
-                        "title": p.title,
-                        "education_level": "Não informado",
-                        "vacancies_direct": None,
-                        "vacancies_cr": None,
-                        "salary_raw": None,
-                    }
-                )
+            if _is_selectable_position(p):
+                positions_list.append(_position_context_fields(p))
 
         edu_label = "Não informado"
         job_info = latest_job_by_exam.get(ex.id)

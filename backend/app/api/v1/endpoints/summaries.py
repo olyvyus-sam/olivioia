@@ -15,7 +15,7 @@ from app.schemas.summary import (
 )
 from app.services.access_control import access_control_service
 from app.services.pdf_export import PDFExportService
-from app.services.summary_generator import summary_generator
+from app.services.summary_generator import SummaryGenerationUnavailableError, is_invalid_summary_output, summary_generator
 
 router = APIRouter()
 
@@ -67,15 +67,60 @@ async def generate_and_save_summary(
             "message": "Resumo por disciplina/cargo exige o contexto validado do concurso.",
         })
 
-    res = await summary_generator.generate_summary(
-        db=db,
-        user_id=current_user.id,
-        topic_title=request.topic_title,
-        summary_type=request.summary_type,
-        exam_id=request.exam_id,
-        discipline_id=discipline_id,
-        official_topic=official_topic,
+    try:
+        res = await summary_generator.generate_summary(
+            db=db,
+            user_id=current_user.id,
+            topic_title=request.topic_title,
+            summary_type=request.summary_type,
+            exam_id=request.exam_id,
+            discipline_id=discipline_id,
+            official_topic=official_topic,
+        )
+    except SummaryGenerationUnavailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={
+                "code": exc.code,
+                "retryable": True,
+                "message": exc.message,
+            },
+        ) from exc
+
+    if is_invalid_summary_output(res.get("content_markdown")):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={
+                "code": "AI_PROVIDER_UNAVAILABLE",
+                "retryable": True,
+                "message": "Não foi possível gerar conteúdo útil para este resumo agora. Tente novamente em instantes.",
+            },
+        )
+
+    # Evita duplicatas em tentativas repetidas para o mesmo escopo/título/formato
+    dup_stmt = select(StudySummary).where(
+        StudySummary.user_id == current_user.id,
+        StudySummary.summary_type == request.summary_type,
+        StudySummary.title == res["title"],
     )
+    if request.exam_id is not None:
+        dup_stmt = dup_stmt.where(
+            StudySummary.exam_id == request.exam_id,
+            StudySummary.discipline_id == discipline_id,
+            StudySummary.topic_id == topic_id,
+            StudySummary.ssot_snapshot_id == snapshot_id,
+        )
+    else:
+        dup_stmt = dup_stmt.where(StudySummary.exam_id.is_(None))
+
+    existing_summary = (await db.execute(dup_stmt.order_by(StudySummary.created_at.desc()).limit(1))).scalar_one_or_none()
+    if existing_summary is not None:
+        existing_summary.content_markdown = res["content_markdown"]
+        existing_summary.sources_cited_json = {"sources": res["sources_cited"]}
+        existing_summary.tags = res["tags"]
+        await db.commit()
+        await db.refresh(existing_summary)
+        return await _summary_response(db, current_user, existing_summary)
 
     summary = StudySummary(
         user_id=current_user.id,

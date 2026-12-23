@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { fetchApi } from "@/lib/api";
+import { useStudyContext } from "@/contexts/study-context";
 
 interface PositionOption {
   id: string;
@@ -84,7 +85,11 @@ export function OnboardingJourneyModal({
   // Opção 3 — Catálogo
   const [catalogSearch, setCatalogSearch] = useState("");
   const [availableExams, setAvailableExams] = useState<AvailableExam[]>([]);
+  const { refreshContext } = useStudyContext();
   const [loadingCatalog, setLoadingCatalog] = useState(false);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
+  const [catalogSourceUnavailable, setCatalogSourceUnavailable] = useState(false);
+  const catalogReqSeqRef = useRef<number>(0);
 
   // Etapa 2 — Seleção de Cargo
   const [selectedExam, setSelectedExam] = useState<IngestResult["exam"] | null>(null);
@@ -151,15 +156,40 @@ export function OnboardingJourneyModal({
   if (!isOpen) return null;
 
   const loadCatalog = async (q: string) => {
+    const seq = ++catalogReqSeqRef.current;
     setLoadingCatalog(true);
+    setCatalogError(null);
+    setCatalogSourceUnavailable(false);
     try {
       const qs = q.trim() ? `?search=${encodeURIComponent(q.trim())}` : "";
-      const res = await fetchApi<{ exams: AvailableExam[] }>(`/journey/available-exams${qs}`);
-      setAvailableExams(res.exams || []);
-    } catch {
+      const res = await fetchApi<{ exams: AvailableExam[]; source_unavailable?: boolean; code?: string }>(
+        `/journey/available-exams${qs}`
+      );
+      if (seq !== catalogReqSeqRef.current) return;
+      if (res?.source_unavailable === true || res?.code === "OFFICIAL_SOURCE_UNAVAILABLE") {
+        setCatalogSourceUnavailable(true);
+        setAvailableExams([]);
+      } else {
+        setAvailableExams(res.exams || []);
+      }
+    } catch (err: any) {
+      if (seq !== catalogReqSeqRef.current) return;
+      const detailCode = String(err?.code || err?.detail?.code || "");
+      const isOfficialDown =
+        err?.source_unavailable === true ||
+        err?.detail?.source_unavailable === true ||
+        detailCode === "OFFICIAL_SOURCE_UNAVAILABLE";
       setAvailableExams([]);
+      if (isOfficialDown) {
+        setCatalogSourceUnavailable(true);
+        setCatalogError(null);
+      } else {
+        setCatalogError("Não foi possível carregar o catálogo agora. Verifique sua conexão ou sessão e tente novamente.");
+      }
     } finally {
-      setLoadingCatalog(false);
+      if (seq === catalogReqSeqRef.current) {
+        setLoadingCatalog(false);
+      }
     }
   };
 
@@ -246,6 +276,7 @@ export function OnboardingJourneyModal({
           }),
         }
       );
+      await refreshContext();
       if (res.status === "ready") {
         setEnvReady(true);
       }
@@ -484,9 +515,34 @@ export function OnboardingJourneyModal({
                   <div style={{ maxHeight: "260px", overflowY: "auto" }} className="d-flex flex-column gap-2">
                     {loadingCatalog ? (
                       <div className="small text-secondary text-center py-4">Buscando concursos disponíveis...</div>
+                    ) : catalogSourceUnavailable ? (
+                      <div className="p-3 rounded-3 text-center small" style={{ backgroundColor: "#FEF2E6", border: "1px solid #F5C69A", color: "#9A4306" }}>
+                        <div className="fw-bold mb-1">A fonte oficial está indisponível</div>
+                        <div className="mb-2">O servidor confirmou indisponibilidade temporária da fonte oficial.</div>
+                        <button type="button" onClick={() => loadCatalog(catalogSearch)} className="btn btn-sm fw-bold rounded-3 px-3" style={{ backgroundColor: "#082446", color: "#FFFFFF" }}>
+                          Tentar novamente
+                        </button>
+                      </div>
+                    ) : catalogError ? (
+                      <div className="p-3 rounded-3 text-center small" style={{ backgroundColor: "#FEF2E6", border: "1px solid #F5C69A", color: "#9A4306" }}>
+                        <div className="fw-bold mb-1">Não foi possível carregar os concursos</div>
+                        <div className="mb-2" style={{ color: "#4A5A6E" }}>{catalogError}</div>
+                        <button type="button" onClick={() => loadCatalog(catalogSearch)} className="btn btn-sm fw-bold rounded-3 px-3" style={{ backgroundColor: "#EA731A", color: "#FFFFFF", border: "none" }}>
+                          Tentar novamente
+                        </button>
+                      </div>
                     ) : availableExams.length === 0 ? (
                       <div className="small text-secondary text-center py-4">
-                        Nenhum concurso encontrado. Você pode enviar o PDF na opção 1 acima.
+                        {catalogSearch.trim() ? (
+                          <>
+                            <div className="fw-bold text-navy mb-1">Nenhum concurso corresponde à busca &ldquo;{catalogSearch.trim()}&rdquo;.</div>
+                            <button type="button" onClick={() => { setCatalogSearch(""); loadCatalog(""); }} className="btn btn-sm btn-outline-secondary mt-1">
+                              Limpar busca
+                            </button>
+                          </>
+                        ) : (
+                          <div>Nenhum concurso disponível no catálogo no momento. Você pode enviar o PDF ou informar o link oficial acima.</div>
+                        )}
                       </div>
                     ) : (
                       availableExams.map((ex) => (

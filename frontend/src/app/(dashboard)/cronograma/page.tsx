@@ -91,15 +91,12 @@ export default function CronogramaPage() {
   const [targetDate, setTargetDate] = useState<string>("");
   const [generatingPlan, setGeneratingPlan] = useState(false);
 
-  // Carrega lista de concursos disponíveis
+  // Carrega lista de concursos disponíveis sem adotar automaticamente nenhum certame sem vínculo ativo
   const loadExams = async () => {
     try {
       setLoadingExams(true);
       const data = await fetchApi<ExamSummary[]>("/questions/exams-summary");
-      setExams(data);
-      if (data.length > 0) {
-        setSelectedExamId(data[0].id);
-      }
+      setExams(Array.isArray(data) ? data : []);
     } catch (err) {
       console.error("Erro ao carregar lista de concursos:", err);
     } finally {
@@ -110,6 +107,15 @@ export default function CronogramaPage() {
   useEffect(() => {
     loadExams();
   }, []);
+
+  useEffect(() => {
+    if (activeContext?.has_active_context && activeContext.exam?.id) {
+      setSelectedExamId(activeContext.exam.id);
+    } else if (activeContext && !activeContext.has_active_context) {
+      setSelectedExamId("");
+      setActivePlan(null);
+    }
+  }, [activeContext?.has_active_context, activeContext?.exam?.id, activeContext?.position?.id]);
 
   // Carrega o plano ativo do concurso selecionado
   const loadActivePlan = async (examId: string) => {
@@ -438,9 +444,21 @@ export default function CronogramaPage() {
               <span className="text-[11px] font-bold text-[#6B7280] uppercase tracking-wider">
                 Concurso em Planejamento:
               </span>
-              <p className="text-sm font-bold text-[#142B45] m-0">
-                {selectedExam ? selectedExam.title : "Carregando concursos..."}
+              <p
+                className="text-sm font-bold text-[#082446] m-0"
+                data-active-exam-id={activeContext?.exam?.id || ""}
+                data-active-position-id={activeContext?.position?.id || ""}
+              >
+                {activeContext?.has_active_context
+                  ? (activeContext.exam?.title || selectedExam?.title || "Concurso ativo")
+                  : "Nenhum concurso ativo selecionado"}
               </p>
+              {activeContext?.position?.title && (
+                <p className="text-xs font-semibold text-[#526277] m-0">
+                  Cargo ativo: {activeContext.position.title}
+                  {activeContext.position.syllabus_pending ? " • Programa oficial pendente de validação" : ""}
+                </p>
+              )}
             </div>
           </div>
 
@@ -455,7 +473,7 @@ export default function CronogramaPage() {
             >
               {exams.map((ex) => (
                 <option key={ex.id} value={ex.id}>
-                  {ex.title} ({ex.board_name || "LEGALLE"})
+                  {ex.title} ({ex.board_name || "Banca não informada"})
                 </option>
               ))}
             </select>

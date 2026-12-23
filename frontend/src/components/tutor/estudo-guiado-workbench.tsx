@@ -239,7 +239,7 @@ function InteractiveQuestionCard({ q, index }: { q: GeneratedQuestionItem; index
     <div className="rounded-xl bg-white dark:bg-slate-900 border border-[#142B45]/20 p-4 sm:p-5 space-y-3 shadow-sm">
       <div className="flex items-center justify-between gap-2">
         <span className="text-[11px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded bg-[#142B45] text-[#D6B46A]">
-          Questão {index + 1} • Padrão Legalle
+          Questão {index + 1}
         </span>
         <span className="text-[11px] font-semibold text-slate-500">
           Fonte: {q.source_reference}
@@ -349,7 +349,7 @@ export default function AgentesPage() {
   const [newOrg, setNewOrg] = useState("");
   const [newYear, setNewYear] = useState(2026);
   const [newState, setNewState] = useState("RS");
-  const [newBoard, setNewBoard] = useState("LEGALLE");
+  const [newBoard, setNewBoard] = useState("");
   const [creatingExam, setCreatingExam] = useState(false);
 
   const [messages, setMessages] = useState<Message[]>([]);
@@ -441,10 +441,10 @@ export default function AgentesPage() {
   ) => {
     if (isLoading) return;
 
-    const topicText = currentTopic?.title || customQuery || "Teorias Sociológicas Clássicas";
+    const topicText = currentTopic?.title || customQuery || "Tópico selecionado";
     const actionLabels: Record<string, string> = {
       explain_and_summarize: `📖 Gerar Resumo Estrito da Apostila sobre: "${topicText}"`,
-      generate_questions: `📝 Gerar 10 Questões Inéditas (Padrão Legalle) sobre: "${topicText}"`,
+      generate_questions: `📝 Gerar 10 Questões Inéditas sobre: "${topicText}"`,
       generate_flashcards: `🃏 Criar 10 Flashcards sobre: "${topicText}"`,
       schedule_blocks: `🗓️ Agendar Ciclo de Estudo no Cronograma para: "${topicText}"`,
     };

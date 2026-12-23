@@ -3,7 +3,7 @@ import { RankingWidget } from "@/components/dashboard/ranking-widget";
 import { StudyTimerWidget } from "@/components/dashboard/study-timer-widget";
 import { ContestDnaPanel } from "@/components/journey/contest-dna-panel";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
@@ -32,6 +32,8 @@ import {
 import { fetchApi } from "@/lib/api";
 import { StudyCopilotCard } from "@/components/dashboard/study-copilot-card";
 import { StudentPedagogicalHub } from "@/components/dashboard/student-pedagogical-hub";
+import { useStudyContext } from "@/contexts/study-context";
+import { OnboardingJourneyModal } from "@/components/journey/onboarding-journey-modal";
 
 interface TopicItem {
   id: string;
@@ -191,49 +193,96 @@ export default function DashboardPage() {
   const [newOrg, setNewOrg] = useState("");
   const [newYear, setNewYear] = useState(2026);
   const [newState, setNewState] = useState("RS");
-  const [newBoard, setNewBoard] = useState("LEGALLE");
+  const [newBoard, setNewBoard] = useState("");
   const [creating, setCreating] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [expandedDisciplines, setExpandedDisciplines] = useState<Record<string, boolean>>({});
+  const { activeContext, loading: contextLoading, refreshContext } = useStudyContext();
+  const [onboardingModalOpen, setOnboardingModalOpen] = useState(false);
+  const examsReqSeqRef = useRef<number>(0);
+  const statsReqSeqRef = useRef<number>(0);
+  const examsAbortRef = useRef<AbortController | null>(null);
+  const statsAbortRef = useRef<AbortController | null>(null);
 
   const loadRealStats = async (examId?: string) => {
+    const seq = ++statsReqSeqRef.current;
+    statsAbortRef.current?.abort();
+    const controller = new AbortController();
+    statsAbortRef.current = controller;
     try {
       const q = examId ? `?exam_id=${encodeURIComponent(examId)}` : "";
-      const st = await fetchApi<RealDashboardStats>(`/catalog/dashboard-stats${q}`);
+      const st = await fetchApi<RealDashboardStats>(`/catalog/dashboard-stats${q}`, {
+        signal: controller.signal,
+      });
+      if (seq !== statsReqSeqRef.current) return;
       setRealStats(st);
     } catch {
-      // mantém estado atual
+      // Descarta silenciosamente falhas tardias ou abortadas de requisições obsoletas
+      if (seq !== statsReqSeqRef.current) return;
     }
   };
 
   const loadAllExams = async (selectIdAfter?: string) => {
+    const seq = ++examsReqSeqRef.current;
+    examsAbortRef.current?.abort();
+    const controller = new AbortController();
+    examsAbortRef.current = controller;
     try {
       setLoading(true);
-      const data = await fetchApi<ExamItem[]>("/exams");
-      if (data && data.length > 0) {
-        setExams(data);
-        const chosenId = selectIdAfter || selectedExamId || data[0].id;
-        setSelectedExamId(chosenId);
-        await loadRealStats(chosenId);
+      const data = await fetchApi<ExamItem[]>("/exams", { signal: controller.signal });
+      if (seq !== examsReqSeqRef.current) return;
+      const list = Array.isArray(data) ? data : [];
+      setExams(list);
+      const targetId = selectIdAfter || activeContext?.exam?.id || null;
+      if (targetId) {
+        setSelectedExamId(targetId);
+        await loadRealStats(targetId);
       } else {
-        setExams([]);
+        setSelectedExamId("");
+        setRealStats(null);
       }
     } catch {
+      if (seq !== examsReqSeqRef.current) return;
       setExams([]);
     } finally {
-      setLoading(false);
+      if (seq === examsReqSeqRef.current) {
+        setLoading(false);
+      }
     }
   };
 
   useEffect(() => {
-    loadAllExams();
-  }, []);
+    if (contextLoading) return;
+    if (activeContext?.has_active_context && activeContext.exam?.id) {
+      setSelectedExamId(activeContext.exam.id);
+      void loadAllExams(activeContext.exam.id);
+    } else {
+      examsReqSeqRef.current += 1;
+      statsReqSeqRef.current += 1;
+      examsAbortRef.current?.abort();
+      statsAbortRef.current?.abort();
+      setSelectedExamId("");
+      setRealStats(null);
+      setLoading(false);
+    }
+  }, [contextLoading, activeContext?.has_active_context, activeContext?.exam?.id, activeContext?.position?.id]);
 
   useEffect(() => {
     if (selectedExamId) {
-      loadRealStats(selectedExamId);
+      void loadRealStats(selectedExamId);
+    } else {
+      statsReqSeqRef.current += 1;
+      statsAbortRef.current?.abort();
+      setRealStats(null);
     }
   }, [selectedExamId]);
+
+  useEffect(() => {
+    return () => {
+      examsAbortRef.current?.abort();
+      statsAbortRef.current?.abort();
+    };
+  }, []);
 
   // Contador regressivo real em tempo real (tick de 1 segundo até a data oficial da prova)
   useEffect(() => {
@@ -314,7 +363,23 @@ export default function DashboardPage() {
     }
   };
 
-  const selectedExam = exams.find((x) => x.id === selectedExamId) || exams[0];
+  const hasActiveExam = Boolean(activeContext?.has_active_context && activeContext?.exam?.id);
+  const effectiveExamId = selectedExamId || activeContext?.exam?.id || "";
+  const selectedExam = hasActiveExam
+    ? (exams.find((x) => x.id === effectiveExamId) ||
+        (activeContext?.exam
+          ? {
+              id: activeContext.exam.id,
+              title: activeContext.exam.title,
+              organization: activeContext.exam.organization,
+              year: activeContext.exam.year,
+              state: activeContext.exam.state,
+              is_active: true,
+              notices: [],
+              created_at: "",
+            }
+          : undefined))
+    : undefined;
   const latestNotice =
     selectedExam?.notices && selectedExam.notices.length > 0
       ? selectedExam.notices[selectedExam.notices.length - 1]
@@ -327,7 +392,7 @@ export default function DashboardPage() {
   const effectiveSalary =
     mainPosition?.salary_raw || realStats?.exam_metadata?.salary_raw || null;
   const effectivePositionTitle =
-    mainPosition?.title || realStats?.exam_metadata?.position_title || null;
+    activeContext?.position?.title || realStats?.exam_metadata?.position_title || null;
 
   // Usar dados do realStats como fonte principal para disciplinas (tem topics + is_priority)
   const disciplinesForDisplay: Array<{
@@ -361,13 +426,89 @@ export default function DashboardPage() {
 
   const rec = realStats?.next_recommendation;
 
+  if (!contextLoading && !hasActiveExam) {
+    return (
+      <div className="container-fluid px-0 pb-5" data-dashboard-state="no_exam">
+        <section
+          aria-label="Escolha do seu concurso"
+          className="card rounded-4 overflow-hidden mb-4"
+          style={{
+            backgroundColor: "#FFFFFF",
+            border: "1px solid #E2E6EC",
+            borderTop: "4px solid #EA731A",
+            boxShadow: "0 4px 18px rgba(8, 36, 70, 0.06)",
+          }}
+        >
+          <div className="p-4 p-lg-5">
+            <div className="row align-items-center g-4">
+              <div className="col-12 col-lg-8">
+                <span
+                  className="d-inline-flex align-items-center gap-1.5 badge rounded-pill px-3 py-1.5 mb-3 fw-bold"
+                  style={{ backgroundColor: "#082446", color: "#FFFFFF", fontSize: "11.5px", letterSpacing: "0.04em" }}
+                >
+                  <Sparkles className="w-3.5 h-3.5" style={{ color: "#EA731A" }} />
+                  MOY • Início da sua preparação
+                </span>
+                <h1 className="h3 fw-extrabold mb-2" style={{ color: "#082446" }}>
+                  Escolha seu concurso para começar a estudar com foco
+                </h1>
+                <p className="mb-4" style={{ color: "#4A5A6E", maxWidth: "60ch", lineHeight: 1.55 }}>
+                  Você ainda não tem um concurso ativo. No assistente da MOY, você pode selecionar um edital já disponível no catálogo, enviar o PDF oficial ou informar o link da publicação para organizar seu cargo, edital verticalizado, cronograma e tutor no mesmo contexto.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setOnboardingModalOpen(true)}
+                  className="btn btn-lg fw-bold d-inline-flex align-items-center justify-content-center gap-2 px-4 py-3 rounded-3"
+                  style={{ backgroundColor: "#EA731A", color: "#FFFFFF", border: "none" }}
+                  data-testid="dashboard-primary-choose-exam"
+                >
+                  <Plus className="w-5 h-5" />
+                  <span>Escolher meu concurso</span>
+                </button>
+              </div>
+              <div className="col-12 col-lg-4">
+                <div
+                  className="rounded-4 p-4"
+                  style={{ backgroundColor: "#F4F1E8", border: "1px solid #E2DDD0" }}
+                >
+                  <div className="small fw-extrabold text-uppercase mb-2" style={{ color: "#082446", letterSpacing: "0.05em" }}>
+                    Como você pode entrar
+                  </div>
+                  <ul className="list-unstyled small mb-0 d-flex flex-column gap-2" style={{ color: "#4A5A6E" }}>
+                    <li>• Escolher um concurso no catálogo</li>
+                    <li>• Enviar o PDF oficial do edital</li>
+                    <li>• Informar o link oficial do concurso</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <OnboardingJourneyModal
+          isOpen={onboardingModalOpen}
+          onClose={() => setOnboardingModalOpen(false)}
+          onCompleted={() => {
+            setOnboardingModalOpen(false);
+            void refreshContext();
+          }}
+        />
+      </div>
+    );
+  }
+
   return (
-    <div className="container-fluid px-0 pb-5">
+    <div
+      className="container-fluid px-0 pb-5"
+      data-dashboard-state="active_exam"
+      data-active-exam-id={activeContext?.exam?.id || ""}
+      data-active-position-id={activeContext?.position?.id || ""}
+      data-selected-exam-id={selectedExam?.id || ""}
+      data-stats-exam-id={realStats?.exam_id || ""}
+    >
       <ContestDnaPanel
         onContextUpdated={() => {
-          if (typeof window !== "undefined") {
-            window.location.reload();
-          }
+          void refreshContext();
         }}
       />
       {/* SEÇÃO 1: SELETOR DE CONCURSOS (CAIXAS CLICÁVEIS + BOTÃO ADICIONAR NOVO CONCURSO) */}

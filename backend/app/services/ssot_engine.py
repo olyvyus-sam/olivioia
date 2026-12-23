@@ -2085,15 +2085,32 @@ async def enforce_module_readiness(
 async def get_enrolled_snapshot(
     db: AsyncSession, user_id: uuid.UUID, exam_id: Optional[uuid.UUID] = None,
 ) -> Optional[Dict[str, Any]]:
-    query = select(UserExam).where(UserExam.user_id == user_id)
-    if exam_id is not None:
-        query = query.where(UserExam.exam_id == exam_id)
-    enrollment = (
-        await db.scalars(query.order_by(UserExam.is_primary.desc(), UserExam.created_at.desc()).limit(1))
-    ).first()
+    from app.api.v1.endpoints.context import (
+        resolve_user_exam_context,
+        resolve_valid_position_for_notice,
+    )
+
+    enrollment = await resolve_user_exam_context(db, user_id, exam_id=exam_id)
     if enrollment is None or enrollment.position_id is None:
         return None
-    return await get_latest_ssot_snapshot(db, enrollment.exam_id, position_id=enrollment.position_id)
+    latest_notice = (
+        await db.scalars(
+            select(ExamNotice)
+            .where(ExamNotice.exam_id == enrollment.exam_id)
+            .order_by(ExamNotice.version_sequence.desc())
+            .limit(1)
+        )
+    ).first()
+    raw_position = await db.get(ExamPosition, enrollment.position_id)
+    valid_position = resolve_valid_position_for_notice(raw_position, latest_notice)
+    if valid_position is None or latest_notice is None:
+        return None
+    return await get_latest_ssot_snapshot(
+        db,
+        enrollment.exam_id,
+        position_id=valid_position.id,
+        notice_id=latest_notice.id,
+    )
 
 
 def require_ssot_topic(
