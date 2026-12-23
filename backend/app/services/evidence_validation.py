@@ -461,7 +461,7 @@ def _syllabus_context(text: str, section: Optional[str]) -> bool:
     candidates = " ".join(filter(None, (section, text)))
     normalized = _normalize(candidates)
     return bool(re.search(
-        r"\b(conteudo programatico|programa de prova|disciplinas? (?:da|do|para a|para o) prova|"
+        r"\b(conteudo programatico|programa (?:da|de) prova(?: escrita| didatica| objetiva)?|relacao de temas|disciplinas? (?:da|do|para a|para o) prova|"
         r"conhecimentos? (?:comuns?|basicos|gerais|especificos|pedagogicos)|conteudos? comuns?|conteudo da prova)\b",
         normalized,
     ))
