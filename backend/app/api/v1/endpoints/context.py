@@ -168,7 +168,8 @@ def _student_document_status(snapshot: Optional[Dict[str, Any]]) -> Dict[str, An
         "criterios_de_aprovacao_e_eliminacao": "Critérios de aprovação e eliminação",
     }
     state_labels = {
-        "VALIDATED": "Confirmado", "COMPLETE": "Confirmado", "PARTIAL": "Parcial",
+        "VALIDATED": "Confirmado", "COMPLETE": "Confirmado", "IDENTIFIED": "Identificado",
+        "PARTIAL": "Parcial",
         "PENDING": "Pendente de confirmação", "NOT_IDENTIFIED": "Pendente de confirmação",
         "AWAITING_PUBLICATION": "Aguardando publicação", "NOT_APPLICABLE": "Não se aplica",
         "CONFLICTING": "Informações divergentes", "INCONCLUSIVE": "Não foi possível confirmar",
@@ -187,29 +188,99 @@ def _student_document_status(snapshot: Optional[Dict[str, Any]]) -> Dict[str, An
         "banca_examinadora": "Só os formatos específicos da banca dependem desta informação.",
     }
     fields = (summary.get("essential_information") or {}).get("fields", [])
+    modality_reqs = summary.get("modality_requirements") or {}
+    modality_labels = {
+        "prova_objetiva": "Prova objetiva / múltipla escolha",
+        "prova_discursiva": "Prova discursiva",
+        "prova_didatica": "Prova didática",
+        "avaliacao_de_titulos": "Avaliação de títulos",
+    }
+    identified_modalities = [
+        modality_labels[mkey]
+        for mkey in ("prova_objetiva", "prova_discursiva", "prova_didatica", "avaliacao_de_titulos")
+        if isinstance(modality_reqs.get(mkey), dict)
+        and str(modality_reqs[mkey].get("status", "")).upper() == "IDENTIFIED"
+    ]
+
     pending_fields = [
         {
+            "field": item.get("field"),
             "label": labels.get(item.get("field"), "Informação do edital"),
             "status": state_labels.get(str(item.get("status", "PENDING")).upper(), "Pendente de confirmação"),
+            "raw_status": str(item.get("status", "PENDING")).upper(),
             "effects": item.get("affects_tools", []),
             "why": field_reasons.get(item.get("field"), "Essa informação só pode ser usada depois de confirmada no documento oficial."),
             "action": "Envie o edital ou documento complementar correspondente para análise.",
         }
         for item in fields
-        if str(item.get("status", "PENDING")).upper() not in {"VALIDATED", "COMPLETE", "NOT_APPLICABLE"}
+        if str(item.get("status", "PENDING")).upper() not in {"VALIDATED", "COMPLETE", "IDENTIFIED", "NOT_APPLICABLE"}
     ]
+
+    identified_fields = []
+    for item in fields:
+        raw_st = str(item.get("status", "")).upper()
+        if raw_st == "IDENTIFIED":
+            entry: Dict[str, Any] = {
+                "field": item.get("field"),
+                "label": labels.get(item.get("field"), "Informação do edital"),
+                "status": state_labels["IDENTIFIED"],
+                "raw_status": "IDENTIFIED",
+                "effects": item.get("affects_tools", []),
+            }
+            if item.get("field") == "modalidade_avaliacao" and identified_modalities:
+                entry["details"] = identified_modalities
+                pending_detail_names = [
+                    pf["label"] for pf in pending_fields
+                    if pf.get("field") in {"quantidade_questoes", "pesos_das_disciplinas", "banca_examinadora"}
+                ]
+                if pending_detail_names:
+                    entry["pending_details"] = pending_detail_names
+            identified_fields.append(entry)
+
     tool_labels = {
         "cronograma": "Cronograma", "questoes_contextuais": "Questões do edital",
         "simulados_edital": "Simulados do edital", "edital_verticalizado": "Edital verticalizado",
         "resumos_edital": "Resumos do edital", "flashcards_edital": "Flashcards do edital",
         "mapas_mentais": "Mapas mentais do edital", "painel_geral": "Visão geral",
     }
-    tools = [
-        {"label": tool_labels[key], "available": bool(value.get("allowed"))}
-        for key, value in matrix.items()
-        if key in tool_labels and isinstance(value, dict) and "allowed" in value
-    ]
-    return {"status": status, "message": message, "pending_fields": pending_fields, "pending_fields_total": len(pending_fields), "tools": tools}
+    tools = []
+    for key, value in matrix.items():
+        if key in tool_labels and isinstance(value, dict) and "allowed" in value:
+            allowed = bool(value.get("allowed"))
+            mode = value.get("mode")
+            availability_state = value.get("availability_state")
+            if not availability_state:
+                if not allowed:
+                    availability_state = "not_applicable" if mode == "not_applicable" else "awaiting_evidence"
+                elif mode in {
+                    "official_without_date", "training_only", "official_topics_generic_format",
+                    "partial", "pedagogical_general", "restricted_no_fabrication", "recommended_only",
+                }:
+                    availability_state = "limited"
+                else:
+                    availability_state = "available"
+            tools.append({
+                "key": key,
+                "label": tool_labels[key],
+                "available": allowed,
+                "mode": mode,
+                "availability_state": availability_state,
+                "reason_code": value.get("reason_code"),
+                "reason": value.get("reason"),
+                "action": value.get("action"),
+            })
+    return {
+        "status": status,
+        "message": message,
+        "snapshot_id": snapshot.get("snapshot_id"),
+        "notice_id": snapshot.get("notice_id"),
+        "ssot_version": snapshot.get("ssot_version"),
+        "document_version": snapshot.get("document_version"),
+        "pending_fields": pending_fields,
+        "pending_fields_total": len(pending_fields),
+        "identified_fields": identified_fields,
+        "tools": tools,
+    }
 
 
 class SelectPositionRequest(BaseModel):
@@ -342,7 +413,28 @@ async def get_current_study_context(
                 "message": "O cargo selecionado anteriormente pertence a uma versão anterior do edital ou não está mais elegível. Selecione seu cargo novamente para continuar.",
                 "pending_fields": [],
                 "pending_fields_total": 0,
-                "tools": [],
+                "identified_fields": [],
+                "tools": [
+                    {
+                        "key": tkey,
+                        "label": tlabel,
+                        "available": False,
+                        "mode": "position_invalidated",
+                        "availability_state": "awaiting_evidence",
+                        "reason_code": "POSITION_INVALIDATED",
+                        "reason": "O cargo selecionado foi invalidado por retificação ou não está mais elegível. Selecione seu cargo atualizado para liberar esta ferramenta.",
+                        "action": {"label": "Selecionar cargo atualizado", "url": "/concursos/disponiveis"},
+                    }
+                    for tkey, tlabel in (
+                        ("edital_verticalizado", "Edital verticalizado"),
+                        ("cronograma", "Cronograma"),
+                        ("questoes_contextuais", "Questões do edital"),
+                        ("resumos_edital", "Resumos do edital"),
+                        ("flashcards_edital", "Flashcards do edital"),
+                        ("mapas_mentais", "Mapas mentais do edital"),
+                        ("simulados_edital", "Simulados do edital"),
+                    )
+                ],
             }
             if position_invalidated
             else _student_document_status(ssot_snapshot)

@@ -466,7 +466,7 @@ export default function TutorPage() {
                   <option value="">Modo livre (sem concurso selecionado)</option>
                   {exams.map((ex) => (
                     <option key={ex.id} value={ex.id}>
-                      {ex.title} • Banca {ex.board_name || "LEGALLE CONCURSOS"} ({ex.year})
+                      {ex.title} • Banca {ex.board_name || "Banca não informada"} ({ex.year})
                     </option>
                   ))}
                 </select>

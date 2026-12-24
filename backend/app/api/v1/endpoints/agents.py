@@ -201,6 +201,9 @@ async def execute_agent_task(
             "generate_questions": "questoes_contextuais",
             "generate_flashcards": "flashcards_edital",
             "schedule_blocks": "cronograma",
+            "generate_mindmap": "mapas_mentais",
+            "mind_map": "mapas_mentais",
+            "generate_summary": "resumos_edital",
         }.get(action_mode, "tutor_virtual")
         snapshot = await enforce_module_readiness(
             db, exam_id, module_key, position_id=position_id, notice_id=payload.notice_id,

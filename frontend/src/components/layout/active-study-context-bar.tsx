@@ -126,45 +126,105 @@ export function ActiveStudyContextBar() {
           )}
         </div>
       </div>
-      {hasActiveContext && activeContext?.document_status && (
-        <section
-          role="status"
-          aria-label="Situação da validação do edital"
-          className="moy-status-strip px-3 px-md-4 py-1.5 small"
-        >
-          <div className="fw-semibold">{activeContext.document_status.message}</div>
-          {activeContext.document_status.pending_fields.length > 0 && (
-            <details className="mt-1">
-              <summary className="cursor-pointer">
-                Informações do edital ainda em confirmação ({activeContext.document_status.pending_fields_total ?? activeContext.document_status.pending_fields.length})
-              </summary>
-              <ul className="mb-1 mt-1 ps-3 overflow-auto" style={{ maxHeight: "min(45vh, 22rem)" }}>
-                {activeContext.document_status.pending_fields.map((field) => (
-                  <li key={field.label} className="mb-2">
-                    <strong>{field.label}:</strong> {field.status}.
-                    <div>{field.why || "Precisamos confirmar esta informação em uma fonte oficial."}</div>
-                    {field.effects.length > 0 && <div>Usada por: {field.effects.join(", ")}.</div>}
-                    <div>{field.action || "Envie o documento oficial correspondente para análise."}</div>
-                  </li>
+      {hasActiveContext && activeContext?.document_status && (() => {
+        const ds = activeContext.document_status;
+        const stateMeta: Record<string, { label: string; bg: string; fg: string; border: string }> = {
+          available: { label: "Disponível", bg: "#EAF3EE", fg: "#1D4F38", border: "#B7D8C7" },
+          limited: { label: "Modo limitado", bg: "#FEF2E6", fg: "#9A4306", border: "#F5C69A" },
+          not_applicable: { label: "Não aplicável", bg: "#EEF1F5", fg: "#4A5A6E", border: "#CBD5E1" },
+          awaiting_evidence: { label: "Aguardando evidência", bg: "#FEF3C7", fg: "#92400E", border: "#FCD34D" },
+          temporarily_unavailable: { label: "Temporariamente indisponível", bg: "#FEE2E2", fg: "#991B1B", border: "#FCA5A5" },
+        };
+        const getToolState = (tool: (typeof ds.tools)[number]) =>
+          tool.availability_state || (tool.available ? "available" : "awaiting_evidence");
+        const toolsWithNotice = ds.tools.filter((t) => {
+          const st = getToolState(t);
+          return st !== "available" && (t.reason || t.action);
+        });
+        return (
+          <section
+            role="status"
+            aria-label="Situação da validação do edital"
+            data-document-status={ds.status}
+            data-snapshot-id={ds.snapshot_id || ""}
+            className="moy-status-strip px-3 px-md-4 py-1.5 small"
+          >
+            <div className="fw-semibold">{ds.message}</div>
+            {ds.identified_fields && ds.identified_fields.length > 0 && (
+              <div className="mt-1 d-flex flex-wrap align-items-center gap-2" data-testid="identified-fields-bar">
+                {ds.identified_fields.map((item) => (
+                  <span key={item.label} className="badge rounded-pill px-2 py-1 fw-medium" style={{ backgroundColor: "#EAF3EE", color: "#1D4F38", border: "1px solid #B7D8C7" }}>
+                    {item.label}: {item.status}
+                    {item.details && item.details.length > 0 ? ` (${item.details.join(", ")})` : ""}
+                  </span>
                 ))}
-              </ul>
-            </details>
-          )}
-          {activeContext.document_status.tools.some((tool) => !tool.available) && (
-            <div className="mt-1">
-              Ferramentas que dependem do conteúdo ainda não validado permanecem indisponíveis; as demais continuam acessíveis.
-            </div>
-          )}
-          {(activeContext.document_status.status === "absent" || activeContext.document_status.status === "pending") && (
-            <Link
-              href={`/concursos?documento=${encodeURIComponent(exam.id)}${position?.id ? `&position_id=${encodeURIComponent(position.id)}` : ""}`}
-              className="d-inline-block mt-1 fw-semibold"
-            >
-              Enviar documento complementar do concurso
-            </Link>
-          )}
-        </section>
-      )}
+              </div>
+            )}
+            {ds.tools.length > 0 && (
+              <div className="mt-1 d-flex flex-wrap gap-1.5" data-testid="tools-readiness-pills">
+                {ds.tools.map((tool) => {
+                  const st = getToolState(tool);
+                  const meta = stateMeta[st] || stateMeta.awaiting_evidence;
+                  return (
+                    <span
+                      key={tool.key || tool.label}
+                      data-tool-key={tool.key || tool.label}
+                      data-tool-state={st}
+                      data-tool-mode={tool.mode || ""}
+                      title={tool.reason || meta.label}
+                      className="badge rounded-pill px-2 py-1 fw-medium"
+                      style={{ backgroundColor: meta.bg, color: meta.fg, border: `1px solid ${meta.border}`, fontSize: "11px" }}
+                    >
+                      {tool.label} · {meta.label}
+                    </span>
+                  );
+                })}
+              </div>
+            )}
+            {toolsWithNotice.length > 0 && (
+              <div className="mt-1 d-flex flex-column gap-1">
+                {toolsWithNotice.slice(0, 3).map((tool) => (
+                  <div key={`notice-${tool.key || tool.label}`} className="text-navy" style={{ fontSize: "12px" }}>
+                    <strong>{tool.label}:</strong> {tool.reason}
+                    {tool.action && (
+                      <> {" "}
+                        <Link href={tool.action.url} className="fw-semibold text-decoration-underline">
+                          {tool.action.label}
+                        </Link>
+                      </>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+            {ds.pending_fields.length > 0 && (
+              <details className="mt-1">
+                <summary className="cursor-pointer" data-testid="pending-fields-summary">
+                  Informações do edital ainda em confirmação ({ds.pending_fields_total ?? ds.pending_fields.length})
+                </summary>
+                <ul className="mb-1 mt-1 ps-3 overflow-auto" style={{ maxHeight: "min(45vh, 22rem)" }}>
+                  {ds.pending_fields.map((field) => (
+                    <li key={field.label} className="mb-2">
+                      <strong>{field.label}:</strong> {field.status}.
+                      <div>{field.why || "Precisamos confirmar esta informação em uma fonte oficial."}</div>
+                      {field.effects.length > 0 && <div>Usada por: {field.effects.join(", ")}.</div>}
+                      <div>{field.action || "Envie o documento oficial correspondente para análise."}</div>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+            {(ds.status === "absent" || ds.status === "pending") && (
+              <Link
+                href={`/concursos?documento=${encodeURIComponent(exam.id)}${position?.id ? `&position_id=${encodeURIComponent(position.id)}` : ""}`}
+                className="d-inline-block mt-1 fw-semibold"
+              >
+                Enviar documento complementar do concurso
+              </Link>
+            )}
+          </section>
+        );
+      })()}
     </>
   );
 }
