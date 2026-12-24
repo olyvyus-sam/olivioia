@@ -259,10 +259,22 @@ async def _generate_batch_cards_from_chunks(
                 },
             )
         if raw_fc and not _raw_unavailable:
-            m_json = re.search(r"\{[\s\S]*\}", raw_fc)
-            if m_json:
-                parsed_fc = json.loads(m_json.group(0))
-                ai_cards = parsed_fc.get("flashcards", [])
+            parsed_fc = None
+            raw_clean = raw_fc.strip()
+            try:
+                parsed_fc = json.loads(raw_clean)
+            except json.JSONDecodeError:
+                m_arr = re.search(r"\[[\s\S]*\]", raw_clean)
+                m_obj = re.search(r"\{[\s\S]*\}", raw_clean)
+                for cand in (m_obj, m_arr):
+                    if cand:
+                        try:
+                            parsed_fc = json.loads(cand.group(0))
+                            break
+                        except json.JSONDecodeError:
+                            continue
+            if parsed_fc is not None:
+                ai_cards = parsed_fc if isinstance(parsed_fc, list) else parsed_fc.get("flashcards", [])
                 default_exam_id = exam_id
                 default_disc_id = discipline_id if exam_id else None
                 default_ref = expected_official_ref or (f"{ref_meta[0][0]}" if ref_meta else f"Edital — {theme_label}")
