@@ -31,6 +31,7 @@ import {
   Upload,
 } from "lucide-react";
 import { fetchApi } from "@/lib/api";
+import { EditalToSessionWizard } from "@/components/concursos/edital-to-session-wizard";
 import { AlignmentBadge } from "@/components/ui/alignment-badge";
 
 interface PositionItem {
@@ -203,6 +204,12 @@ export default function ConcursosCatalogPage() {
   const [isSharedCatalog, setIsSharedCatalog] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [latestUploadReceipt, setLatestUploadReceipt] = useState<UploadNoticeResponse | null>(null);
+  const [wizardState, setWizardState] = useState<{
+    open: boolean;
+    jobId: string | null;
+    examId: string | null;
+    title: string | null;
+  }>({ open: false, jobId: null, examId: null, title: null });
   const [documentQueryHandled, setDocumentQueryHandled] = useState(false);
 
   // Limites por plano de pagamento (Trimestral = 1, Semestral = 3, Anual = Ilimitados)
@@ -572,6 +579,12 @@ export default function ConcursosCatalogPage() {
       }
 
       setLatestUploadReceipt(data as UploadNoticeResponse);
+      setWizardState({
+        open: true,
+        jobId: data.job_id || null,
+        examId: data.exam_id || null,
+        title: data.title || null,
+      });
       setSelectedFile(null);
       setPositionTitle("");
       setShowUploadForm(false);
@@ -728,13 +741,28 @@ export default function ConcursosCatalogPage() {
                     Seu plano de estudos já está disponível.
                   </p>
                 </div>
-                <div className="d-flex gap-2">
+                <div className="d-flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    data-testid="open-edital-wizard-banner"
+                    onClick={() =>
+                      setWizardState({
+                        open: true,
+                        jobId: activeTrackedJob?.id || latestUploadReceipt?.job_id || null,
+                        examId: activeTrackedJob?.exam_id || latestUploadReceipt?.exam_id || null,
+                        title: latestUploadReceipt?.title || "Configurar Edital",
+                      })
+                    }
+                    className="btn moy-btn-accent fw-extrabold px-4 py-2 rounded-3"
+                  >
+                    Configurar Cargo e Primeira Sessão →
+                  </button>
                   <button
                     type="button"
                     onClick={() => router.push("/cronograma")}
-                    className="btn btn-navy text-cream fw-bold px-4 py-2 rounded-3"
+                    className="btn btn-outline-secondary fw-semibold px-3 py-2 rounded-3"
                   >
-                    ACESSAR MEU PLANO DE ESTUDOS
+                    Ver Cronograma
                   </button>
                   <button
                     type="button"
@@ -1519,13 +1547,30 @@ export default function ConcursosCatalogPage() {
                         </button>
                       )}
                       {job.status === "COMPLETED" && (
-                        <button
-                          type="button"
-                          onClick={() => router.push("/cronograma")}
-                          className="btn btn-sm btn-navy text-cream fw-bold"
-                        >
-                          ACESSAR MEU PLANO DE ESTUDOS
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            data-testid={`open-edital-wizard-job-${job.id}`}
+                            onClick={() =>
+                              setWizardState({
+                                open: true,
+                                jobId: job.id,
+                                examId: job.exam_id || null,
+                                title: null,
+                              })
+                            }
+                            className="btn btn-sm moy-btn-accent fw-extrabold"
+                          >
+                            Configurar Cargo e Primeira Sessão →
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => router.push("/cronograma")}
+                            className="btn btn-sm btn-outline-secondary fw-semibold"
+                          >
+                            Plano de Estudos
+                          </button>
+                        </>
                       )}
                     </div>
                   </div>
@@ -2110,6 +2155,14 @@ export default function ConcursosCatalogPage() {
           </div>
         </div>
       )}
+      <EditalToSessionWizard
+        isOpen={wizardState.open}
+        initialJobId={wizardState.jobId}
+        initialExamId={wizardState.examId}
+        initialExamTitle={wizardState.title}
+        onClose={() => setWizardState((prev) => ({ ...prev, open: false }))}
+        onRefreshParent={loadAllData}
+      />
     </div>
   );
 }
