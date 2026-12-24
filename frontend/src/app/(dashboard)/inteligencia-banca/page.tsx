@@ -588,7 +588,7 @@ export default function InteligenciaBancaPage() {
     <div className="mx-auto pb-5" style={{ maxWidth: "1180px" }}>
       {/* Seletor Unificado: Raio-X da Banca vs Treinar no Padrão da Banca */}
       <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-        <div className="d-inline-flex p-1 rounded-3 bg-white border border-gold shadow-sm">
+        <div className="d-inline-flex p-1 rounded-3 bg-white border border-navy shadow-sm">
           <button
             type="button"
             onClick={() => setViewMode("raiox")}
@@ -648,8 +648,21 @@ export default function InteligenciaBancaPage() {
 
             <h1 className="h2 fw-extrabold mb-2 d-flex align-items-center gap-2.5" style={{ color: "#F4F1E8" }}>
               <Compass className="w-7 h-7 text-gold flex-shrink-0" />
-              <span>Inteligência da Banca</span>
+              <span>Raio-X da Banca</span>
             </h1>
+            {(!activeContext?.exam?.board_name || /não informada|indefinid/i.test(activeContext.exam.board_name)) && (
+              <div
+                role="status"
+                className="mt-3 rounded-3 px-3 py-2 small"
+                style={{
+                  backgroundColor: "rgba(244, 241, 232, 0.12)",
+                  border: "1px solid rgba(234, 115, 26, 0.55)",
+                  color: "#F4F1E8",
+                }}
+              >
+                <strong>Banca ainda não confirmada no edital oficial.</strong> Recursos que dependem da confirmação da banca (histórico estatístico da examinadora e calibragem de estilo) ficam liberados assim que a banca for confirmada; os dados do edital já validados continuam acessíveis.
+              </div>
+            )}
             <p className="mb-0" style={{ fontSize: "1rem", lineHeight: 1.6, color: "rgba(244, 241, 232, 0.85)" }}>
               Entenda exatamente como a banca cobra, priorize os assuntos de maior retorno e resolva questões com registro automático no seu Desempenho e Caderno de Erros.
             </p>
@@ -659,7 +672,7 @@ export default function InteligenciaBancaPage() {
             <button
               type="button"
               onClick={() => openGeneratorForTopic(selectedDiscipline, activeTopicFilter)}
-              className="btn btn-gold px-3 py-2 d-inline-flex align-items-center gap-2"
+              className="btn moy-btn-accent px-3 py-2 d-inline-flex align-items-center gap-2"
               style={{ minHeight: "44px" }}
             >
               <Sparkles className="w-4 h-4" />
@@ -667,7 +680,7 @@ export default function InteligenciaBancaPage() {
             </button>
             <Link
               href="/simulados"
-              className="btn btn-forest px-3 py-2 border border-gold d-inline-flex align-items-center gap-2"
+              className="btn btn-forest px-3 py-2 border border-navy d-inline-flex align-items-center gap-2"
               style={{ minHeight: "44px" }}
             >
               <Target className="w-4 h-4 text-gold" />
@@ -902,7 +915,7 @@ export default function InteligenciaBancaPage() {
                 type="button"
                 disabled={isGenerating}
                 onClick={handleGenerateQuestions}
-                className="btn btn-gold px-4 py-2 fw-bold d-inline-flex align-items-center justify-content-center gap-2 flex-shrink-0"
+                className="btn moy-btn-accent px-4 py-2 fw-bold d-inline-flex align-items-center justify-content-center gap-2 flex-shrink-0"
                 style={{ minHeight: "44px" }}
               >
                 {isGenerating ? (
@@ -956,7 +969,7 @@ export default function InteligenciaBancaPage() {
             <div className="col-6 col-lg-3">
               <div className="rounded-4 p-4 h-100 shadow-sm" style={surfaceCardStyle}>
                 <div className="d-flex align-items-center gap-2 mb-2" style={{ fontSize: "0.875rem", color: "var(--muted-text)", fontWeight: 600 }}>
-                  <ShieldCheck className="w-4 h-4 text-emerald flex-shrink-0" />
+                  <ShieldCheck className="w-4 h-4 text-navy flex-shrink-0" />
                   <span>Confiabilidade</span>
                 </div>
                 <div className="fw-extrabold text-capitalize mb-1" style={{ fontSize: "1.65rem", lineHeight: 1.2 }}>
@@ -988,7 +1001,7 @@ export default function InteligenciaBancaPage() {
             <div className="col-6 col-lg-3">
               <div className="rounded-4 p-4 h-100 shadow-sm" style={surfaceCardStyle}>
                 <div className="d-flex align-items-center gap-2 mb-2" style={{ fontSize: "0.875rem", color: "var(--muted-text)", fontWeight: 600 }}>
-                  <Scale className="w-4 h-4 text-emerald flex-shrink-0" />
+                  <Scale className="w-4 h-4 text-navy flex-shrink-0" />
                   <span>Carga de Legislação</span>
                 </div>
                 <div className="fw-extrabold mb-1" style={{ fontSize: "1.65rem", lineHeight: 1.2 }}>
@@ -998,7 +1011,7 @@ export default function InteligenciaBancaPage() {
                 </div>
                 <Link
                   href="/vade-mecum"
-                  className="fw-semibold text-emerald d-inline-flex align-items-center gap-1"
+                  className="fw-semibold text-navy d-inline-flex align-items-center gap-1"
                   style={{ fontSize: "0.825rem" }}
                 >
                   Estudar no Vade Mecum <ArrowRight className="w-3.5 h-3.5" />
@@ -1138,7 +1151,7 @@ export default function InteligenciaBancaPage() {
                         <button
                           type="button"
                           onClick={() => openGeneratorForTopic(selectedDiscipline, "")}
-                          className="btn btn-gold px-4 py-2 fw-bold"
+                          className="btn moy-btn-accent px-4 py-2 fw-bold"
                         >
                           Gerar Questões Calibradas
                         </button>
@@ -1286,7 +1299,7 @@ export default function InteligenciaBancaPage() {
                         </div>
                         <DistributionList
                           entries={Object.entries(profile.cognitive_distribution?.estilos || {})}
-                          accentColor="#142B45"
+                          accentColor="#082446"
                           emptyMsg="Sem dados suficientes de estilo."
                         />
                       </div>
@@ -1297,7 +1310,7 @@ export default function InteligenciaBancaPage() {
                         </div>
                         <DistributionList
                           entries={Object.entries(profile.cognitive_distribution?.dificuldade || {})}
-                          accentColor="#D6B46A"
+                          accentColor="#EA731A"
                           emptyMsg="Sem dados suficientes de dificuldade."
                         />
                       </div>
@@ -1308,7 +1321,7 @@ export default function InteligenciaBancaPage() {
                         </div>
                         <DistributionList
                           entries={Object.entries(profile.cognitive_distribution?.raciocinios || {})}
-                          accentColor="#1CA45D"
+                          accentColor="#082446"
                           emptyMsg="Sem dados suficientes de raciocínio."
                         />
                       </div>
@@ -1439,7 +1452,7 @@ export default function InteligenciaBancaPage() {
                       <div className="rounded-4 p-4 shadow-sm h-100" style={{ ...surfaceCardStyle, borderLeft: "5px solid var(--gold)" }}>
                         <div className="d-flex justify-content-between align-items-center mb-3 pb-2" style={{ borderBottom: "1px solid var(--border-subtle)" }}>
                           <h4 className="h6 fw-extrabold mb-0">Prioridade Alta</h4>
-                          <span className="badge rounded-pill px-3 py-1.5" style={{ backgroundColor: "var(--gold)", color: "#142B45" }}>
+                          <span className="badge moy-btn-accent rounded-pill px-3 py-1.5">
                             {(strategy.priority_matrix?.alta || []).length}
                           </span>
                         </div>
@@ -1475,7 +1488,7 @@ export default function InteligenciaBancaPage() {
                       <div className="rounded-4 p-4 shadow-sm h-100" style={{ ...surfaceCardStyle, borderLeft: "5px solid var(--emerald)" }}>
                         <div className="d-flex justify-content-between align-items-center mb-3 pb-2" style={{ borderBottom: "1px solid var(--border-subtle)" }}>
                           <h4 className="h6 fw-extrabold mb-0">Prioridade Moderada</h4>
-                          <span className="badge rounded-pill bg-emerald text-white px-3 py-1.5">
+                          <span className="badge rounded-pill bg-navy text-white px-3 py-1.5">
                             {(strategy.priority_matrix?.moderada || []).length}
                           </span>
                         </div>
@@ -1603,7 +1616,7 @@ export default function InteligenciaBancaPage() {
                     <button
                       type="button"
                       onClick={() => openGeneratorForTopic(selectedDiscipline, activeTopicFilter)}
-                      className="btn btn-gold px-3 py-2 fw-bold d-inline-flex align-items-center gap-1.5"
+                      className="btn moy-btn-accent px-3 py-2 fw-bold d-inline-flex align-items-center gap-1.5"
                       style={{ minHeight: "42px" }}
                     >
                       <Sparkles className="w-4 h-4" />
@@ -1700,7 +1713,7 @@ export default function InteligenciaBancaPage() {
                     <button
                       type="button"
                       onClick={() => openGeneratorForTopic(selectedDiscipline, activeTopicFilter)}
-                      className="btn btn-gold px-4 py-2 fw-bold"
+                      className="btn moy-btn-accent px-4 py-2 fw-bold"
                     >
                       Gerar Questões Inéditas da Banca
                     </button>
@@ -1766,7 +1779,7 @@ export default function InteligenciaBancaPage() {
                             {q.statement}
                           </div>
                         </div>
-                        <span className="btn btn-sm btn-gold text-navy fw-bold flex-shrink-0">
+                        <span className="btn btn-sm moy-btn-accent text-navy fw-bold flex-shrink-0">
                           Resolver no Modal →
                         </span>
                       </button>
@@ -1877,7 +1890,7 @@ export default function InteligenciaBancaPage() {
                     </div>
                   ) : (
                     <div className="rounded-4 p-4 text-center" style={subtleBlockStyle}>
-                      <CheckCircle2 className="w-8 h-8 text-emerald mx-auto mb-2" />
+                      <CheckCircle2 className="w-8 h-8 text-navy mx-auto mb-2" />
                       <p className="mb-3" style={{ fontSize: "0.95rem", color: "var(--muted-text)" }}>
                         Nenhuma lacuna crítica (&lt;70%) detectada ainda nesta banca.
                       </p>

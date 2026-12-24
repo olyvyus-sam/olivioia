@@ -99,9 +99,9 @@ export function StudyCopilotCard({ examId }: { examId?: string | null }) {
   const isReady = data?.student_state === "ready";
 
   const statusTone = data?.ssot?.has_validated_syllabus
-    ? { bg: "#EAF3EE", fg: "#1D4F38", border: "#B7D8C7", label: "Edital validado" }
+    ? { bg: "rgba(8, 36, 70, 0.08)", fg: "var(--text-primary)", border: "rgba(8, 36, 70, 0.18)", label: "Edital validado" }
     : isNeedsPos
-      ? { bg: "#EEF4FA", fg: "#082446", border: "#C6D8EB", label: "Cargo pendente de seleção" }
+      ? { bg: "rgba(234, 115, 26, 0.12)", fg: "var(--text-primary)", border: "rgba(234, 115, 26, 0.35)", label: "Cargo pendente de seleção" }
       : { bg: "#FEF2E6", fg: "#9A4306", border: "#F5C69A", label: "Aguardando programa oficial" };
 
   return (
@@ -185,7 +185,7 @@ export function StudyCopilotCard({ examId }: { examId?: string | null }) {
         ) : data ? (
           <div className="row align-items-center g-3">
             <div className="col-12 col-lg-8">
-              <h2 className="h5 fw-bold mb-1.5" style={{ color: "#082446", letterSpacing: "-0.01em" }}>
+              <h2 className="h5 fw-bold text-navy mb-1.5" style={{ letterSpacing: "-0.01em" }}>
                 {data.title}
               </h2>
               <p className="small mb-2" style={{ color: "#4A5A6E", lineHeight: 1.55 }}>

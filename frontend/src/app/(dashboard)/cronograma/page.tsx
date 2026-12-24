@@ -268,13 +268,13 @@ export default function CronogramaPage() {
     switch (item.item_type) {
       case "theory":
         return (
-          <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-blue-50 text-[#142B45] border border-blue-200/70">
+          <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full moy-surface-subtle text-navy border border-navy">
             Teoria
           </span>
         );
       case "questions":
         return (
-          <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-50 text-[#174D3A] border border-emerald-200">
+          <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full moy-surface-subtle text-navy border border-navy">
             Questões
           </span>
         );
@@ -287,7 +287,7 @@ export default function CronogramaPage() {
         );
       case "simulated_exam":
         return (
-          <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#F4F1E8] text-[#A9853F] border border-[#D6B46A]">
+          <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#F4F1E8] text-navy border border-navy">
             Simulado
           </span>
         );
@@ -312,17 +312,17 @@ export default function CronogramaPage() {
             ? "bg-[#F8F9F7] border-[#E5E7EB] hover:border-[#1CA45D]/60"
             : isRev
             ? "bg-white border-purple-200 hover:border-purple-400 shadow-sm"
-            : "bg-white border-[#E5E7EB] hover:border-[#D6B46A] shadow-sm"
+            : "moy-surface-notice hover:border-navy shadow-sm"
         }`}
       >
         <div className="flex items-start gap-3.5 flex-1 min-w-0">
           <div
             className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
               done
-                ? "bg-emerald-100 text-[#1CA45D]"
+                ? "moy-surface-subtle text-[#1CA45D]"
                 : isRev
                 ? "bg-purple-100 text-purple-700"
-                : "bg-[#F4F1E8] text-[#142B45]"
+                : "bg-[#F4F1E8] text-navy"
             }`}
           >
             {done ? (
@@ -341,7 +341,7 @@ export default function CronogramaPage() {
                 {item.allocated_minutes}min
               </span>
               {done && (
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-[#174D3A]">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full moy-surface-subtle text-navy">
                   Concluída
                 </span>
               )}
@@ -351,7 +351,7 @@ export default function CronogramaPage() {
                 </span>
               )}
             </div>
-            <p className="text-sm font-bold text-[#142B45] truncate m-0">
+            <p className="text-sm font-bold text-navy truncate m-0">
               {item.discipline_name || item.title}
             </p>
             {item.topic_title && (
@@ -373,7 +373,7 @@ export default function CronogramaPage() {
             <>
               <Link
                 href={`/sessao/${item.id}`}
-                className="px-3.5 py-1.5 rounded-lg bg-[#D6B46A] hover:bg-[#c5a155] text-[#142B45] font-bold text-xs inline-flex items-center gap-1.5 transition"
+                className="px-3.5 py-1.5 rounded-lg moy-btn-accent font-bold text-xs inline-flex items-center gap-1.5 transition"
               >
                 <Play className="w-3 h-3 fill-current" />
                 Iniciar
@@ -381,7 +381,7 @@ export default function CronogramaPage() {
               <button
                 type="button"
                 onClick={() => handleSkipItem(item.id)}
-                className="px-2.5 py-1.5 rounded-lg border border-[#E5E7EB] text-xs font-semibold text-[#6B7280] hover:text-[#142B45] hover:bg-[#F4F1E8] inline-flex items-center gap-1 transition"
+                className="px-2.5 py-1.5 rounded-lg border border-[#E5E7EB] text-xs font-semibold text-[#6B7280] hover:text-navy hover:bg-[#F4F1E8] inline-flex items-center gap-1 transition"
               >
                 <SkipForward className="w-3 h-3" />
                 Pular
@@ -390,7 +390,7 @@ export default function CronogramaPage() {
           ) : (
             <Link
               href={`/sessao/${item.id}`}
-              className="px-3 py-1.5 rounded-lg border border-[#E5E7EB] bg-white hover:bg-[#F4F1E8] text-xs font-semibold text-[#142B45] inline-flex items-center gap-1 transition"
+              className="px-3 py-1.5 rounded-lg border moy-surface-notice hover:bg-[#F4F1E8] text-xs font-semibold text-navy inline-flex items-center gap-1 transition"
             >
               Revisar Guia <ChevronRight className="w-3.5 h-3.5" />
             </Link>
@@ -405,9 +405,9 @@ export default function CronogramaPage() {
       {/* Top Header */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-[#E5E7EB] pb-5">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-[#142B45] flex items-center gap-3">
-            <CalendarIcon className="w-7 h-7 text-[#174D3A]" />
-            Cronograma Adaptativo de Estudos
+          <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-navy flex items-center gap-3">
+            <CalendarIcon className="w-7 h-7" style={{ color: "#EA731A" }} aria-hidden="true" />
+            Plano de Estudos
           </h1>
           <p className="text-sm text-[#6B7280] mt-1">
             Inicie sua sessão em 2 cliques com Guia de Estudo gerado por IA, Tutor lateral e revisões espaçadas automáticas.
@@ -419,7 +419,7 @@ export default function CronogramaPage() {
             <button
               onClick={handleRecalculate}
               disabled={isRecalculating}
-              className="flex items-center gap-2 px-4 py-2 border border-[#E5E7EB] bg-white text-[#142B45] hover:bg-[#F4F1E8] font-semibold rounded-xl shadow-sm transition text-sm disabled:opacity-50"
+              className="flex items-center gap-2 px-4 py-2 border moy-surface-notice text-navy hover:bg-[#F4F1E8] font-semibold rounded-xl shadow-sm transition text-sm disabled:opacity-50"
             >
               <RefreshCw className={`w-4 h-4 ${isRecalculating ? "animate-spin" : ""}`} />
               {isRecalculating ? "Rebalanceando..." : "Rebalancear Atrasos"}
@@ -434,10 +434,10 @@ export default function CronogramaPage() {
       </div>
 
       {/* Seletor do Concurso Alvo */}
-      <Card className="shadow-sm border-[#E5E7EB] bg-white">
+      <Card className="shadow-sm moy-surface-notice">
         <CardContent className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-[#142B45] text-[#D6B46A] flex items-center justify-center font-bold text-xs shrink-0">
+            <div className="w-9 h-9 rounded-lg bg-navy text-cream flex items-center justify-center font-bold text-xs shrink-0">
               <GraduationCap className="w-5 h-5" />
             </div>
             <div>
@@ -469,7 +469,7 @@ export default function CronogramaPage() {
             <select
               value={selectedExamId}
               onChange={(e) => setSelectedExamId(e.target.value)}
-              className="rounded-lg border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-semibold text-[#142B45] focus:outline-none focus:ring-2 focus:ring-[#D6B46A]"
+              className="rounded-lg border moy-surface-notice px-3 py-1.5 text-xs font-semibold text-navy focus:outline-none focus:ring-2 focus:ring-orange-500"
             >
               {exams.map((ex) => (
                 <option key={ex.id} value={ex.id}>
@@ -481,16 +481,28 @@ export default function CronogramaPage() {
         </CardContent>
       </Card>
 
+            {selectedExam && !(selectedExam as { exam_date?: string | null }).exam_date && (
+        <div
+          role="status"
+          className="moy-status-strip rounded-3 px-3 py-2 small d-flex align-items-center gap-2"
+        >
+          <CalendarIcon className="w-4 h-4 shrink-0" style={{ color: "#EA731A" }} aria-hidden="true" />
+          <span>
+            <strong>Plano contínuo ativo (sem data oficial de prova confirmada):</strong> você pode iniciar e acompanhar suas sessões normalmente; assim que a data oficial for publicada ou informada, o ritmo será recalibrado automaticamente.
+          </span>
+        </div>
+      )}
+
       {loadingPlan ? (
         <div className="py-20 text-center space-y-3">
-          <RefreshCw className="w-8 h-8 animate-spin text-[#142B45] mx-auto" />
+          <RefreshCw className="w-8 h-8 animate-spin text-navy mx-auto" />
           <p className="text-sm text-[#6B7280]">Buscando cronograma adaptativo do concurso...</p>
         </div>
       ) : !activePlan ? (
         <Card className="p-12 text-center space-y-4 border-dashed border-2 bg-white">
-          <CalendarCheck className="w-12 h-12 text-[#174D3A] mx-auto" />
+          <CalendarCheck className="w-12 h-12 text-navy mx-auto" />
           <div className="space-y-1">
-            <h3 className="text-lg font-bold text-[#142B45]">
+            <h3 className="text-lg font-bold text-navy">
               Nenhum cronograma gerado para {selectedExam?.title || "este concurso"}
             </h3>
             <p className="text-sm text-[#6B7280] max-w-md mx-auto">
@@ -512,7 +524,7 @@ export default function CronogramaPage() {
                   <div className="text-[10px] font-bold uppercase tracking-wider text-[#6B7280]">
                     DIAS ATÉ A PROVA
                   </div>
-                  <div className="text-xl font-extrabold text-[#142B45] tabular-nums mt-0.5">
+                  <div className="text-xl font-extrabold text-navy tabular-nums mt-0.5">
                     {daysRemaining !== null ? daysRemaining : "—"}
                   </div>
                 </div>
@@ -520,7 +532,7 @@ export default function CronogramaPage() {
                   <div className="text-[10px] font-bold uppercase tracking-wider text-[#6B7280]">
                     CARGA DIÁRIA
                   </div>
-                  <div className="text-xl font-extrabold text-[#142B45] tabular-nums mt-0.5">
+                  <div className="text-xl font-extrabold text-navy tabular-nums mt-0.5">
                     {activePlan.hours_per_day}h
                   </div>
                 </div>
@@ -528,7 +540,7 @@ export default function CronogramaPage() {
                   <div className="text-[10px] font-bold uppercase tracking-wider text-[#6B7280]">
                     SESSÕES
                   </div>
-                  <div className="text-xl font-extrabold text-[#174D3A] tabular-nums mt-0.5">
+                  <div className="text-xl font-extrabold text-navy tabular-nums mt-0.5">
                     {completedCount}/{items.length}
                   </div>
                 </div>
@@ -539,11 +551,11 @@ export default function CronogramaPage() {
                   <span>
                     {completedCount} de {items.length} sessões · {items.length - completedCount} restantes
                   </span>
-                  <span className="font-bold text-[#142B45] tabular-nums">{progressPct}%</span>
+                  <span className="font-bold text-navy tabular-nums">{progressPct}%</span>
                 </div>
                 <div className="w-full bg-[#EAEDE5] rounded-full h-2.5 overflow-hidden">
                   <div
-                    className="bg-[#174D3A] h-2.5 rounded-full transition-all duration-500"
+                    className="bg-navy h-2.5 rounded-full transition-all duration-500"
                     style={{ width: `${progressPct}%` }}
                   />
                 </div>
@@ -551,11 +563,11 @@ export default function CronogramaPage() {
             </div>
 
             {/* Card PRÓXIMA SESSÃO (CTA de entrada direta em 2 cliques) */}
-            <div className="lg:col-span-5 bg-[#142B45] text-[#F4F1E8] border border-[#142B45] p-5 rounded-2xl shadow-sm flex flex-col justify-between gap-4">
+            <div className="lg:col-span-5 bg-navy text-cream border border-navy p-5 rounded-2xl shadow-sm flex flex-col justify-between gap-4">
               {nextSession ? (
                 <>
                   <div className="space-y-1.5">
-                    <span className="text-[11px] font-extrabold uppercase tracking-widest text-[#D6B46A]">
+                    <span className="text-[11px] font-extrabold uppercase tracking-widest text-cream">
                       PRÓXIMA SESSÃO
                     </span>
                     <h2 className="text-base font-bold text-[#F4F1E8] leading-snug m-0">
@@ -567,7 +579,7 @@ export default function CronogramaPage() {
                       </p>
                     )}
                     <p className="text-[11px] text-[#F4F1E8]/75 flex items-center gap-1.5 pt-1 m-0">
-                      <Clock className="w-3.5 h-3.5 text-[#D6B46A]" />
+                      <Clock className="w-3.5 h-3.5 text-cream" />
                       {nextSession.item_type === "revision" ? "Revisão" : "Teoria"} ·{" "}
                       {nextSession.target_date === todayIso ? "Hoje" : formatDateBR(nextSession.target_date)} ·{" "}
                       {nextSession.allocated_minutes} min
@@ -576,7 +588,7 @@ export default function CronogramaPage() {
 
                   <Link
                     href={`/sessao/${nextSession.id}`}
-                    className="w-full py-3 px-4 rounded-xl bg-[#D6B46A] hover:bg-[#c5a155] text-[#142B45] font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition"
+                    className="w-full py-3 px-4 rounded-xl moy-btn-accent font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition"
                   >
                     <Play className="w-4 h-4 fill-current" />
                     Iniciar sessão
@@ -584,7 +596,7 @@ export default function CronogramaPage() {
                 </>
               ) : (
                 <div className="py-4 text-center space-y-2">
-                  <Check className="w-8 h-8 text-[#D6B46A] mx-auto" />
+                  <Check className="w-8 h-8 text-cream mx-auto" />
                   <p className="text-sm font-bold text-[#F4F1E8] m-0">
                     Todas as sessões concluídas!
                   </p>
@@ -596,13 +608,13 @@ export default function CronogramaPage() {
           {/* Widget Revisões Espaçadas (1, 3, 7, 14 e 21 dias) */}
           <div className="rounded-2xl bg-white border border-purple-200/80 p-4 sm:p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="space-y-1">
-              <div className="flex items-center gap-2 text-sm font-bold text-[#142B45]">
+              <div className="flex items-center gap-2 text-sm font-bold text-navy">
                 <RotateCw className="w-4 h-4 text-purple-600" />
                 Revisões espaçadas
               </div>
               <p className="text-xs text-[#6B7280] m-0">
                 Cada assunto que você conclui volta para revisão em{" "}
-                <strong className="text-[#142B45]">1, 3, 7, 14 e 21 dias</strong>, até a véspera da prova.
+                <strong className="text-navy">1, 3, 7, 14 e 21 dias</strong>, até a véspera da prova.
               </p>
             </div>
 
@@ -616,10 +628,10 @@ export default function CronogramaPage() {
                 <div className="text-[10px] font-semibold text-[#6B7280]">atrasadas</div>
               </div>
               <div className="rounded-xl bg-[#F4F1E8] px-3 py-2 text-center">
-                <div className="text-base font-extrabold text-[#142B45] tabular-nums">{revScheduled}</div>
+                <div className="text-base font-extrabold text-navy tabular-nums">{revScheduled}</div>
                 <div className="text-[10px] font-semibold text-[#6B7280]">programadas</div>
               </div>
-              <div className="rounded-xl bg-emerald-50 px-3 py-2 text-center">
+              <div className="rounded-xl moy-surface-subtle px-3 py-2 text-center">
                 <div className="text-base font-extrabold text-[#1CA45D] tabular-nums">{revDone}</div>
                 <div className="text-[10px] font-semibold text-[#6B7280]">feitas</div>
               </div>
@@ -642,8 +654,8 @@ export default function CronogramaPage() {
                   onClick={() => setSelectedFilter(f.id)}
                   className={`px-3 py-1.5 rounded-lg font-semibold transition ${
                     selectedFilter === f.id
-                      ? "bg-[#142B45] text-[#F4F1E8]"
-                      : "bg-white border border-[#E5E7EB] text-[#6B7280] hover:text-[#142B45]"
+                      ? "bg-navy text-cream"
+                      : "bg-white border border-[#E5E7EB] text-[#6B7280] hover:text-navy"
                   }`}
                 >
                   {f.label}
@@ -693,7 +705,7 @@ export default function CronogramaPage() {
           <CardContent className="space-y-2">
             {historicalPlans.map((plan) => (
               <div key={plan.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-white px-3 py-2">
-                <span className="text-sm font-semibold text-[#142B45]">{plan.title}</span>
+                <span className="text-sm font-semibold text-navy">{plan.title}</span>
                 <span className="text-xs text-amber-900">Histórico · {formatDateBR(plan.created_at)}</span>
               </div>
             ))}

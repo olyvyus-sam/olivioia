@@ -431,13 +431,8 @@ export default function DashboardPage() {
       <div className="container-fluid px-0 pb-5" data-dashboard-state="no_exam">
         <section
           aria-label="Escolha do seu concurso"
-          className="card rounded-4 overflow-hidden mb-4"
-          style={{
-            backgroundColor: "#FFFFFF",
-            border: "1px solid #E2E6EC",
-            borderTop: "4px solid #EA731A",
-            boxShadow: "0 4px 18px rgba(8, 36, 70, 0.06)",
-          }}
+          className="card moy-surface-notice rounded-4 overflow-hidden mb-4 shadow-sm"
+          style={{ borderTop: "4px solid #EA731A" }}
         >
           <div className="p-4 p-lg-5">
             <div className="row align-items-center g-4">
@@ -449,10 +444,10 @@ export default function DashboardPage() {
                   <Sparkles className="w-3.5 h-3.5" style={{ color: "#EA731A" }} />
                   MOY • Início da sua preparação
                 </span>
-                <h1 className="h3 fw-extrabold mb-2" style={{ color: "#082446" }}>
+                <h1 className="h3 fw-extrabold text-navy mb-2">
                   Escolha seu concurso para começar a estudar com foco
                 </h1>
-                <p className="mb-4" style={{ color: "#4A5A6E", maxWidth: "60ch", lineHeight: 1.55 }}>
+                <p className="text-secondary mb-4" style={{ maxWidth: "60ch", lineHeight: 1.55 }}>
                   Você ainda não tem um concurso ativo. No assistente da MOY, você pode selecionar um edital já disponível no catálogo, enviar o PDF oficial ou informar o link da publicação para organizar seu cargo, edital verticalizado, cronograma e tutor no mesmo contexto.
                 </p>
                 <button
@@ -467,14 +462,11 @@ export default function DashboardPage() {
                 </button>
               </div>
               <div className="col-12 col-lg-4">
-                <div
-                  className="rounded-4 p-4"
-                  style={{ backgroundColor: "#F4F1E8", border: "1px solid #E2DDD0" }}
-                >
-                  <div className="small fw-extrabold text-uppercase mb-2" style={{ color: "#082446", letterSpacing: "0.05em" }}>
+                <div className="moy-surface-subtle rounded-4 p-4">
+                  <div className="small fw-extrabold text-uppercase text-navy mb-2" style={{ letterSpacing: "0.05em" }}>
                     Como você pode entrar
                   </div>
-                  <ul className="list-unstyled small mb-0 d-flex flex-column gap-2" style={{ color: "#4A5A6E" }}>
+                  <ul className="list-unstyled small text-secondary mb-0 d-flex flex-column gap-2">
                     <li>• Escolher um concurso no catálogo</li>
                     <li>• Enviar o PDF oficial do edital</li>
                     <li>• Informar o link oficial do concurso</li>
@@ -568,7 +560,7 @@ export default function DashboardPage() {
                         <span
                           className={`badge rounded-pill ${
                             isSelected
-                              ? "bg-gold text-navy fw-extrabold"
+                              ? "moy-btn-accent fw-extrabold"
                               : "bg-navy text-cream"
                           }`}
                         >
@@ -659,7 +651,7 @@ export default function DashboardPage() {
             <div className="row align-items-center g-4">
               <div className="col-12 col-lg-7">
                 <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
-                  <span className="badge rounded-pill bg-navy text-emerald border border-success px-3 py-1.5">
+                  <span className="badge rounded-pill bg-navy text-navy border border-success px-3 py-1.5">
                     Concurso Selecionado •{" "}
                     {latestNotice
                       ? `Edital ${latestNotice.notice_number}`
@@ -669,7 +661,7 @@ export default function DashboardPage() {
                     {selectedExam.state || "BR"} • {selectedExam.year}
                   </span>
                   {effectiveSalary && (
-                    <span className="badge rounded-pill bg-gold text-navy fw-extrabold px-3 py-1.5">
+                    <span className="badge rounded-pill moy-btn-accent fw-extrabold px-3 py-1.5">
                       Remuneração no Edital: {effectiveSalary}
                     </span>
                   )}
@@ -794,7 +786,7 @@ export default function DashboardPage() {
                         </div>
                         <div className="col-3">
                           <div className="p-2 rounded-3 bg-navy border border-secondary border-opacity-25">
-                            <div className="h3 fw-extrabold text-emerald mb-0 font-monospace">
+                            <div className="h3 fw-extrabold text-navy mb-0 font-monospace">
                               {String(countdown.seconds).padStart(2, "0")}
                             </div>
                             <div className="text-cream opacity-75" style={{ fontSize: "10px" }}>
@@ -866,7 +858,7 @@ export default function DashboardPage() {
                     ? `${realStats.daily_goal.studied_hours_today.toFixed(1)} / ${realStats.daily_goal.target_hours_per_day.toFixed(1)}h`
                     : "0.0 / 3.0h"}
                 </div>
-                <div className="small text-emerald fw-semibold">
+                <div className="small text-navy fw-semibold">
                   {realStats
                     ? `${realStats.daily_goal.percent_today}% da meta cumprida hoje (${realStats.daily_goal.studied_hours_all_time.toFixed(1)}h acumuladas)`
                     : "Calculando tempo real..."}
@@ -878,7 +870,7 @@ export default function DashboardPage() {
               <div className="card card-premium h-100 bg-white p-3.5">
                 <div className="d-flex align-items-center justify-content-between mb-2">
                   <span className="small fw-bold text-secondary">Questões no Acervo</span>
-                  <CheckCircle2 className="w-4 h-4 text-emerald" />
+                  <CheckCircle2 className="w-4 h-4 text-navy" />
                 </div>
                 <div className="h3 fw-extrabold text-navy mb-1">
                   {realStats ? realStats.questions.total_in_bank : 0}
@@ -914,7 +906,7 @@ export default function DashboardPage() {
               <div className="card card-premium h-100 bg-white p-3.5">
                 <div className="d-flex align-items-center justify-content-between mb-2">
                   <span className="small fw-bold text-secondary">Disciplinas Mapeadas</span>
-                  <Flame className="w-4 h-4 text-emerald" />
+                  <Flame className="w-4 h-4 text-navy" />
                 </div>
                 <div className="h3 fw-extrabold text-navy mb-1">
                   {latestNotice?.disciplines?.length || realStats?.disciplines?.length || 0} Matérias
@@ -962,69 +954,50 @@ export default function DashboardPage() {
                   </div>
                 </div>
 
-                {/* 🟢 BAIXA: Banner "Próximo passo sugerido pela IA" */}
-                {rec && (
-                  <div
-                    className={`rounded-3 p-3 mb-3 d-flex align-items-start gap-3 ${
-                      rec.action === "iniciar"
-                        ? "border border-danger"
-                        : rec.action === "reforcar"
-                        ? "border border-warning"
-                        : "border border-success"
-                    }`}
-                    style={{
-                      background:
-                        rec.action === "iniciar"
-                          ? "#fff5f5"
-                          : rec.action === "reforcar"
-                          ? "#fffbeb"
-                          : "#f0fdf4",
-                    }}
-                  >
+                {/* Próximo passo por disciplina (honesto quando 0 questões no acervo) */}
+                {(() => {
+                  if (!rec) return null;
+                  const isZeroQuestionsRec =
+                    /0\s+quest/i.test(rec.message || "") ||
+                    (disciplinesForDisplay.length > 0 &&
+                      disciplinesForDisplay.every((d) => (d.realDisc?.questions_count ?? 0) === 0));
+                  return (
                     <div
-                      className="rounded-3 d-flex align-items-center justify-content-center shrink-0"
-                      style={{
-                        width: "36px",
-                        height: "36px",
-                        background:
-                          rec.action === "iniciar"
-                            ? "#fee2e2"
-                            : rec.action === "reforcar"
-                            ? "#fef3c7"
-                            : "#dcfce7",
-                      }}
+                      className="moy-surface-subtle rounded-4 p-3 mb-4 d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-3"
+                      style={{ borderLeft: "3px solid #EA731A" }}
                     >
-                      <Sparkles
-                        className="w-5 h-5"
-                        style={{
-                          color:
-                            rec.action === "iniciar"
-                              ? "#dc2626"
-                              : rec.action === "reforcar"
-                              ? "#d97706"
-                              : "#16a34a",
-                        }}
-                      />
-                    </div>
-                    <div className="flex-grow-1">
-                      <div
-                        className="fw-extrabold text-navy"
-                        style={{ fontSize: "12px", textTransform: "uppercase", letterSpacing: "0.08em" }}
-                      >
-                        IA — Próximo Passo Sugerido
+                      <div className="d-flex align-items-start gap-2.5">
+                        <div
+                          className="rounded-3 d-flex align-items-center justify-content-center shrink-0"
+                          style={{ width: "36px", height: "36px", backgroundColor: "rgba(234, 115, 26, 0.14)" }}
+                        >
+                          <Sparkles className="w-4 h-4" style={{ color: "#EA731A" }} aria-hidden="true" />
+                        </div>
+                        <div>
+                          <div
+                            className="fw-extrabold text-navy"
+                            style={{ fontSize: "11px", textTransform: "uppercase", letterSpacing: "0.08em" }}
+                          >
+                            {isZeroQuestionsRec ? "Acervo de questões em preparação" : "Próxima disciplina recomendada"}
+                          </div>
+                          <div className="fw-semibold text-charcoal small mt-0.5">
+                            {isZeroQuestionsRec
+                              ? "Ainda não há questões cadastradas na base para as disciplinas deste edital. Você pode avançar pelo Edital Verticalizado ou pelo Plano de Estudos."
+                              : rec.message}
+                          </div>
+                        </div>
                       </div>
-                      <div className="fw-bold text-charcoal small mt-0.5">{rec.message}</div>
+                      <Link
+                        href={isZeroQuestionsRec ? "/edital-verticalizado" : "/questoes"}
+                        className="btn btn-sm btn-navy rounded-3 d-inline-flex align-items-center justify-content-center gap-1.5 shrink-0 px-3 py-2 fw-semibold"
+                        style={{ fontSize: "12px" }}
+                      >
+                        <Play className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>{isZeroQuestionsRec ? "Abrir Edital Verticalizado" : "Praticar agora"}</span>
+                      </Link>
                     </div>
-                    <Link
-                      href="/questoes"
-                      className="btn btn-sm btn-navy rounded-3 d-inline-flex align-items-center gap-1 shrink-0"
-                      style={{ fontSize: "12px" }}
-                    >
-                      <Play className="w-3.5 h-3.5" />
-                      Ir agora
-                    </Link>
-                  </div>
-                )}
+                  );
+                })()}
 
                 {disciplinesForDisplay.length > 0 ? (
                   <div className="d-flex flex-column gap-4">
@@ -1037,132 +1010,112 @@ export default function DashboardPage() {
                       const corrCount = rd?.correct_count ?? 0;
                       const topics = (rd?.topics ?? disc.topics ?? []) as RealTopicStat[];
 
-                      const barColors = ["bg-navy", "bg-navy", "bg-emerald"];
-                      const barColor = barColors[idx % barColors.length];
+                      const barColor = "bg-navy";
 
                       return (
                         <div
                           key={disc.id}
-                          className={`p-3 rounded-3 border ${
-                            isPriority
-                              ? "border-secondary border-opacity-25 border-2"
-                              : "border-navy"
-                          }`}
-                          style={{
-                            background: isPriority
-                              ? "linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%)"
-                              : "#f8f9fa",
-                          }}
+                          className="moy-surface-notice p-3 p-md-4 rounded-4 shadow-sm"
+                          style={isPriority ? { borderLeft: "3px solid #EA731A" } : undefined}
                         >
-                          {/* Header: nome, badges */}
+                          {/* Header: nome + metadados discretos */}
                           <div className="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
                             <div className="d-flex align-items-center gap-2 flex-wrap">
-                              <Award className="w-4 h-4 text-navy shrink-0" />
-                              <span className="fw-extrabold text-navy small">
+                              <Award className="w-4 h-4 shrink-0" style={{ color: isPriority ? "#EA731A" : "currentColor" }} aria-hidden="true" />
+                              <span className="fw-bold text-navy">
                                 {disc.name}
                               </span>
                               {isPriority && (
                                 <span
-                                  className="badge rounded-pill d-inline-flex align-items-center gap-1"
-                                  style={{ background: "#fbbf24", color: "#1a1a1a", fontSize: "10px" }}
+                                  className="badge moy-surface-subtle rounded-pill d-inline-flex align-items-center gap-1"
+                                  style={{ fontSize: "10.5px" }}
                                 >
-                                  <Star className="w-3 h-3" />
-                                  Prioridade Máxima
+                                  <Star className="w-3 h-3" style={{ color: "#EA731A" }} aria-hidden="true" />
+                                  Prioritária
                                 </span>
                               )}
                             </div>
                             <div className="d-flex align-items-center gap-1.5 flex-wrap">
                               {rd && (
-                                <span className="badge rounded-pill bg-white text-navy border" style={{ fontSize: "11px" }}>
-                                  {qCount} questões na base
+                                <span className="badge moy-surface-subtle rounded-pill" style={{ fontSize: "11px" }}>
+                                  {qCount === 0
+                                    ? "0 questões no acervo"
+                                    : `${qCount} ${qCount === 1 ? "questão" : "questões"} no acervo`}
                                 </span>
                               )}
-                              <span
-                                className="badge rounded-pill text-cream fw-bold"
-                                style={{
-                                  background: isPriority ? "#b45309" : "#1a2e4a",
-                                  fontSize: "11px",
-                                }}
-                              >
-                                Peso {disc.weight}
-                              </span>
+                              {disc.weight > 0 && (
+                                <span className="badge bg-navy text-cream rounded-pill fw-semibold" style={{ fontSize: "11px" }}>
+                                  Peso {disc.weight}
+                                </span>
+                              )}
                             </div>
                           </div>
 
-                          {/* 🟡 MÉDIA: X de Y questões tentadas */}
-                          <div className="d-flex justify-content-between align-items-center small mb-1">
-                            <span className="text-secondary" style={{ fontSize: "12px" }}>
-                              {attCount > 0
-                                ? `Seu aproveitamento real: ${pct}% (${corrCount}/${attCount} acertos)`
-                                : "Nenhuma questão respondida nesta disciplina ainda (0/0)"}
-                            </span>
-                            <span className="fw-bold text-navy" style={{ fontSize: "12px" }}>
-                              {pct}%
-                            </span>
-                          </div>
-
-                          {rd && (
-                            <div className="text-secondary mb-2" style={{ fontSize: "11px" }}>
-                              <strong className="text-navy">{attCount}</strong> de{" "}
-                              <strong className="text-navy">{qCount}</strong> questões tentadas
-                            </div>
+                          {/* Desempenho: mostra percentual e barra SOMENTE quando houver tentativas */}
+                          {attCount > 0 ? (
+                            <>
+                              <div className="d-flex justify-content-between align-items-center small mb-1">
+                                <span className="text-secondary" style={{ fontSize: "12px" }}>
+                                  Aproveitamento real: {corrCount}/{attCount} acertos ({attCount} de {qCount} questões tentadas)
+                                </span>
+                                <span className="fw-bold text-navy" style={{ fontSize: "12px" }}>
+                                  {pct}%
+                                </span>
+                              </div>
+                              <div className="position-relative mb-3 mt-3" style={{ height: "8px" }}>
+                                <div className="progress moy-surface-subtle w-100 h-100 rounded-pill border-0" style={{ height: "8px" }}>
+                                  <div
+                                    className={`progress-bar ${barColor}`}
+                                    style={{ width: `${pct}%`, transition: "width 0.6s ease" }}
+                                  />
+                                </div>
+                                <div
+                                  title="Referência: 60%"
+                                  style={{
+                                    position: "absolute",
+                                    left: "60%",
+                                    top: "-3px",
+                                    bottom: "-3px",
+                                    width: "2px",
+                                    backgroundColor: "#EA731A",
+                                    borderRadius: "2px",
+                                    zIndex: 2,
+                                  }}
+                                />
+                                <div
+                                  className="text-secondary"
+                                  style={{
+                                    position: "absolute",
+                                    left: "60%",
+                                    top: "-17px",
+                                    transform: "translateX(-50%)",
+                                    fontSize: "9.5px",
+                                    fontWeight: 600,
+                                    whiteSpace: "nowrap",
+                                  }}
+                                >
+                                  meta 60%
+                                </div>
+                              </div>
+                            </>
+                          ) : (
+                            <p className="small text-secondary mb-3">
+                              {qCount === 0
+                                ? "Sem questões cadastradas no acervo para esta disciplina no momento."
+                                : `Nenhuma tentativa registrada ainda (${qCount} ${qCount === 1 ? "questão disponível" : "questões disponíveis"} para iniciar).`}
+                            </p>
                           )}
 
-                          {/* 🟡 MÉDIA: Barra com marcador de meta mínima 60% */}
-                          <div className="position-relative mb-3" style={{ height: "10px" }}>
-                            <div
-                              className="progress bg-white w-100 h-100 rounded-pill"
-                              style={{ height: "10px" }}
-                            >
-                              <div
-                                className={`progress-bar ${barColor}`}
-                                style={{ width: `${pct}%`, transition: "width 0.6s ease" }}
-                              />
-                            </div>
-                            {/* Linha vermelha em 60% (meta mínima) */}
-                            <div
-                              title="Meta mínima: 60%"
-                              style={{
-                                position: "absolute",
-                                left: "60%",
-                                top: "-3px",
-                                bottom: "-3px",
-                                width: "2px",
-                                background: "#dc2626",
-                                borderRadius: "2px",
-                                zIndex: 2,
-                              }}
-                            />
-                            <div
-                              style={{
-                                position: "absolute",
-                                left: "60%",
-                                top: "-18px",
-                                transform: "translateX(-50%)",
-                                fontSize: "9px",
-                                color: "#dc2626",
-                                fontWeight: "700",
-                                whiteSpace: "nowrap",
-                              }}
-                            >
-                              meta 60%
-                            </div>
-                          </div>
-
-                          {/* Chips de tópicos com divulgação progressiva */}
+                          {/* Tópicos com expansão */}
                           {topics.length > 0 && (() => {
                             const isExpanded = Boolean(expandedDisciplines[disc.id]);
                             const visibleTopics = isExpanded ? topics : topics.slice(0, 4);
-                            const hiddenCount = topics.length - visibleTopics.length;
                             return (
                               <div className="mb-3">
-                                <div className="d-flex align-items-center justify-content-between mb-1">
-                                  <div
-                                    className="fw-bold text-secondary"
-                                    style={{ fontSize: "11px", textTransform: "uppercase", letterSpacing: "0.07em" }}
-                                  >
-                                    {topics.length} {topics.length === 1 ? "tópico" : "tópicos"} no edital
-                                  </div>
+                                <div className="d-flex justify-content-between align-items-center mb-1.5">
+                                  <span className="text-secondary fw-semibold text-uppercase" style={{ fontSize: "10.5px", letterSpacing: "0.05em" }}>
+                                    {topics.length} {topics.length === 1 ? "tópico no edital" : "tópicos no edital"}
+                                  </span>
                                   {topics.length > 4 && (
                                     <button
                                       type="button"
@@ -1173,44 +1126,23 @@ export default function DashboardPage() {
                                         }))
                                       }
                                       className="btn btn-link btn-sm p-0 text-navy fw-semibold text-decoration-none"
-                                      style={{ fontSize: "11px" }}
+                                      style={{ fontSize: "11.5px" }}
                                     >
-                                      {isExpanded ? "Mostrar menos" : `Ver mais ${hiddenCount}`}
+                                      {isExpanded ? "Mostrar menos" : `Ver todos (${topics.length})`}
                                     </button>
                                   )}
                                 </div>
-                                <div className="d-flex flex-wrap gap-1">
-                                  {visibleTopics.map((t) => {
-                                    const style = topicStatusStyle(t.status);
+                                <div className="d-flex flex-wrap gap-1.5">
+                                  {visibleTopics.map((t, tIdx) => {
+                                    const tLabel = (t as any).title || (t as any).name || "Tópico";
                                     return (
                                       <span
-                                        key={t.id}
-                                        title={`${t.title} — ${t.status === "studied" ? "Estudado" : t.status === "in_progress" ? "Em andamento" : "Não iniciado"}`}
-                                        className="rounded-pill px-2 py-0.5 d-inline-flex align-items-center gap-1"
-                                        style={{
-                                          background: style.bg,
-                                          color: style.color,
-                                          fontSize: "10px",
-                                          fontWeight: "600",
-                                          border: `1px solid ${style.color}30`,
-                                          cursor: "default",
-                                          maxWidth: "180px",
-                                          overflow: "hidden",
-                                          textOverflow: "ellipsis",
-                                          whiteSpace: "nowrap",
-                                        }}
+                                        key={(t as any).id || tIdx}
+                                        className="badge moy-surface-subtle rounded-pill fw-normal text-wrap text-start px-2.5 py-1"
+                                        style={{ fontSize: "11px" }}
+                                        title={tLabel}
                                       >
-                                        <span style={{ fontSize: "9px" }}>{style.icon}</span>
-                                        <span
-                                          style={{
-                                            overflow: "hidden",
-                                            textOverflow: "ellipsis",
-                                            whiteSpace: "nowrap",
-                                            maxWidth: "140px",
-                                          }}
-                                        >
-                                          {t.title}
-                                        </span>
+                                        {isExpanded || tLabel.length <= 42 ? tLabel : `${tLabel.slice(0, 40)}…`}
                                       </span>
                                     );
                                   })}
@@ -1219,31 +1151,38 @@ export default function DashboardPage() {
                             );
                           })()}
 
-                          {/* 🔥 ALTA: Botões de ação por disciplina */}
-                          {attCount === 0 ? (
-                            /* CTA para disciplina não iniciada */
-                            <Link
-                              href="/questoes"
-                              className="btn btn-danger d-inline-flex align-items-center gap-2 rounded-3 fw-bold w-100 justify-content-center"
-                              style={{ fontSize: "13px" }}
-                            >
-                              <Play className="w-4 h-4" />
-                              Iniciar {disc.name} — {qCount} questões disponíveis
-                            </Link>
+                          {/* Ação honesta conforme disponibilidade real do acervo */}
+                          {qCount === 0 ? (
+                            <div className="d-flex gap-2 flex-wrap">
+                              <Link
+                                href="/edital-verticalizado"
+                                className="btn btn-sm btn-outline-navy d-inline-flex align-items-center gap-1.5 rounded-3 fw-semibold"
+                              >
+                                <FileCheck2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                Ver tópicos no Edital
+                              </Link>
+                              <Link
+                                href="/cronograma"
+                                className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1.5 rounded-3 fw-semibold"
+                              >
+                                <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
+                                Abrir Plano de Estudos
+                              </Link>
+                            </div>
                           ) : (
                             <div className="d-flex gap-2 flex-wrap">
                               <Link
                                 href="/questoes"
-                                className="btn btn-sm btn-navy d-inline-flex align-items-center gap-1.5 rounded-3"
+                                className="btn btn-sm btn-navy d-inline-flex align-items-center gap-1.5 rounded-3 fw-semibold"
                               >
-                                <Play className="w-3.5 h-3.5" />
-                                Praticar questões
+                                <Play className="w-3.5 h-3.5" aria-hidden="true" />
+                                {attCount === 0 ? `Praticar (${qCount} questões)` : "Praticar questões"}
                               </Link>
                               <Link
                                 href="/flashcards"
-                                className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1.5 rounded-3"
+                                className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1.5 rounded-3 fw-semibold"
                               >
-                                <BookMarked className="w-3.5 h-3.5" />
+                                <BookMarked className="w-3.5 h-3.5" aria-hidden="true" />
                                 Ver flashcards
                               </Link>
                             </div>
@@ -1321,7 +1260,7 @@ export default function DashboardPage() {
                         className="rounded-3 bg-navy text-cream d-flex align-items-center justify-content-center shrink-0"
                         style={{ width: "40px", height: "40px" }}
                       >
-                        <CheckCircle2 className="w-5 h-5 text-emerald" />
+                        <CheckCircle2 className="w-5 h-5 text-navy" />
                       </div>
                       <div>
                         <div className="fw-extrabold text-navy small">
@@ -1396,7 +1335,7 @@ export default function DashboardPage() {
                   >
                     <div className="d-flex align-items-center gap-3">
                       <div
-                        className="rounded-3 bg-navy text-emerald d-flex align-items-center justify-content-center shrink-0"
+                        className="rounded-3 bg-navy text-navy d-flex align-items-center justify-content-center shrink-0"
                         style={{ width: "40px", height: "40px" }}
                       >
                         <Layers className="w-5 h-5" />
