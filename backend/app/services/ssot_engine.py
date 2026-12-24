@@ -1989,7 +1989,7 @@ async def validate_and_consolidate_ssot(
 
     for field_name, field_fact in essential_field_facts.items():
         for evidence in field_fact.get("evidence", []):
-            doc = official_doc_map.get(uuid.UUID(evidence["document_id"]))
+            doc = official_doc_map.get(evidence["document_id"] if isinstance(evidence.get("document_id"), uuid.UUID) else uuid.UUID(str(evidence["document_id"]))) if evidence.get("document_id") else None
             if doc is None:
                 continue
             await db.execute(text("""
