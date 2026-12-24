@@ -436,24 +436,68 @@ def build_readiness_matrix(
     planning_ready = syllabus_ready and open_critical_deps == 0
     simulation_ready = planning_ready and not is_non_objective_selection
 
-    def _entry(allowed: bool, mode: str, reason: Optional[str] = None) -> Dict[str, Any]:
-        return {"allowed": allowed, "mode": mode, "reason": reason}
+    def _entry(
+        allowed: bool,
+        mode: str,
+        reason: Optional[str] = None,
+        *,
+        reason_code: Optional[str] = None,
+        availability_state: Optional[str] = None,
+        action: Optional[Dict[str, str]] = None,
+    ) -> Dict[str, Any]:
+        state_val = availability_state
+        if state_val is None:
+            if not allowed:
+                state_val = "not_applicable" if mode == "not_applicable" else "awaiting_evidence"
+            elif mode in {
+                "official_without_date",
+                "training_only",
+                "official_topics_generic_format",
+                "partial",
+                "pedagogical_general",
+                "restricted_no_fabrication",
+                "recommended_only",
+            }:
+                state_val = "limited"
+            else:
+                state_val = "available"
+        return {
+            "allowed": allowed,
+            "mode": mode,
+            "reason": reason,
+            "reason_code": reason_code,
+            "availability_state": state_val,
+            "action": action,
+        }
 
     if not position_scoped and has_validated_positions:
         block_reason = "Selecione um cargo específico deste concurso para verificar a prontidão e liberar a preparação."
         blocked_mode = "position_required"
+        block_reason_code = "POSITION_SELECTION_REQUIRED"
+        block_action = {"label": "Selecionar cargo", "url": "/concursos/disponiveis"}
     elif has_open_conflicts:
         block_reason = "Há conflito documental pendente de revisão entre publicações oficiais deste concurso/cargo."
         blocked_mode = "blocked_conflict"
+        block_reason_code = "OPEN_DOCUMENT_CONFLICT"
+        block_action = {"label": "Revisar documentos do concurso", "url": "/concursos"}
     elif open_critical_deps:
         block_reason = "Há documentação oficial crítica pendente para este cargo."
         blocked_mode = "blocked_critical_dependency"
+        block_reason_code = "CRITICAL_DEPENDENCY_OPEN"
+        block_action = {"label": "Enviar documento complementar", "url": "/concursos"}
+    elif syllabus_awaiting_publication:
+        block_reason = "O programa oficial deste cargo ainda aguarda publicação pelo órgão responsável."
+        blocked_mode = "awaiting_publication"
+        block_reason_code = "SYLLABUS_AWAITING_PUBLICATION"
+        block_action = {"label": "Acompanhar documentos do concurso", "url": "/concursos"}
     else:
         block_reason = (
             "Conteúdo programático oficial ainda não validado com evidência documental para o cargo selecionado. "
             "Envie o documento complementar em 'Documentos do meu concurso' ou aguarde a investigação automática."
         )
         blocked_mode = "blocked"
+        block_reason_code = "SYLLABUS_PENDING_VALIDATION"
+        block_action = {"label": "Enviar documento complementar", "url": "/concursos"}
 
     field_facts = essential_field_facts or {}
     modalities = assessment_modalities or {}
@@ -560,33 +604,109 @@ def build_readiness_matrix(
             None if syllabus_ready else "Modo restrito: o Tutor informará explicitamente a pendência do cargo/edital.",
         ),
         "edital_verticalizado": _entry(
-            syllabus_ready, ("official" if complete else "partial") if syllabus_ready else blocked_mode,
-            None if syllabus_ready else block_reason,
+            syllabus_ready,
+            ("official" if complete else "partial") if syllabus_ready else blocked_mode,
+            (
+                "Exibindo apenas os tópicos oficiais já validados."
+                if syllabus_ready and not complete
+                else (None if syllabus_ready else block_reason)
+            ),
+            reason_code=("PARTIAL_SYLLABUS" if syllabus_ready and not complete else (None if syllabus_ready else block_reason_code)),
+            action=None if syllabus_ready else block_action,
         ),
         "cronograma": _entry(
             planning_ready,
             ("partial" if syllabus_complete is False else
              "official_with_date" if has_validated_test_date else "official_without_date") if planning_ready else blocked_mode,
-            None if planning_ready else block_reason,
+            (
+                "Cronograma oficial liberado sem data definitiva da prova. Quando a data oficial for publicada, o plano poderá ser ajustado."
+                if planning_ready and syllabus_complete is not False and not has_validated_test_date
+                else (
+                    "Cronograma liberado em modo parcial com os tópicos oficiais já validados."
+                    if planning_ready and syllabus_complete is False
+                    else (None if planning_ready else block_reason)
+                )
+            ),
+            reason_code=(
+                "EXAM_DATE_PENDING"
+                if planning_ready and syllabus_complete is not False and not has_validated_test_date
+                else ("PARTIAL_SYLLABUS" if planning_ready and syllabus_complete is False else (None if planning_ready else block_reason_code))
+            ),
+            action=None if planning_ready else block_action,
         ),
         "questoes_contextuais": _entry(
             syllabus_ready,
-            ("official_format" if has_validated_exam_rules else "official_topics_generic_format") if syllabus_ready else blocked_mode,
-            None if syllabus_ready else block_reason,
-        ),
-        "simulados_edital": _entry(
-            simulation_ready,
-            ("faithful_exam" if complete and has_validated_exam_rules else "training_only") if simulation_ready else blocked_mode,
+            ("official_format" if (has_validated_exam_rules and has_validated_exam_board) else "official_topics_generic_format") if syllabus_ready else blocked_mode,
             (
-                "Este certame não prevê prova objetiva convencional (seleção docente/didática/títulos)."
-                if is_non_objective_selection and syllabus_ready
-                else (None if simulation_ready else block_reason)
+                "Treino em modo pedagógico sobre os tópicos oficiais validados; o estilo fiel de banca ainda não está confirmado."
+                if syllabus_ready and not (has_validated_exam_rules and has_validated_exam_board)
+                else (None if syllabus_ready else block_reason)
             ),
+            reason_code=(
+                "EXAM_FORMAT_PEDAGOGICAL"
+                if syllabus_ready and not (has_validated_exam_rules and has_validated_exam_board)
+                else (None if syllabus_ready else block_reason_code)
+            ),
+            action=None if syllabus_ready else block_action,
         ),
-        "flashcards_edital": _entry(syllabus_ready, "official" if syllabus_ready else "blocked_free_only", None if syllabus_ready else block_reason),
-        "resumos_edital": _entry(syllabus_ready, "official" if syllabus_ready else blocked_mode, None if syllabus_ready else block_reason),
-        "mapas_mentais": _entry(syllabus_ready, "official" if syllabus_ready else blocked_mode, None if syllabus_ready else block_reason),
-        "audio_resumos": _entry(syllabus_ready, "official" if syllabus_ready else blocked_mode, None if syllabus_ready else block_reason),
+        "simulados_edital": (
+            _entry(
+                False,
+                "not_applicable",
+                "Este certame não prevê prova objetiva convencional (seleção docente/didática/títulos). Os demais recursos de estudo sobre o programa validado permanecem disponíveis.",
+                reason_code="NON_OBJECTIVE_SELECTION",
+                availability_state="not_applicable",
+                action={"label": "Estudar pelo Edital Verticalizado", "url": "/edital-verticalizado"},
+            )
+            if is_non_objective_selection and syllabus_ready
+            else _entry(
+                simulation_ready,
+                (
+                    "faithful_exam"
+                    if (complete and has_validated_exam_rules and _field_status("quantidade_questoes") in {"VALIDATED", "COMPLETE"})
+                    else "training_only"
+                ) if simulation_ready else blocked_mode,
+                (
+                    "Modo treino pedagógico: a composição exata da prova objetiva (como quantidade de questões) ainda não foi publicada; o simulado usa os tópicos oficiais validados."
+                    if simulation_ready and not (complete and has_validated_exam_rules and _field_status("quantidade_questoes") in {"VALIDATED", "COMPLETE"})
+                    else (None if simulation_ready else block_reason)
+                ),
+                reason_code=(
+                    "OBJECTIVE_COMPOSITION_PENDING"
+                    if simulation_ready and not (complete and has_validated_exam_rules and _field_status("quantidade_questoes") in {"VALIDATED", "COMPLETE"})
+                    else (None if simulation_ready else block_reason_code)
+                ),
+                action=None if simulation_ready else block_action,
+            )
+        ),
+        "flashcards_edital": _entry(
+            syllabus_ready,
+            "official" if syllabus_ready else "blocked_free_only",
+            None if syllabus_ready else block_reason,
+            reason_code=None if syllabus_ready else block_reason_code,
+            action=None if syllabus_ready else block_action,
+        ),
+        "resumos_edital": _entry(
+            syllabus_ready,
+            "official" if syllabus_ready else blocked_mode,
+            None if syllabus_ready else block_reason,
+            reason_code=None if syllabus_ready else block_reason_code,
+            action=None if syllabus_ready else block_action,
+        ),
+        "mapas_mentais": _entry(
+            syllabus_ready,
+            "official" if syllabus_ready else blocked_mode,
+            None if syllabus_ready else block_reason,
+            reason_code=None if syllabus_ready else block_reason_code,
+            action=None if syllabus_ready else block_action,
+        ),
+        "audio_resumos": _entry(
+            syllabus_ready,
+            "official" if syllabus_ready else blocked_mode,
+            None if syllabus_ready else block_reason,
+            reason_code=None if syllabus_ready else block_reason_code,
+            action=None if syllabus_ready else block_action,
+        ),
         "redacao_discursiva": _entry(
             True,
             "official_criteria" if (syllabus_ready and has_validated_exam_rules) else "pedagogical_general",
@@ -1211,19 +1331,30 @@ async def validate_and_consolidate_ssot(
     has_validated_syllabus = position_scoped and verified_topics_count > 0
 
     # Layer 4: classify only modalities explicitly located in verified pages.
+    obj_ev = _find_assessment_rule_evidence(
+        document_pages, official_doc_map, ("prova objetiva", "questões objetivas", "questões de múltipla escolha"),
+    )
+    disc_ev = _find_assessment_rule_evidence(
+        document_pages, official_doc_map, ("prova discursiva", "prova escrita"),
+    )
+    if disc_ev is not None:
+        disc_excerpt_norm = _norm(str(disc_ev.get("excerpt") or ""))
+        # Se a única menção for 'prova escrita' definida como múltipla escolha/objetiva, não é prova discursiva.
+        if "prova discursiva" not in disc_excerpt_norm and (
+            "multipla escolha" in disc_excerpt_norm
+            or "questoes objetivas" in disc_excerpt_norm
+            or "prova objetiva" in disc_excerpt_norm
+        ):
+            disc_ev = None
     assessment_evidence = {
-        "has_prova_objetiva": _find_assessment_rule_evidence(
-            document_pages, official_doc_map, ("prova objetiva", "questões objetivas"),
-        ),
-        "has_prova_discursiva": _find_assessment_rule_evidence(
-            document_pages, official_doc_map, ("prova discursiva", "prova escrita"),
-        ),
+        "has_prova_objetiva": obj_ev,
+        "has_prova_discursiva": disc_ev,
         "has_prova_didatica": _find_assessment_rule_evidence(
             document_pages, official_doc_map,
             ("prova didática", "prova de desempenho didático", "prova aula", "aula pública"),
         ),
         "has_prova_titulos": _find_assessment_rule_evidence(
-            document_pages, official_doc_map, ("prova de títulos", "avaliação de títulos"),
+            document_pages, official_doc_map, ("prova de títulos", "avaliação de títulos", "análise curricular"),
         ),
     }
     has_prova_objetiva = assessment_evidence["has_prova_objetiva"] is not None
@@ -2041,6 +2172,57 @@ async def enforce_module_readiness(
             },
         )
 
+    # Valida se o cargo ainda pertence à versão vigente do edital (retificação / invalidação)
+    if notice_id is None:
+        from app.api.v1.endpoints.context import resolve_valid_position_for_notice
+        latest_notice_row = (
+            await db.scalars(
+                select(ExamNotice)
+                .where(ExamNotice.exam_id == exam_id)
+                .order_by(ExamNotice.version_sequence.desc())
+                .limit(1)
+            )
+        ).first()
+        raw_pos = await db.get(ExamPosition, resolved_pos_id)
+        if raw_pos is not None and latest_notice_row is not None:
+            if raw_pos.notice_id != latest_notice_row.id:
+                # Verifica se pertencia a uma versão anterior deste mesmo concurso (invalidado por retificação)
+                prev_notice = await db.get(ExamNotice, raw_pos.notice_id)
+                if prev_notice is not None and prev_notice.exam_id == exam_id:
+                    raise HTTPException(
+                        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                        detail={
+                            "code": "POSITION_INVALIDATED",
+                            "mode": "position_invalidated",
+                            "availability_state": "awaiting_evidence",
+                            "module": module_key,
+                            "exam_id": str(exam_id),
+                            "position_id": str(resolved_pos_id),
+                            "notice_id": str(latest_notice_row.id),
+                            "friendly_title": "Cargo atualizado ou invalidado por retificação",
+                            "message": "O cargo selecionado anteriormente pertence a uma versão anterior do edital e foi invalidado pela retificação vigente. Selecione seu cargo novamente para continuar.",
+                            "action_label": "Selecionar cargo atualizado",
+                            "action_url": "/concursos/disponiveis",
+                        },
+                    )
+            elif resolve_valid_position_for_notice(raw_pos, latest_notice_row) is None:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail={
+                        "code": "POSITION_INVALIDATED",
+                        "mode": "position_invalidated",
+                        "availability_state": "awaiting_evidence",
+                        "module": module_key,
+                        "exam_id": str(exam_id),
+                        "position_id": str(resolved_pos_id),
+                        "notice_id": str(latest_notice_row.id),
+                        "friendly_title": "Cargo não elegível na versão vigente",
+                        "message": "O cargo selecionado não está mais elegível nesta versão do edital. Selecione outro cargo para continuar.",
+                        "action_label": "Selecionar cargo atualizado",
+                        "action_url": "/concursos/disponiveis",
+                    },
+                )
+
     # Valida que o cargo pertence ao concurso (T06)
     try:
         ssot = await get_latest_ssot_snapshot(
@@ -2063,20 +2245,36 @@ async def enforce_module_readiness(
     mod_rule = matrix.get(module_key) if isinstance(matrix, dict) else None
     if not isinstance(mod_rule, dict) or mod_rule.get("allowed") is not True:
         reason = mod_rule.get("reason") if isinstance(mod_rule, dict) else None
+        reason_code = (mod_rule.get("reason_code") if isinstance(mod_rule, dict) else None) or "SYLLABUS_PENDING_VALIDATION"
+        mode = mod_rule.get("mode") if isinstance(mod_rule, dict) else "blocked"
+        availability_state = (mod_rule.get("availability_state") if isinstance(mod_rule, dict) else None) or (
+            "not_applicable" if mode == "not_applicable" else "awaiting_evidence"
+        )
+        action = mod_rule.get("action") if isinstance(mod_rule, dict) else None
+        default_title = (
+            "Recurso não aplicável a este certame"
+            if availability_state == "not_applicable"
+            else "Conflito documental em revisão"
+            if reason_code == "OPEN_DOCUMENT_CONFLICT"
+            else ssot.get("friendly_title", "Conteúdo programático pendente")
+        )
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail={
-                "code": "SYLLABUS_PENDING_VALIDATION",
+                "code": reason_code,
+                "mode": mode,
+                "availability_state": availability_state,
                 "module": module_key,
                 "exam_id": str(exam_id),
                 "position_id": str(resolved_pos_id),
                 "notice_id": ssot.get("notice_id"),
+                "snapshot_id": ssot.get("snapshot_id"),
                 "state": ssot.get("state"),
-                "friendly_title": ssot.get("friendly_title", "Conteúdo programático pendente"),
+                "friendly_title": default_title,
                 "message": reason or ssot.get("friendly_message") or "Conteúdo programático pendente de validação.",
                 "open_dependencies": ssot.get("open_dependencies", []),
-                "action_label": "Enviar Documento do Edital",
-                "action_url": "/concursos/disponiveis",
+                "action_label": (action or {}).get("label") or "Enviar Documento do Edital",
+                "action_url": (action or {}).get("url") or "/concursos/disponiveis",
             },
         )
     return ssot

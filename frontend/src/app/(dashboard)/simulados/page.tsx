@@ -9,6 +9,7 @@ import React, {
 } from "react";
 import Link from "next/link";
 import { fetchApi } from "@/lib/api";
+import { useStudyContext } from "@/contexts/study-context";
 import { useQuestionModal } from "@/contexts/question-modal-context";
 import { normalizeQuestion as normalizeModalQuestion } from "@/types/question-modal";
 import { PlanLockBadge, useEntitlements } from "@/contexts/entitlements-context";
@@ -226,6 +227,7 @@ function formatDatePtBr(iso?: string): string {
 }
 
 export default function SimuladosPage() {
+  const { activeContext } = useStudyContext();
   const [viewMode, setViewMode] = useState<ViewMode>("hub");
   const [activeTab, setActiveTab] = useState<ActiveTab>("create");
 
@@ -1209,7 +1211,7 @@ export default function SimuladosPage() {
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-gold text-xs font-semibold uppercase tracking-wider mb-3">
               <Target className="w-3.5 h-3.5" />
-              Treinamento Cronometrado Real • Olivio AI
+              Treinamento Cronometrado • MOY
             </div>
             <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-white">
               Simulados Inteligentes
@@ -1269,6 +1271,34 @@ export default function SimuladosPage() {
             Histórico Concluído ({attemptsHistory.length})
           </button>
         </div>
+              {(() => {
+          const simTool = activeContext?.document_status?.tools?.find((t) => t.key === "simulados_edital");
+          if (!simTool) return null;
+          const st = simTool.availability_state || (simTool.available ? "available" : "awaiting_evidence");
+          if (st === "available") return null;
+          return (
+            <div
+              data-testid="simulados-readiness-notice"
+              data-tool-state={st}
+              data-tool-mode={simTool.mode || ""}
+              className="mt-4 rounded-xl px-4 py-3 text-sm"
+              style={{
+                backgroundColor: st === "not_applicable" ? "rgba(255,255,255,0.12)" : "rgba(234,115,26,0.18)",
+                border: "1px solid rgba(255,255,255,0.22)",
+                color: "#FFFFFF",
+              }}
+            >
+              <strong>
+                {st === "not_applicable"
+                  ? "Simulado objetivo fiel não aplicável a este certame: "
+                  : st === "limited"
+                    ? "Modo treino pedagógico: "
+                    : "Aguardando evidência documental: "}
+              </strong>
+              {simTool.reason}
+            </div>
+          );
+        })()}
       </section>
 
       {loadingHub ? (

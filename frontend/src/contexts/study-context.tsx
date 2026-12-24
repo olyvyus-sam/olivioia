@@ -63,9 +63,23 @@ export interface ActiveContextData {
   document_status?: {
     status: string;
     message: string;
-    pending_fields: Array<{ label: string; status: string; effects: string[]; why?: string; action?: string }>;
+    snapshot_id?: string | null;
+    notice_id?: string | null;
+    ssot_version?: number | null;
+    document_version?: number | null;
+    pending_fields: Array<{ field?: string; label: string; status: string; raw_status?: string; effects: string[]; why?: string; action?: string }>;
     pending_fields_total?: number;
-    tools: Array<{ label: string; available: boolean }>;
+    identified_fields?: Array<{ field?: string; label: string; status: string; raw_status?: string; effects?: string[]; details?: string[]; pending_details?: string[] }>;
+    tools: Array<{
+      key?: string;
+      label: string;
+      available: boolean;
+      mode?: string | null;
+      availability_state?: "available" | "limited" | "not_applicable" | "awaiting_evidence" | "temporarily_unavailable" | string;
+      reason_code?: string | null;
+      reason?: string | null;
+      action?: { label: string; url: string } | null;
+    }>;
   } | null;
   study_plan_id?: string | null;
   joined_at?: string | null;
@@ -100,6 +114,7 @@ const StudyContext = createContext<StudyContextType | undefined>(undefined);
 export function StudyProvider({ children }: { children: React.ReactNode }) {
   const [activeContext, setActiveContext] = useState<ActiveContextData | null>(null);
   const reqSeqRef = useRef<number>(0);
+  const contextAbortRef = useRef<AbortController | null>(null);
   const modalReqSeqRef = useRef<number>(0);
   const [loading, setLoading] = useState(true);
   const [confirmationBanner, setConfirmationBanner] = useState<ConfirmationBannerData | null>(null);
@@ -112,13 +127,16 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
 
   const refreshContext = useCallback(async () => {
     const seq = ++reqSeqRef.current;
+    contextAbortRef.current?.abort();
+    const controller = new AbortController();
+    contextAbortRef.current = controller;
     try {
-      const data = await fetchApi<ActiveContextData>("/context/current");
+      const data = await fetchApi<ActiveContextData>("/context/current", { signal: controller.signal });
       if (seq === reqSeqRef.current) {
         setActiveContext(data);
       }
     } catch {
-      // Silencioso se não autenticado
+      // Silencioso se não autenticado ou abortado por troca de contexto
     } finally {
       if (seq === reqSeqRef.current) {
         setLoading(false);
@@ -138,6 +156,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
 
   const selectExamAndPosition = async (examId: string, positionId?: string): Promise<ActiveContextData> => {
     const seq = ++reqSeqRef.current;
+    contextAbortRef.current?.abort();
     setLoading(true);
     try {
       const result = await fetchApi<ActiveContextData>("/context/select", {
