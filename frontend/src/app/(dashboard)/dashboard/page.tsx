@@ -1219,12 +1219,41 @@ export default function DashboardPage() {
                             );
                           })()}
 
-                          {/* 🔥 ALTA: Botões de ação por disciplina */}
-                          {attCount === 0 ? (
-                            /* CTA para disciplina não iniciada */
+                          {/* Botões de ação por disciplina (sem prometer atividade vazia) */}
+                          {qCount === 0 ? (
+                            <div
+                              data-testid="discipline-empty-questions-state"
+                              className="rounded-3 p-2.5 border"
+                              style={{
+                                backgroundColor: "var(--moy-surface-subtle, rgba(8, 36, 70, 0.04))",
+                                borderColor: "var(--moy-border, rgba(8, 36, 70, 0.14))",
+                              }}
+                            >
+                              <p className="mb-2 small fw-semibold text-secondary" style={{ fontSize: "12px" }}>
+                                Acervo de questões ainda vazio para {disc.name} (0 questões disponíveis). Use as ferramentas prontas enquanto o acervo é populado:
+                              </p>
+                              <div className="d-flex gap-2 flex-wrap">
+                                <Link
+                                  href="/resumos"
+                                  className="btn btn-sm btn-navy d-inline-flex align-items-center gap-1.5 rounded-3 fw-bold"
+                                >
+                                  <BookOpen className="w-3.5 h-3.5" />
+                                  Resumos e Mapas
+                                </Link>
+                                <Link
+                                  href="/flashcards"
+                                  className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1.5 rounded-3 fw-semibold"
+                                >
+                                  <BookMarked className="w-3.5 h-3.5" />
+                                  Flashcards
+                                </Link>
+                              </div>
+                            </div>
+                          ) : attCount === 0 ? (
+                            /* CTA para disciplina com questões disponíveis ainda não iniciada */
                             <Link
                               href="/questoes"
-                              className="btn btn-danger d-inline-flex align-items-center gap-2 rounded-3 fw-bold w-100 justify-content-center"
+                              className="btn btn-navy d-inline-flex align-items-center gap-2 rounded-3 fw-bold w-100 justify-content-center"
                               style={{ fontSize: "13px" }}
                             >
                               <Play className="w-4 h-4" />

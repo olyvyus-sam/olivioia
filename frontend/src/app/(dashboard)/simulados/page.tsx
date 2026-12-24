@@ -1288,14 +1288,26 @@ export default function SimuladosPage() {
                 color: "#FFFFFF",
               }}
             >
-              <strong>
-                {st === "not_applicable"
-                  ? "Simulado objetivo fiel não aplicável a este certame: "
-                  : st === "limited"
-                    ? "Modo treino pedagógico: "
-                    : "Aguardando evidência documental: "}
-              </strong>
-              {simTool.reason}
+              {(() => {
+                const reasonText = String(simTool.reason || "").trim();
+                const prefix =
+                  st === "not_applicable"
+                    ? "Simulado objetivo fiel não aplicável a este certame: "
+                    : st === "limited"
+                      ? "Modo treino pedagógico: "
+                      : "Aguardando evidência documental: ";
+                const alreadyPrefixed =
+                  st === "limited" &&
+                  reasonText.toLowerCase().startsWith("modo treino pedagógico");
+                return alreadyPrefixed ? (
+                  <span>{reasonText}</span>
+                ) : (
+                  <>
+                    <strong>{prefix}</strong>
+                    {reasonText}
+                  </>
+                );
+              })()}
             </div>
           );
         })()}
@@ -1612,29 +1624,90 @@ export default function SimuladosPage() {
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  disabled={creating}
-                  onClick={() => handleCreateSimulado(false)}
-                  className="inline-flex items-center gap-2 px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-sm font-bold hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-60 transition"
-                >
-                  Salvar para Depois
-                </button>
-                <button
-                  type="button"
-                  disabled={creating}
-                  onClick={() => handleCreateSimulado(true)}
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-navy text-white text-sm font-extrabold hover:opacity-95 disabled:opacity-60 transition shadow-sm"
-                >
-                  {creating ? (
-                    <Loader2 className="w-4 h-4 animate-spin text-gold" />
-                  ) : (
-                    <Play className="w-4 h-4 text-gold" />
-                  )}
-                  Gerar e Iniciar Simulado Agora
-                </button>
-              </div>
+              {(() => {
+                const simTool = activeContext?.document_status?.tools?.find(
+                  (t) => t.key === "simulados_edital"
+                );
+                const simState =
+                  simTool?.availability_state ||
+                  (simTool ? (simTool.available ? "available" : "awaiting_evidence") : "available");
+                const isSimBlocked =
+                  simState === "awaiting_evidence" || simState === "not_applicable";
+                const selectedExamObj = selectedExamId
+                  ? examsSummary.find((ex) => (ex.exam_id ?? ex.id) === selectedExamId)
+                  : undefined;
+                const selectedDiscObj = selectedDisciplineId
+                  ? availableDisciplines.find((d) => (d.discipline_id ?? d.id) === selectedDisciplineId)
+                  : undefined;
+                const availableQCount = selectedDiscObj
+                  ? (selectedDiscObj.questions_count ?? selectedDiscObj.question_count ?? selectedDiscObj.total_questions ?? 0)
+                  : selectedExamObj
+                    ? (selectedExamObj.total_questions ?? selectedExamObj.questions_count ?? 0)
+                    : examsSummary.reduce(
+                        (acc, ex) => acc + (ex.total_questions ?? ex.questions_count ?? 0),
+                        0
+                      );
+                const hasZeroQuestions = !loadingHub && availableQCount === 0;
+                const disableStart = creating || isSimBlocked || hasZeroQuestions;
+                return (
+                  <>
+                    {!isSimBlocked && hasZeroQuestions && (
+                      <div
+                        data-testid="simulados-empty-bank-notice"
+                        className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-xs text-slate-800 dark:text-amber-100 flex items-start gap-2.5"
+                      >
+                        <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                        <div className="space-y-1">
+                          <p className="font-bold">
+                            Acervo de questões vazio (0 questões disponíveis para este filtro).
+                          </p>
+                          <p>
+                            {simState === "limited"
+                              ? "O modo treino pedagógico é aplicável ao seu cargo, mas ainda não há questões cadastradas no banco para montar um simulado."
+                              : "Ainda não há questões cadastradas no banco para montar este simulado."}{" "}
+                            Enquanto isso, continue seus estudos em{" "}
+                            <Link href="/resumos" className="underline font-bold">
+                              Resumos e Mapas
+                            </Link>{" "}
+                            ou{" "}
+                            <Link href="/flashcards" className="underline font-bold">
+                              Flashcards
+                            </Link>
+                            .
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                    <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
+                      <button
+                        type="button"
+                        disabled={disableStart}
+                        onClick={() => handleCreateSimulado(false)}
+                        className="inline-flex items-center gap-2 px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-sm font-bold hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed transition"
+                      >
+                        Salvar para Depois
+                      </button>
+                      <button
+                        type="button"
+                        disabled={disableStart}
+                        onClick={() => handleCreateSimulado(true)}
+                        className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-navy text-white text-sm font-extrabold hover:opacity-95 disabled:opacity-50 disabled:cursor-not-allowed transition shadow-sm"
+                      >
+                        {creating ? (
+                          <Loader2 className="w-4 h-4 animate-spin text-gold" />
+                        ) : (
+                          <Play className="w-4 h-4 text-gold" />
+                        )}
+                        {isSimBlocked
+                          ? "Indisponível até validação documental"
+                          : hasZeroQuestions
+                            ? "Sem questões no acervo para iniciar"
+                            : "Gerar e Iniciar Simulado Agora"}
+                      </button>
+                    </div>
+                  </>
+                );
+              })()}
             </section>
           )}
 

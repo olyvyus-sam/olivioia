@@ -29,6 +29,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { fetchApi } from "@/lib/api";
 import { useQuestionModal } from "@/contexts/question-modal-context";
+import { useStudyContext } from "@/contexts/study-context";
 import { normalizeQuestion } from "@/types/question-modal";
 import { QuestionBankExplorer } from "@/components/questoes/question-bank-explorer";
 
@@ -40,6 +41,9 @@ interface DisciplineSummary {
   topics: string[];
   documents_count: number;
   chunks_count: number;
+  question_count?: number;
+  questions_count?: number;
+  total_questions?: number;
 }
 
 interface ExamIngestedSummary {
@@ -48,9 +52,11 @@ interface ExamIngestedSummary {
   organization: string;
   year: number;
   state?: string;
-  board_name: string;
+  board_name?: string | null;
   total_documents: number;
   total_chunks: number;
+  total_questions?: number;
+  questions_count?: number;
   disciplines: DisciplineSummary[];
 }
 
@@ -122,9 +128,11 @@ export default function QuestoesPage() {
   // Configuração do Simulado
   const [quantity, setQuantity] = useState<number>(10);
   const [difficultyLevel, setDifficultyLevel] = useState<number>(3);
-  const [boardName, setBoardName] = useState<string>("LEGALLE");
+  const [boardName, setBoardName] = useState<string>("");
+  const [examsLoadError, setExamsLoadError] = useState<string | null>(null);
   const [isGeneratingBatch, setIsGeneratingBatch] = useState(false);
   const { openQuestionModal } = useQuestionModal();
+  const { activeContext } = useStudyContext();
 
   // Estado do Simulado Ativo
   const [batchInfo, setBatchInfo] = useState<{
@@ -150,16 +158,21 @@ export default function QuestoesPage() {
   const loadExamsSummary = async () => {
     try {
       setLoadingExams(true);
+      setExamsLoadError(null);
       const data = await fetchApi<ExamIngestedSummary[]>("/questions/exams-summary");
       setExams(data);
       if (data.length > 0) {
-        setSelectedExamId(data[0].id);
-        if (data[0].board_name) {
-          setBoardName(data[0].board_name);
-        }
+        const preferred = activeContext?.exam?.id
+          ? data.find((item) => item.id === activeContext.exam?.id) || data[0]
+          : data[0];
+        setSelectedExamId(preferred.id);
+        setBoardName(preferred.board_name || "");
       }
     } catch (err) {
       console.error("Erro ao carregar resumo de concursos:", err);
+      setExamsLoadError(
+        err instanceof Error ? err.message : "Não foi possível carregar o acervo de questões."
+      );
     } finally {
       setLoadingExams(false);
     }
@@ -215,10 +228,22 @@ export default function QuestoesPage() {
   const currentExam = exams.find((e) => e.id === selectedExamId) || exams[0];
 
   useEffect(() => {
-    if (currentExam?.board_name) {
-      setBoardName(currentExam.board_name);
-    }
-  }, [selectedExamId]);
+    setBoardName(currentExam?.board_name || "");
+  }, [selectedExamId, currentExam?.board_name]);
+
+  const questoesTool = activeContext?.document_status?.tools?.find(
+    (t) => t.key === "questoes_contextuais"
+  );
+  const questoesToolState =
+    questoesTool?.availability_state ||
+    (questoesTool ? (questoesTool.available ? "available" : "awaiting_evidence") : "available");
+  const isQuestoesBlocked =
+    questoesToolState === "awaiting_evidence" || questoesToolState === "not_applicable";
+  const selectedDiscObj = currentExam?.disciplines?.find((d) => d.id === selectedDisciplineId);
+  const currentExamQuestionCount = selectedDiscObj
+    ? (selectedDiscObj.questions_count ?? selectedDiscObj.question_count ?? selectedDiscObj.total_questions ?? 0)
+    : (currentExam?.total_questions ?? currentExam?.questions_count ?? 0);
+  const hasEmptyQuestionBank = Boolean(currentExam) && currentExamQuestionCount === 0;
 
   // Timer da questão ativa e sessão (respeitando o botão Play/Pause)
   useEffect(() => {
@@ -606,7 +631,7 @@ export default function QuestoesPage() {
                                   {ex.title}
                                 </span>
                                 <Badge variant="gold" className="text-[10px] uppercase font-bold">
-                                  {ex.board_name || "LEGALLE"}
+                                  {ex.board_name || "Banca não confirmada"}
                                 </Badge>
                               </div>
                               <p className={`text-xs ${isSelected ? "text-cream opacity-75" : "text-secondary"}`}>
@@ -742,6 +767,7 @@ export default function QuestoesPage() {
                         onChange={(e) => setBoardName(e.target.value)}
                         className="form-select text-sm font-medium"
                       >
+                        <option value="">Banca não confirmada no edital (treino geral)</option>
                         <option value="LEGALLE">LEGALLE CONCURSOS (Assertivas I-III / Literalidade & Autores)</option>
                         <option value="VUNESP">VUNESP (Literalidade da Lei e Situações Práticas)</option>
                         <option value="CEBRASPE">CEBRASPE / CESPE (Conceitual & Pegadinhas)</option>
@@ -767,18 +793,87 @@ export default function QuestoesPage() {
                       </select>
                     </div>
 
-                    {/* Botão "Iniciar Simulado" */}
+                    {examsLoadError && (
+                      <div
+                        data-testid="questoes-load-error"
+                        className="p-3 rounded-lg border border-red-300 bg-red-50 text-xs text-red-800 space-y-2"
+                      >
+                        <p className="font-bold">Falha ao carregar o acervo: {examsLoadError}</p>
+                        <button
+                          type="button"
+                          onClick={loadExamsSummary}
+                          className="underline font-bold"
+                        >
+                          Tentar novamente
+                        </button>
+                      </div>
+                    )}
+
+                    {questoesTool && questoesToolState !== "available" && (
+                      <div
+                        data-testid="questoes-readiness-notice"
+                        data-tool-state={questoesToolState}
+                        className="p-3 rounded-lg border text-xs space-y-1"
+                        style={{
+                          backgroundColor: isQuestoesBlocked ? "rgba(234, 115, 26, 0.10)" : "rgba(8, 36, 70, 0.06)",
+                          borderColor: isQuestoesBlocked ? "rgba(234, 115, 26, 0.35)" : "rgba(8, 36, 70, 0.18)",
+                        }}
+                      >
+                        <p className="font-bold text-navy">
+                          {questoesToolState === "not_applicable"
+                            ? "Questões objetivas não aplicáveis a este certame"
+                            : questoesToolState === "limited"
+                              ? "Modo treino pedagógico aplicável"
+                              : "Bloqueio documental — aguardando evidência"}
+                        </p>
+                        <p className="text-secondary">{questoesTool.reason}</p>
+                      </div>
+                    )}
+
+                    {!isQuestoesBlocked && hasEmptyQuestionBank && (
+                      <div
+                        data-testid="questoes-empty-bank-notice"
+                        className="p-3 rounded-lg border border-amber-300 bg-amber-50/80 text-xs text-slate-800 space-y-2"
+                      >
+                        <p className="font-bold text-navy">
+                          Acervo vazio: 0 questões disponíveis para {selectedDiscObj?.name || currentExam?.title}
+                        </p>
+                        <p>
+                          Ainda não há questões cadastradas no banco para iniciar esta bateria. Você pode estudar o tópico agora com as ferramentas disponíveis:
+                        </p>
+                        <div className="flex flex-wrap gap-2 pt-1">
+                          <Link href="/resumos" className="underline font-bold text-navy">
+                            Abrir Resumos e Mapas
+                          </Link>
+                          <Link href="/flashcards" className="underline font-bold text-navy">
+                            Abrir Flashcards
+                          </Link>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Botão "Iniciar Bateria" — desabilitado quando bloqueado ou acervo vazio */}
                     <div className="pt-2">
                       <Button
                         variant="gold"
                         onClick={handleStartBatch}
-                        disabled={isGeneratingBatch || !currentExam}
+                        disabled={isGeneratingBatch || !currentExam || isQuestoesBlocked || hasEmptyQuestionBank}
                         className="w-full py-3.5 text-sm font-extrabold gap-2 shadow"
                       >
                         {isGeneratingBatch ? (
                           <>
                             <RefreshCw className="w-5 h-5 animate-spin" />
                             Preparando {quantity} Questões...
+                          </>
+                        ) : isQuestoesBlocked ? (
+                          <>
+                            <HelpCircle className="w-5 h-5" />
+                            Indisponível até validação documental
+                          </>
+                        ) : hasEmptyQuestionBank ? (
+                          <>
+                            <HelpCircle className="w-5 h-5" />
+                            Sem questões no acervo para iniciar
                           </>
                         ) : (
                           <>
@@ -813,7 +908,7 @@ export default function QuestoesPage() {
             {batchInfo?.examTitle || currentExam?.title || "Lote de Questões"} • {questions.length} questões
           </h2>
           <p className="small text-cream opacity-80 mb-4">
-            {batchInfo?.disciplineTitle || "Todos os Conteúdos"} • Banca {batchInfo?.boardName || boardName}
+            {batchInfo?.disciplineTitle || "Todos os Conteúdos"} • {batchInfo?.boardName || boardName ? `Banca ${batchInfo?.boardName || boardName}` : "Banca não confirmada"}
           </p>
           <div className="d-flex flex-wrap justify-content-center gap-2">
             <button

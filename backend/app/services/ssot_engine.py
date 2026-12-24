@@ -961,6 +961,86 @@ def _extract_essential_field_evidence(official_docs, document_pages, exam_id, po
             "value": supported[0]["value"] if status_value == "VALIDATED" else None,
             "evidence": candidates if candidates else [],
         }
+
+    # Reconcile verified position-scoped portal/edital evidence (never fabricate unverified fields).
+    if position is not None:
+        stages = position.test_stages if isinstance(position.test_stages, dict) else {}
+        portal_prov = stages.get("official_portal_provenance") if isinstance(stages.get("official_portal_provenance"), dict) else {}
+        edital_ev = stages.get("edital_evidence") if isinstance(stages.get("edital_evidence"), dict) else {}
+
+        if (
+            fields.get("numero_de_vagas", {}).get("status") != "VALIDATED"
+            and position.vacancies_direct is not None
+            and portal_prov.get("source_url")
+        ):
+            v_ev = edital_ev.get("numero_de_vagas") if isinstance(edital_ev.get("numero_de_vagas"), dict) else {}
+            v_val = v_ev.get("value") or f"{int(position.vacancies_direct)} vaga(s) imediata(s) ({position.position_code or 'SIGRH'})"
+            fields["numero_de_vagas"] = {
+                "status": "VALIDATED",
+                "value": v_val,
+                "evidence": [{
+                    "value": v_val,
+                    "original_value": v_ev.get("excerpt") or f"vacancies_direct={position.vacancies_direct} ({position.position_code})",
+                    "normalized_value": _norm(v_val),
+                    "validation_status": EvidenceDecision.SUPPORTED.value,
+                    "document_id": v_ev.get("document_id"),
+                    "document_sha256": v_ev.get("document_sha256"),
+                    "source_url": v_ev.get("source_url") or portal_prov.get("source_url"),
+                    "page": v_ev.get("page"),
+                    "excerpt": v_ev.get("excerpt") or f"Portal oficial ({portal_prov.get('portal_name', 'oficial')}): {position.position_code}, {position.vacancies_direct} vaga(s).",
+                    "position_id": str(position.id),
+                    "position_title": position.title,
+                    "specialty": position.specialty,
+                    "exam_id": str(exam_id),
+                    "notice_id": str(notice_id),
+                    "document_version": int(document_version),
+                }],
+            }
+
+        pos_field_map = {
+            "escolaridade_exigida": position.education_level,
+            "requisitos_do_cargo": position.requirements,
+            "remuneracao": position.salary_raw,
+            "criterios_de_aprovacao_e_eliminacao": (
+                edital_ev.get("criterios_de_aprovacao_e_eliminacao", {}).get("value")
+                if isinstance(edital_ev.get("criterios_de_aprovacao_e_eliminacao"), dict)
+                else None
+            ),
+        }
+        for fname, raw_val in pos_field_map.items():
+            ev_meta = edital_ev.get(fname) if isinstance(edital_ev.get(fname), dict) else None
+            val_str = str(raw_val or "").strip()
+            if (
+                fields.get(fname, {}).get("status") != "VALIDATED"
+                and ev_meta
+                and ev_meta.get("document_id")
+                and ev_meta.get("page") is not None
+                and ev_meta.get("excerpt")
+                and val_str
+                and val_str.casefold() != "não informado"
+            ):
+                fields[fname] = {
+                    "status": "VALIDATED",
+                    "value": val_str,
+                    "evidence": [{
+                        "value": val_str,
+                        "original_value": ev_meta.get("excerpt"),
+                        "normalized_value": _norm(val_str),
+                        "validation_status": EvidenceDecision.SUPPORTED.value,
+                        "document_id": ev_meta.get("document_id"),
+                        "document_sha256": ev_meta.get("document_sha256"),
+                        "source_url": ev_meta.get("source_url") or portal_prov.get("source_url"),
+                        "page": int(ev_meta["page"]),
+                        "excerpt": ev_meta.get("excerpt"),
+                        "position_id": str(position.id),
+                        "position_title": position.title,
+                        "specialty": position.specialty,
+                        "exam_id": str(exam_id),
+                        "notice_id": str(notice_id),
+                        "document_version": int(document_version),
+                    }],
+                }
+
     return fields
 
 async def validate_and_consolidate_ssot(

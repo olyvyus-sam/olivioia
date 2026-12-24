@@ -539,11 +539,11 @@ export default function AgentesPage() {
                     {examsList.length > 0 ? (
                       examsList.map((ex) => (
                         <option key={ex.id} value={ex.id}>
-                          • Banca {ex.board_name || "LEGALLE CONCURSOS"} — {ex.title}
+                          • {ex.board_name ? `Banca ${ex.board_name}` : "Banca não confirmada"} — {ex.title}
                         </option>
                       ))
                     ) : (
-                      <option value="">• Banca LEGALLE CONCURSOS</option>
+                      <option value="">Nenhum concurso selecionado</option>
                     )}
                   </select>
                 </div>
@@ -658,7 +658,7 @@ export default function AgentesPage() {
             >
               <div className="flex items-center justify-between mb-2">
                 <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-[#1CA45D] text-white">
-                  Examinador Legalle
+                  {activeExamObj?.board_name ? `Examinador ${activeExamObj.board_name}` : "Treino de Questões"}
                 </span>
                 <Target className="w-4 h-4 text-[#D6B46A]" />
               </div>
@@ -732,7 +732,7 @@ export default function AgentesPage() {
                 Selecione um tópico acima e clique em uma das 4 ferramentas práticas
               </h3>
               <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
-                Ou digite abaixo qualquer comando personalizado para consultar suas apostilas, criar 10 questões interativas da Legalle, gerar 10 flashcards ou agendar revisões.
+                Ou digite abaixo qualquer comando personalizado para consultar suas apostilas, criar 10 questões interativas{activeExamObj?.board_name ? ` da ${activeExamObj.board_name}` : " no estilo do seu concurso"}, gerar 10 flashcards ou agendar revisões.
               </p>
             </div>
           )}
