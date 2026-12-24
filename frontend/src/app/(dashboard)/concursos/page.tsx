@@ -599,7 +599,7 @@ export default function ConcursosCatalogPage() {
   const renderStatusBadge = (status: string) => {
     if (status === "COMPLETED") {
       return (
-        <span className="badge rounded-pill bg-emerald text-white d-inline-flex align-items-center gap-1 px-2 py-1">
+        <span className="badge rounded-pill bg-navy text-white d-inline-flex align-items-center gap-1 px-2 py-1">
           <CheckCircle2 className="w-3 h-3" />
           Concluído e Validado
         </span>
@@ -613,7 +613,7 @@ export default function ConcursosCatalogPage() {
       );
     }
     return (
-      <span className="badge rounded-pill bg-gold text-navy d-inline-flex align-items-center gap-1 px-2 py-1">
+      <span className="badge rounded-pill bg-navy text-cream border border-white border-opacity-25 d-inline-flex align-items-center gap-1 px-2 py-1">
         <Loader2 className="w-3 h-3 animate-spin" />
         Em Processamento ({status})
       </span>
@@ -630,11 +630,11 @@ export default function ConcursosCatalogPage() {
       <div className="card border-navy bg-navy text-white rounded-4 shadow-sm mb-4">
         <div className="card-body p-4 d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3">
           <div>
-            <div className="d-inline-flex align-items-center gap-2 badge bg-gold text-navy fw-bold px-3 py-1 rounded-pill mb-2">
+            <div className="d-inline-flex align-items-center gap-2 badge bg-navy text-cream border border-white border-opacity-25 fw-bold px-3 py-1 rounded-pill mb-2">
               <Award className="w-3.5 h-3.5" />
               BASE DE CONHECIMENTO COMPARTILHADA & CUMULATIVA
             </div>
-            <h1 className="h3 fw-bold text-gold mb-1">CONCURSOS DISPONÍVEIS</h1>
+            <h1 className="h3 fw-extrabold text-cream mb-1">Concursos Disponíveis</h1>
             <p className="text-cream opacity-75 mb-0 small">
               Consulte todos os concursos públicos cadastrados e validados no catálogo da plataforma,
               adicione um certame existente aos seus estudos ou envie um novo edital para processamento autônomo.
@@ -645,21 +645,21 @@ export default function ConcursosCatalogPage() {
             <button
               type="button"
               onClick={() => setShowUploadForm((prev) => !prev)}
-              className="btn btn-gold text-navy fw-bold d-inline-flex align-items-center gap-2 px-4 py-2 rounded-3 shadow-sm"
+              className="btn moy-btn-accent d-inline-flex align-items-center gap-2 px-4 py-2 rounded-3 shadow-sm"
             >
               <Upload className="w-4 h-4" />
-              Enviar Edital Não Cadastrado
+              Enviar edital
             </button>
           </div>
         </div>
       </div>
 
       {/* Faixa de Limite de Concursos por Plano (Trimestral, Semestral, Anual) */}
-      <div className="card border border-gold bg-cream rounded-4 shadow-sm mb-4">
+      <div className="card border border-navy bg-cream rounded-4 shadow-sm mb-4">
         <div className="card-body p-3 p-md-4 d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3">
           <div className="d-flex align-items-start gap-3">
             <div
-              className="rounded-3 bg-navy text-gold d-flex align-items-center justify-content-center shrink-0"
+              className="rounded-3 bg-navy text-cream d-flex align-items-center justify-content-center shrink-0"
               style={{ width: "42px", height: "42px" }}
             >
               <Crown className="w-5 h-5" />
@@ -670,8 +670,8 @@ export default function ConcursosCatalogPage() {
                 <span
                   className={`badge rounded-pill px-2.5 py-1 ${
                     hasReachedPlanLimit
-                      ? "bg-warning text-navy fw-bold"
-                      : "bg-forest text-gold fw-bold"
+                      ? "moy-surface-subtle fw-bold"
+                      : "bg-forest text-cream fw-bold"
                   }`}
                 >
                   {isUnlimitedPlan
@@ -699,7 +699,7 @@ export default function ConcursosCatalogPage() {
             {!isUnlimitedPlan && (
               <Link
                 href="/assinatura"
-                className="btn btn-sm btn-navy text-gold fw-bold px-3 py-2 rounded-3 d-inline-flex align-items-center gap-1.5"
+                className="btn btn-sm btn-navy text-cream fw-bold px-3 py-2 rounded-3 d-inline-flex align-items-center gap-1.5"
               >
                 <Crown className="w-3.5 h-3.5" />
                 <span>Liberar mais concursos</span>
@@ -711,14 +711,14 @@ export default function ConcursosCatalogPage() {
 
       {/* Card Não-Intrusivo de Recebimento e Progresso Assíncrono (Seções 10 e 11) */}
       {(latestUploadReceipt || activeTrackedJob) && (
-        <div className="card border-gold bg-cream rounded-4 shadow-sm mb-4">
+        <div className="card border-navy bg-cream rounded-4 shadow-sm mb-4">
           <div className="card-body p-4">
             {activeTrackedJob?.status === "COMPLETED" ||
             latestUploadReceipt?.status === "COMPLETED" ? (
               <div className="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
                 <div>
                   <div className="d-flex align-items-center gap-2 mb-1">
-                    <CheckCircle2 className="w-5 h-5 text-emerald" />
+                    <CheckCircle2 className="w-5 h-5 text-navy" />
                     <h2 className="h5 fw-bold text-navy mb-0">
                       Seu plano de estudos está pronto!
                     </h2>
@@ -732,7 +732,7 @@ export default function ConcursosCatalogPage() {
                   <button
                     type="button"
                     onClick={() => router.push("/cronograma")}
-                    className="btn btn-navy text-gold fw-bold px-4 py-2 rounded-3"
+                    className="btn btn-navy text-cream fw-bold px-4 py-2 rounded-3"
                   >
                     ACESSAR MEU PLANO DE ESTUDOS
                   </button>
@@ -749,10 +749,10 @@ export default function ConcursosCatalogPage() {
               <div>
                 <div className="d-flex align-items-center justify-content-between mb-2">
                   <h2 className="h5 fw-bold text-navy mb-0 d-flex align-items-center gap-2">
-                    <Sparkles className="w-5 h-5 text-gold" />
+                    <Sparkles className="w-5 h-5 text-cream" />
                     {latestUploadReceipt?.title || "Seu edital foi recebido!"}
                   </h2>
-                  <span className="badge bg-navy text-gold rounded-pill px-3 py-1">
+                  <span className="badge bg-navy text-cream rounded-pill px-3 py-1">
                     Etapa {activeTrackedJob?.completed_steps ?? 1} de{" "}
                     {activeTrackedJob?.total_steps ?? 8} (
                     {activeTrackedJob?.progress_percent ?? 12}%)
@@ -792,7 +792,7 @@ export default function ConcursosCatalogPage() {
       {/* Formulário de Envio de Novo Edital / Retificação / Novo Cargo */}
       {showUploadForm && (
         <div className="card border-navy rounded-4 shadow-sm mb-4 bg-white">
-          <div className="card-header bg-navy text-gold fw-bold py-3 px-4 d-flex align-items-center justify-content-between">
+          <div className="card-header bg-navy text-cream fw-bold py-3 px-4 d-flex align-items-center justify-content-between">
             <span>Enviar Novo Edital ou Retificação para o Catálogo</span>
             <button
               type="button"
@@ -868,7 +868,7 @@ export default function ConcursosCatalogPage() {
                 <button
                   type="submit"
                   disabled={uploading}
-                  className="btn btn-navy text-gold fw-bold px-4 py-2 rounded-3 d-inline-flex align-items-center gap-2"
+                  className="btn btn-navy text-cream fw-bold px-4 py-2 rounded-3 d-inline-flex align-items-center gap-2"
                 >
                   {uploading ? (
                     <>
@@ -909,7 +909,7 @@ export default function ConcursosCatalogPage() {
             <button
               type="button"
               onClick={() => router.push("/cronograma")}
-              className="btn btn-sm btn-navy text-gold fw-bold"
+              className="btn btn-sm btn-navy text-cream fw-bold"
             >
               Ver Plano de Estudos
             </button>
@@ -930,7 +930,7 @@ export default function ConcursosCatalogPage() {
             onClick={() => setActiveTab("catalog")}
             className={`nav-link fw-bold rounded-3 px-4 py-2 ${
               activeTab === "catalog"
-                ? "bg-navy text-gold shadow-sm"
+                ? "bg-navy text-cream shadow-sm"
                 : "bg-white text-navy border"
             }`}
           >
@@ -943,7 +943,7 @@ export default function ConcursosCatalogPage() {
             onClick={() => setActiveTab("my_exams")}
             className={`nav-link fw-bold rounded-3 px-4 py-2 ${
               activeTab === "my_exams"
-                ? "bg-navy text-gold shadow-sm"
+                ? "bg-navy text-cream shadow-sm"
                 : "bg-white text-navy border"
             }`}
           >
@@ -956,7 +956,7 @@ export default function ConcursosCatalogPage() {
             onClick={() => setActiveTab("jobs")}
             className={`nav-link fw-bold rounded-3 px-4 py-2 ${
               activeTab === "jobs"
-                ? "bg-navy text-gold shadow-sm"
+                ? "bg-navy text-cream shadow-sm"
                 : "bg-white text-navy border"
             }`}
           >
@@ -972,7 +972,7 @@ export default function ConcursosCatalogPage() {
           <div className="card border-0 shadow-sm rounded-4 mb-4 bg-white">
             <div className="card-body p-3 p-md-4">
               <div className="d-flex align-items-center gap-2 mb-3 text-navy fw-bold small">
-                <Filter className="w-4 h-4 text-gold" />
+                <Filter className="w-4 h-4 text-cream" />
                 PESQUISAR E FILTRAR CONCURSOS NO CATÁLOGO
               </div>
               <div className="row g-2">
@@ -1123,7 +1123,7 @@ export default function ConcursosCatalogPage() {
                         <div className="d-flex flex-column flex-lg-row align-items-lg-start justify-content-between gap-3">
                           <div className="flex-grow-1">
                             <div className="d-flex flex-wrap align-items-center gap-2 mb-2">
-                              <span className="badge bg-navy text-gold fw-bold px-3 py-1 rounded-pill">
+                              <span className="badge bg-navy text-cream fw-bold px-3 py-1 rounded-pill">
                                 Banca: {ex.board_name}
                               </span>
                               <span className="badge bg-cream text-navy border border-navy px-2.5 py-1 rounded-pill">
@@ -1144,13 +1144,13 @@ export default function ConcursosCatalogPage() {
 
                             <div className="row g-2 small text-charcoal mb-3">
                               <div className="col-12 col-sm-6 col-md-4 d-flex align-items-center gap-1.5">
-                                <Building2 className="w-4 h-4 text-gold flex-shrink-0" />
+                                <Building2 className="w-4 h-4 text-cream flex-shrink-0" />
                                 <span>
                                   <strong>Órgão:</strong> {ex.organization}
                                 </span>
                               </div>
                               <div className="col-12 col-sm-6 col-md-4 d-flex align-items-center gap-1.5">
-                                <GraduationCap className="w-4 h-4 text-gold flex-shrink-0" />
+                                <GraduationCap className="w-4 h-4 text-cream flex-shrink-0" />
                                 <span>
                                   <strong>{ex.is_in_user_exams ? "Seu Cargo:" : "Cargos:"}</strong>{" "}
                                   {ex.is_in_user_exams
@@ -1161,7 +1161,7 @@ export default function ConcursosCatalogPage() {
                                 </span>
                               </div>
                               <div className="col-12 col-sm-6 col-md-4 d-flex align-items-center gap-1.5">
-                                <Clock className="w-4 h-4 text-gold flex-shrink-0" />
+                                <Clock className="w-4 h-4 text-cream flex-shrink-0" />
                                 <span>
                                   <strong>Última atualização:</strong>{" "}
                                   {new Date(ex.updated_at).toLocaleDateString("pt-BR")}
@@ -1172,15 +1172,15 @@ export default function ConcursosCatalogPage() {
                             {/* Estatísticas Reais do Banco de Dados */}
                             <div className="d-flex flex-wrap gap-2">
                               <span className="badge bg-light text-navy border px-3 py-2 rounded-3">
-                                <BookOpen className="w-3.5 h-3.5 me-1 text-gold d-inline" />
+                                <BookOpen className="w-3.5 h-3.5 me-1 text-cream d-inline" />
                                 <strong>{ex.disciplines_count}</strong> Disciplinas ({ex.topics_count} tópicos)
                               </span>
                               <span className="badge bg-light text-navy border px-3 py-2 rounded-3">
-                                <Layers className="w-3.5 h-3.5 me-1 text-gold d-inline" />
+                                <Layers className="w-3.5 h-3.5 me-1 text-cream d-inline" />
                                 <strong>{ex.questions_count}</strong> Questões na Base Permanente
                               </span>
                               <span className="badge bg-light text-navy border px-3 py-2 rounded-3">
-                                <FileText className="w-3.5 h-3.5 me-1 text-emerald d-inline" />
+                                <FileText className="w-3.5 h-3.5 me-1 text-navy d-inline" />
                                 Situação Documental:{" "}
                                 <strong>
                                   {ex.has_validated_syllabus === false || !ex.has_study_plan
@@ -1206,10 +1206,10 @@ export default function ConcursosCatalogPage() {
                                 <button
                                   type="button"
                                   onClick={() => openPositionModal(ex)}
-                                  className="btn btn-outline-warning border-gold text-navy fw-bold small py-2 px-3 rounded-3 d-flex align-items-center justify-content-center gap-1"
+                                  className="btn btn-outline-warning border-navy text-navy fw-bold small py-2 px-3 rounded-3 d-flex align-items-center justify-content-center gap-1"
                                   style={{ backgroundColor: "#FBF6E9" }}
                                 >
-                                  <GraduationCap className="w-4 h-4 text-gold" />
+                                  <GraduationCap className="w-4 h-4 text-cream" />
                                   {ex.user_position_title ? "Alterar Cargo Deste Edital" : "Escolher Cargo Deste Edital"}
                                 </button>
                                 <button
@@ -1225,7 +1225,7 @@ export default function ConcursosCatalogPage() {
                               <button
                                 type="button"
                                 onClick={() => handleJoinExam(ex.id, false)}
-                                className="btn btn-gold text-navy fw-bold d-flex align-items-center justify-content-center gap-2 py-2 px-3 rounded-3"
+                                className="btn moy-btn-accent fw-bold d-flex align-items-center justify-content-center gap-2 py-2 px-3 rounded-3"
                               >
                                 <Lock className="w-4 h-4" />
                                 <span>Limite do plano • Fazer upgrade</span>
@@ -1241,7 +1241,7 @@ export default function ConcursosCatalogPage() {
                                     handleJoinExam(ex.id, false);
                                   }
                                 }}
-                                className="btn btn-navy text-gold fw-bold d-flex align-items-center justify-content-center gap-2 py-2 px-3 rounded-3"
+                                className="btn btn-navy text-cream fw-bold d-flex align-items-center justify-content-center gap-2 py-2 px-3 rounded-3"
                               >
                                 {joiningId === ex.id ? (
                                   <>
@@ -1260,7 +1260,7 @@ export default function ConcursosCatalogPage() {
                             <button
                               type="button"
                               onClick={() => openDocsModal(ex, "EDITAL_COMPLEMENTAR")}
-                              className="btn btn-outline-primary btn-sm d-flex align-items-center justify-content-center gap-1 py-2 rounded-3 fw-semibold"
+                              className="btn btn-outline-navy btn-sm d-flex align-items-center justify-content-center gap-1 py-2 rounded-3 fw-semibold"
                             >
                               <Upload className="w-4 h-4" />
                               Documentos e Livros (PDF)
@@ -1316,7 +1316,7 @@ export default function ConcursosCatalogPage() {
                                   <button
                                     type="button"
                                     onClick={() => router.push("/questoes")}
-                                    className="btn btn-sm btn-gold text-navy fw-bold"
+                                    className="btn btn-sm moy-btn-accent fw-bold"
                                   >
                                     Praticar Questões deste Concurso
                                   </button>
@@ -1327,7 +1327,7 @@ export default function ConcursosCatalogPage() {
                                       <div className="p-3 border rounded-3 bg-cream h-100">
                                         <div className="d-flex align-items-center justify-content-between mb-1">
                                           <span className="fw-bold text-navy small">{d.name}</span>
-                                          <span className="badge bg-navy text-gold" style={{ fontSize: "10px" }}>
+                                          <span className="badge bg-navy text-cream" style={{ fontSize: "10px" }}>
                                             Peso {d.weight}
                                           </span>
                                         </div>
@@ -1374,7 +1374,7 @@ export default function ConcursosCatalogPage() {
                   <button
                     type="button"
                     onClick={() => setActiveTab("catalog")}
-                    className="btn btn-navy text-gold fw-bold px-4 py-2 rounded-3"
+                    className="btn btn-navy text-cream fw-bold px-4 py-2 rounded-3"
                   >
                     Explorar Concursos Disponíveis
                   </button>
@@ -1388,7 +1388,7 @@ export default function ConcursosCatalogPage() {
                   <div className="card-body p-4 d-flex flex-column justify-content-between">
                     <div>
                       <div className="d-flex align-items-center justify-content-between mb-2">
-                        <span className="badge bg-navy text-gold rounded-pill px-3 py-1">
+                        <span className="badge bg-navy text-cream rounded-pill px-3 py-1">
                           {item.board_name} • {item.year}
                         </span>
                         <button
@@ -1410,7 +1410,7 @@ export default function ConcursosCatalogPage() {
                           Questões Respondidas por Você:{" "}
                           <strong>{item.questions_answered_by_user}</strong>
                         </span>
-                        <span className="badge bg-cream text-emerald border px-3 py-2">
+                        <span className="badge bg-cream text-navy border px-3 py-2">
                           Acertos Individuais:{" "}
                           <strong>{item.questions_correct_by_user}</strong>
                         </span>
@@ -1421,7 +1421,7 @@ export default function ConcursosCatalogPage() {
                       <button
                         type="button"
                         onClick={() => router.push("/cronograma")}
-                        className="btn btn-navy text-gold fw-bold flex-grow-1"
+                        className="btn btn-navy text-cream fw-bold flex-grow-1"
                       >
                         ACESSAR MEU PLANO DE ESTUDOS
                       </button>
@@ -1461,7 +1461,7 @@ export default function ConcursosCatalogPage() {
                       <div className="d-flex align-items-center gap-2">
                         {renderStatusBadge(job.status)}
                         {job.is_duplicate_reused && (
-                          <span className="badge bg-navy text-gold rounded-pill px-3 py-1">
+                          <span className="badge bg-navy text-cream rounded-pill px-3 py-1">
                             Duplicidade Detectada: Reutilizado sem Reprocessar IA ({job.dedup_resolution})
                           </span>
                         )}
@@ -1522,7 +1522,7 @@ export default function ConcursosCatalogPage() {
                         <button
                           type="button"
                           onClick={() => router.push("/cronograma")}
-                          className="btn btn-sm btn-navy text-gold fw-bold"
+                          className="btn btn-sm btn-navy text-cream fw-bold"
                         >
                           ACESSAR MEU PLANO DE ESTUDOS
                         </button>
@@ -1550,7 +1550,7 @@ export default function ConcursosCatalogPage() {
           >
             <div className="p-4 bg-navy text-white d-flex justify-content-between align-items-start gap-3">
               <div>
-                <div className="small text-gold fw-bold text-uppercase mb-1">
+                <div className="small text-cream fw-bold text-uppercase mb-1">
                   Seleção de Cargo do Edital
                 </div>
                 <h2 className="h5 fw-bold mb-1">{positionModalExam.title}</h2>
@@ -1606,7 +1606,7 @@ export default function ConcursosCatalogPage() {
                           type="button"
                           disabled={reanalyzingId === positionModalExam.id}
                           onClick={() => handleReanalyzeExam(positionModalExam.id)}
-                          className="btn btn-sm btn-navy text-gold fw-bold flex-shrink-0 d-inline-flex align-items-center gap-1"
+                          className="btn btn-sm btn-navy text-cream fw-bold flex-shrink-0 d-inline-flex align-items-center gap-1"
                         >
                           {reanalyzingId === positionModalExam.id ? (
                             <>
@@ -1714,7 +1714,7 @@ export default function ConcursosCatalogPage() {
                       selectedPositionId
                     )
                   }
-                  className="btn btn-navy text-gold fw-bold btn-sm px-4 d-inline-flex align-items-center gap-2"
+                  className="btn btn-navy text-cream fw-bold btn-sm px-4 d-inline-flex align-items-center gap-2"
                 >
                   {joiningId === positionModalExam.id ? (
                     <>
@@ -1748,7 +1748,7 @@ export default function ConcursosCatalogPage() {
           >
             <div className="p-4 bg-navy text-white d-flex justify-content-between align-items-start gap-3">
               <div>
-                <div className="small text-gold fw-bold text-uppercase mb-1">
+                <div className="small text-cream fw-bold text-uppercase mb-1">
                   Documentos do Meu Concurso
                 </div>
                 <h2 className="h5 fw-bold mb-1">{docsModalExam.title}</h2>
@@ -1778,7 +1778,7 @@ export default function ConcursosCatalogPage() {
                 }}
                 className={`btn btn-sm fw-bold rounded-top-3 border-bottom-0 px-3 py-2 d-inline-flex align-items-center gap-2 ${
                   docsModalTab === "EDITAL_COMPLEMENTAR"
-                    ? "btn-navy text-gold"
+                    ? "btn-navy text-cream"
                     : "btn-outline-secondary bg-white text-navy"
                 }`}
               >
@@ -1795,7 +1795,7 @@ export default function ConcursosCatalogPage() {
                 }}
                 className={`btn btn-sm fw-bold rounded-top-3 border-bottom-0 px-3 py-2 d-inline-flex align-items-center gap-2 ${
                   docsModalTab === "MATERIAL_ESTUDO"
-                    ? "btn-navy text-gold"
+                    ? "btn-navy text-cream"
                     : "btn-outline-secondary bg-white text-navy"
                 }`}
               >
@@ -1818,7 +1818,7 @@ export default function ConcursosCatalogPage() {
               {docsModalTab === "EDITAL_COMPLEMENTAR" && (
                 <div className="p-3 rounded-3 border mb-3" style={{ backgroundColor: "#F4F7FA", borderColor: "#D6E0EB" }}>
                   <div className="small fw-bold text-navy mb-1 d-flex align-items-center gap-1.5">
-                    <Sparkles className="w-4 h-4 text-gold" />
+                    <Sparkles className="w-4 h-4 text-cream" />
                     Buscar automaticamente nas fontes oficiais do concurso
                   </div>
                   <p className="text-secondary mb-2" style={{ fontSize: "12px" }}>
@@ -1836,7 +1836,7 @@ export default function ConcursosCatalogPage() {
                       type="button"
                       disabled={investigatingOfficial}
                       onClick={handleInvestigateOfficialSources}
-                      className="btn btn-sm btn-navy text-gold fw-bold flex-shrink-0 d-inline-flex align-items-center justify-content-center gap-1.5 px-3"
+                      className="btn btn-sm btn-navy text-cream fw-bold flex-shrink-0 d-inline-flex align-items-center justify-content-center gap-1.5 px-3"
                     >
                       {investigatingOfficial ? (
                         <>
@@ -1963,7 +1963,7 @@ export default function ConcursosCatalogPage() {
                 <button
                   type="submit"
                   disabled={uploadingExamDoc || !docUploadFile}
-                  className="btn btn-navy text-gold fw-bold btn-sm px-4 d-inline-flex align-items-center gap-2"
+                  className="btn btn-navy text-cream fw-bold btn-sm px-4 d-inline-flex align-items-center gap-2"
                 >
                   {uploadingExamDoc ? (
                     <>

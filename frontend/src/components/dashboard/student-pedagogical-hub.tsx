@@ -106,12 +106,12 @@ export function StudentPedagogicalHub({ examId }: { examId?: string | null }) {
         {hub.continue_activity && (
           <div className="card border rounded-4 shadow-sm p-4 bg-white">
             <div className="d-flex align-items-center justify-content-between mb-2">
-              <span className="small fw-bold text-uppercase d-inline-flex align-items-center gap-1.5" style={{ color: "#24674E" }}>
+              <span className="small fw-bold text-uppercase d-inline-flex align-items-center gap-1.5" style={{ color: "#EA731A" }}>
                 <PlayCircle className="w-4 h-4" />
                 Continue de onde parou
               </span>
             </div>
-            <h3 className="h6 fw-bold mb-1" style={{ color: "#132D43" }}>
+            <h3 className="h6 fw-bold text-navy mb-1">
               {hub.continue_activity.title}
             </h3>
             <p className="small text-secondary mb-3">{hub.continue_activity.subtitle}</p>
@@ -139,7 +139,7 @@ export function StudentPedagogicalHub({ examId }: { examId?: string | null }) {
             </div>
             <p className="small text-navy mb-3">{hub.replanning.message}</p>
             {replanFeedback && (
-              <div className="small fw-semibold text-success mb-2 d-flex align-items-center gap-1">
+              <div className="small fw-semibold text-navy mb-2 d-flex align-items-center gap-1">
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 {replanFeedback}
               </div>
@@ -149,7 +149,7 @@ export function StudentPedagogicalHub({ examId }: { examId?: string | null }) {
                 type="button"
                 disabled={replanningBusy}
                 onClick={handleAutoReplan}
-                className="btn btn-sm btn-navy text-gold fw-bold d-inline-flex align-items-center gap-1.5 px-3 py-2 rounded-3"
+                className="btn btn-sm btn-navy text-cream fw-bold d-inline-flex align-items-center gap-1.5 px-3 py-2 rounded-3"
               >
                 {replanningBusy ? (
                   <>
@@ -170,12 +170,12 @@ export function StudentPedagogicalHub({ examId }: { examId?: string | null }) {
         {/* Relatório Semanal Inteligente */}
         <div className="card border rounded-4 shadow-sm p-4 bg-white">
           <div className="d-flex align-items-center justify-content-between mb-2">
-            <span className="small fw-bold text-uppercase d-inline-flex align-items-center gap-1.5" style={{ color: "#132D43" }}>
-              <TrendingUp className="w-4 h-4 text-gold" />
+            <span className="small fw-bold text-uppercase text-navy d-inline-flex align-items-center gap-1.5">
+              <TrendingUp className="w-4 h-4 text-navy" />
               Resumo da sua semana
             </span>
             {hub.weekly_report.accuracy_7d !== null && (
-              <span className="badge rounded-pill" style={{ backgroundColor: "#EAF4EF", color: "#1E4D3B" }}>
+              <span className="badge moy-surface-subtle rounded-pill">
                 {hub.weekly_report.accuracy_7d}% de acerto ({hub.weekly_report.questions_7d} questões)
               </span>
             )}
@@ -189,8 +189,8 @@ export function StudentPedagogicalHub({ examId }: { examId?: string | null }) {
       {/* Bloco: Pontos de Atenção + Atualizações do Meu Concurso */}
       <div className="col-12 col-lg-6 d-flex flex-column gap-3">
         <div className="card border rounded-4 shadow-sm p-4 bg-white">
-          <div className="small fw-bold text-uppercase d-inline-flex align-items-center gap-1.5 mb-2" style={{ color: "#132D43" }}>
-            <AlertCircle className="w-4 h-4 text-gold" />
+          <div className="small fw-bold text-uppercase text-navy d-inline-flex align-items-center gap-1.5 mb-2">
+            <AlertCircle className="w-4 h-4 text-navy" />
             Pontos de atenção
           </div>
           {hub.attention_points.length === 0 ? (
@@ -225,8 +225,8 @@ export function StudentPedagogicalHub({ examId }: { examId?: string | null }) {
         </div>
 
         <div className="card border rounded-4 shadow-sm p-4 bg-white">
-          <div className="small fw-bold text-uppercase d-inline-flex align-items-center gap-1.5 mb-2" style={{ color: "#132D43" }}>
-            <Bell className="w-4 h-4 text-gold" />
+          <div className="small fw-bold text-uppercase text-navy d-inline-flex align-items-center gap-1.5 mb-2">
+            <Bell className="w-4 h-4 text-navy" />
             Atualizações do meu concurso
           </div>
           {hub.exam_updates.length === 0 ? (
@@ -258,10 +258,10 @@ export function StudentPedagogicalHub({ examId }: { examId?: string | null }) {
           style={{ backgroundColor: "#F4F7FA", borderColor: "#D6E0EB" }}
         >
           <div className="d-flex justify-content-between align-items-center mb-1">
-            <span className="small fw-bold text-uppercase" style={{ color: "#132D43" }}>
+            <span className="small fw-bold text-uppercase text-navy">
               Revisão de Véspera
             </span>
-            <span className="badge rounded-pill" style={{ backgroundColor: "#132D43", color: "#D4B46A", fontSize: "11px" }}>
+            <span className="badge bg-navy text-cream rounded-pill" style={{ fontSize: "11px" }}>
               Alto rendimento
             </span>
           </div>
@@ -269,7 +269,7 @@ export function StudentPedagogicalHub({ examId }: { examId?: string | null }) {
             Foque apenas nos seus erros recorrentes, flashcards pendentes e resumos essenciais sem sobrecarga.
           </p>
           <div className="d-flex flex-wrap gap-2">
-            <Link href="/caderno-erros" className="btn btn-sm btn-navy text-gold fw-semibold rounded-3">
+            <Link href="/caderno-erros" className="btn btn-sm btn-navy text-cream fw-semibold rounded-3">
               Erros recorrentes
             </Link>
             <Link href="/flashcards" className="btn btn-sm btn-outline-secondary fw-semibold rounded-3 bg-white text-navy">
