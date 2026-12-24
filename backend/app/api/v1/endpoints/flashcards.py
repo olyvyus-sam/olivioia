@@ -244,8 +244,9 @@ async def _generate_batch_cards_from_chunks(
             provider_override=ai_provider,
             source_provenances=source_provenances,
         )
-        from app.services.summary_generator import is_invalid_summary_output
-        if exam_id and (not raw_fc or is_invalid_summary_output(raw_fc)):
+        from app.services.summary_generator import PROVIDER_UNAVAILABLE_MARKERS
+        _raw_unavailable = (not raw_fc) or any(m in raw_fc.lower() for m in PROVIDER_UNAVAILABLE_MARKERS)
+        if exam_id and (ai_provider or "").strip().lower() != "nvidia_lightning" and _raw_unavailable:
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail={
@@ -257,7 +258,7 @@ async def _generate_batch_cards_from_chunks(
                     ),
                 },
             )
-        if raw_fc and not is_invalid_summary_output(raw_fc):
+        if raw_fc and not _raw_unavailable:
             m_json = re.search(r"\{[\s\S]*\}", raw_fc)
             if m_json:
                 parsed_fc = json.loads(m_json.group(0))
@@ -268,7 +269,7 @@ async def _generate_batch_cards_from_chunks(
                 for item in ai_cards:
                     f_txt = re.sub(r"^\s*\[[^\]]+\]\s*", "", str(item.get("front", "")).strip()).strip()
                     b_txt = re.sub(r"^\s*\[[^\]]+\]\s*", "", str(item.get("back", "")).strip()).strip()
-                    if is_invalid_summary_output(f_txt) or is_invalid_summary_output(b_txt):
+                    if any(m in f_txt.lower() or m in b_txt.lower() for m in PROVIDER_UNAVAILABLE_MARKERS):
                         continue
                     s_ref = str(item.get("source_reference", "")).strip()
                     if exam_id and official_topic:
