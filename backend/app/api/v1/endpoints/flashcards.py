@@ -130,11 +130,16 @@ async def _generate_batch_cards_from_chunks(
             "NUNCA inclua prefixos entre colchetes como '[Nome da Apostila - Pág. X]' na frente ou no verso do flashcard. "
             "PROIBIDO repetir perguntas já existentes. Responda EXCLUSIVAMENTE com JSON válido."
         )
+        required_source_ref = (
+            f"{official_topic.get('evidence_document_title')} - Pág. {official_topic.get('evidence_page')}"
+            if (exam_id and official_topic and official_topic.get('evidence_document_title') and official_topic.get('evidence_page') is not None)
+            else "Fonte / Edital"
+        )
         fc_user = (
             f"Gere EXATAMENTE {count} flashcards INÉDITOS sobre: {theme_label}.\n\n"
             f"BASE DOCUMENTAL:\n{context_block}\n\n"
             f"PERGUNTAS JÁ EXISTENTES (NÃO REPITA):\n{existing_sample}\n\n"
-            f'Retorne APENAS JSON no formato: {{"flashcards": [{{"front": "Pergunta objetiva...", "back": "Resposta técnica e direta...", "source_reference": "Fonte / Edital"}}]}}'
+            f'Retorne APENAS JSON no formato: {{"flashcards": [{{"front": "Pergunta objetiva...", "back": "Resposta técnica e direta...", "source_reference": "{required_source_ref}"}}]}}'
         )
         from app.services.nvidia_lightning_client import (
             NvidiaLightningDisabledError,

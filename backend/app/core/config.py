@@ -55,11 +55,11 @@ class Settings(BaseSettings):
     NVIDIA_LIGHTNING_BASE_URL: str = "https://integrate.api.nvidia.com/v1"
     NVIDIA_LIGHTNING_MODEL: str = "nvidia/nemotron-3.5-lightning-30b-a3b"
     NVIDIA_LIGHTNING_TIMEOUT_SECONDS: float = 30.0
-    NVIDIA_LIGHTNING_TEMPERATURE: float = 0.6
+    NVIDIA_LIGHTNING_TEMPERATURE: float = 0.35
     NVIDIA_LIGHTNING_TOP_P: float = 0.95
-    NVIDIA_LIGHTNING_MAX_TOKENS: int = 4096
-    NVIDIA_LIGHTNING_ENABLE_THINKING: bool = True
-    NVIDIA_LIGHTNING_REASONING_BUDGET: int = 2048
+    NVIDIA_LIGHTNING_MAX_TOKENS: int = 2048
+    NVIDIA_LIGHTNING_ENABLE_THINKING: bool = False
+    NVIDIA_LIGHTNING_REASONING_BUDGET: int = 0
 
     # MCP Server Dedicado
     CONCURSO_MCP_URL: str = "http://concurso-mcp:8080"
