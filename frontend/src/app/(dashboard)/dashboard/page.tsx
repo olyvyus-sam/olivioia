@@ -1383,7 +1383,7 @@ export default function DashboardPage() {
       )}
 
       {/* MODAL BOOTSTRAP DE ADICIONAR NOVO CONCURSO */}
-      {(!activeExam || !activeContext?.position?.id) ? (
+      {(!hasActiveExam || !activeContext?.position?.id) ? (
         <details className="mt-3 rounded-4 border border-secondary border-opacity-25 bg-white p-3 shadow-sm">
           <summary className="fw-bold text-navy small" style={{ cursor: "pointer" }}>
             Ferramentas complementares (Ranking e Cronômetro) — disponíveis após configurar seu concurso
