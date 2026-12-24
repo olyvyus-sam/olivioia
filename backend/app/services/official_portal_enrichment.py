@@ -823,7 +823,7 @@ async def run_sigrh_adapter(
         select_base = f"{origin}/publico/concursos/{concurso_id}/selecionar-vaga"
     else:
         match = None
-        for list_path in ("/publico/concursos/abertos", "/publico/concursos/andamento"):
+        for list_path in ("/publico/concursos/abertos", "/publico/concursos/em-andamento", "/publico/concursos/andamento"):
             fetched = await _safe_get_html(client, f"{origin}{list_path}")
             if not fetched:
                 continue
@@ -845,13 +845,15 @@ async def run_sigrh_adapter(
         listed_vacancies_header = match.get("listed_vacancies")
 
     if listed_vacancies_header is None:
-        fetched_list = await _safe_get_html(client, f"{origin}/publico/concursos/abertos")
-        if fetched_list:
-            m_hdr = parse_sigrh_listing_match(fetched_list[1], fetched_list[0], notice_number, year)
-            if m_hdr:
-                listed_vacancies_header = m_hdr.get("listed_vacancies")
-                if not select_base:
-                    select_base = m_hdr.get("select_url")
+        for list_path in ("/publico/concursos/abertos", "/publico/concursos/em-andamento", "/publico/concursos/andamento"):
+            fetched_list = await _safe_get_html(client, f"{origin}{list_path}")
+            if fetched_list:
+                m_hdr = parse_sigrh_listing_match(fetched_list[1], fetched_list[0], notice_number, year)
+                if m_hdr:
+                    listed_vacancies_header = m_hdr.get("listed_vacancies")
+                    if not select_base:
+                        select_base = m_hdr.get("select_url")
+                    break
 
     detail_pages: List[Dict[str, Any]] = []
     sep = "&" if "?" in detail_base else "?"
