@@ -640,7 +640,9 @@ export default function DashboardPage() {
       </div>
 
       {/* BLOCO PRINCIPAL: MEU ORIENTADOR DE ESTUDOS (COPILOTO + SSOT) */}
+      <div className="fw-extrabold mb-2" style={{ fontSize: "11px", letterSpacing: "0.12em", textTransform: "uppercase", color: "#EA731A" }}>2 · PRÓXIMO PASSO</div>
       <StudyCopilotCard examId={selectedExam?.id || null} />
+      <div className="fw-extrabold mb-2" style={{ fontSize: "11px", letterSpacing: "0.12em", textTransform: "uppercase", color: "#EA731A" }}>3 · ESTUDO E EVOLUÇÃO</div>
       <StudentPedagogicalHub examId={selectedExam?.id || null} />
 
       {/* SEÇÃO 2: CONTEÚDO DETALHADO DO CONCURSO SELECIONADO */}
@@ -651,7 +653,7 @@ export default function DashboardPage() {
             <div className="row align-items-center g-4">
               <div className="col-12 col-lg-7">
                 <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
-                  <span className="badge rounded-pill bg-navy text-navy border border-success px-3 py-1.5">
+                  <span className=\"badge rounded-pill bg-white bg-opacity-10 text-cream border border-success px-3 py-1.5\">
                     Concurso Selecionado •{" "}
                     {latestNotice
                       ? `Edital ${latestNotice.notice_number}`
