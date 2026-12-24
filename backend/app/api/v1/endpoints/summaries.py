@@ -67,6 +67,8 @@ async def generate_and_save_summary(
             "message": "Resumo por disciplina/cargo exige o contexto validado do concurso.",
         })
 
+    from app.services.nvidia_lightning_client import NvidiaLightningDisabledError
+
     try:
         res = await summary_generator.generate_summary(
             db=db,
@@ -76,13 +78,23 @@ async def generate_and_save_summary(
             exam_id=request.exam_id,
             discipline_id=discipline_id,
             official_topic=official_topic,
+            ai_provider=request.ai_provider,
         )
+    except NvidiaLightningDisabledError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": exc.code,
+                "retryable": False,
+                "message": exc.user_message,
+            },
+        ) from exc
     except SummaryGenerationUnavailableError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail={
                 "code": exc.code,
-                "retryable": True,
+                "retryable": getattr(exc, "retryable", True),
                 "message": exc.message,
             },
         ) from exc

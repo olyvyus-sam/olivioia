@@ -48,6 +48,7 @@ async def _generate_batch_cards_from_chunks(
     snapshot_id: Optional[UUID] = None,
     evidence_document_id: Optional[UUID] = None,
     official_topic: Optional[Dict[str, Any]] = None,
+    ai_provider: Optional[str] = None,
 ) -> List[Flashcard]:
     """
     Extrai e gera exatamente `count` (10) flashcards inéditos baseados nos chunks reais
@@ -135,6 +136,11 @@ async def _generate_batch_cards_from_chunks(
             f"PERGUNTAS JÁ EXISTENTES (NÃO REPITA):\n{existing_sample}\n\n"
             f'Retorne APENAS JSON no formato: {{"flashcards": [{{"front": "Pergunta objetiva...", "back": "Resposta técnica e direta...", "source_reference": "Fonte / Edital"}}]}}'
         )
+        from app.services.nvidia_lightning_client import (
+            NvidiaLightningDisabledError,
+            NvidiaLightningError,
+        )
+
         raw_fc = await ollama_service.generate_chat_response(
             user_prompt=fc_user,
             system_prompt=fc_system,
@@ -143,6 +149,8 @@ async def _generate_batch_cards_from_chunks(
             num_ctx=4096,
             num_predict=2600,
             timeout=30.0,
+            task_type="flashcards",
+            provider_override=ai_provider,
         )
         if raw_fc:
             m_json = re.search(r"\{[\s\S]*\}", raw_fc)
@@ -196,7 +204,38 @@ async def _generate_batch_cards_from_chunks(
                         })
                     if len(candidates) >= count:
                         break
+    except HTTPException:
+        raise
+    except NvidiaLightningDisabledError as fc_dis:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": fc_dis.code,
+                "retryable": False,
+                "message": fc_dis.user_message,
+            },
+        ) from fc_dis
+    except NvidiaLightningError as fc_nv:
+        logger.warning("[flashcards] provedor experimental NVIDIA Lightning falhou (%s); nenhum card salvo", fc_nv.code)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={
+                "code": fc_nv.code,
+                "retryable": fc_nv.retryable,
+                "message": fc_nv.user_message,
+            },
+        ) from fc_nv
     except Exception as fc_err:
+        if ai_provider == "nvidia_lightning":
+            logger.warning("[flashcards] resposta invalida do NVIDIA Lightning; nenhum card salvo")
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail={
+                    "code": "NVIDIA_LIGHTNING_INCOMPLETE_RESPONSE",
+                    "retryable": True,
+                    "message": "O provedor experimental retornou flashcards incompletos ou inválidos. Nenhum material foi salvo; tente novamente.",
+                },
+            ) from fc_err
         if exam_id:
             logger.warning("[flashcards] geração oficial indisponível; nenhuma questão foi criada")
             from app.services.evidence_validation import QuestionReviewInternalError
@@ -205,8 +244,18 @@ async def _generate_batch_cards_from_chunks(
             raise HTTPException(status_code=503, detail={"code": "QUESTION_PROVIDER_UNAVAILABLE", "message": "O serviço de validação do material está temporariamente indisponível."}) from fc_err
         logger.warning(f"[flashcards] Falha na geração via IA, usando extração dos chunks: {fc_err}")
 
-    # 2. Fallback extrativo caso a IA não complete o lote
-    for chunk_obj, doc_title, doc_exam_id, doc_disc_id in ([] if exam_id else rows):
+    if ai_provider == "nvidia_lightning" and len(candidates) == 0:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={
+                "code": "NVIDIA_LIGHTNING_INCOMPLETE_RESPONSE",
+                "retryable": True,
+                "message": "O provedor experimental retornou uma resposta sem flashcards válidos. Nenhum material foi salvo; tente novamente.",
+            },
+        )
+
+    # 2. Fallback extrativo caso a IA não complete o lote (nunca usado quando NVIDIA Lightning é explicitamente solicitado)
+    for chunk_obj, doc_title, doc_exam_id, doc_disc_id in ([] if (exam_id or ai_provider == "nvidia_lightning") else rows):
         if len(candidates) >= count:
             break
         if "Sumário" in chunk_obj.text_content and chunk_obj.page_number <= 3:
@@ -575,6 +624,7 @@ async def generate_flashcards_from_rag(
         snapshot_id=snapshot_id,
         evidence_document_id=evidence_document_id,
         official_topic=official_topic if payload.exam_id else None,
+        ai_provider=payload.ai_provider,
     )
     return cards
 

@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 from pydantic import BaseModel, Field
 from app.models.summary import SummaryTypeEnum
 
@@ -12,6 +12,7 @@ class StudySummaryCreateRequest(BaseModel):
     position_id: Optional[uuid.UUID] = None
     notice_id: Optional[uuid.UUID] = None
     discipline_id: Optional[uuid.UUID] = None
+    ai_provider: Optional[Literal["gemini", "nvidia_lightning"]] = None
 
 
 class StudySummarySave(BaseModel):

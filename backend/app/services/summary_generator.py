@@ -20,10 +20,16 @@ PROVIDER_UNAVAILABLE_MARKERS = (
 class SummaryGenerationUnavailableError(RuntimeError):
     """Raised when the AI provider times out, is unavailable, or returns no useful content."""
 
-    def __init__(self, message: str = "Não foi possível gerar o resumo porque o motor de IA está temporariamente indisponível. Tente novamente em instantes.", code: str = "AI_PROVIDER_UNAVAILABLE"):
+    def __init__(
+        self,
+        message: str = "Não foi possível gerar o resumo porque o motor de IA está temporariamente indisponível. Tente novamente em instantes.",
+        code: str = "AI_PROVIDER_UNAVAILABLE",
+        retryable: bool = True,
+    ):
         super().__init__(message)
         self.code = code
         self.message = message
+        self.retryable = retryable
 
 
 def is_invalid_summary_output(text: str | None) -> bool:
@@ -216,6 +222,7 @@ Foco exclusivo em:
         exam_id: Optional[uuid.UUID] = None,
         discipline_id: Optional[uuid.UUID] = None,
         official_topic: Optional[Dict[str, Any]] = None,
+        ai_provider: Optional[str] = None,
     ) -> Dict[str, Any]:
         # 1. Busca Vetorial no Qdrant (prioriza apostilas teóricas em vez do Edital administrativo)
         vector_hits = []
@@ -374,14 +381,30 @@ Foco exclusivo em:
         import os as _os
         gen_timeout = float(_os.getenv("SUMMARY_GENERATION_TIMEOUT_SECONDS", "110.0"))
         gen_predict = int(_os.getenv("SUMMARY_GENERATION_NUM_PREDICT", "900"))
-        generated_markdown = await ollama_service.generate_chat_response(
-            user_prompt=user_prompt,
-            system_prompt=system_prompt,
-            temperature=0.25,
-            num_ctx=4096,
-            num_predict=gen_predict,
-            timeout=gen_timeout,
+        from app.services.nvidia_lightning_client import (
+            NvidiaLightningDisabledError,
+            NvidiaLightningError,
         )
+
+        try:
+            generated_markdown = await ollama_service.generate_chat_response(
+                user_prompt=user_prompt,
+                system_prompt=system_prompt,
+                temperature=0.25,
+                num_ctx=4096,
+                num_predict=gen_predict,
+                timeout=gen_timeout,
+                task_type="summary",
+                provider_override=ai_provider,
+            )
+        except NvidiaLightningDisabledError:
+            raise
+        except NvidiaLightningError as exc:
+            raise SummaryGenerationUnavailableError(
+                message=exc.user_message,
+                code=exc.code,
+                retryable=exc.retryable,
+            ) from exc
 
         if is_invalid_summary_output(generated_markdown):
             raise SummaryGenerationUnavailableError()
