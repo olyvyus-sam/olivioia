@@ -162,7 +162,7 @@ export default function FlashcardsPage() {
       <div className="card bg-navy text-cream border border-gold rounded-4 p-4 shadow-sm">
         <div className="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
           <div>
-            <div className="d-inline-flex align-items-center gap-2 badge rounded-pill bg-forest text-gold border border-gold px-3 py-1 mb-2">
+            <div className="d-inline-flex align-items-center gap-2 badge rounded-pill bg-navy-deep text-cream border border-gold px-3 py-1 mb-2">
               <Layers className="w-3.5 h-3.5" />
               <span>MEMORIZAÇÃO ATIVA • REVISÃO INTELIGENTE</span>
             </div>
@@ -171,7 +171,7 @@ export default function FlashcardsPage() {
             </h1>
             <div className="mt-1"><AlignmentBadge variant={scopeMode} /></div>
             <p className="small text-cream opacity-75 mb-0">
-              Todas as revisões acontecem em modo focado no modal flutuante com atalhos de teclado (Espaço e 1–4).
+              Fluxo guiado: Iniciar Revisão → Virar cartão (Espaço) → Registrar revisão (1–4) → Voltar à coleção.
             </p>
           </div>
 
@@ -183,7 +183,9 @@ export default function FlashcardsPage() {
                 setRunnerStartIdx(0);
                 setRunnerOpen(true);
               }}
-              className="btn btn-emerald fw-extrabold d-inline-flex align-items-center gap-2 shadow-sm"
+              className={`btn fw-extrabold d-inline-flex align-items-center gap-2 shadow-sm ${
+                cards.length > 0 ? "btn-gold text-navy" : "btn-outline-light text-cream opacity-50"
+              }`}
             >
               <Play className="w-4 h-4" />
               <span>Iniciar Revisão ({cards.length})</span>
@@ -191,7 +193,9 @@ export default function FlashcardsPage() {
             <button
               type="button"
               onClick={() => setShowGenerateModal(true)}
-              className="btn btn-gold text-navy fw-extrabold d-inline-flex align-items-center gap-2 shadow-sm"
+              className={`btn fw-extrabold d-inline-flex align-items-center gap-2 shadow-sm ${
+                cards.length === 0 ? "btn-gold text-navy" : "btn-outline-light border-gold text-cream"
+              }`}
             >
               <Plus className="w-4 h-4" />
               <span>Gerar por Tema</span>
@@ -222,7 +226,7 @@ export default function FlashcardsPage() {
         <div className="col-12 col-md-4">
           <div className="card bg-white border border-gold rounded-4 p-3 shadow-sm h-100">
             <div className="small text-secondary fw-bold">REVISADOS NESTA SESSÃO</div>
-            <div className="h3 fw-extrabold text-emerald mb-0">{reviewedCount}</div>
+            <div className="h3 fw-extrabold text-navy mb-0">{reviewedCount}</div>
             <small className="text-secondary">Agendados automaticamente no melhor momento</small>
           </div>
         </div>

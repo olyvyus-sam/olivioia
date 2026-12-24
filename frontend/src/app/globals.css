@@ -566,14 +566,14 @@ small {
 .moy-btn-accent {
   background-color: #EA731A !important;
   border-color: #EA731A !important;
-  color: #FFFFFF !important;
+  color: #082446 !important;
   font-weight: 700;
 }
 .moy-btn-accent:hover,
 .moy-btn-accent:focus-visible {
-  background-color: #C85A0D !important;
-  border-color: #C85A0D !important;
-  color: #FFFFFF !important;
+  background-color: #F28430 !important;
+  border-color: #F28430 !important;
+  color: #082446 !important;
 }
 
 .moy-btn-logout {
@@ -768,10 +768,10 @@ pre, code {
   font-weight: 600;
 }
 .btn-gold:hover, .btn-gold:focus-visible {
-  background-color: #C45C10;
-  border-color: #C45C10;
+  background-color: #F28430;
+  border-color: #F28430;
   color: #082446 !important;
-  box-shadow: 0 6px 18px rgba(214, 180, 106, 0.28);
+  box-shadow: 0 6px 18px rgba(234, 115, 26, 0.28);
 }
 
 .btn-emerald {

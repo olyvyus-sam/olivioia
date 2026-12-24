@@ -314,18 +314,18 @@ export default function EditalVerticalizadoPage() {
                             style={{ fontSize: "11px" }}
                           >
                             <Bot className="w-3.5 h-3.5" />
-                            <span>Tutor IA</span>
+                            <span>Estudar tópico</span>
                           </Link>
                           <Link
                             href="/questoes"
                             className="btn btn-sm btn-outline-secondary fw-semibold"
                             style={{ fontSize: "11px" }}
                           >
-                            Praticar
+                            Questões
                           </Link>
                           <Link
                             href="/flashcards"
-                            className="btn btn-sm moy-btn-accent fw-bold d-inline-flex align-items-center gap-1"
+                            className="btn btn-sm btn-outline-secondary fw-semibold d-inline-flex align-items-center gap-1"
                             style={{ fontSize: "11px" }}
                           >
                             <Layers className="w-3.5 h-3.5" />

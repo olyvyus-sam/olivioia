@@ -153,10 +153,11 @@ export function FlashcardRunnerModal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fechar revisão de flashcards"
-            className="btn btn-sm btn-outline-light border-gold text-gold p-1.5"
+            aria-label="Voltar à coleção de flashcards"
+            className="btn btn-sm btn-outline-light border-gold text-cream d-inline-flex align-items-center gap-1 px-2.5 py-1 fw-semibold"
           >
-            <X className="w-4 h-4" />
+            <X className="w-3.5 h-3.5" />
+            <span>Voltar à coleção</span>
           </button>
         </div>
 
@@ -265,7 +266,7 @@ export function FlashcardRunnerModal({
                 onClick={() => setIsFlipped(true)}
                 className="btn btn-gold text-navy fw-extrabold w-100 py-2.5 shadow-sm"
               >
-                Revelar Resposta (Espaço)
+                Virar cartão · Revelar Resposta (Espaço)
               </button>
             ) : (
               <div className="row g-2">
@@ -294,7 +295,7 @@ export function FlashcardRunnerModal({
                     type="button"
                     disabled={submittingReview}
                     onClick={() => handleSelectRating("good")}
-                    className="btn btn-emerald w-100 fw-bold py-2 small d-inline-flex align-items-center justify-content-center gap-1"
+                    className="btn btn-gold text-navy w-100 fw-bold py-2 small d-inline-flex align-items-center justify-content-center gap-1"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     <span>3 · Bom</span>

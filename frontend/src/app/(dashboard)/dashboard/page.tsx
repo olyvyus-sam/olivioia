@@ -1383,7 +1383,22 @@ export default function DashboardPage() {
       )}
 
       {/* MODAL BOOTSTRAP DE ADICIONAR NOVO CONCURSO */}
-      <div className="row g-4 mt-2"><div className="col-12 col-lg-7"><RankingWidget /></div><div className="col-12 col-lg-5"><StudyTimerWidget /></div></div>
+      {(!activeExam || !activeContext?.position?.id) ? (
+        <details className="mt-3 rounded-4 border border-secondary border-opacity-25 bg-white p-3 shadow-sm">
+          <summary className="fw-bold text-navy small" style={{ cursor: "pointer" }}>
+            Ferramentas complementares (Ranking e Cronômetro) — disponíveis após configurar seu concurso
+          </summary>
+          <div className="row g-4 mt-2">
+            <div className="col-12 col-lg-7"><RankingWidget /></div>
+            <div className="col-12 col-lg-5"><StudyTimerWidget /></div>
+          </div>
+        </details>
+      ) : (
+        <div className="row g-4 mt-2">
+          <div className="col-12 col-lg-7"><RankingWidget /></div>
+          <div className="col-12 col-lg-5"><StudyTimerWidget /></div>
+        </div>
+      )}
 
       {showAddModal && (
         <div

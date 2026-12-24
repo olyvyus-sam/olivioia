@@ -280,7 +280,7 @@ export default function CronogramaPage() {
         );
       case "revision":
         return (
-          <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-800 border border-purple-200">
+          <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full moy-surface-subtle text-navy border border-navy">
             <RotateCw className="w-2.5 h-2.5" />
             {item.revision_index ? `Revisão ${item.revision_index}/5` : "Revisão Espaçada"}
           </span>
@@ -311,7 +311,7 @@ export default function CronogramaPage() {
           done
             ? "bg-[#F8F9F7] border-[#E5E7EB] hover:border-[#1CA45D]/60"
             : isRev
-            ? "bg-white border-purple-200 hover:border-purple-400 shadow-sm"
+            ? "bg-white border-navy/30 hover:border-navy shadow-sm"
             : "moy-surface-notice hover:border-navy shadow-sm"
         }`}
       >

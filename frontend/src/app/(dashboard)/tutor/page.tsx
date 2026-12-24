@@ -580,9 +580,11 @@ export default function TutorPage() {
                 <Bot className="w-4 h-4" />
               </div>
               <div className="bg-cream border border-gold rounded-4 p-3 text-xs text-navy fw-semibold d-flex align-items-center gap-2">
-                <span className="spinner-border spinner-border-sm text-emerald" />
+                <span className="spinner-border spinner-border-sm text-navy" />
                 <span>
-                  Consultando apostilas de {currentExam?.title} (Banca {currentBoard})...
+                  {contextMode === "free_mode" || !currentExam?.title
+                    ? "Consultando o Tutor em modo livre..."
+                    : `Consultando materiais de ${currentExam.title} (${currentBoard})...`}
                 </span>
               </div>
             </div>
@@ -593,7 +595,11 @@ export default function TutorPage() {
         {messages.length <= 2 && (
           <div className="px-4 pb-3 bg-cream bg-opacity-50 border-top pt-3">
             <p className="text-xs fw-bold text-navy mb-2">
-              Sugestões calibradas para <span className="text-forest">{currentExam?.title}</span> ({currentBoard}):
+              {contextMode === "free_mode" || !currentExam?.title ? (
+                <>Sugestões gerais (Modo livre — sem concurso ativo):</>
+              ) : (
+                <>Sugestões calibradas para <span className="text-navy text-decoration-underline">{currentExam.title}</span> ({currentBoard}):</>
+              )}
             </p>
             <div className="row g-2">
               {starterQuestions.map((q, i) => (
@@ -647,7 +653,11 @@ export default function TutorPage() {
             </button>
             <Input
               type="text"
-              placeholder={`Pergunte ao Tutor sobre ${currentExam?.title || "seu concurso"} (Banca ${currentBoard})...`}
+              placeholder={
+                contextMode === "free_mode" || !currentExam?.title
+                  ? "Modo livre: pergunte sobre qualquer tema de concursos..."
+                  : `Pergunte ao Tutor sobre ${currentExam.title} (${currentBoard})...`
+              }
               value={inputQuery}
               onChange={(e) => setInputQuery(e.target.value)}
               disabled={loading}
