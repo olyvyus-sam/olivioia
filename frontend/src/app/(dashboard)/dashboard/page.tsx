@@ -34,6 +34,7 @@ import { StudyCopilotCard } from "@/components/dashboard/study-copilot-card";
 import { StudentPedagogicalHub } from "@/components/dashboard/student-pedagogical-hub";
 import { useStudyContext } from "@/contexts/study-context";
 import { OnboardingJourneyModal } from "@/components/journey/onboarding-journey-modal";
+import { DashboardPlansHub } from "@/components/journey/dashboard-plans-hub";
 
 interface TopicItem {
   id: string;
@@ -450,16 +451,25 @@ export default function DashboardPage() {
                 <p className="text-secondary mb-4" style={{ maxWidth: "60ch", lineHeight: 1.55 }}>
                   Você ainda não tem um concurso ativo. No assistente da MOY, você pode selecionar um edital já disponível no catálogo, enviar o PDF oficial ou informar o link da publicação para organizar seu cargo, edital verticalizado, cronograma e tutor no mesmo contexto.
                 </p>
-                <button
-                  type="button"
-                  onClick={() => setOnboardingModalOpen(true)}
-                  className="btn btn-lg fw-bold d-inline-flex align-items-center justify-content-center gap-2 px-4 py-3 rounded-3"
-                  style={{ backgroundColor: "#EA731A", color: "#FFFFFF", border: "none" }}
-                  data-testid="dashboard-primary-choose-exam"
-                >
-                  <Plus className="w-5 h-5" />
-                  <span>Escolher meu concurso</span>
-                </button>
+                <div className="d-flex flex-wrap align-items-center gap-3">
+                  <Link
+                    href="/plano-de-estudos/novo"
+                    className="btn btn-lg fw-bold d-inline-flex align-items-center justify-content-center gap-2 px-4 py-3 rounded-3"
+                    style={{ backgroundColor: "#EA731A", color: "#082446", border: "none" }}
+                    data-testid="novo-plano-de-estudos-btn"
+                  >
+                    <Plus className="w-5 h-5" />
+                    <span>Novo Plano de Estudos</span>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setOnboardingModalOpen(true)}
+                    className="btn btn-lg fw-semibold d-inline-flex align-items-center justify-content-center gap-2 px-4 py-3 rounded-3 btn-outline-secondary"
+                    data-testid="dashboard-primary-choose-exam"
+                  >
+                    <span>Escolher meu concurso</span>
+                  </button>
+                </div>
               </div>
               <div className="col-12 col-lg-4">
                 <div className="moy-surface-subtle rounded-4 p-4">
@@ -498,6 +508,21 @@ export default function DashboardPage() {
       data-selected-exam-id={selectedExam?.id || ""}
       data-stats-exam-id={realStats?.exam_id || ""}
     >
+      <div className="mb-4">
+        <DashboardPlansHub
+          onSelectExamContext={async (examId) => {
+            try {
+              await fetchApi("/context/select", {
+                method: "POST",
+                body: JSON.stringify({ exam_id: examId }),
+              });
+              await refreshContext();
+            } catch (e) {
+              console.error("Erro ao alternar concurso ativo:", e);
+            }
+          }}
+        />
+      </div>
       <ContestDnaPanel
         onContextUpdated={() => {
           void refreshContext();

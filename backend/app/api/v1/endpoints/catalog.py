@@ -872,6 +872,54 @@ async def get_processing_job(
     }
 
 
+@router.post("/jobs/{job_id}/cancel")
+async def cancel_processing_job(
+    job_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+):
+    """Cancela uma tarefa de ingestão que ainda não atingiu estado terminal."""
+    from app.models.catalog import ProcessingJobEvent
+
+    j = (await db.execute(select(ProcessingJob).where(ProcessingJob.id == job_id))).scalar_one_or_none()
+    if not j:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tarefa não encontrada.")
+    if j.user_id != current_user.id and not _is_admin_user(current_user):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Acesso negado.")
+
+    terminal = {
+        ProcessingJobStatusEnum.COMPLETED.value,
+        ProcessingJobStatusEnum.FAILED.value,
+        ProcessingJobStatusEnum.CANCELLED.value,
+    }
+    if j.status in terminal:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "JOB_ALREADY_TERMINAL",
+                "status": j.status,
+                "message": "Este processamento já foi encerrado e não pode ser cancelado.",
+            },
+        )
+
+    j.status = ProcessingJobStatusEnum.CANCELLED.value
+    j.current_stage_message = "Processamento cancelado pelo aluno."
+    j.completed_at = datetime.now(timezone.utc)
+    db.add(
+        ProcessingJobEvent(
+            job_id=j.id,
+            stage=ProcessingJobStatusEnum.CANCELLED.value,
+            message="Cancelamento solicitado pelo aluno.",
+        )
+    )
+    await db.commit()
+    return {
+        "job_id": str(j.id),
+        "status": j.status,
+        "message": "Processamento cancelado com sucesso.",
+    }
+
+
 @router.post("/jobs/{job_id}/retry")
 async def retry_processing_job(
     job_id: uuid.UUID,

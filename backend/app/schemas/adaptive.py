@@ -87,6 +87,9 @@ class StudyPlanCreate(BaseModel):
     hours_per_day: float = Field(default=3.0, ge=0.5, le=16.0)
     days_per_week: int = Field(default=6, ge=1, le=7)
     target_date: Optional[date] = None
+    experience_level: Optional[str] = None
+    idempotency_key: Optional[str] = None
+    preserve_completed_on_rectification: bool = True
 
 
 class StudyPlanResponse(BaseModel):
@@ -102,6 +105,10 @@ class StudyPlanResponse(BaseModel):
     days_per_week: int
     target_date: Optional[date] = None
     is_active: bool
+    weight_distribution_mode: str = "moy_balanced"
+    experience_level: Optional[str] = None
+    preserved_completed_sessions: int = 0
+    idempotent_reused: bool = False
     items: List[StudyPlanItemResponse] = []
     created_at: datetime
 

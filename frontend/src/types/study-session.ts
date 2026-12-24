@@ -102,4 +102,8 @@ export interface StudySessionDetail {
   };
   next_session?: NextSessionSummary | null;
   in_progress_simulado?: InProgressSimuladoSummary | null;
+  available_questions_count?: number;
+  has_substantive_source?: boolean;
+  can_generate_ai_practice?: boolean;
+  practice_alternative_label?: string | null;
 }

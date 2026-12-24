@@ -448,6 +448,27 @@ async def get_study_session_detail(
             }
             break
 
+    # Verifica acervo de questões reais e fonte substantiva validada para prática honesta
+    from app.models.question import Question
+    from app.models.document import DocumentChunk
+
+    q_count_stmt = select(func.count(Question.id))
+    if item.discipline_id:
+        q_count_stmt = q_count_stmt.where(Question.discipline_id == item.discipline_id)
+    else:
+        q_count_stmt = q_count_stmt.where(Question.id.is_(None))
+    available_questions_count = int((await db.execute(q_count_stmt)).scalar() or 0)
+
+    has_substantive_source = bool(session_context_status == "current" and (item.topic_id or item.topic_title))
+    if has_substantive_source:
+        chunk_cnt = int((await db.execute(
+            select(func.count(DocumentChunk.id))
+            .join(Document, DocumentChunk.document_id == Document.id)
+            .where(Document.user_id == current_user.id)
+        )).scalar() or 0)
+        has_substantive_source = chunk_cnt > 0 or bool(cached_guide)
+    can_generate_ai_practice = bool(session_context_status == "current" and has_substantive_source)
+
     return {
         "id": str(item.id),
         "study_plan_id": str(plan.id),
@@ -455,7 +476,7 @@ async def get_study_session_detail(
         "exam_id": str(plan.exam_id),
         "context_status": session_context_status,
         "exam_title": exam.title if exam else plan.title,
-        "board_name": board.name if board else "Banca Organizadora",
+        "board_name": board.name if board else "Banca não informada",
         "position_title": position_title,
         "discipline_id": str(item.discipline_id) if item.discipline_id else None,
         "discipline_name": disc_name,
@@ -482,6 +503,10 @@ async def get_study_session_detail(
         },
         "next_session": next_session,
         "in_progress_simulado": in_progress_simulado,
+        "available_questions_count": available_questions_count,
+        "has_substantive_source": has_substantive_source,
+        "can_generate_ai_practice": can_generate_ai_practice,
+        "practice_alternative_label": "Guia de Estudo Estruturado e Flashcards da MOY" if not can_generate_ai_practice else None,
     }
 
 
