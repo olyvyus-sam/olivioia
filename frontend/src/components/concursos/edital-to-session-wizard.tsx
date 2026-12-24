@@ -475,7 +475,7 @@ export function EditalToSessionWizard({
       aria-modal="true"
       aria-labelledby="edital-wizard-title"
       className="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center p-2 p-md-3"
-      style={{ backgroundColor: "rgba(8, 36, 70, 0.78)", zIndex: 1080 }}
+      style={{ backgroundColor: "rgba(8, 36, 70, 0.78)", zIndex: 1120 }}
     >
       <div
         className="card border-0 rounded-4 shadow-lg w-100 overflow-hidden"
