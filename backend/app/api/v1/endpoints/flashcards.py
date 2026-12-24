@@ -135,6 +135,7 @@ async def _generate_batch_cards_from_chunks(
         context_snippets = []
         ref_meta = []
         source_provenances: List[Dict[str, Any]] = []
+        selected_chunk_records: List[Dict[str, Any]] = []
         for row in rows[:8]:
             chunk_obj, doc_title, doc_exam_id, doc_disc_id = row[0], row[1], row[2], row[3]
             doc_id = row[4] if len(row) > 4 else None
@@ -157,6 +158,7 @@ async def _generate_batch_cards_from_chunks(
                 if exam_id is None:
                     prov = {"origin": "private", "verified": False, "is_private": True, "document_id": str(doc_id or ""), "title": doc_title}
                 source_provenances.append(prov)
+                selected_chunk_records.append({"title": doc_title, "page": chunk_obj.page_number, "text": cleaned[:700]})
                 if len(context_snippets) >= 6:
                     break
 
@@ -198,7 +200,12 @@ async def _generate_batch_cards_from_chunks(
         from app.services.nvidia_lightning_client import (
             NvidiaLightningDisabledError,
             NvidiaLightningError,
+            NvidiaLightningGroundingError,
+            NvidiaLightningInsufficientEvidenceError,
             detect_pii_in_text,
+            evaluate_lightning_evidence_sufficiency,
+            evaluate_lightning_privacy_gate,
+            validate_lightning_flashcards_grounding,
         )
 
         outbound_has_pii = bool(
@@ -206,9 +213,27 @@ async def _generate_batch_cards_from_chunks(
             or detect_pii_in_text(f"{fc_system}\n{fc_user}", allow_public_institutional_email=True)
         )
 
+        effective_fc_system = fc_system
+        if (ai_provider or "").strip().lower() == "nvidia_lightning":
+            effective_fc_system = (
+                fc_system
+                + " Use EXCLUSIVAMENTE informações, autores e conceitos presentes nos trechos fornecidos. "
+                "É proibido acrescentar autores, obras ou conceitos externos ausentes da base documental."
+            )
+            evaluate_lightning_privacy_gate(
+                task_type="flashcards",
+                messages=[
+                    {"role": "system", "content": effective_fc_system},
+                    {"role": "user", "content": fc_user},
+                ],
+                source_provenances=source_provenances,
+                contains_pii=outbound_has_pii,
+            )
+            evaluate_lightning_evidence_sufficiency(selected_chunk_records, topic_title=theme_label)
+
         raw_fc = await ollama_service.generate_chat_response(
             user_prompt=fc_user,
-            system_prompt=fc_system,
+            system_prompt=effective_fc_system,
             temperature=0.45 if exam_id else 0.75,
             format_json=True,
             num_ctx=4096,
@@ -220,6 +245,18 @@ async def _generate_batch_cards_from_chunks(
             source_provenances=source_provenances,
         )
         from app.services.summary_generator import is_invalid_summary_output
+        if exam_id and (not raw_fc or is_invalid_summary_output(raw_fc)):
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail={
+                    "code": "FLASHCARD_PROVIDER_UNAVAILABLE",
+                    "retryable": True,
+                    "message": (
+                        "O provedor de IA está temporariamente indisponível ou excedeu o tempo limite. "
+                        "Nenhum lote incompleto foi salvo. Tente novamente."
+                    ),
+                },
+            )
         if raw_fc and not is_invalid_summary_output(raw_fc):
             m_json = re.search(r"\{[\s\S]*\}", raw_fc)
             if m_json:
@@ -265,6 +302,15 @@ async def _generate_batch_cards_from_chunks(
                 "message": fc_dis.user_message,
             },
         ) from fc_dis
+    except (NvidiaLightningInsufficientEvidenceError, NvidiaLightningGroundingError) as fc_gr:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={
+                "code": fc_gr.code,
+                "retryable": False,
+                "message": fc_gr.user_message,
+            },
+        ) from fc_gr
     except NvidiaLightningError as fc_nv:
         logger.warning("[flashcards] provedor experimental NVIDIA Lightning falhou (%s); nenhum card salvo", fc_nv.code)
         raise HTTPException(
@@ -353,6 +399,23 @@ async def _generate_batch_cards_from_chunks(
                 break
         if len(candidates) >= count:
             break
+
+    if (ai_provider or "").strip().lower() == "nvidia_lightning":
+        from app.services.nvidia_lightning_client import (
+            NvidiaLightningGroundingError,
+            validate_lightning_flashcards_grounding,
+        )
+        try:
+            validate_lightning_flashcards_grounding(candidates[:count], chunks=selected_chunk_records)
+        except NvidiaLightningGroundingError as fc_gr:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={
+                    "code": fc_gr.code,
+                    "retryable": False,
+                    "message": fc_gr.user_message,
+                },
+            ) from fc_gr
 
     created_cards: List[Flashcard] = []
     now = datetime.now(timezone.utc)

@@ -154,6 +154,40 @@ class NvidiaLightningTimeoutError(NvidiaLightningError):
         )
 
 
+class NvidiaLightningInsufficientEvidenceError(NvidiaLightningError):
+    """Levantada quando os trechos oficiais contêm apenas título/bibliografia sem prosa suficiente."""
+
+    def __init__(self, message: str, *, reason: str = "insufficient_substantive_evidence") -> None:
+        super().__init__(
+            message,
+            code="INSUFFICIENT_SOURCE_EVIDENCE",
+            retryable=False,
+            http_status=422,
+            user_message=(
+                "A fonte oficial disponível contém apenas título ou referências bibliográficas, "
+                "sem conteúdo explicativo suficiente para gerar este material sem extrapolação."
+            ),
+        )
+        self.reason = reason
+
+
+class NvidiaLightningGroundingError(NvidiaLightningError):
+    """Levantada quando o conteúdo ou as citações geradas pelo Lightning extrapolam os trechos enviados."""
+
+    def __init__(self, message: str, *, reason: str = "grounding_failed") -> None:
+        super().__init__(
+            message,
+            code="LIGHTNING_GROUNDING_FAILED",
+            retryable=False,
+            http_status=422,
+            user_message=(
+                "O material gerado apresentou citações ou afirmações sem suporte nos trechos oficiais "
+                "enviados e foi descartado. Nenhum material extrapolado foi salvo."
+            ),
+        )
+        self.reason = reason
+
+
 class NvidiaLightningIncompleteResponseError(NvidiaLightningError):
     """Resposta vazia ou truncada (finish_reason != 'stop')."""
 
@@ -572,3 +606,175 @@ async def verify_lightning_auth_minimal(
         "latency_ms": meta["latency_ms"],
         "response_preview": content[:32],
     }
+
+
+_HEADER_OR_ADMIN_LINE_RE = re.compile(
+    r"(?i)^\s*(?:anexo\b|minist[ée]rio\b|universidade\b|programa\s+e\s+rela[çc][ãa]o|"
+    r"unidade:|endere[çc]o|cep:|fone:|e-?mail:|edital\s+n|carreira:|bibliografia|"
+    r"rela[çc][ãa]o\s+de\s+temas|aten[çc][ãa]o:)\b"
+)
+_SYLLABUS_ITEM_RE = re.compile(r"^\s*(?:\d+[.)]|[-•*])\s+.{0,115}$")
+_BIBLIO_LINE_RE = re.compile(r"^\s*[A-ZÁÉÍÓÚÂÊÔÃÕÇ]{2,}(?:\s+[A-ZÁÉÍÓÚÂÊÔÃÕÇ]{2,})*,\s+[A-ZÁÉÍÓÚ]")
+_STOPWORDS_PT = frozenset({
+    "sobre", "entre", "desde", "pelas", "pelos", "como", "para", "pelo", "pela",
+    "com", "sem", "uma", "uns", "umas", "que", "qual", "quais", "onde", "quando",
+    "esta", "este", "estas", "estes", "essa", "esse", "essas", "esses", "isso",
+    "isto", "aqui", "mais", "menos", "muito", "muitos", "muitas", "tambem", "também",
+    "pode", "podem", "deve", "devem", "sera", "será", "sao", "são", "pelo", "pelos",
+    "edital", "programa", "oficial", "prova", "concurso", "ufrn", "progesp",
+    "pagina", "página", "fonte", "item", "tema", "temas", "segundo", "acordo",
+})
+_NOTORIOUS_AUTHORS_AND_CODES = (
+    "marx", "weber", "durkheim", "simmel", "collins", "bourdieu", "foucault",
+    "habermas", "comte", "saint-simon", "parsons", "merton", "giddens", "bauman",
+    "codigo civil", "código civil", "art. 1.231", "traditio",
+)
+
+
+def _normalize_tokens(text: str) -> set[str]:
+    return {
+        tok
+        for tok in re.findall(r"[a-zA-ZáéíóúâêôãõçÁÉÍÓÚÂÊÔÃÕÇ]{5,}", (text or "").lower())
+        if tok not in _STOPWORDS_PT
+    }
+
+
+def evaluate_lightning_evidence_sufficiency(
+    chunks: List[Dict[str, Any]],
+    *,
+    topic_title: str,
+) -> Dict[str, Any]:
+    """
+    Verifica se os trechos oficiais enviados possuem conteúdo explicativo substantivo
+    (e não apenas título de tópico, lista programática curta ou referências bibliográficas).
+    """
+    substantive_lines: List[str] = []
+    for ch in chunks or []:
+        raw_txt = str(ch.get("text") or ch.get("text_content") or "")
+        for line in raw_txt.splitlines():
+            clean = line.strip()
+            if not clean:
+                continue
+            if _HEADER_OR_ADMIN_LINE_RE.match(clean):
+                continue
+            if _BIBLIO_LINE_RE.match(clean):
+                continue
+            if _SYLLABUS_ITEM_RE.match(clean) and len(clean) < 120:
+                continue
+            if len(clean) >= 45:
+                substantive_lines.append(clean)
+
+    substantive_text = " ".join(substantive_lines).strip()
+    sentences = [s.strip() for s in re.split(r"[.!?]+", substantive_text) if len(s.strip()) >= 40]
+    substantive_chars = len(substantive_text)
+
+    if substantive_chars < 220 or len(sentences) < 2:
+        raise NvidiaLightningInsufficientEvidenceError(
+            f"Evidência oficial insuficiente para '{topic_title}' "
+            f"(substantive_chars={substantive_chars}, sentences={len(sentences)}).",
+            reason="title_or_bibliography_only",
+        )
+    return {
+        "sufficient": True,
+        "substantive_chars": substantive_chars,
+        "substantive_sentences": len(sentences),
+    }
+
+
+def _find_unsupported_notorious_terms(generated_text: str, source_text: str) -> List[str]:
+    gen_low = (generated_text or "").lower()
+    src_low = (source_text or "").lower()
+    unsupported = []
+    for term in _NOTORIOUS_AUTHORS_AND_CODES:
+        if re.search(rf"(?<!\w){re.escape(term)}(?!\w)", gen_low) and term not in src_low:
+            unsupported.append(term)
+    return unsupported
+
+
+def validate_lightning_summary_grounding(
+    content_markdown: str,
+    *,
+    chunks: List[Dict[str, Any]],
+    sources_cited: List[Dict[str, Any]],
+) -> None:
+    """Valida citações e ausência de extrapolações sem suporte antes de persistir resumo do Lightning."""
+    allowed_pairs = {
+        (str(ch.get("title") or "").strip().casefold(), int(ch.get("page") or 0))
+        for ch in (chunks or [])
+    }
+    if not sources_cited:
+        raise NvidiaLightningGroundingError("Resumo sem citações vinculadas aos trechos enviados.", reason="missing_citations")
+    for src in sources_cited:
+        pair = (str(src.get("title") or "").strip().casefold(), int(src.get("page") or 0))
+        if pair not in allowed_pairs:
+            raise NvidiaLightningGroundingError(
+                f"Citação fora dos trechos enviados: {src.get('title')} (pág. {src.get('page')}).",
+                reason="citation_not_in_chunks",
+            )
+
+    source_text = "\n".join(str(ch.get("text") or ch.get("text_content") or "") for ch in (chunks or []))
+    unsupported = _find_unsupported_notorious_terms(content_markdown, source_text)
+    if unsupported:
+        raise NvidiaLightningGroundingError(
+            f"Resumo extrapolou autores/conceitos ausentes da fonte: {', '.join(unsupported)}.",
+            reason="unsupported_entities",
+        )
+
+    src_tokens = _normalize_tokens(source_text)
+    gen_tokens = _normalize_tokens(content_markdown)
+    overlap = len(src_tokens & gen_tokens)
+    if not gen_tokens or overlap < 4 or (overlap / max(1, len(gen_tokens))) < 0.12:
+        raise NvidiaLightningGroundingError(
+            "Resumo sem ancoragem lexical mínima nos trechos oficiais enviados.",
+            reason="low_grounding_overlap",
+        )
+
+
+def validate_lightning_flashcards_grounding(
+    cards: List[Dict[str, Any]],
+    *,
+    chunks: List[Dict[str, Any]],
+) -> None:
+    """Valida citações (título + página) e ancoragem semântica de cada flashcard antes da persistência."""
+    if not cards:
+        raise NvidiaLightningGroundingError("Nenhum flashcard válido para validação de grounding.", reason="empty_cards")
+
+    allowed_chunks = [
+        {
+            "title_cf": str(ch.get("title") or "").strip().casefold(),
+            "page": int(ch.get("page") or 0),
+            "text": str(ch.get("text") or ch.get("text_content") or ""),
+        }
+        for ch in (chunks or [])
+    ]
+    full_source_text = "\n".join(c["text"] for c in allowed_chunks)
+
+    for idx, card in enumerate(cards, start=1):
+        s_ref = str(card.get("source_reference") or "").strip()
+        s_ref_cf = s_ref.casefold()
+        matched_chunks = [
+            c for c in allowed_chunks
+            if c["title_cf"] and c["title_cf"] in s_ref_cf and re.search(rf"\b{c['page']}\b", s_ref_cf)
+        ]
+        if not matched_chunks:
+            raise NvidiaLightningGroundingError(
+                f"Flashcard #{idx} citou referência ausente dos trechos enviados: {s_ref!r}.",
+                reason="citation_not_in_chunks",
+            )
+
+        card_text = f"{card.get('front') or ''} {card.get('back') or ''}"
+        unsupported = _find_unsupported_notorious_terms(card_text, full_source_text)
+        if unsupported:
+            raise NvidiaLightningGroundingError(
+                f"Flashcard #{idx} extrapolou autores/conceitos ausentes da fonte: {', '.join(unsupported)}.",
+                reason="unsupported_entities",
+            )
+
+        cited_text = "\n".join(c["text"] for c in matched_chunks)
+        src_tokens = _normalize_tokens(cited_text)
+        card_tokens = _normalize_tokens(card_text)
+        if len(src_tokens & card_tokens) < 2:
+            raise NvidiaLightningGroundingError(
+                f"Flashcard #{idx} sem sustentação lexical no trecho citado.",
+                reason="low_grounding_overlap",
+            )
