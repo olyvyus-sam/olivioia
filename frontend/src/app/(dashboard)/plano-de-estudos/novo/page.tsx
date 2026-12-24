@@ -373,7 +373,7 @@ function NovoPlanoWizardInner() {
 
     try {
       const token =
-        typeof window !== "undefined" ? window.localStorage.getItem("token") : null;
+        typeof window !== "undefined" ? (window.localStorage.getItem("concurso_token") || window.localStorage.getItem("token")) : null;
       const formData = new FormData();
       formData.append("file", selectedFile);
 
@@ -538,7 +538,7 @@ function NovoPlanoWizardInner() {
     setCompFeedback(null);
     try {
       const token =
-        typeof window !== "undefined" ? window.localStorage.getItem("token") : null;
+        typeof window !== "undefined" ? (window.localStorage.getItem("concurso_token") || window.localStorage.getItem("token")) : null;
       const fd = new FormData();
       fd.append("file", compFile);
       fd.append("document_role", compRole);
