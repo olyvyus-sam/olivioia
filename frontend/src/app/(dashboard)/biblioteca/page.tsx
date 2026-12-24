@@ -176,7 +176,7 @@ export default function BibliotecaPage() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100 flex items-center gap-3">
-            <BookOpen className="w-8 h-8 text-[#142B45] dark:text-[#D6B46A]" />
+            <BookOpen className="w-8 h-8 text-[#082446] dark:text-[#EA731A]" />
             Meus Materiais
           </h1>
             <div className="mt-1"><AlignmentBadge variant="complementary" /></div>
@@ -270,7 +270,7 @@ export default function BibliotecaPage() {
       <Card>
         <CardHeader>
           <CardTitle className="text-lg flex items-center gap-2">
-            <FileText className="w-5 h-5 text-indigo-600" />
+            <FileText className="w-5 h-5 text-navy" />
             Materiais Cadastrados no seu Acervo
           </CardTitle>
           <CardDescription>

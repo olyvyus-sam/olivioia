@@ -110,7 +110,7 @@ export default function CadernoErrosPage() {
               <span>CADERNO DE ERROS AUTOMÁTICO</span>
             </div>
             <h1 className="h4 fw-extrabold text-cream mb-1">
-              Transforme cada erro em <span className="text-gold">ponto garantido na prova</span>
+              Caderno de Erros
             </h1>
             <p className="small text-cream opacity-75 mb-0">
               Clique em iniciar ou selecione qualquer item abaixo para resolver as questões em tela focada no modal flutuante.

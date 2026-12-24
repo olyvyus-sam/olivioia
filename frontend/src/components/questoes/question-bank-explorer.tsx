@@ -817,7 +817,7 @@ export function QuestionBankExplorer({
                         {result.source_reference ||
                           q.official_exam_name ||
                           q.exam_title ||
-                          "Acervo Oficial Olivio AI"}
+                          "Acervo Oficial MOY"}
                       </span>
 
                       <div className="flex flex-wrap items-center gap-2">

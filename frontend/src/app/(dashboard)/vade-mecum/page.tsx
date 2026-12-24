@@ -268,7 +268,7 @@ export default function LeiSecaPage() {
               <span>VADE MECUM INTERATIVO • LEGISLAÇÃO</span>
             </div>
             <h1 className="h4 fw-extrabold text-cream mb-1">
-              Legislação Interativa integrada aos seus <span className="text-gold">Flashcards</span>
+              Vade Mecum
             </h1>
             <p className="small text-cream opacity-75 mb-0">
               Leia os artigos mais cobrados em concursos, marque seu progresso, faça anotações e transforme qualquer artigo em flashcard com 1 clique.

@@ -121,7 +121,7 @@ function renderInline(text: string): React.ReactNode[] {
   return parts.map((part, idx) => {
     if (part.startsWith("**") && part.endsWith("**")) {
       return (
-        <strong key={idx} className="font-extrabold text-[#142B45] dark:text-[#D6B46A]">
+        <strong key={idx} className="font-extrabold text-[#082446] dark:text-[#EA731A]">
           {part.slice(2, -2)}
         </strong>
       );
@@ -137,7 +137,7 @@ function renderInline(text: string): React.ReactNode[] {
       return (
         <code
           key={idx}
-          className="px-1.5 py-0.5 rounded bg-[#142B45]/10 dark:bg-white/10 font-mono text-xs"
+          className="px-1.5 py-0.5 rounded bg-[#082446]/10 dark:bg-white/10 font-mono text-xs"
         >
           {part.slice(1, -1)}
         </code>
@@ -155,13 +155,13 @@ function FormattedAgentMessage({ content }: { content: string }) {
         const line = raw.trim();
         if (!line) return <div key={i} className="h-1" />;
         if (line === "---") {
-          return <hr key={i} className="my-3 border-[#142B45]/15 dark:border-white/15" />;
+          return <hr key={i} className="my-3 border-[#082446]/15 dark:border-white/15" />;
         }
         if (line.startsWith("> ")) {
           return (
             <div
               key={i}
-              className="p-3 my-2 rounded-xl bg-[#1CA45D]/15 border border-[#1CA45D]/40 text-[#142B45] dark:text-[#F4F1E8] text-xs sm:text-sm font-medium"
+              className="p-3 my-2 rounded-xl bg-[#EA731A]/15 border border-[#EA731A]/40 text-[#082446] dark:text-[#F4F1E8] text-xs sm:text-sm font-medium"
             >
               {renderInline(line.slice(2))}
             </div>
@@ -171,7 +171,7 @@ function FormattedAgentMessage({ content }: { content: string }) {
           return (
             <h2
               key={i}
-              className="text-lg sm:text-xl font-extrabold text-[#142B45] dark:text-[#F4F1E8] pb-1.5 border-b border-[#D6B46A]/40 mt-2 mb-2"
+              className="text-lg sm:text-xl font-extrabold text-[#082446] dark:text-[#F4F1E8] pb-1.5 border-b border-[#EA731A]/40 mt-2 mb-2"
             >
               {renderInline(line.slice(2))}
             </h2>
@@ -182,7 +182,7 @@ function FormattedAgentMessage({ content }: { content: string }) {
           return (
             <h3
               key={i}
-              className="text-sm sm:text-base font-extrabold text-[#174D3A] dark:text-[#D6B46A] mt-3 mb-1"
+              className="text-sm sm:text-base font-extrabold text-[#082446] dark:text-[#EA731A] mt-3 mb-1"
             >
               {renderInline(clean)}
             </h3>
@@ -192,7 +192,7 @@ function FormattedAgentMessage({ content }: { content: string }) {
           return (
             <h4
               key={i}
-              className="text-xs sm:text-sm font-extrabold text-[#142B45] dark:text-[#E8D5A5] mt-2.5 mb-1"
+              className="text-xs sm:text-sm font-extrabold text-[#082446] dark:text-[#E8D5A5] mt-2.5 mb-1"
             >
               {renderInline(line.slice(5))}
             </h4>
@@ -201,7 +201,7 @@ function FormattedAgentMessage({ content }: { content: string }) {
         if (line.startsWith("- ") || line.startsWith("* ")) {
           return (
             <div key={i} className="flex items-start gap-2 pl-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#1CA45D] mt-2 shrink-0" />
+              <span className="w-1.5 h-1.5 rounded-full bg-[#EA731A] mt-2 shrink-0" />
               <div className="flex-1">{renderInline(line.slice(2))}</div>
             </div>
           );
@@ -236,9 +236,9 @@ function InteractiveQuestionCard({ q, index }: { q: GeneratedQuestionItem; index
   const isCorrect = selectedLetter === q.correct_option;
 
   return (
-    <div className="rounded-xl bg-white dark:bg-slate-900 border border-[#142B45]/20 p-4 sm:p-5 space-y-3 shadow-sm">
+    <div className="rounded-xl bg-white dark:bg-slate-900 border border-[#082446]/20 p-4 sm:p-5 space-y-3 shadow-sm">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded bg-[#142B45] text-[#D6B46A]">
+        <span className="text-[11px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded bg-[#082446] text-[#EA731A]">
           Questão {index + 1}
         </span>
         <span className="text-[11px] font-semibold text-slate-500">
@@ -257,11 +257,11 @@ function InteractiveQuestionCard({ q, index }: { q: GeneratedQuestionItem; index
           const isRightOption = letter === q.correct_option;
 
           let btnStyle =
-            "border-slate-200 dark:border-slate-700 hover:border-[#142B45] bg-slate-50/70 dark:bg-slate-800/50 text-[#292D32] dark:text-slate-200";
+            "border-slate-200 dark:border-slate-700 hover:border-[#082446] bg-slate-50/70 dark:bg-slate-800/50 text-[#292D32] dark:text-slate-200";
           if (submitted) {
             if (isRightOption) {
               btnStyle =
-                "border-[#1CA45D] bg-[#1CA45D]/15 text-[#174D3A] dark:text-[#1CA45D] font-bold";
+                "border-[#EA731A] bg-[#EA731A]/15 text-[#082446] dark:text-[#EA731A] font-bold";
             } else if (isChosen && !isRightOption) {
               btnStyle = "border-red-400 bg-red-50 dark:bg-red-950/40 text-red-700";
             }
@@ -275,7 +275,7 @@ function InteractiveQuestionCard({ q, index }: { q: GeneratedQuestionItem; index
               onClick={() => handleAnswer(letter)}
               className={`w-full text-left p-3 rounded-xl border text-xs sm:text-sm transition-all flex items-start gap-2.5 ${btnStyle}`}
             >
-              <span className="w-6 h-6 rounded-lg bg-[#142B45] text-[#F4F1E8] font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">
+              <span className="w-6 h-6 rounded-lg bg-[#082446] text-[#F4F1E8] font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">
                 {letter}
               </span>
               <span className="flex-1 leading-relaxed">{opt.text}</span>
@@ -288,14 +288,14 @@ function InteractiveQuestionCard({ q, index }: { q: GeneratedQuestionItem; index
         <div
           className={`p-3.5 rounded-xl border text-xs sm:text-sm space-y-1.5 ${
             isCorrect
-              ? "bg-[#1CA45D]/10 border-[#1CA45D]/40 text-[#174D3A] dark:text-[#F4F1E8]"
+              ? "bg-[#EA731A]/10 border-[#EA731A]/40 text-[#082446] dark:text-[#F4F1E8]"
               : "bg-amber-50 dark:bg-amber-950/30 border-amber-300 text-[#292D32] dark:text-slate-200"
           }`}
         >
           <div className="font-extrabold flex items-center gap-1.5">
             {isCorrect ? (
               <>
-                <CheckCircle2 className="w-4 h-4 text-[#1CA45D]" />
+                <CheckCircle2 className="w-4 h-4 text-[#EA731A]" />
                 <span>Resposta Correta! Gabarito: {q.correct_option}</span>
               </>
             ) : (
@@ -319,9 +319,9 @@ function InteractiveFlashcardItem({ fc }: { fc: GeneratedFlashcardItem }) {
   return (
     <div
       onClick={() => setFlipped(!flipped)}
-      className="cursor-pointer rounded-xl bg-white dark:bg-slate-900 border border-[#D6B46A]/50 hover:border-[#142B45] p-4 shadow-sm transition-all space-y-2"
+      className="cursor-pointer rounded-xl bg-white dark:bg-slate-900 border border-[#EA731A]/50 hover:border-[#082446] p-4 shadow-sm transition-all space-y-2"
     >
-      <div className="flex items-center justify-between text-[11px] font-bold text-[#174D3A] dark:text-[#D6B46A]">
+      <div className="flex items-center justify-between text-[11px] font-bold text-[#082446] dark:text-[#EA731A]">
         <span>{flipped ? "VERSO (RESPOSTA DA APOSTILA)" : "FRENTE (PERGUNTA ATIVA)"}</span>
         <span className="inline-flex items-center gap-1 text-slate-500">
           <RotateCw className="w-3 h-3" /> Virar cartão
@@ -500,21 +500,21 @@ export default function AgentesPage() {
   return (
     <div className="flex flex-col space-y-6 max-w-7xl mx-auto pb-8">
       {/* Cabeçalho Institucional Navy & Gold (Sem texto fixo de Fundação Liberato e sem o cartaz PostgreSQL + Qdrant + MCP Ativos) */}
-      <div className="bg-[#142B45] text-[#F4F1E8] p-5 sm:p-6 rounded-2xl border border-[#D6B46A]/40 shadow-lg">
+      <div className="bg-[#082446] text-[#F4F1E8] p-5 sm:p-6 rounded-2xl border border-[#EA731A]/40 shadow-lg">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
-            <div className="p-2.5 rounded-xl bg-[#174D3A] border border-[#D6B46A]/50 text-[#D6B46A] shrink-0 mt-0.5">
+            <div className="p-2.5 rounded-xl bg-[#082446] border border-[#EA731A]/50 text-[#EA731A] shrink-0 mt-0.5">
               <Bot className="w-6 h-6" />
             </div>
             <div className="space-y-1.5">
               <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">
-                Central Interativa de Estudos & Treinamento
+                Tutor Virtual — Estudo Guiado
               </h1>
 
               {/* Seletor "Escolher o concurso" + "• Banca LEGALLE CONCURSOS" + logo abaixo "> adicionar concurso" */}
               <div className="flex flex-col space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <label className="text-xs font-extrabold uppercase tracking-wider text-[#D6B46A]">
+                  <label className="text-xs font-extrabold uppercase tracking-wider text-[#EA731A]">
                     Escolher o concurso:
                   </label>
                   <select
@@ -534,7 +534,7 @@ export default function AgentesPage() {
                         }
                       }
                     }}
-                    className="rounded-lg bg-[#174D3A] text-[#F4F1E8] border border-[#D6B46A]/50 px-3 py-1 text-xs sm:text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#D6B46A]"
+                    className="rounded-lg bg-[#082446] text-[#F4F1E8] border border-[#EA731A]/50 px-3 py-1 text-xs sm:text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#EA731A]"
                   >
                     {examsList.length > 0 ? (
                       examsList.map((ex) => (
@@ -552,7 +552,7 @@ export default function AgentesPage() {
                   <button
                     type="button"
                     onClick={() => setShowAddExamModal(true)}
-                    className="inline-flex items-center gap-1 text-xs font-bold text-[#E8D5A5] hover:text-[#D6B46A] underline underline-offset-4 transition-colors"
+                    className="inline-flex items-center gap-1 text-xs font-bold text-[#E8D5A5] hover:text-[#EA731A] underline underline-offset-4 transition-colors"
                   >
                     <span>&gt; adicionar concurso</span>
                   </button>
@@ -564,13 +564,13 @@ export default function AgentesPage() {
       </div>
 
       {/* BANCADA OPERACIONAL PRÁTICA: DISCIPLINAS E CONTEÚDOS JÁ SETADOS */}
-      <div className="rounded-2xl bg-white dark:bg-slate-900 border-2 border-[#142B45]/15 dark:border-slate-800 p-5 sm:p-6 shadow-md space-y-5">
+      <div className="rounded-2xl bg-white dark:bg-slate-900 border-2 border-[#082446]/15 dark:border-slate-800 p-5 sm:p-6 shadow-md space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
           <div>
             <span className="text-[11px] font-extrabold uppercase tracking-widest text-[#A9853F]">
               Estudo Guiado pelo Edital
             </span>
-            <h2 className="text-base sm:text-lg font-extrabold text-[#142B45] dark:text-slate-100">
+            <h2 className="text-base sm:text-lg font-extrabold text-[#082446] dark:text-slate-100">
               1. Escolha a Matéria e o Assunto que Deseja Estudar Agora
             </h2>
           </div>
@@ -582,7 +582,7 @@ export default function AgentesPage() {
         <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
           {/* Select Disciplina */}
           <div className="md:col-span-5 space-y-1.5">
-            <label className="text-xs font-bold text-[#142B45] dark:text-slate-300">
+            <label className="text-xs font-bold text-[#082446] dark:text-slate-300">
               Disciplina do Edital
             </label>
             <select
@@ -595,7 +595,7 @@ export default function AgentesPage() {
                   setSelectedTopicId(d.topics[0].id);
                 }
               }}
-              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-[#F4F1E8]/50 dark:bg-slate-800 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-[#142B45] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#142B45]"
+              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-[#F4F1E8]/50 dark:bg-slate-800 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-[#082446] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#082446]"
             >
               {availableDisciplines.map((d) => (
                 <option key={d.id} value={d.id}>
@@ -607,13 +607,13 @@ export default function AgentesPage() {
 
           {/* Select Tópico */}
           <div className="md:col-span-7 space-y-1.5">
-            <label className="text-xs font-bold text-[#142B45] dark:text-slate-300">
+            <label className="text-xs font-bold text-[#082446] dark:text-slate-300">
               Tópico Programático Oficial
             </label>
             <select
               value={currentTopic?.id || ""}
               onChange={(e) => setSelectedTopicId(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-[#F4F1E8]/50 dark:bg-slate-800 px-3.5 py-2.5 text-xs sm:text-sm font-medium text-[#292D32] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#142B45]"
+              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-[#F4F1E8]/50 dark:bg-slate-800 px-3.5 py-2.5 text-xs sm:text-sm font-medium text-[#292D32] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#082446]"
             >
               {currentDiscipline?.topics.map((t) => (
                 <option key={t.id} value={t.id}>
@@ -626,7 +626,7 @@ export default function AgentesPage() {
 
         {/* 4 Botões de Execução Prática Imediata (10 Questões e 10 Flashcards) */}
         <div className="pt-2">
-          <p className="text-xs font-bold text-[#142B45] dark:text-slate-300 mb-2.5">
+          <p className="text-xs font-bold text-[#082446] dark:text-slate-300 mb-2.5">
             2. Clique na ação que deseja executar sobre este tópico:
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -634,13 +634,13 @@ export default function AgentesPage() {
               type="button"
               disabled={isLoading}
               onClick={() => executeWorkbenchAction("explain_and_summarize")}
-              className="p-3.5 rounded-xl bg-[#142B45] hover:bg-[#174D3A] disabled:opacity-50 text-[#F4F1E8] text-left transition-all shadow-sm flex flex-col justify-between group"
+              className="p-3.5 rounded-xl bg-[#082446] hover:bg-[#082446] disabled:opacity-50 text-[#F4F1E8] text-left transition-all shadow-sm flex flex-col justify-between group"
             >
               <div className="flex items-center justify-between mb-2">
-                <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-[#D6B46A] text-[#142B45]">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-[#EA731A] text-[#082446]">
                   Tutor & Redator
                 </span>
-                <BookOpen className="w-4 h-4 text-[#D6B46A]" />
+                <BookOpen className="w-4 h-4 text-[#EA731A]" />
               </div>
               <p className="font-extrabold text-xs sm:text-sm">
                 Estudar Teoria & Salvar Resumo
@@ -654,13 +654,13 @@ export default function AgentesPage() {
               type="button"
               disabled={isLoading}
               onClick={() => executeWorkbenchAction("generate_questions")}
-              className="p-3.5 rounded-xl bg-[#174D3A] hover:bg-[#142B45] disabled:opacity-50 text-[#F4F1E8] text-left transition-all shadow-sm flex flex-col justify-between group"
+              className="p-3.5 rounded-xl bg-[#082446] hover:bg-[#082446] disabled:opacity-50 text-[#F4F1E8] text-left transition-all shadow-sm flex flex-col justify-between group"
             >
               <div className="flex items-center justify-between mb-2">
-                <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-[#1CA45D] text-white">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-[#EA731A] text-white">
                   {activeExamObj?.board_name ? `Examinador ${activeExamObj.board_name}` : "Treino de Questões"}
                 </span>
-                <Target className="w-4 h-4 text-[#D6B46A]" />
+                <Target className="w-4 h-4 text-[#EA731A]" />
               </div>
               <p className="font-extrabold text-xs sm:text-sm">
                 Treinar 10 Questões Inéditas Aqui
@@ -674,13 +674,13 @@ export default function AgentesPage() {
               type="button"
               disabled={isLoading}
               onClick={() => executeWorkbenchAction("generate_flashcards")}
-              className="p-3.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-[#F4F1E8] border-2 border-[#142B45]/20 disabled:opacity-50 text-[#142B45] dark:text-slate-100 text-left transition-all shadow-sm flex flex-col justify-between"
+              className="p-3.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-[#F4F1E8] border-2 border-[#082446]/20 disabled:opacity-50 text-[#082446] dark:text-slate-100 text-left transition-all shadow-sm flex flex-col justify-between"
             >
               <div className="flex items-center justify-between mb-2">
-                <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-[#142B45]/10 text-[#142B45] dark:text-[#D6B46A]">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-[#082446]/10 text-[#082446] dark:text-[#EA731A]">
                   Memorização Rápida
                 </span>
-                <Layers className="w-4 h-4 text-[#174D3A]" />
+                <Layers className="w-4 h-4 text-[#082446]" />
               </div>
               <p className="font-extrabold text-xs sm:text-sm">
                 Criar 10 Cartões de Memorização
@@ -694,10 +694,10 @@ export default function AgentesPage() {
               type="button"
               disabled={isLoading}
               onClick={() => executeWorkbenchAction("schedule_blocks")}
-              className="p-3.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-[#F4F1E8] border-2 border-[#D6B46A]/60 disabled:opacity-50 text-[#142B45] dark:text-slate-100 text-left transition-all shadow-sm flex flex-col justify-between"
+              className="p-3.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-[#F4F1E8] border-2 border-[#EA731A]/60 disabled:opacity-50 text-[#082446] dark:text-slate-100 text-left transition-all shadow-sm flex flex-col justify-between"
             >
               <div className="flex items-center justify-between mb-2">
-                <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-[#D6B46A]/25 text-[#A9853F]">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-[#EA731A]/25 text-[#A9853F]">
                   Organização de Rotina
                 </span>
                 <Calendar className="w-4 h-4 text-[#A9853F]" />
@@ -725,10 +725,10 @@ export default function AgentesPage() {
         <div className="p-4 sm:p-6 space-y-6 min-h-[320px]">
           {messages.length === 0 && !isLoading && (
             <div className="text-center py-12 space-y-3 max-w-lg mx-auto">
-              <div className="w-12 h-12 rounded-2xl bg-[#142B45]/10 text-[#142B45] flex items-center justify-center mx-auto">
+              <div className="w-12 h-12 rounded-2xl bg-[#082446]/10 text-[#082446] flex items-center justify-center mx-auto">
                 <Sparkles className="w-6 h-6 text-[#A9853F]" />
               </div>
-              <h3 className="text-base font-extrabold text-[#142B45] dark:text-slate-100">
+              <h3 className="text-base font-extrabold text-[#082446] dark:text-slate-100">
                 Selecione um tópico acima e clique em uma das 4 ferramentas práticas
               </h3>
               <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
@@ -745,15 +745,15 @@ export default function AgentesPage() {
               <div
                 className={`w-full ${
                   m.sender === "user"
-                    ? "max-w-2xl bg-[#142B45] text-[#F4F1E8] border border-[#D6B46A]/30 rounded-2xl p-4"
-                    : "bg-[#F4F1E8]/60 dark:bg-slate-800/80 text-[#292D32] dark:text-slate-100 border border-[#142B45]/15 dark:border-slate-700 rounded-2xl p-4 sm:p-6"
+                    ? "max-w-2xl bg-[#082446] text-[#F4F1E8] border border-[#EA731A]/30 rounded-2xl p-4"
+                    : "bg-[#F4F1E8]/60 dark:bg-slate-800/80 text-[#292D32] dark:text-slate-100 border border-[#082446]/15 dark:border-slate-700 rounded-2xl p-4 sm:p-6"
                 }`}
               >
                 {m.sender === "agent" && (
-                  <div className="flex items-center justify-between gap-4 mb-3 pb-2 border-b border-[#142B45]/10 dark:border-slate-700">
+                  <div className="flex items-center justify-between gap-4 mb-3 pb-2 border-b border-[#082446]/10 dark:border-slate-700">
                     <div className="flex items-center gap-2">
-                      <ShieldCheck className="w-4 h-4 text-[#1CA45D]" />
-                      <span className="text-xs font-extrabold uppercase tracking-wider text-[#142B45] dark:text-[#D6B46A]">
+                      <ShieldCheck className="w-4 h-4 text-[#EA731A]" />
+                      <span className="text-xs font-extrabold uppercase tracking-wider text-[#082446] dark:text-[#EA731A]">
                         {m.agentName}
                       </span>
                     </div>
@@ -775,7 +775,7 @@ export default function AgentesPage() {
                     <div className="flex justify-end">
                       <Link
                         href="/questoes"
-                        className="inline-flex items-center gap-1.5 text-xs font-bold text-[#142B45] hover:text-[#174D3A] underline"
+                        className="inline-flex items-center gap-1.5 text-xs font-bold text-[#082446] hover:text-[#082446] underline"
                       >
                         Abrir Banco Completo de Questões <ExternalLink className="w-3.5 h-3.5" />
                       </Link>
@@ -793,7 +793,7 @@ export default function AgentesPage() {
                     <div className="flex justify-end">
                       <Link
                         href="/flashcards"
-                        className="inline-flex items-center gap-1.5 text-xs font-bold text-[#142B45] hover:text-[#174D3A] underline"
+                        className="inline-flex items-center gap-1.5 text-xs font-bold text-[#082446] hover:text-[#082446] underline"
                       >
                         Abrir Flashcards <ExternalLink className="w-3.5 h-3.5" />
                       </Link>
@@ -802,13 +802,13 @@ export default function AgentesPage() {
                 )}
 
                 {m.artifacts?.summary && (
-                  <div className="mt-4 pt-3 border-t border-[#142B45]/10 flex items-center justify-between flex-wrap gap-2">
-                    <span className="text-xs font-bold text-[#174D3A]">
+                  <div className="mt-4 pt-3 border-t border-[#082446]/10 flex items-center justify-between flex-wrap gap-2">
+                    <span className="text-xs font-bold text-[#082446]">
                       ✅ Salvo no seu acervo: {m.artifacts.summary.title}
                     </span>
                     <Link
                       href={`/resumos/${m.artifacts.summary.id}`}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#142B45] text-[#D6B46A] text-xs font-bold hover:bg-[#174D3A]"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#082446] text-[#EA731A] text-xs font-bold hover:bg-[#082446]"
                     >
                       Abrir / Imprimir PDF do Resumo <ExternalLink className="w-3.5 h-3.5" />
                     </Link>
@@ -821,16 +821,16 @@ export default function AgentesPage() {
                       {m.artifacts.scheduled_items.map((item) => (
                         <div
                           key={item.id}
-                          className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-[#1CA45D]/40 text-xs space-y-1"
+                          className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-[#EA731A]/40 text-xs space-y-1"
                         >
-                          <span className="font-extrabold uppercase text-[10px] text-[#174D3A] dark:text-[#1CA45D]">
+                          <span className="font-extrabold uppercase text-[10px] text-[#082446] dark:text-[#EA731A]">
                             {item.item_type === "theory"
                               ? "1. Teoria"
                               : item.item_type === "questions"
                               ? "2. Questões"
                               : "3. Flashcards"}
                           </span>
-                          <p className="font-bold text-[#142B45] dark:text-slate-100">
+                          <p className="font-bold text-[#082446] dark:text-slate-100">
                             {item.title}
                           </p>
                           <p className="text-slate-500">
@@ -842,7 +842,7 @@ export default function AgentesPage() {
                     <div className="flex justify-end pt-1">
                       <Link
                         href="/cronograma"
-                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#142B45] text-[#D6B46A] text-xs font-bold hover:bg-[#174D3A]"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#082446] text-[#EA731A] text-xs font-bold hover:bg-[#082446]"
                       >
                         Abrir Meu Cronograma <ExternalLink className="w-3.5 h-3.5" />
                       </Link>
@@ -851,13 +851,13 @@ export default function AgentesPage() {
                 )}
 
                 {m.toolCalls && m.toolCalls.length > 0 && (
-                  <div className="mt-4 pt-3 border-t border-[#142B45]/10 dark:border-slate-700">
+                  <div className="mt-4 pt-3 border-t border-[#082446]/10 dark:border-slate-700">
                     <button
                       type="button"
                       onClick={() =>
                         setExpandedToolMsgId(expandedToolMsgId === m.id ? null : m.id)
                       }
-                      className="flex items-center gap-2 text-xs font-bold text-[#174D3A] dark:text-[#1CA45D] hover:underline"
+                      className="flex items-center gap-2 text-xs font-bold text-[#082446] dark:text-[#EA731A] hover:underline"
                     >
                       <Terminal className="w-3.5 h-3.5" />
                       <span>
@@ -871,18 +871,18 @@ export default function AgentesPage() {
                     </button>
 
                     {expandedToolMsgId === m.id && (
-                      <div className="mt-2.5 space-y-2 bg-[#142B45] text-[#F4F1E8] p-3.5 rounded-xl font-mono text-xs overflow-x-auto">
+                      <div className="mt-2.5 space-y-2 bg-[#082446] text-[#F4F1E8] p-3.5 rounded-xl font-mono text-xs overflow-x-auto">
                         {m.toolCalls.map((tc, idx) => (
                           <div
                             key={idx}
                             className="border-b border-white/10 last:border-0 pb-2 last:pb-0"
                           >
-                            <div className="text-[#D6B46A] font-bold">tool: {tc.tool}</div>
+                            <div className="text-[#EA731A] font-bold">tool: {tc.tool}</div>
                             {tc.args && (
                               <div className="text-slate-300">args: {JSON.stringify(tc.args)}</div>
                             )}
                             {tc.result && (
-                              <div className="text-[#1CA45D]">
+                              <div className="text-[#EA731A]">
                                 result: {JSON.stringify(tc.result)}
                               </div>
                             )}
@@ -897,8 +897,8 @@ export default function AgentesPage() {
           ))}
 
           {isLoading && (
-            <div className="flex items-center gap-3 text-sm font-semibold text-[#142B45] bg-[#F4F1E8] px-4 py-3.5 rounded-xl border border-[#D6B46A]">
-              <Layers className="w-4 h-4 animate-spin text-[#1CA45D]" />
+            <div className="flex items-center gap-3 text-sm font-semibold text-[#082446] bg-[#F4F1E8] px-4 py-3.5 rounded-xl border border-[#EA731A]">
+              <Layers className="w-4 h-4 animate-spin text-[#EA731A]" />
               <span>
                 Processando apostilas e gravando os artefatos...
               </span>
@@ -919,7 +919,7 @@ export default function AgentesPage() {
                 executeWorkbenchAction("explain_and_summarize", inputQuery.trim())
               }
               placeholder="Ou digite um tema específico (ex: Durkheim fato social, Lei 9.394 LDB, ECA conselho tutelar)..."
-              className="flex-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-3 text-xs sm:text-sm text-[#292D32] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#142B45]"
+              className="flex-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-3 text-xs sm:text-sm text-[#292D32] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#082446]"
             />
             <button
               type="button"
@@ -928,9 +928,9 @@ export default function AgentesPage() {
                 executeWorkbenchAction("explain_and_summarize", inputQuery.trim())
               }
               disabled={isLoading || !inputQuery.trim()}
-              className="bg-[#142B45] hover:bg-[#174D3A] disabled:opacity-50 text-[#F4F1E8] px-5 py-3 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-2 transition-colors shrink-0"
+              className="bg-[#082446] hover:bg-[#082446] disabled:opacity-50 text-[#F4F1E8] px-5 py-3 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-2 transition-colors shrink-0"
             >
-              <Send className="w-4 h-4 text-[#D6B46A]" />
+              <Send className="w-4 h-4 text-[#EA731A]" />
               <span>Executar</span>
             </button>
           </div>

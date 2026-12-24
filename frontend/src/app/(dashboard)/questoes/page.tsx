@@ -455,7 +455,7 @@ export default function QuestoesPage() {
     const map: Record<number, { label: string; color: string }> = {
       1: { label: "Nível 1 • Fundamentos", color: "text-emerald-700 bg-emerald-50 border-emerald-300" },
       2: { label: "Nível 2 • Básico Aplicado", color: "text-blue-700 bg-blue-50 border-blue-300" },
-      3: { label: "Nível 3 • Intermediário", color: "text-indigo-700 bg-indigo-50 border-indigo-300" },
+      3: { label: "Nível 3 • Intermediário", color: "text-navy bg-slate-100 border-slate-200" },
       4: { label: "Nível 4 • Avançado", color: "text-amber-700 bg-amber-50 border-amber-300" },
       5: { label: "Nível 5 • Alta Complexidade", color: "text-red-700 bg-red-50 border-red-300" },
     };
@@ -473,7 +473,7 @@ export default function QuestoesPage() {
             </div>
             <div>
               <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-navy">
-                Questões Comentadas
+                Questões
               </h1>
               <p className="text-sm text-secondary">
                 Pratique todos os dias com questões comentadas no estilo da banca, correção imediata e retomada de onde parou.

@@ -137,7 +137,7 @@ export default function ResumosPage() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100 flex items-center gap-3">
             <FileText className="w-8 h-8 text-blue-600" />
-            Resumos Pedagógicos & Quadros Comparativos
+            Resumos Práticos
           </h1>
             <div className="mt-1"><AlignmentBadge variant="official" /></div>
           <p className="text-slate-600 dark:text-slate-400 mt-1">

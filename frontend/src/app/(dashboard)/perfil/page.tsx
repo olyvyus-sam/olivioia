@@ -118,7 +118,7 @@ export default function PerfilPage() {
     try {
       const [prefsRes, meRes] = await Promise.allSettled([
         fetchApi("/users/me/preferences"),
-        fetchApi("/users/me"),
+        fetchApi("/auth/me"),
       ]);
 
       if (prefsRes.status === "rejected" && meRes.status === "rejected") {
@@ -399,10 +399,10 @@ export default function PerfilPage() {
       <section className="rounded-2xl bg-navy text-white p-6 md:p-8 shadow-md">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-gold text-xs font-semibold uppercase tracking-wider mb-3">
           <User className="w-3.5 h-3.5" />
-          Conta &amp; Personalização • Olivio AI
+          Conta &amp; Personalização • MOY
         </div>
         <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-white">
-          Perfil do Candidato &amp; Metas Individuais
+          Perfil e Metas
         </h1>
         <p className="text-sm md:text-base text-slate-200 mt-1.5 max-w-2xl">
           Configure seus dados cadastrais, metas diárias de resolução, ritmo de
@@ -871,7 +871,7 @@ export default function PerfilPage() {
             <button
               type="submit"
               disabled={savingPreferences}
-              className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#D6B46A] hover:bg-[#caa558] text-[#142B45] text-sm font-extrabold shadow-sm disabled:opacity-60 transition"
+              className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#EA731A] hover:bg-[#caa558] text-[#082446] text-sm font-extrabold shadow-sm disabled:opacity-60 transition"
             >
               {savingPreferences ? (
                 <Loader2 className="w-4 h-4 animate-spin" />

@@ -681,7 +681,7 @@ export default function SimuladosPage() {
                 type="button"
                 disabled={submitting}
                 onClick={handleSubmitExam}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#D6B46A] hover:bg-[#caa558] text-[#142B45] text-sm font-extrabold transition shadow-sm disabled:opacity-60"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#EA731A] hover:bg-[#caa558] text-[#082446] text-sm font-extrabold transition shadow-sm disabled:opacity-60"
               >
                 {submitting ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -853,7 +853,7 @@ export default function SimuladosPage() {
                     "bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-400";
                 } else if (isAnswered) {
                   btnStyle =
-                    "bg-[#1CA45D] text-white border-[#1CA45D]";
+                    "bg-[#EA731A] text-white border-[#EA731A]";
                 }
 
                 return (
@@ -873,7 +873,7 @@ export default function SimuladosPage() {
 
             <div className="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2 text-xs text-slate-500 dark:text-slate-400">
               <div className="flex items-center gap-2">
-                <span className="w-3 h-3 rounded bg-[#1CA45D] inline-block" />
+                <span className="w-3 h-3 rounded bg-[#EA731A] inline-block" />
                 <span>Respondida ({answeredCount})</span>
               </div>
               <div className="flex items-center gap-2">
@@ -942,7 +942,7 @@ export default function SimuladosPage() {
             <div className="flex flex-wrap gap-3">
               <Link
                 href="/caderno-erros"
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#D6B46A] hover:bg-[#caa558] text-[#142B45] text-sm font-extrabold transition shadow-sm"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#EA731A] hover:bg-[#caa558] text-[#082446] text-sm font-extrabold transition shadow-sm"
               >
                 <BookOpen className="w-4 h-4" />
                 Abrir Caderno de Erros
@@ -978,7 +978,7 @@ export default function SimuladosPage() {
             </div>
             <div className="p-3.5 rounded-xl bg-white/5">
               <span className="text-xs text-slate-300">Erros / Em Branco</span>
-              <p className="text-2xl font-extrabold text-rose-300 mt-0.5">
+              <p className="text-2xl font-extrabold text-slate-200 mt-0.5">
                 {submitResult.incorrect_count}
               </p>
             </div>
@@ -1063,9 +1063,9 @@ export default function SimuladosPage() {
                             width: `${Math.min(100, Math.max(0, pct))}%`,
                             backgroundColor:
                               pct >= 75
-                                ? "#1CA45D"
+                                ? "#EA731A"
                                 : pct >= 55
-                                ? "#D6B46A"
+                                ? "#EA731A"
                                 : "#E11D48",
                           }}
                         />
@@ -1112,7 +1112,7 @@ export default function SimuladosPage() {
                 onClick={() => setReviewFilter("wrong")}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
                   reviewFilter === "wrong"
-                    ? "bg-rose-600 text-white"
+                    ? "bg-navy text-white"
                     : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
                 }`}
               >
@@ -1123,7 +1123,7 @@ export default function SimuladosPage() {
                 onClick={() => setReviewFilter("correct")}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
                   reviewFilter === "correct"
-                    ? "bg-[#1CA45D] text-white"
+                    ? "bg-[#EA731A] text-white"
                     : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
                 }`}
               >
@@ -1139,7 +1139,7 @@ export default function SimuladosPage() {
                 className={`p-5 rounded-xl border ${
                   item.is_correct
                     ? "border-emerald-200/80 dark:border-emerald-900/50 bg-emerald-50/20 dark:bg-emerald-950/10"
-                    : "border-rose-200/80 dark:border-rose-900/50 bg-rose-50/20 dark:bg-rose-950/10"
+                    : "border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800"
                 }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -1150,7 +1150,7 @@ export default function SimuladosPage() {
                         Acertou
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 dark:bg-rose-900/60 text-rose-800 dark:text-rose-300">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 dark:bg-slate-800 text-navy dark:text-slate-200">
                         <XCircle className="w-3.5 h-3.5" />
                         {item.selected_option ? "Errou" : "Em branco"}
                       </span>
@@ -1214,7 +1214,7 @@ export default function SimuladosPage() {
               Treinamento Cronometrado • MOY
             </div>
             <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-white">
-              Simulados Inteligentes
+              Simulados
             </h1>
             <p className="text-sm md:text-base text-slate-200 mt-1.5 max-w-2xl">
               Monte provas sob medida ou ative o Modo Inteligente para
@@ -1239,7 +1239,7 @@ export default function SimuladosPage() {
             onClick={() => setActiveTab("create")}
             className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition ${
               activeTab === "create"
-                ? "bg-[#D6B46A] text-[#142B45] shadow-sm"
+                ? "bg-[#EA731A] text-[#082446] shadow-sm"
                 : "bg-white/10 text-slate-200 hover:bg-white/15"
             }`}
           >
@@ -1251,7 +1251,7 @@ export default function SimuladosPage() {
             onClick={() => setActiveTab("saved")}
             className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition ${
               activeTab === "saved"
-                ? "bg-[#D6B46A] text-[#142B45] shadow-sm"
+                ? "bg-[#EA731A] text-[#082446] shadow-sm"
                 : "bg-white/10 text-slate-200 hover:bg-white/15"
             }`}
           >
@@ -1263,7 +1263,7 @@ export default function SimuladosPage() {
             onClick={() => setActiveTab("history")}
             className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition ${
               activeTab === "history"
-                ? "bg-[#D6B46A] text-[#142B45] shadow-sm"
+                ? "bg-[#EA731A] text-[#082446] shadow-sm"
                 : "bg-white/10 text-slate-200 hover:bg-white/15"
             }`}
           >
@@ -1558,7 +1558,7 @@ export default function SimuladosPage() {
                         setTotalQuestions(val);
                         setDurationMinutes(val * 3);
                       }}
-                      className="w-full accent-[#142B45]"
+                      className="w-full accent-[#082446]"
                     />
                     <div className="flex items-center gap-2 mt-2">
                       {[10, 20, 30, 40, 60].map((preset) => (
@@ -1757,7 +1757,7 @@ export default function SimuladosPage() {
                           type="button"
                           disabled={deletingExamId === sim.id}
                           onClick={() => handleDeleteSimulado(sim.id)}
-                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 disabled:opacity-50 transition"
+                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-navy hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 transition"
                         >
                           {deletingExamId === sim.id ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1866,7 +1866,7 @@ export default function SimuladosPage() {
                                   ? "text-emerald"
                                   : score >= 55
                                   ? "text-amber-600 dark:text-gold"
-                                  : "text-rose-600"
+                                  : "text-navy"
                               }`}
                             >
                               {score.toFixed(1)}%

@@ -361,10 +361,10 @@ export default function DesempenhoPage() {
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-gold text-xs font-semibold uppercase tracking-wider mb-3">
               <BarChart3 className="w-3.5 h-3.5" />
-              Seu Progresso • Olivio AI
+              Seu Progresso • MOY
             </div>
             <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-white">
-              Desempenho nos Estudos
+              Meu Desempenho
             </h1>
             <p className="text-sm md:text-base text-slate-200 mt-1.5 max-w-2xl">
               Acompanhe sua evolução com base nas questões resolvidas, simulados e revisões de flashcards.
@@ -383,7 +383,7 @@ export default function DesempenhoPage() {
             <button
               type="button"
               onClick={handlePrint}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#D6B46A] hover:bg-[#caa558] text-[#142B45] text-sm font-bold transition shadow-sm"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#EA731A] hover:bg-[#caa558] text-[#082446] text-sm font-bold transition shadow-sm"
             >
               <Printer className="w-4 h-4" />
               Imprimir / Exportar Relatório PDF
@@ -548,7 +548,7 @@ export default function DesempenhoPage() {
                     style={{
                       width: `${questionsGoalPct}%`,
                       backgroundColor:
-                        questionsGoalPct >= 100 ? "#1CA45D" : "#142B45",
+                        questionsGoalPct >= 100 ? "#EA731A" : "#082446",
                     }}
                   />
                 </div>
@@ -573,7 +573,7 @@ export default function DesempenhoPage() {
                     style={{
                       width: `${flashcardsGoalPct}%`,
                       backgroundColor:
-                        flashcardsGoalPct >= 100 ? "#1CA45D" : "#D6B46A",
+                        flashcardsGoalPct >= 100 ? "#EA731A" : "#EA731A",
                     }}
                   />
                 </div>
@@ -762,15 +762,15 @@ export default function DesempenhoPage() {
           </div>
           <div className="flex items-center gap-4 text-xs text-slate-500 dark:text-slate-400">
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded-sm bg-[#1CA45D] inline-block" />
+              <span className="w-3 h-3 rounded-sm bg-[#EA731A] inline-block" />
               &ge; 70% acerto
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded-sm bg-[#D6B46A] inline-block" />
+              <span className="w-3 h-3 rounded-sm bg-[#EA731A] inline-block" />
               50–69%
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded-sm bg-[#142B45] inline-block" />
+              <span className="w-3 h-3 rounded-sm bg-[#082446] inline-block" />
               &lt; 50%
             </span>
           </div>
@@ -823,10 +823,10 @@ export default function DesempenhoPage() {
                   count === 0
                     ? "bg-slate-200 dark:bg-slate-800"
                     : acc >= 70
-                    ? "bg-[#1CA45D]"
+                    ? "bg-[#EA731A]"
                     : acc >= 50
-                    ? "bg-[#D6B46A]"
-                    : "bg-[#142B45] dark:bg-slate-500";
+                    ? "bg-[#EA731A]"
+                    : "bg-[#082446] dark:bg-slate-500";
 
                 return (
                   <div
@@ -934,7 +934,7 @@ export default function DesempenhoPage() {
                 );
 
                 const barColor =
-                  acc >= 75 ? "#1CA45D" : acc >= 55 ? "#D6B46A" : "#E11D48";
+                  acc >= 75 ? "#EA731A" : acc >= 55 ? "#EA731A" : "#E11D48";
 
                 return (
                   <div
@@ -1012,7 +1012,7 @@ export default function DesempenhoPage() {
                   return (
                     <div
                       key={`${wt.topic_id || title}-${idx}`}
-                      className="p-3.5 rounded-xl border border-rose-200/70 dark:border-rose-900/40 bg-rose-50/40 dark:bg-rose-950/20"
+                      className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
@@ -1025,7 +1025,7 @@ export default function DesempenhoPage() {
                             </p>
                           )}
                         </div>
-                        <span className="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300 shrink-0">
+                        <span className="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-slate-100 dark:bg-slate-800 text-navy dark:text-slate-200 shrink-0">
                           {acc.toFixed(1)}% acerto
                         </span>
                       </div>

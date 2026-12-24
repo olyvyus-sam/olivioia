@@ -167,7 +167,7 @@ export default function FlashcardsPage() {
               <span>MEMORIZAÇÃO ATIVA • REVISÃO INTELIGENTE</span>
             </div>
             <h1 className="h4 fw-extrabold text-cream mb-1">
-              Cartões de Memorização no <span className="text-gold">momento exato da retenção</span>
+              Flashcards
             </h1>
             <div className="mt-1"><AlignmentBadge variant={scopeMode} /></div>
             <p className="small text-cream opacity-75 mb-0">

@@ -389,7 +389,7 @@ export default function TutorPage() {
               <div>
                 <div className="d-flex flex-wrap align-items-center gap-2">
                   <h1 className="h5 fw-extrabold text-cream mb-0">
-                    Tutor Virtual e Tira-Dúvidas
+                    Tutor Virtual
                   </h1>
                   <span
                     className="badge rounded-pill fw-extrabold"

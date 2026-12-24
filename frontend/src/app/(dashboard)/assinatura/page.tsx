@@ -227,7 +227,7 @@ export default function AssinaturaPage() {
               <span>MINHA ASSINATURA & CONSUMO DE IA</span>
             </div>
             <h1 className="h4 fw-extrabold text-cream mb-1">
-              Transparência total do seu <span className="text-gold">plano e cotas mensais</span>
+              Minha Assinatura
             </h1>
             <p className="small text-cream opacity-75 mb-0">
               Acompanhe em tempo real o uso dos recursos de Inteligência Artificial no mês ({usage?.month_label || "--"}) e gerencie seu acesso.

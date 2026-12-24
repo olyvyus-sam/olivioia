@@ -32,7 +32,7 @@ const LESSONS: TutorialLesson[] = [
     title: "Escolha seu concurso ou envie seu edital em PDF",
     duration: "2 min",
     description:
-      "Selecione um concurso já processado no catálogo ou suba seu PDF. A OLIVIO AI extrai disciplinas, pesos e monta seu cronograma automaticamente.",
+      "Selecione um concurso já processado no catálogo ou suba seu PDF. A MOY extrai disciplinas, pesos e monta seu cronograma automaticamente.",
     href: "/concursos",
     actionLabel: "Ir para Concursos",
     icon: BookOpen,
@@ -128,7 +128,7 @@ export default function TutoriaisPage() {
           <span>CENTRAL DE TUTORIAIS • GUIA RÁPIDO</span>
         </div>
         <h1 className="h4 fw-extrabold text-cream mb-1">
-          Domine todas as ferramentas da <span className="text-gold">OLIVIO AI</span> em 15 minutos
+          Tutoriais
         </h1>
         <p className="small text-cream opacity-75 mb-3">
           Siga o roteiro abaixo e marque cada etapa concluída para extrair o máximo da sua preparação.
