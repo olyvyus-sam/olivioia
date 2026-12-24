@@ -1,5 +1,5 @@
 from datetime import date, datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 from uuid import UUID
 from pydantic import BaseModel, Field
 
@@ -24,6 +24,7 @@ class FlashcardGenerateFromRAG(BaseModel):
     discipline_id: Optional[UUID] = None
     topic_id: Optional[UUID] = None
     count: int = Field(default=5, ge=1, le=15)
+    ai_provider: Optional[Literal["gemini", "nvidia_lightning"]] = None
 
 
 class FlashcardReviewRequest(BaseModel):

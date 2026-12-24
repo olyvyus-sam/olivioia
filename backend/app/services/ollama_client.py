@@ -274,8 +274,82 @@ class OllamaClientService:
         task_type: str = "general",
         prefer_local: bool = False,
         contains_pii: bool = False,
+        provider_override: Optional[str] = None,
     ) -> str:
         t0 = time.monotonic()
+        normalized_override = (provider_override or "").strip().lower() or None
+
+        if normalized_override == "nvidia_lightning":
+            from app.services.nvidia_lightning_client import (
+                NvidiaLightningError,
+                assert_nvidia_lightning_allowed,
+                generate_with_lightning,
+            )
+
+            assert_nvidia_lightning_allowed(task_type=task_type, contains_pii=contains_pii)
+            messages = [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ]
+            try:
+                text, meta = await generate_with_lightning(messages=messages)
+            except NvidiaLightningError as exc:
+                asyncio.create_task(
+                    record_ai_telemetry(
+                        provider="nvidia_lightning",
+                        model=os.getenv("NVIDIA_LIGHTNING_MODEL", "nvidia/nemotron-3.5-lightning-30b-a3b"),
+                        task_type=task_type,
+                        latency_ms=int((time.monotonic() - t0) * 1000),
+                        status_val="error",
+                        error_message=exc.code,
+                    )
+                )
+                raise
+
+            asyncio.create_task(
+                record_ai_telemetry(
+                    provider="nvidia_lightning",
+                    model=str(meta.get("model") or "nvidia/nemotron-3.5-lightning-30b-a3b"),
+                    task_type=task_type,
+                    prompt_tokens=int(meta.get("prompt_tokens") or 0),
+                    completion_tokens=int(meta.get("completion_tokens") or 0),
+                    latency_ms=int(meta.get("latency_ms") or int((time.monotonic() - t0) * 1000)),
+                )
+            )
+            return text
+
+        if normalized_override == "gemini":
+            gemini_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
+            if HAS_HTTPX and gemini_key and not contains_pii:
+                text, used_model, pt, ct = await self._try_gemini_api(
+                    gemini_key, user_prompt, system_prompt, temperature, format_json, num_predict
+                )
+                if text:
+                    asyncio.create_task(
+                        record_ai_telemetry(
+                            provider="gemini_native",
+                            model=used_model,
+                            task_type=task_type,
+                            prompt_tokens=pt,
+                            completion_tokens=ct,
+                            latency_ms=int((time.monotonic() - t0) * 1000),
+                        )
+                    )
+                    return text
+            asyncio.create_task(
+                record_ai_telemetry(
+                    provider="gemini_native",
+                    model=os.getenv("CONCURSO_GEMINI_MODEL", "gemini-flash-lite-latest"),
+                    task_type=task_type,
+                    latency_ms=int((time.monotonic() - t0) * 1000),
+                    status_val="error",
+                    error_message="GEMINI_PROVIDER_UNAVAILABLE",
+                )
+            )
+            return (
+                "Os motores de IA estão temporariamente ocupados. Tente novamente em alguns segundos."
+            )
+
         runtime_cfg = await get_runtime_ai_settings()
         use_cache = bool(runtime_cfg.get("redis_cache_enabled", True)) and temperature <= 0.35
         zero_cost_mode = bool(runtime_cfg.get("zero_external_cost_mode", False))

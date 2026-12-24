@@ -10,11 +10,15 @@ from typing import Any
 _WEBHOOK_QS_RE = re.compile(r"(/webhooks/abacatepay)\?[^\s\"']+", re.IGNORECASE)
 # Redacao defensiva adicional para qualquer ocorrencia de webhookSecret=
 _SECRET_PARAM_RE = re.compile(r"(webhookSecret=)[^&\s\"']+", re.IGNORECASE)
+_NVIDIA_KEY_RE = re.compile(r"nvapi-[A-Za-z0-9_-]{8,}")
+_NVIDIA_ENV_RE = re.compile(r"(NVIDIA_API_KEY\s*=\s*)[^\s\"']+", re.IGNORECASE)
 
 
 def redact_text(value: str) -> str:
     value = _WEBHOOK_QS_RE.sub(r"\1", value)
     value = _SECRET_PARAM_RE.sub(r"\1[REDACTED]", value)
+    value = _NVIDIA_KEY_RE.sub("[REDACTED_NVIDIA_KEY]", value)
+    value = _NVIDIA_ENV_RE.sub(r"\1[REDACTED]", value)
     return value
 
 
