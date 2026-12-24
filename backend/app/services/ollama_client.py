@@ -275,6 +275,7 @@ class OllamaClientService:
         prefer_local: bool = False,
         contains_pii: bool = False,
         provider_override: Optional[str] = None,
+        source_provenances: Optional[List[Dict[str, Any]]] = None,
     ) -> str:
         t0 = time.monotonic()
         normalized_override = (provider_override or "").strip().lower() or None
@@ -282,15 +283,20 @@ class OllamaClientService:
         if normalized_override == "nvidia_lightning":
             from app.services.nvidia_lightning_client import (
                 NvidiaLightningError,
-                assert_nvidia_lightning_allowed,
+                evaluate_lightning_privacy_gate,
                 generate_with_lightning,
             )
 
-            assert_nvidia_lightning_allowed(task_type=task_type, contains_pii=contains_pii)
             messages = [
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},
             ]
+            evaluate_lightning_privacy_gate(
+                task_type=task_type,
+                messages=messages,
+                source_provenances=source_provenances,
+                contains_pii=contains_pii,
+            )
             try:
                 text, meta = await generate_with_lightning(messages=messages)
             except NvidiaLightningError as exc:

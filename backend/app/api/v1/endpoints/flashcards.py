@@ -58,10 +58,23 @@ async def _generate_batch_cards_from_chunks(
         raise HTTPException(status_code=422, detail={"code": "SYLLABUS_PENDING_VALIDATION", "message": "Flashcards oficiais exigem tópico validado e evidência documental do cargo e versão atuais."})
 
     existing_stmt = select(Flashcard.front).where(Flashcard.user_id == user_id)
+    if exam_id is not None:
+        existing_stmt = existing_stmt.where(
+            Flashcard.exam_id == exam_id,
+            Flashcard.artifact_origin == "official",
+        )
     existing_fronts = set((await db.execute(existing_stmt)).scalars().all())
 
     chunk_stmt = (
-        select(DocumentChunk, Document.title, Document.exam_id, Document.discipline_id)
+        select(
+            DocumentChunk,
+            Document.title,
+            Document.exam_id,
+            Document.discipline_id,
+            Document.id,
+            Document.official_notice_id,
+            Document.official_verification_status,
+        )
         .join(Document, DocumentChunk.document_id == Document.id)
         .where(~Document.title.ilike("%Edital Completo%"))
     )
@@ -87,7 +100,15 @@ async def _generate_batch_cards_from_chunks(
     if not rows:
         # Fallback sem filtro de tema caso o tema digitado não bata literalmente
         fallback_stmt = (
-            select(DocumentChunk, Document.title, Document.exam_id, Document.discipline_id)
+            select(
+                DocumentChunk,
+                Document.title,
+                Document.exam_id,
+                Document.discipline_id,
+                Document.id,
+                Document.official_notice_id,
+                Document.official_verification_status,
+            )
             .join(Document, DocumentChunk.document_id == Document.id)
             .where(~Document.title.ilike("%Edital Completo%"))
             .limit(120)
@@ -109,15 +130,35 @@ async def _generate_batch_cards_from_chunks(
 
     # 1. Tenta geração inteligente via IA (Gemini Cloud -> Ollama Local) com anti-repetição
     try:
+        from app.services.summary_generator import _classify_doc_provenance
+
         context_snippets = []
         ref_meta = []
-        for chunk_obj, doc_title, doc_exam_id, doc_disc_id in rows[:8]:
+        source_provenances: List[Dict[str, Any]] = []
+        for row in rows[:8]:
+            chunk_obj, doc_title, doc_exam_id, doc_disc_id = row[0], row[1], row[2], row[3]
+            doc_id = row[4] if len(row) > 4 else None
+            doc_notice_id = row[5] if len(row) > 5 else None
+            doc_verif = row[6] if len(row) > 6 else None
             if "Sumário" in chunk_obj.text_content and chunk_obj.page_number <= 3:
                 continue
             cleaned = SummaryGeneratorService._clean_chunk_text(chunk_obj.text_content)
             if len(cleaned) > 60:
                 context_snippets.append(f"[{doc_title} - Pág. {chunk_obj.page_number}]\n{cleaned[:700]}")
                 ref_meta.append((doc_title, chunk_obj.page_number, doc_exam_id, doc_disc_id))
+                prov = _classify_doc_provenance(
+                    doc_id=doc_id,
+                    title=doc_title,
+                    doc_exam_id=doc_exam_id,
+                    official_notice_id=doc_notice_id,
+                    official_verification_status=doc_verif,
+                )
+                # Em estudo livre (exam_id is None), nunca pode ser considerado oficial público
+                if exam_id is None:
+                    prov = {"origin": "private", "verified": False, "is_private": True, "document_id": str(doc_id or ""), "title": doc_title}
+                source_provenances.append(prov)
+                if len(context_snippets) >= 6:
+                    break
 
         existing_sample = "\n".join(f"- {f[:120]}" for f in list(existing_fronts)[-15:]) or "Nenhum."
         theme_label = theme.strip() if theme and theme.strip() else "Conteúdo programático oficial do concurso"
@@ -144,6 +185,12 @@ async def _generate_batch_cards_from_chunks(
         from app.services.nvidia_lightning_client import (
             NvidiaLightningDisabledError,
             NvidiaLightningError,
+            detect_pii_in_text,
+        )
+
+        outbound_has_pii = bool(
+            detect_pii_in_text(theme_label, allow_public_institutional_email=False)
+            or detect_pii_in_text(f"{fc_system}\n{fc_user}", allow_public_institutional_email=True)
         )
 
         raw_fc = await ollama_service.generate_chat_response(
@@ -155,7 +202,9 @@ async def _generate_batch_cards_from_chunks(
             num_predict=2600,
             timeout=30.0,
             task_type="flashcards",
+            contains_pii=outbound_has_pii,
             provider_override=ai_provider,
+            source_provenances=source_provenances,
         )
         if raw_fc:
             m_json = re.search(r"\{[\s\S]*\}", raw_fc)
@@ -260,7 +309,8 @@ async def _generate_batch_cards_from_chunks(
         )
 
     # 2. Fallback extrativo caso a IA não complete o lote (nunca usado quando NVIDIA Lightning é explicitamente solicitado)
-    for chunk_obj, doc_title, doc_exam_id, doc_disc_id in ([] if (exam_id or ai_provider == "nvidia_lightning") else rows):
+    for row in ([] if (exam_id or ai_provider == "nvidia_lightning") else rows):
+        chunk_obj, doc_title, doc_exam_id, doc_disc_id = row[0], row[1], row[2], row[3]
         if len(candidates) >= count:
             break
         if "Sumário" in chunk_obj.text_content and chunk_obj.page_number <= 3:
