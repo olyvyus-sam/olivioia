@@ -507,7 +507,12 @@ Foco exclusivo em:
         from app.services.nvidia_lightning_client import (
             NvidiaLightningDisabledError,
             NvidiaLightningError,
+            NvidiaLightningGroundingError,
+            NvidiaLightningInsufficientEvidenceError,
             detect_pii_in_text,
+            evaluate_lightning_evidence_sufficiency,
+            evaluate_lightning_privacy_gate,
+            validate_lightning_summary_grounding,
         )
 
         outbound_has_pii = bool(
@@ -515,10 +520,30 @@ Foco exclusivo em:
             or detect_pii_in_text(f"{system_prompt}\n{user_prompt}", allow_public_institutional_email=True)
         )
 
+        effective_system_prompt = system_prompt
+        if (ai_provider or "").strip().lower() == "nvidia_lightning":
+            effective_system_prompt = (
+                system_prompt
+                + " Use EXCLUSIVAMENTE informações, autores e conceitos presentes nos trechos fornecidos. "
+                "É proibido acrescentar autores, obras ou conceitos externos ausentes da base documental."
+            )
+            # 1) Barreira de privacidade/proveniencia primeiro (HTTP 403)
+            evaluate_lightning_privacy_gate(
+                task_type="summary",
+                messages=[
+                    {"role": "system", "content": effective_system_prompt},
+                    {"role": "user", "content": user_prompt},
+                ],
+                source_provenances=source_provenances,
+                contains_pii=outbound_has_pii,
+            )
+            # 2) Barreira de suficiencia de evidencia antes da chamada ao provedor (HTTP 422)
+            evaluate_lightning_evidence_sufficiency(combined_chunks[:4], topic_title=topic_title)
+
         try:
             generated_markdown = await ollama_service.generate_chat_response(
                 user_prompt=user_prompt,
-                system_prompt=system_prompt,
+                system_prompt=effective_system_prompt,
                 temperature=0.25,
                 num_ctx=4096,
                 num_predict=gen_predict,
@@ -528,7 +553,7 @@ Foco exclusivo em:
                 provider_override=ai_provider,
                 source_provenances=source_provenances,
             )
-        except NvidiaLightningDisabledError:
+        except (NvidiaLightningDisabledError, NvidiaLightningInsufficientEvidenceError, NvidiaLightningGroundingError):
             raise
         except NvidiaLightningError as exc:
             raise SummaryGenerationUnavailableError(
@@ -536,6 +561,13 @@ Foco exclusivo em:
                 code=exc.code,
                 retryable=exc.retryable,
             ) from exc
+
+        if (ai_provider or "").strip().lower() == "nvidia_lightning":
+            validate_lightning_summary_grounding(
+                generated_markdown,
+                chunks=combined_chunks[:4],
+                sources_cited=sources_cited,
+            )
 
         if is_invalid_summary_output(generated_markdown):
             raise SummaryGenerationUnavailableError()

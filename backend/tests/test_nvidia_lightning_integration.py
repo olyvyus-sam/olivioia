@@ -324,7 +324,7 @@ async def test_summary_endpoint_lightning_errors_never_persist(monkeypatch, erro
                                 "evidence_document_id": str(uuid.uuid4()),
                                 "evidence_document_title": "Edital 151/2026-PROGESP",
                                 "evidence_page": 12,
-                                "evidence_excerpt": "Tradição do conflito em Marx, Weber e Collins.",
+                                "evidence_excerpt": "A tradição do conflito na sociologia analisa a sociedade a partir das relações de poder, da desigualdade estrutural e das disputas por recursos escassos entre grupos com interesses divergentes. Segundo Randall Collins, essa perspectiva tem raízes em Karl Marx e Max Weber, que destacam dominação, estratificação social e mudança histórica como resultados de conflitos permanentes.",
                             }
                         ],
                     }
@@ -498,7 +498,7 @@ async def test_flashcards_lightning_errors_and_empty_response_never_persist(monk
             if self.calls == 1:
                 return FakeResult([])
             chunk = SimpleNamespace(
-                text_content="A tradição do conflito na sociologia analisa poder, desigualdade e dominação social em Marx e Weber.",
+                text_content="A tradição do conflito na sociologia analisa a sociedade a partir das relações de poder, da desigualdade estrutural e das disputas por recursos escassos entre grupos com interesses divergentes. Segundo Randall Collins, essa perspectiva tem raízes em Karl Marx e Max Weber, que destacam dominação, estratificação social e mudança histórica como resultados de conflitos permanentes.",
                 page_number=1,
             )
             return FakeResult([(chunk, "Programa Oficial — UFRN 151/2026 — Ciências Sociais", exam_id, disc_id, doc_id, notice_id, "verified")])
@@ -817,7 +817,7 @@ async def test_summary_endpoint_allows_verified_official_public_context(monkeypa
         lightning_calls.append(kwargs)
         return (
             "## Tradição do Conflito\n\n"
-            "- Analisa a sociedade a partir de poder, dominação e interesses antagônicos (Programa Oficial — UFRN 151/2026).\n"
+            "- Analisa a sociedade a partir das relações de poder, desigualdade estrutural e dominação (Programa Oficial — UFRN 151/2026).\n"
             "- Referência central: Randall Collins, Karl Marx e Max Weber.",
             {"model": "nvidia/nemotron-3.5-lightning-30b-a3b", "latency_ms": 42, "finish_reason": "stop"},
         )
@@ -841,7 +841,7 @@ async def test_summary_endpoint_allows_verified_official_public_context(monkeypa
                                 "evidence_document_id": str(doc_id),
                                 "evidence_document_title": "Programa Oficial — UFRN 151/2026 — Ciências Sociais",
                                 "evidence_page": 1,
-                                "evidence_excerpt": "1. Tradição do conflito — dcs@cchla.ufrn.br",
+                                "evidence_excerpt": "A tradição do conflito na sociologia analisa a sociedade a partir das relações de poder, da desigualdade estrutural e das disputas por recursos escassos entre grupos com interesses divergentes. Segundo Randall Collins, essa perspectiva tem raízes em Karl Marx e Max Weber, que destacam dominação, estratificação social e mudança histórica como resultados de conflitos permanentes. Contato institucional: dcs@cchla.ufrn.br.",
                             }
                         ],
                     }
@@ -1072,8 +1072,8 @@ async def test_flashcards_endpoint_allows_verified_official_public_context(monke
     cards_json = json.dumps({
         "flashcards": [
             {
-                "front": f"Pergunta técnica número {i} sobre a tradição do conflito?",
-                "back": f"Resposta objetiva e fundamentada número {i} sobre a tradição do conflito.",
+                "front": f"Pergunta {i}: qual o foco da tradição do conflito sobre poder e desigualdade?",
+                "back": f"Resposta {i}: analisa relações de poder, dominação, estratificação social e disputas por recursos escassos.",
                 "source_reference": "Programa Oficial — UFRN 151/2026 — Ciências Sociais - Pág. 1",
             }
             for i in range(1, 6)
@@ -1117,7 +1117,7 @@ async def test_flashcards_endpoint_allows_verified_official_public_context(monke
             if self.calls == 1:
                 return FakeResult([])
             c = SimpleNamespace(
-                text_content="Programa Oficial UFRN 151/2026 — Ciências Sociais (dcs@cchla.ufrn.br): 1. Tradição do conflito; Randall Collins.",
+                text_content="A tradição do conflito na sociologia analisa a sociedade a partir das relações de poder, da desigualdade estrutural e das disputas por recursos escassos entre grupos com interesses divergentes. Segundo Randall Collins, essa perspectiva tem raízes em Karl Marx e Max Weber, que destacam dominação, estratificação social e mudança histórica como resultados de conflitos permanentes. Contato institucional: dcs@cchla.ufrn.br.",
                 page_number=1,
             )
             return FakeResult([(c, "Programa Oficial — UFRN 151/2026 — Ciências Sociais", exam_id, disc_id, doc_id, notice_id, "verified")])
@@ -1157,3 +1157,215 @@ async def test_flashcards_endpoint_allows_verified_official_public_context(monke
     assert len(db.added) == 5
     assert db.committed == 1
     assert all(c.exam_id == exam_id and c.topic_id == topic_id and c.ssot_snapshot_id == snap_id for c in res)
+
+
+# ==============================================================================
+# SUFICIÊNCIA DE EVIDÊNCIA E VALIDAÇÃO DE GROUNDING / CITAÇÕES (PILOTO LIGHTNING)
+# ==============================================================================
+
+@pytest.mark.asyncio
+async def test_title_and_bibliography_only_blocks_lightning_with_422_and_zero_calls(monkeypatch):
+    from app.api.v1.endpoints import flashcards as fc_mod
+    from app.api.v1.endpoints import summaries as sum_mod
+    from app.models.summary import SummaryTypeEnum
+    from app.schemas.adaptive import FlashcardGenerateFromRAG
+    from app.schemas.summary import StudySummaryCreateRequest
+    from app.services import nvidia_lightning_client as nv_mod
+    from app.services import ollama_client as oc_mod
+    from app.services import ssot_engine as ssot_eng
+    from app.services import summary_generator as sg_mod
+
+    monkeypatch.setenv("ENVIRONMENT", "staging")
+    monkeypatch.setenv("NVIDIA_LIGHTNING_STAGING_ENABLED", "true")
+
+    exam_id, disc_id, topic_id, snap_id, doc_id, notice_id = (
+        uuid.uuid4(), uuid.uuid4(), uuid.uuid4(), uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    )
+    user = SimpleNamespace(id=uuid.uuid4())
+    lightning_calls = []
+
+    async def fail_if_called(**kwargs):
+        lightning_calls.append(kwargs)
+        raise AssertionError("Lightning NÃO pode ser chamado quando a fonte só tem título/bibliografia!")
+
+    async def fake_access(db, u):
+        return None
+
+    async def fake_telemetry(**kwargs):
+        return None
+
+    title_biblio_only = (
+        "ANEXO II\nUNIVERSIDADE FEDERAL DO RIO GRANDE DO NORTE\n"
+        "1. Tradição do conflito\n2. Tradição racional-utilitarista\n"
+        "BIBLIOGRAFIA PARA A PROVA OBJETIVA\n"
+        "COLLINS, Randall. Quatro tradições sociológicas. Rio de Janeiro, Editora Vozes."
+    )
+
+    async def fake_enforce(db, eid, module, **kwargs):
+        return {
+            "snapshot_id": str(snap_id),
+            "official_facts": {
+                "validated_disciplines": [
+                    {
+                        "id": str(disc_id),
+                        "name": "Ciências Sociais",
+                        "topics": [
+                            {
+                                "id": str(topic_id),
+                                "title": "Tradição do conflito",
+                                "validation_status": "VALIDATED",
+                                "evidence_document_id": str(doc_id),
+                                "evidence_document_title": "Programa Oficial — UFRN 151/2026 — Ciências Sociais",
+                                "evidence_page": 1,
+                                "evidence_excerpt": title_biblio_only,
+                            }
+                        ],
+                    }
+                ]
+            },
+        }
+
+    async def fake_scope(db, uid, eid, tid, did=None):
+        return (
+            {"snapshot_id": str(snap_id)},
+            disc_id,
+            doc_id,
+            {
+                "id": str(topic_id),
+                "title": "Tradição do conflito",
+                "validation_status": "VALIDATED",
+                "evidence_document_id": str(doc_id),
+                "evidence_document_title": "Programa Oficial — UFRN 151/2026 — Ciências Sociais",
+                "evidence_page": 1,
+                "evidence_excerpt": "1. Tradição do conflito",
+            },
+        )
+
+    class FakeResult:
+        def __init__(self, items):
+            self._items = items
+
+        def scalars(self):
+            return SimpleNamespace(all=lambda: self._items)
+
+        def all(self):
+            return self._items
+
+    class FakeDB:
+        def __init__(self, rows=None):
+            self.rows = rows or []
+            self.added = []
+            self.committed = 0
+            self.calls = 0
+
+        async def execute(self, stmt):
+            self.calls += 1
+            if self.calls == 1:
+                return FakeResult([])
+            return FakeResult(self.rows)
+
+        def add(self, obj):
+            self.added.append(obj)
+
+        async def commit(self):
+            self.committed += 1
+
+    monkeypatch.setattr(nv_mod, "generate_with_lightning", fail_if_called)
+    monkeypatch.setattr(sum_mod.access_control_service, "enforce_active_access", fake_access)
+    monkeypatch.setattr(fc_mod.access_control_service, "enforce_active_access", fake_access)
+    monkeypatch.setattr(ssot_eng, "enforce_module_readiness", fake_enforce)
+    monkeypatch.setattr(fc_mod, "_resolve_official_flashcard_scope", fake_scope)
+    monkeypatch.setattr(oc_mod, "record_ai_telemetry", fake_telemetry)
+    monkeypatch.setattr(sg_mod.qdrant_service, "search_similar_chunks", lambda **kw: asyncio.sleep(0, result=[]))
+
+    db_sum = FakeDB()
+    with pytest.raises(HTTPException) as sum_exc:
+        await sum_mod.generate_and_save_summary(
+            StudySummaryCreateRequest(
+                topic_title="Tradição do conflito",
+                summary_type=SummaryTypeEnum.TOPICOS,
+                exam_id=exam_id,
+                discipline_id=disc_id,
+                ai_provider="nvidia_lightning",
+            ),
+            user,
+            db_sum,
+        )
+    assert sum_exc.value.status_code == 422
+    assert sum_exc.value.detail["code"] == "INSUFFICIENT_SOURCE_EVIDENCE"
+    assert db_sum.added == [] and db_sum.committed == 0
+
+    ch_bib = SimpleNamespace(text_content=title_biblio_only, page_number=1)
+    db_fc = FakeDB(rows=[(ch_bib, "Programa Oficial — UFRN 151/2026 — Ciências Sociais", exam_id, disc_id, doc_id, notice_id, "verified")])
+    with pytest.raises(HTTPException) as fc_exc:
+        await fc_mod.generate_flashcards_from_rag(
+            FlashcardGenerateFromRAG(
+                theme="Tradição do conflito",
+                exam_id=exam_id,
+                discipline_id=disc_id,
+                topic_id=topic_id,
+                count=5,
+                ai_provider="nvidia_lightning",
+            ),
+            db=db_fc,
+            current_user=user,
+        )
+    assert fc_exc.value.status_code == 422
+    assert fc_exc.value.detail["code"] == "INSUFFICIENT_SOURCE_EVIDENCE"
+    assert db_fc.added == [] and db_fc.committed == 0
+    assert lightning_calls == []
+
+
+def test_grounding_validator_rejects_extrapolated_authors_and_invalid_page_citations():
+    from app.services.nvidia_lightning_client import (
+        NvidiaLightningGroundingError,
+        validate_lightning_flashcards_grounding,
+        validate_lightning_summary_grounding,
+    )
+
+    chunks = [
+        {
+            "title": "EDITAL_N_151_2026-PROGESP.pdf",
+            "page": 10,
+            "text": (
+                "A avaliação do concurso público compreende prova escrita de caráter eliminatório e classificatório, "
+                "prova didática de caráter eliminatório e classificatório, e prova de títulos de caráter classificatório. "
+                "A nota mínima para aprovação na prova escrita é sete vírgula zero na escala de zero a dez."
+            ),
+        }
+    ]
+
+    # 1. Resumo extrapolando Georg Simmel / Código Civil ausentes -> bloqueado
+    with pytest.raises(NvidiaLightningGroundingError) as exc_sum:
+        validate_lightning_summary_grounding(
+            "## Avaliação\nSegundo Georg Simmel e o Código Civil, a prova escrita exige nota sete.",
+            chunks=chunks,
+            sources_cited=[{"title": "EDITAL_N_151_2026-PROGESP.pdf", "page": 10}],
+        )
+    assert exc_sum.value.code == "LIGHTNING_GROUNDING_FAILED"
+
+    # 2. Flashcard citando página 99 (não enviada) -> bloqueado
+    with pytest.raises(NvidiaLightningGroundingError) as exc_pg:
+        validate_lightning_flashcards_grounding(
+            [
+                {
+                    "front": "Qual a nota mínima na prova escrita?",
+                    "back": "Sete vírgula zero na escala de zero a dez.",
+                    "source_reference": "EDITAL_N_151_2026-PROGESP.pdf - Pág. 99",
+                }
+            ],
+            chunks=chunks,
+        )
+    assert exc_pg.value.reason == "citation_not_in_chunks"
+
+    # 3. Flashcard fiel com página correta -> aprovado
+    validate_lightning_flashcards_grounding(
+        [
+            {
+                "front": "Qual o caráter da prova escrita e da prova didática segundo o edital?",
+                "back": "Ambas possuem caráter eliminatório e classificatório, com nota mínima sete vírgula zero.",
+                "source_reference": "EDITAL_N_151_2026-PROGESP.pdf - Pág. 10",
+            }
+        ],
+        chunks=chunks,
+    )

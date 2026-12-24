@@ -67,7 +67,11 @@ async def generate_and_save_summary(
             "message": "Resumo por disciplina/cargo exige o contexto validado do concurso.",
         })
 
-    from app.services.nvidia_lightning_client import NvidiaLightningDisabledError
+    from app.services.nvidia_lightning_client import (
+        NvidiaLightningDisabledError,
+        NvidiaLightningGroundingError,
+        NvidiaLightningInsufficientEvidenceError,
+    )
 
     try:
         res = await summary_generator.generate_summary(
@@ -83,6 +87,15 @@ async def generate_and_save_summary(
     except NvidiaLightningDisabledError as exc:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": exc.code,
+                "retryable": False,
+                "message": exc.user_message,
+            },
+        ) from exc
+    except (NvidiaLightningInsufficientEvidenceError, NvidiaLightningGroundingError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail={
                 "code": exc.code,
                 "retryable": False,
