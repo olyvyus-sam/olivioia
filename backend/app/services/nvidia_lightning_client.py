@@ -97,6 +97,24 @@ class NvidiaLightningDisabledError(NvidiaLightningError):
         )
 
 
+class NvidiaLightningPrivacyError(NvidiaLightningDisabledError):
+    """Levantada quando a barreira de privacidade/proveniência bloqueia envio ao NVIDIA Lightning."""
+
+    def __init__(self, message: str, *, reason: str = "privacy_policy") -> None:
+        NvidiaLightningError.__init__(
+            self,
+            message,
+            code="NVIDIA_LIGHTNING_PRIVACY_BLOCKED",
+            retryable=False,
+            http_status=403,
+            user_message=(
+                "O provedor experimental NVIDIA Lightning permite apenas fontes oficiais públicas "
+                "com origem comprovada e sem dados pessoais."
+            ),
+        )
+        self.reason = reason
+
+
 class NvidiaLightningAuthError(NvidiaLightningError):
     """Falha de autenticação (chave ausente, 401 ou 403)."""
 
@@ -189,13 +207,120 @@ def is_nvidia_lightning_staging_enabled() -> bool:
     )
 
 
+_CPF_FORMATTED_RE = re.compile(r"\b\d{3}\.\d{3}\.\d{3}-\d{2}\b")
+_CPF_LABELED_RE = re.compile(r"(?i)\bcpf\s*[:#-]?\s*\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b")
+_RG_LABELED_RE = re.compile(r"(?i)\brg\s*[:#-]?\s*[0-9][0-9A-Za-z.\-]{4,14}\b")
+_EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,})\b")
+_MOBILE_BR_RE = re.compile(r"(?<!\d)(?:\+?55\s*)?(?:\(?\d{2}\)?\s*)?9\d{4}[-\s.]?\d{4}(?!\d)")
+_PERSONAL_LABEL_RE = re.compile(
+    r"(?i)\b(?:nome\s+completo|endere[çc]o\s+residencial|data\s+de\s+nascimento|telefone\s+pessoal|celular\s+pessoal)\s*:"
+)
+_PUBLIC_INSTITUTIONAL_EMAIL_SUFFIXES = (
+    ".gov.br",
+    ".edu.br",
+    ".ufrn.br",
+    ".usp.br",
+    ".unicamp.br",
+    ".ufmg.br",
+    ".jus.br",
+    ".leg.br",
+    ".mp.br",
+)
+
+
+def detect_pii_in_text(text: str, *, allow_public_institutional_email: bool = False) -> List[str]:
+    """Detecta indícios de dados pessoais (PII) no conteúdo final que sairia do backend."""
+    if not text:
+        return []
+    findings: List[str] = []
+    if _CPF_FORMATTED_RE.search(text) or _CPF_LABELED_RE.search(text):
+        findings.append("cpf")
+    if _RG_LABELED_RE.search(text):
+        findings.append("rg")
+    if _MOBILE_BR_RE.search(text):
+        findings.append("mobile_phone")
+    if _PERSONAL_LABEL_RE.search(text):
+        findings.append("personal_label")
+    for m in _EMAIL_RE.finditer(text):
+        domain = m.group(1).lower()
+        if allow_public_institutional_email and any(domain.endswith(suf) for suf in _PUBLIC_INSTITUTIONAL_EMAIL_SUFFIXES):
+            continue
+        findings.append("email")
+        break
+    return findings
+
+
+def evaluate_lightning_privacy_gate(
+    *,
+    task_type: str,
+    messages: List[Dict[str, str]],
+    source_provenances: Optional[List[Dict[str, Any]]] = None,
+    contains_pii: bool = False,
+) -> None:
+    """
+    Barreira fail-closed obrigatória antes de qualquer chamada ao NVIDIA Lightning.
+
+    Permite SOMENTE:
+    - ENVIRONMENT=staging com NVIDIA_LIGHTNING_STAGING_ENABLED=true
+    - task_type em {'summary', 'flashcards'}
+    - source_provenances não vazio onde TODOS os trechos têm origin='official_public',
+      verified=True, is_private!=True e document_id preenchido
+    - zero PII no conteúdo final das mensagens e contains_pii=False
+    """
+    assert_nvidia_lightning_allowed(task_type=task_type, contains_pii=False)
+
+    if contains_pii:
+        raise NvidiaLightningPrivacyError(
+            "Envio ao NVIDIA Lightning bloqueado: contains_pii=True.",
+            reason="contains_pii_flag",
+        )
+
+    if not source_provenances:
+        raise NvidiaLightningPrivacyError(
+            "Envio ao NVIDIA Lightning bloqueado: proveniência dos trechos ausente ou não comprovada.",
+            reason="missing_provenance",
+        )
+
+    origins_seen = set()
+    for prov in source_provenances:
+        if not isinstance(prov, dict):
+            raise NvidiaLightningPrivacyError(
+                "Envio ao NVIDIA Lightning bloqueado: metadado de proveniência inválido.",
+                reason="invalid_provenance",
+            )
+        origin = str(prov.get("origin") or "unknown").strip().lower()
+        verified = prov.get("verified") is True
+        is_private = prov.get("is_private") is True
+        doc_id = str(prov.get("document_id") or "").strip()
+        origins_seen.add(origin)
+
+        if is_private or origin == "private":
+            raise NvidiaLightningPrivacyError(
+                "Envio ao NVIDIA Lightning bloqueado: contexto contém material privado.",
+                reason="private_material",
+            )
+        if origin != "official_public" or not verified or not doc_id:
+            raise NvidiaLightningPrivacyError(
+                f"Envio ao NVIDIA Lightning bloqueado: trecho com origem não comprovada ({origin}, verified={verified}).",
+                reason="unverified_or_unknown_origin",
+            )
+
+    combined_text = "\n".join(str(m.get("content") or "") for m in messages)
+    pii_hits = detect_pii_in_text(combined_text, allow_public_institutional_email=True)
+    if pii_hits:
+        raise NvidiaLightningPrivacyError(
+            f"Envio ao NVIDIA Lightning bloqueado: PII detectado no conteúdo final ({','.join(pii_hits)}).",
+            reason="pii_detected_in_outbound_content",
+        )
+
+
 def assert_nvidia_lightning_allowed(*, task_type: str, contains_pii: bool = False) -> None:
     if get_current_environment() != "staging":
         raise NvidiaLightningDisabledError("NVIDIA Lightning é permitido exclusivamente em ENVIRONMENT=staging.")
     if not is_nvidia_lightning_staging_enabled():
         raise NvidiaLightningDisabledError("NVIDIA Lightning está desativado por padrão em homologação.")
     if contains_pii:
-        raise NvidiaLightningDisabledError("NVIDIA Lightning não pode ser usado em fluxos com PII.")
+        raise NvidiaLightningPrivacyError("NVIDIA Lightning não pode ser usado em fluxos com PII.", reason="contains_pii_flag")
     if task_type not in NVIDIA_LIGHTNING_ALLOWED_TASKS:
         raise NvidiaLightningDisabledError(
             f"NVIDIA Lightning restrito a resumos e flashcards (task_type='{task_type}' não permitido)."

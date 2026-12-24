@@ -321,6 +321,7 @@ async def test_summary_endpoint_lightning_errors_never_persist(monkeypatch, erro
                                 "id": str(topic_id),
                                 "title": "Tradição do conflito",
                                 "validation_status": "VALIDATED",
+                                "evidence_document_id": str(uuid.uuid4()),
                                 "evidence_document_title": "Edital 151/2026-PROGESP",
                                 "evidence_page": 12,
                                 "evidence_excerpt": "Tradição do conflito em Marx, Weber e Collins.",
@@ -463,6 +464,19 @@ async def test_flashcards_lightning_errors_and_empty_response_never_persist(monk
     monkeypatch.setenv("ENVIRONMENT", "staging")
     monkeypatch.setenv("NVIDIA_LIGHTNING_STAGING_ENABLED", "true")
 
+    exam_id, disc_id, topic_id, snap_id, doc_id, notice_id = (
+        uuid.uuid4(), uuid.uuid4(), uuid.uuid4(), uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    )
+    official_topic = {
+        "id": str(topic_id),
+        "title": "Tradição do conflito",
+        "validation_status": "VALIDATED",
+        "evidence_document_id": str(doc_id),
+        "evidence_document_title": "Programa Oficial — UFRN 151/2026 — Ciências Sociais",
+        "evidence_page": 1,
+        "evidence_excerpt": "1. Tradição do conflito",
+    }
+
     class FakeResult:
         def __init__(self, items):
             self._items = items
@@ -485,9 +499,9 @@ async def test_flashcards_lightning_errors_and_empty_response_never_persist(monk
                 return FakeResult([])
             chunk = SimpleNamespace(
                 text_content="A tradição do conflito na sociologia analisa poder, desigualdade e dominação social em Marx e Weber.",
-                page_number=12,
+                page_number=1,
             )
-            return FakeResult([(chunk, "Edital 151/2026-PROGESP", None, None)])
+            return FakeResult([(chunk, "Programa Oficial — UFRN 151/2026 — Ciências Sociais", exam_id, disc_id, doc_id, notice_id, "verified")])
 
         def add(self, obj):
             self.added.append(obj)
@@ -512,6 +526,12 @@ async def test_flashcards_lightning_errors_and_empty_response_never_persist(monk
             user_id=uuid.uuid4(),
             count=5,
             theme="Tradição do conflito",
+            exam_id=exam_id,
+            discipline_id=disc_id,
+            topic_id=topic_id,
+            snapshot_id=snap_id,
+            evidence_document_id=doc_id,
+            official_topic=official_topic,
             ai_provider="nvidia_lightning",
         )
     assert exc1.value.status_code == 503
@@ -531,9 +551,609 @@ async def test_flashcards_lightning_errors_and_empty_response_never_persist(monk
             user_id=uuid.uuid4(),
             count=5,
             theme="Tradição do conflito",
+            exam_id=exam_id,
+            discipline_id=disc_id,
+            topic_id=topic_id,
+            snapshot_id=snap_id,
+            evidence_document_id=doc_id,
+            official_topic=official_topic,
             ai_provider="nvidia_lightning",
         )
     assert exc2.value.status_code == 503
     assert exc2.value.detail["code"] == "NVIDIA_LIGHTNING_INCOMPLETE_RESPONSE"
     assert db2.added == []
     assert db2.committed == 0
+
+
+# ==============================================================================
+# BARREIRA DE PRIVACIDADE E PROVENIÊNCIA — TESTES PELOS DOIS ENDPOINTS REAIS
+# ==============================================================================
+
+def test_privacy_gate_isolated_client_checks(monkeypatch):
+    from app.services.nvidia_lightning_client import (
+        NvidiaLightningPrivacyError,
+        evaluate_lightning_privacy_gate,
+    )
+
+    monkeypatch.setenv("ENVIRONMENT", "staging")
+    monkeypatch.setenv("NVIDIA_LIGHTNING_STAGING_ENABLED", "true")
+
+    ok_prov = [{"origin": "official_public", "verified": True, "is_private": False, "document_id": "doc-1"}]
+    ok_msgs = [{"role": "user", "content": "Tradição do conflito — contato institucional dcs@cchla.ufrn.br"}]
+    evaluate_lightning_privacy_gate(task_type="summary", messages=ok_msgs, source_provenances=ok_prov)
+
+    # Sem proveniência -> fail-closed
+    with pytest.raises(NvidiaLightningPrivacyError):
+        evaluate_lightning_privacy_gate(task_type="summary", messages=ok_msgs, source_provenances=[])
+
+    # Material privado sem PII
+    with pytest.raises(NvidiaLightningPrivacyError):
+        evaluate_lightning_privacy_gate(
+            task_type="summary",
+            messages=ok_msgs,
+            source_provenances=[{"origin": "private", "verified": False, "is_private": True, "document_id": "priv-1"}],
+        )
+
+    # Contexto misto (público + desconhecido)
+    with pytest.raises(NvidiaLightningPrivacyError):
+        evaluate_lightning_privacy_gate(
+            task_type="flashcards",
+            messages=ok_msgs,
+            source_provenances=ok_prov + [{"origin": "unknown", "verified": False, "is_private": False, "document_id": ""}],
+        )
+
+    # PII no texto final (CPF / e-mail pessoal / celular)
+    for pii_msg in (
+        "Resumo do aluno CPF 123.456.789-00",
+        "Enviar para joao.silva@gmail.com",
+        "Contato (84) 99999-1234",
+    ):
+        with pytest.raises(NvidiaLightningPrivacyError):
+            evaluate_lightning_privacy_gate(
+                task_type="summary",
+                messages=[{"role": "user", "content": pii_msg}],
+                source_provenances=ok_prov,
+            )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("scenario", ["private_no_pii", "text_with_pii", "mixed_context", "unknown_origin"])
+async def test_summary_endpoint_privacy_barrier_blocks_disallowed_contexts(monkeypatch, scenario):
+    from app.api.v1.endpoints import summaries as mod
+    from app.models.summary import SummaryTypeEnum
+    from app.schemas.summary import StudySummaryCreateRequest
+    from app.services import nvidia_lightning_client as nv_mod
+    from app.services import ollama_client as oc_mod
+    from app.services import ssot_engine as ssot_eng
+    from app.services import summary_generator as sg_mod
+
+    monkeypatch.setenv("ENVIRONMENT", "staging")
+    monkeypatch.setenv("NVIDIA_LIGHTNING_STAGING_ENABLED", "true")
+
+    exam_id, disc_id, topic_id, snap_id, doc_id = (
+        uuid.uuid4(), uuid.uuid4(), uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    )
+    user = SimpleNamespace(id=uuid.uuid4())
+    lightning_calls = []
+
+    async def fail_if_called(**kwargs):
+        lightning_calls.append(kwargs)
+        raise AssertionError("NVIDIA Lightning NÃO pode ser chamado em contexto bloqueado pela barreira!")
+
+    async def fake_access(db, u):
+        return None
+
+    async def fake_telemetry(**kwargs):
+        return None
+
+    class FakeResult:
+        def __init__(self, items):
+            self._items = items
+
+        def all(self):
+            return self._items
+
+    class FakeDB:
+        def __init__(self, rows=None):
+            self.rows = rows or []
+            self.added = []
+            self.committed = 0
+
+        async def execute(self, stmt):
+            return FakeResult(self.rows)
+
+        def add(self, obj):
+            self.added.append(obj)
+
+        async def commit(self):
+            self.committed += 1
+
+    monkeypatch.setattr(nv_mod, "generate_with_lightning", fail_if_called)
+    monkeypatch.setattr(mod.access_control_service, "enforce_active_access", fake_access)
+    monkeypatch.setattr(oc_mod, "record_ai_telemetry", fake_telemetry)
+    monkeypatch.setattr(sg_mod.ollama_service, "get_embedding", lambda *a, **k: asyncio.sleep(0, result=[0.1] * 8))
+
+    if scenario in ("private_no_pii", "mixed_context"):
+        priv_chunk = SimpleNamespace(text_content="Anotações particulares sobre sociologia do conflito.", page_number=4)
+        if scenario == "private_no_pii":
+            db = FakeDB(rows=[(priv_chunk, "Minha Apostila Privada", uuid.uuid4(), None, None, None)])
+
+            async def fake_qdrant(**kwargs):
+                return []
+        else:
+            # Contexto misto: 1 trecho oficial público verificado + 1 trecho privado da conta
+            pub_chunk = SimpleNamespace(text_content="1. Tradição do conflito — Programa Oficial UFRN 151/2026.", page_number=1)
+            db = FakeDB(rows=[
+                (pub_chunk, "Programa Oficial — UFRN 151/2026 — Ciências Sociais", doc_id, exam_id, uuid.uuid4(), "verified"),
+                (priv_chunk, "Caderno Particular do Aluno", uuid.uuid4(), None, None, None),
+            ])
+
+            async def fake_qdrant(**kwargs):
+                return [
+                    {
+                        "payload": {
+                            "document_id": str(doc_id),
+                            "document_title": "Programa Oficial — UFRN 151/2026 — Ciências Sociais",
+                            "page_number": 1,
+                            "text_content": "1. Tradição do conflito — Programa Oficial UFRN 151/2026.",
+                            "official_notice_id": str(uuid.uuid4()),
+                            "official_verification_status": "verified",
+                        }
+                    },
+                    {
+                        "payload": {
+                            "document_id": str(uuid.uuid4()),
+                            "document_title": "Caderno Particular do Aluno",
+                            "page_number": 7,
+                            "text_content": "Resumo pessoal sobre tradição do conflito em Marx e Weber.",
+                            "user_id": str(user.id),
+                            "is_private": True,
+                        }
+                    },
+                ]
+
+        monkeypatch.setattr(sg_mod.qdrant_service, "search_similar_chunks", fake_qdrant)
+        req = StudySummaryCreateRequest(
+            topic_title="Tradição do conflito",
+            summary_type=SummaryTypeEnum.OBJETIVO,
+            exam_id=None,
+            ai_provider="nvidia_lightning",
+        )
+    else:
+        excerpt = (
+            "1. Tradição do conflito — contato do candidato: maria.teste@gmail.com CPF 123.456.789-00"
+            if scenario == "text_with_pii"
+            else "1. Tradição do conflito"
+        )
+        ev_doc_id = "" if scenario == "unknown_origin" else str(doc_id)
+
+        async def fake_enforce(db_arg, eid, module, **kwargs):
+            return {
+                "snapshot_id": str(snap_id),
+                "official_facts": {
+                    "validated_disciplines": [
+                        {
+                            "id": str(disc_id),
+                            "name": "Ciências Sociais",
+                            "topics": [
+                                {
+                                    "id": str(topic_id),
+                                    "title": "Tradição do conflito",
+                                    "validation_status": "VALIDATED",
+                                    "evidence_document_id": ev_doc_id,
+                                    "evidence_document_title": "Programa Oficial — UFRN 151/2026 — Ciências Sociais",
+                                    "evidence_page": 1,
+                                    "evidence_excerpt": excerpt,
+                                }
+                            ],
+                        }
+                    ]
+                },
+            }
+
+        monkeypatch.setattr(ssot_eng, "enforce_module_readiness", fake_enforce)
+
+        if scenario == "mixed_context":
+            async def fake_qdrant_mixed(**kwargs):
+                return [
+                    {
+                        "payload": {
+                            "document_id": str(uuid.uuid4()),
+                            "document_title": "Caderno Particular do Aluno",
+                            "page_number": 7,
+                            "text_content": "Resumo pessoal sobre tradição do conflito em Marx e Weber.",
+                            "user_id": str(user.id),
+                            "is_private": True,
+                        }
+                    }
+                ]
+
+            monkeypatch.setattr(sg_mod.qdrant_service, "search_similar_chunks", fake_qdrant_mixed)
+        else:
+            async def fake_qdrant_empty(**kwargs):
+                return []
+
+            monkeypatch.setattr(sg_mod.qdrant_service, "search_similar_chunks", fake_qdrant_empty)
+
+        db = FakeDB()
+        req = StudySummaryCreateRequest(
+            topic_title="Tradição do conflito",
+            summary_type=SummaryTypeEnum.OBJETIVO,
+            exam_id=exam_id,
+            discipline_id=disc_id,
+            ai_provider="nvidia_lightning",
+        )
+
+    with pytest.raises(HTTPException) as exc_info:
+        await mod.generate_and_save_summary(req, user, db)
+
+    assert exc_info.value.status_code == 403
+    assert exc_info.value.detail["code"] == "NVIDIA_LIGHTNING_PRIVACY_BLOCKED"
+    assert lightning_calls == []
+    assert db.added == []
+    assert db.committed == 0
+
+
+@pytest.mark.asyncio
+async def test_summary_endpoint_allows_verified_official_public_context(monkeypatch):
+    from app.api.v1.endpoints import summaries as mod
+    from app.models.summary import SummaryTypeEnum
+    from app.schemas.summary import StudySummaryCreateRequest
+    from app.services import nvidia_lightning_client as nv_mod
+    from app.services import ollama_client as oc_mod
+    from app.services import ssot_engine as ssot_eng
+    from app.services import summary_generator as sg_mod
+
+    monkeypatch.setenv("ENVIRONMENT", "staging")
+    monkeypatch.setenv("NVIDIA_LIGHTNING_STAGING_ENABLED", "true")
+
+    exam_id, disc_id, topic_id, snap_id, doc_id = (
+        uuid.uuid4(), uuid.uuid4(), uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    )
+    user = SimpleNamespace(id=uuid.uuid4())
+    lightning_calls = []
+
+    async def fake_lightning(**kwargs):
+        lightning_calls.append(kwargs)
+        return (
+            "## Tradição do Conflito\n\n"
+            "- Analisa a sociedade a partir de poder, dominação e interesses antagônicos (Programa Oficial — UFRN 151/2026).\n"
+            "- Referência central: Randall Collins, Karl Marx e Max Weber.",
+            {"model": "nvidia/nemotron-3.5-lightning-30b-a3b", "latency_ms": 42, "finish_reason": "stop"},
+        )
+
+    async def fake_access(db, u):
+        return None
+
+    async def fake_enforce(db, eid, module, **kwargs):
+        return {
+            "snapshot_id": str(snap_id),
+            "official_facts": {
+                "validated_disciplines": [
+                    {
+                        "id": str(disc_id),
+                        "name": "Ciências Sociais",
+                        "topics": [
+                            {
+                                "id": str(topic_id),
+                                "title": "Tradição do conflito",
+                                "validation_status": "VALIDATED",
+                                "evidence_document_id": str(doc_id),
+                                "evidence_document_title": "Programa Oficial — UFRN 151/2026 — Ciências Sociais",
+                                "evidence_page": 1,
+                                "evidence_excerpt": "1. Tradição do conflito — dcs@cchla.ufrn.br",
+                            }
+                        ],
+                    }
+                ]
+            },
+        }
+
+    class FakeExecResult:
+        def scalar_one_or_none(self):
+            return None
+
+    class FakeDB:
+        def __init__(self):
+            self.added = []
+            self.committed = 0
+
+        async def execute(self, stmt):
+            return FakeExecResult()
+
+        def add(self, obj):
+            self.added.append(obj)
+
+        async def commit(self):
+            self.committed += 1
+
+        async def refresh(self, obj):
+            if getattr(obj, "id", None) is None:
+                obj.id = uuid.uuid4()
+            now = datetime.now(timezone.utc)
+            obj.created_at = now
+            obj.updated_at = now
+
+    async def fake_telemetry(**kwargs):
+        return None
+
+    async def fake_qdrant(**kwargs):
+        return []
+
+    async def fake_enrolled(db, uid, eid):
+        return {"snapshot_id": str(snap_id)}
+
+    monkeypatch.setattr(nv_mod, "generate_with_lightning", fake_lightning)
+    monkeypatch.setattr(mod.access_control_service, "enforce_active_access", fake_access)
+    monkeypatch.setattr(ssot_eng, "enforce_module_readiness", fake_enforce)
+    monkeypatch.setattr(ssot_eng, "get_enrolled_snapshot", fake_enrolled)
+    monkeypatch.setattr(oc_mod, "record_ai_telemetry", fake_telemetry)
+    monkeypatch.setattr(sg_mod.qdrant_service, "search_similar_chunks", fake_qdrant)
+    monkeypatch.setattr(sg_mod.ollama_service, "get_embedding", lambda *a, **k: asyncio.sleep(0, result=[0.1] * 8))
+
+    db = FakeDB()
+    req = StudySummaryCreateRequest(
+        topic_title="Tradição do conflito",
+        summary_type=SummaryTypeEnum.OBJETIVO,
+        exam_id=exam_id,
+        discipline_id=disc_id,
+        ai_provider="nvidia_lightning",
+    )
+    res = await mod.generate_and_save_summary(req, user, db)
+    assert len(lightning_calls) == 1
+    assert len(db.added) == 1
+    assert db.committed == 1
+    assert res.exam_id == exam_id
+    assert res.discipline_id == disc_id
+    assert res.topic_id == topic_id
+    assert res.ssot_snapshot_id == snap_id
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("scenario", ["private_no_pii", "text_with_pii", "mixed_context", "unknown_origin"])
+async def test_flashcards_endpoint_privacy_barrier_blocks_disallowed_contexts(monkeypatch, scenario):
+    from app.api.v1.endpoints import flashcards as fc_mod
+    from app.schemas.adaptive import FlashcardGenerateFromRAG
+    from app.services import nvidia_lightning_client as nv_mod
+    from app.services import ollama_client as oc_mod
+
+    monkeypatch.setenv("ENVIRONMENT", "staging")
+    monkeypatch.setenv("NVIDIA_LIGHTNING_STAGING_ENABLED", "true")
+
+    exam_id, disc_id, topic_id, snap_id, doc_id, notice_id = (
+        uuid.uuid4(), uuid.uuid4(), uuid.uuid4(), uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    )
+    user = SimpleNamespace(id=uuid.uuid4())
+    lightning_calls = []
+
+    async def fail_if_called(**kwargs):
+        lightning_calls.append(kwargs)
+        raise AssertionError("NVIDIA Lightning NÃO pode ser chamado em flashcards bloqueados pela barreira!")
+
+    async def fake_access(db, u):
+        return None
+
+    async def fake_telemetry(**kwargs):
+        return None
+
+    class FakeResult:
+        def __init__(self, items):
+            self._items = items
+
+        def scalars(self):
+            return SimpleNamespace(all=lambda: self._items)
+
+        def all(self):
+            return self._items
+
+    class FakeDB:
+        def __init__(self, chunk_rows):
+            self.chunk_rows = chunk_rows
+            self.added = []
+            self.committed = 0
+            self.calls = 0
+
+        async def execute(self, stmt):
+            self.calls += 1
+            if self.calls == 1:
+                return FakeResult([])
+            return FakeResult(self.chunk_rows)
+
+        def add(self, obj):
+            self.added.append(obj)
+
+        async def commit(self):
+            self.committed += 1
+
+    monkeypatch.setattr(nv_mod, "generate_with_lightning", fail_if_called)
+    monkeypatch.setattr(fc_mod.access_control_service, "enforce_active_access", fake_access)
+    monkeypatch.setattr(oc_mod, "record_ai_telemetry", fake_telemetry)
+
+    if scenario == "private_no_pii":
+        priv_chunk = SimpleNamespace(
+            text_content="Anotações particulares sobre a tradição do conflito na sociologia clássica e contemporânea.",
+            page_number=2,
+        )
+        db = FakeDB([(priv_chunk, "Caderno Privado", None, None, uuid.uuid4(), None, None)])
+        payload = FlashcardGenerateFromRAG(
+            theme="Tradição do conflito",
+            count=5,
+            ai_provider="nvidia_lightning",
+        )
+    else:
+        official_topic = {
+            "id": str(topic_id),
+            "title": "Tradição do conflito",
+            "validation_status": "VALIDATED",
+            "evidence_document_id": str(doc_id),
+            "evidence_document_title": "Programa Oficial — UFRN 151/2026 — Ciências Sociais",
+            "evidence_page": 1,
+            "evidence_excerpt": "1. Tradição do conflito",
+        }
+
+        async def fake_scope(db_arg, uid, eid, tid, did=None):
+            return {"snapshot_id": str(snap_id)}, disc_id, doc_id, official_topic
+
+        monkeypatch.setattr(fc_mod, "_resolve_official_flashcard_scope", fake_scope)
+
+        if scenario == "text_with_pii":
+            c1 = SimpleNamespace(
+                text_content="Tradição do conflito — ficha do aluno João (CPF 123.456.789-00, joao@gmail.com) para estudo dirigido.",
+                page_number=1,
+            )
+            rows = [(c1, "Programa Oficial — UFRN 151/2026 — Ciências Sociais", exam_id, disc_id, doc_id, notice_id, "verified")]
+        elif scenario == "mixed_context":
+            c_pub = SimpleNamespace(
+                text_content="Programa Oficial UFRN 151/2026: 1. Tradição do conflito; 2. Tradição racional-utilitarista; Collins.",
+                page_number=1,
+            )
+            c_priv = SimpleNamespace(
+                text_content="Anotação privada da conta misturada ao contexto oficial de Ciências Sociais sobre conflito.",
+                page_number=3,
+            )
+            rows = [
+                (c_pub, "Programa Oficial — UFRN 151/2026 — Ciências Sociais", exam_id, disc_id, doc_id, notice_id, "verified"),
+                (c_priv, "Apostila Privada", None, None, uuid.uuid4(), None, None),
+            ]
+        else:  # unknown_origin
+            c_unk = SimpleNamespace(
+                text_content="Trecho de origem não verificada sobre a tradição do conflito na teoria sociológica clássica.",
+                page_number=1,
+            )
+            rows = [(c_unk, "Documento Sem Origem", exam_id, disc_id, doc_id, None, "pending")]
+
+        db = FakeDB(rows)
+        payload = FlashcardGenerateFromRAG(
+            theme="Tradição do conflito",
+            exam_id=exam_id,
+            discipline_id=disc_id,
+            topic_id=topic_id,
+            count=5,
+            ai_provider="nvidia_lightning",
+        )
+
+    with pytest.raises(HTTPException) as exc_info:
+        await fc_mod.generate_flashcards_from_rag(payload, db=db, current_user=user)
+
+    assert exc_info.value.status_code == 403
+    assert exc_info.value.detail["code"] == "NVIDIA_LIGHTNING_PRIVACY_BLOCKED"
+    assert lightning_calls == []
+    assert db.added == []
+    assert db.committed == 0
+
+
+@pytest.mark.asyncio
+async def test_flashcards_endpoint_allows_verified_official_public_context(monkeypatch):
+    from app.api.v1.endpoints import flashcards as fc_mod
+    from app.schemas.adaptive import FlashcardGenerateFromRAG
+    from app.services import evidence_validation as ev_mod
+    from app.services import nvidia_lightning_client as nv_mod
+    from app.services import ollama_client as oc_mod
+
+    monkeypatch.setenv("ENVIRONMENT", "staging")
+    monkeypatch.setenv("NVIDIA_LIGHTNING_STAGING_ENABLED", "true")
+
+    exam_id, disc_id, topic_id, snap_id, doc_id, notice_id = (
+        uuid.uuid4(), uuid.uuid4(), uuid.uuid4(), uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    )
+    user = SimpleNamespace(id=uuid.uuid4())
+    lightning_calls = []
+
+    official_topic = {
+        "id": str(topic_id),
+        "title": "Tradição do conflito",
+        "validation_status": "VALIDATED",
+        "evidence_document_id": str(doc_id),
+        "evidence_document_title": "Programa Oficial — UFRN 151/2026 — Ciências Sociais",
+        "evidence_page": 1,
+        "evidence_excerpt": "1. Tradição do conflito",
+    }
+
+    cards_json = json.dumps({
+        "flashcards": [
+            {
+                "front": f"Pergunta técnica número {i} sobre a tradição do conflito?",
+                "back": f"Resposta objetiva e fundamentada número {i} sobre a tradição do conflito.",
+                "source_reference": "Programa Oficial — UFRN 151/2026 — Ciências Sociais - Pág. 1",
+            }
+            for i in range(1, 6)
+        ]
+    })
+
+    async def fake_lightning(**kwargs):
+        lightning_calls.append(kwargs)
+        return cards_json, {"model": "nvidia/nemotron-3.5-lightning-30b-a3b", "latency_ms": 55, "finish_reason": "stop"}
+
+    async def fake_access(db, u):
+        return None
+
+    async def fake_scope(db, uid, eid, tid, did=None):
+        return {"snapshot_id": str(snap_id)}, disc_id, doc_id, official_topic
+
+    async def fake_review(topic, card):
+        return SimpleNamespace(status=ev_mod.OfficialQuestionValidationStatus.VALIDATED)
+
+    async def fake_telemetry(**kwargs):
+        return None
+
+    class FakeResult:
+        def __init__(self, items):
+            self._items = items
+
+        def scalars(self):
+            return SimpleNamespace(all=lambda: self._items)
+
+        def all(self):
+            return self._items
+
+    class FakeDB:
+        def __init__(self):
+            self.added = []
+            self.committed = 0
+            self.calls = 0
+
+        async def execute(self, stmt):
+            self.calls += 1
+            if self.calls == 1:
+                return FakeResult([])
+            c = SimpleNamespace(
+                text_content="Programa Oficial UFRN 151/2026 — Ciências Sociais (dcs@cchla.ufrn.br): 1. Tradição do conflito; Randall Collins.",
+                page_number=1,
+            )
+            return FakeResult([(c, "Programa Oficial — UFRN 151/2026 — Ciências Sociais", exam_id, disc_id, doc_id, notice_id, "verified")])
+
+        def add(self, obj):
+            self.added.append(obj)
+
+        async def commit(self):
+            self.committed += 1
+
+        async def refresh(self, obj):
+            if getattr(obj, "id", None) is None:
+                obj.id = uuid.uuid4()
+            obj.created_at = datetime.now(timezone.utc)
+
+    monkeypatch.setattr(nv_mod, "generate_with_lightning", fake_lightning)
+    monkeypatch.setattr(fc_mod.access_control_service, "enforce_active_access", fake_access)
+    monkeypatch.setattr(fc_mod, "_resolve_official_flashcard_scope", fake_scope)
+    monkeypatch.setattr(ev_mod, "review_generated_question_semantics_result", fake_review)
+    monkeypatch.setattr(oc_mod, "record_ai_telemetry", fake_telemetry)
+
+    db = FakeDB()
+    res = await fc_mod.generate_flashcards_from_rag(
+        FlashcardGenerateFromRAG(
+            theme="Tradição do conflito",
+            exam_id=exam_id,
+            discipline_id=disc_id,
+            topic_id=topic_id,
+            count=5,
+            ai_provider="nvidia_lightning",
+        ),
+        db=db,
+        current_user=user,
+    )
+    assert len(lightning_calls) == 1
+    assert len(res) == 5
+    assert len(db.added) == 5
+    assert db.committed == 1
+    assert all(c.exam_id == exam_id and c.topic_id == topic_id and c.ssot_snapshot_id == snap_id for c in res)
