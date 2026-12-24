@@ -653,7 +653,7 @@ export default function DashboardPage() {
             <div className="row align-items-center g-4">
               <div className="col-12 col-lg-7">
                 <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
-                  <span className=\"badge rounded-pill bg-white bg-opacity-10 text-cream border border-success px-3 py-1.5\">
+                  <span className="badge rounded-pill bg-white bg-opacity-10 text-cream border border-white border-opacity-25 px-3 py-1.5">
                     Concurso Selecionado •{" "}
                     {latestNotice
                       ? `Edital ${latestNotice.notice_number}`
