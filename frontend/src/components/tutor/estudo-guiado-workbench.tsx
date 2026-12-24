@@ -397,7 +397,7 @@ export default function AgentesPage() {
   const examsList = workspace?.exams && workspace.exams.length > 0 ? workspace.exams : [];
   const activeExamObj = examsList.find((e) => e.id === selectedExamId) || examsList[0];
 
-  // Se o concurso selecionado tiver disciplinas próprias, usa elas; caso contrário, mantém já setados os conteúdos padrão (Banca LEGALLE CONCURSOS)
+  // Se o concurso selecionado tiver disciplinas próprias, usa elas; caso contrário, mantém já setados os conteúdos padrão (concurso ativo ou modo livre)
   const availableDisciplines =
     activeExamObj?.disciplines && activeExamObj.disciplines.length > 0
       ? activeExamObj.disciplines
@@ -511,7 +511,7 @@ export default function AgentesPage() {
                 Tutor Virtual — Estudo Guiado
               </h1>
 
-              {/* Seletor "Escolher o concurso" + "• Banca LEGALLE CONCURSOS" + logo abaixo "> adicionar concurso" */}
+              {/* Seletor "Escolher o concurso" + logo abaixo "> adicionar concurso" */}
               <div className="flex flex-col space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <label className="text-xs font-extrabold uppercase tracking-wider text-[#EA731A]">
@@ -539,7 +539,7 @@ export default function AgentesPage() {
                     {examsList.length > 0 ? (
                       examsList.map((ex) => (
                         <option key={ex.id} value={ex.id}>
-                          • {ex.board_name ? `Banca ${ex.board_name}` : "Banca não confirmada"} — {ex.title}
+                          • {ex.board_name ? `Banca ${ex.board_name}` : "Banca não informada"} — {ex.title}
                         </option>
                       ))
                     ) : (

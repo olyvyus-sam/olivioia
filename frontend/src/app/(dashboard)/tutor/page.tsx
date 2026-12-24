@@ -170,11 +170,17 @@ export default function TutorPage() {
     recognition.start();
   };
 
-  const quickChips = [
-    "Explique este tema com um exemplo prático de prova",
-    "Quais são as principais pegadinhas da banca nesse assunto?",
+  const freeModeChips = [
+    "Como montar uma rotina de revisão espaçada eficiente?",
+    "Explique um conceito passo a passo com exemplo prático",
     "Crie um mnemônico fácil para memorizar os pontos-chave",
-    "Faça um resumo comparativo com os artigos da lei",
+    "Quais técnicas ajudam a revisar erros sem perder tempo?",
+  ];
+  const examModeChips = [
+    "Explique este tema com um exemplo prático de prova",
+    "Quais são os erros mais comuns cobrados nesse assunto?",
+    "Crie um mnemônico fácil para memorizar os pontos-chave",
+    "Faça um resumo objetivo dos pontos centrais deste tópico",
   ];
   const [studyMode, setStudyMode] = useState<"iniciante" | "intermediario" | "avancado" | "revisao">("intermediario");
   const [loading, setLoading] = useState(false);
@@ -301,7 +307,7 @@ export default function TutorPage() {
       }>("/rag/query", {
         method: "POST",
         body: JSON.stringify({
-          query: `[Certame: ${currentExam?.title || "Concurso Ativo"} | Banca: ${currentBoard}] ${query}`,
+          query: currentExam ? `[Certame: ${currentExam.title} | ${currentExam.board_name ? `Banca: ${currentExam.board_name}` : "Banca não informada"}] ${query}` : query,
           exam_id: currentExam?.id || undefined,
           discipline_id: selectedDisciplineId || undefined,
           study_mode: studyMode,
@@ -466,7 +472,7 @@ export default function TutorPage() {
                   <option value="">Modo livre (sem concurso selecionado)</option>
                   {exams.map((ex) => (
                     <option key={ex.id} value={ex.id}>
-                      {ex.title} • Banca {ex.board_name || "Banca não informada"} ({ex.year})
+                      {ex.title} • {ex.board_name ? `Banca ${ex.board_name}` : "Banca não informada"} ({ex.year})
                     </option>
                   ))}
                 </select>
@@ -609,7 +615,7 @@ export default function TutorPage() {
         {/* Input de Envio */}
         <div className="p-3 p-sm-4 border-top bg-white">
           <div className="d-flex flex-wrap gap-1.5 mb-2">
-            {quickChips.map((chip) => (
+            {(contextMode === 'free_mode' ? freeModeChips : examModeChips).map((chip) => (
               <button
                 key={chip}
                 type="button"

@@ -49,7 +49,7 @@ const COMM_OPTIONS: Array<{
   label: string;
   desc: string;
 }> = [
-  { key: "product_updates", label: "Novidades da plataforma", desc: "Lançamentos de ferramentas e melhorias no Olívio AI." },
+  { key: "product_updates", label: "Novidades da plataforma", desc: "Lançamentos de ferramentas e melhorias na MOY." },
   { key: "newsletter", label: "Newsletter educacional", desc: "Conteúdos, dicas de organização e estratégias de estudo." },
   { key: "marketing_promotional", label: "Ofertas promocionais", desc: "Descontos, campanhas especiais e condições exclusivas." },
   { key: "exam_alerts", label: "Alertas de concursos e editais", desc: "Avisos sobre novos editais e prazos relevantes." },
