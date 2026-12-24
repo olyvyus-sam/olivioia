@@ -321,7 +321,7 @@ export default function CronogramaPage() {
               done
                 ? "moy-surface-subtle text-[#1CA45D]"
                 : isRev
-                ? "bg-purple-100 text-purple-700"
+                ? "moy-surface-subtle text-navy"
                 : "bg-[#F4F1E8] text-navy"
             }`}
           >
@@ -619,7 +619,7 @@ export default function CronogramaPage() {
             </div>
 
             <div className="grid grid-cols-4 gap-2 sm:gap-3 shrink-0">
-              <div className="rounded-xl bg-purple-50 px-3 py-2 text-center">
+              <div className="rounded-xl moy-surface-subtle px-3 py-2 text-center">
                 <div className="text-base font-extrabold text-purple-700 tabular-nums">{revForToday}</div>
                 <div className="text-[10px] font-semibold text-[#6B7280]">para hoje</div>
               </div>

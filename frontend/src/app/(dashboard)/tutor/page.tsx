@@ -227,7 +227,7 @@ export default function TutorPage() {
               organization: activeContext.exam.organization,
               year: activeContext.exam.year,
               state: activeContext.exam.state,
-              board_name: activeContext.exam.board_name || "Banca não informada",
+              board_name: activeContext.exam.board_name || "",
               disciplines: (activeContext.disciplines || []).map((d) => ({
                 id: d.id,
                 name: d.name,
@@ -472,7 +472,7 @@ export default function TutorPage() {
                   <option value="">Modo livre (sem concurso selecionado)</option>
                   {exams.map((ex) => (
                     <option key={ex.id} value={ex.id}>
-                      {ex.title} • {ex.board_name ? `Banca ${ex.board_name}` : "Banca não informada"} ({ex.year})
+                      {ex.title} • {ex.board_name && !/^banca\s+n[aã]o\s+informada$/i.test(ex.board_name) ? `Banca ${ex.board_name}` : "Banca não informada"} ({ex.year})
                     </option>
                   ))}
                 </select>
