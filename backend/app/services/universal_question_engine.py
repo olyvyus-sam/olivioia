@@ -214,64 +214,10 @@ Retorne APENAS JSON no formato:
   ]
 }}"""
 
-        raw: Optional[str] = None
-        provider_used: Optional[str] = None
-
-        # 1. Orquestrador Multi-IA (MOY Intelligence Engine — Gemini -> Ollama/Qwen -> NVIDIA, zero Grok/xAI)
-        try:
-            orch_res = await generate_with_fallback(
-                prompt=user_prompt,
-                system_prompt=system_prompt,
-                max_tokens=4096,
-                preferred_chain=["gemini", "ollama"],
-                public_source_only=False,
-            )
-            if orch_res and orch_res.get("text"):
-                raw = orch_res["text"]
-                provider_used = orch_res.get("provider") or "ai_orchestrator"
-        except Exception as exc:
-            logger.warning(f"[UniversalQuestionEngine] ai_orchestrator fallback: {exc}")
-
-        # 2. Fallback direto Gemini JSON mode
-        if not raw:
-            gkey = (os.getenv("GEMINI_API_KEY") or "").strip()
-            if gkey:
-                import httpx
-                gmodel = (os.getenv("GEMINI_MODEL") or "gemini-flash-lite-latest").strip()
-                gurl = f"https://generativelanguage.googleapis.com/v1beta/models/{gmodel}:generateContent?key={gkey}"
-                async with httpx.AsyncClient(timeout=45.0) as hc:
-                    gr = await hc.post(
-                        gurl,
-                        json={
-                            "systemInstruction": {"parts": [{"text": system_prompt}]},
-                            "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
-                            "generationConfig": {"temperature": 0.5, "responseMimeType": "application/json"},
-                        },
-                    )
-                    if gr.status_code == 200:
-                        cands = gr.json().get("candidates") or []
-                        if cands:
-                            parts = (cands[0].get("content") or {}).get("parts") or []
-                            raw = "".join(str(p.get("text") or "") for p in parts).strip() or None
-                            provider_used = f"gemini:{gmodel}"
-
-        # 3. Fallback Ollama local
-        if not raw:
-            raw = await ollama_service.generate_chat_response(
-                user_prompt=user_prompt,
-                system_prompt=system_prompt,
-                temperature=0.6,
-                format_json=True,
-                num_ctx=6144,
-                num_predict=4096,
-                timeout=55.0,
-            )
-            if raw:
-                provider_used = "ollama"
-
-        out: List[QuestionCandidate] = []
-        if raw:
-            raw_clean = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw.strip(), flags=re.I)
+        def _parse_raw(raw_text: Optional[str]) -> List[QuestionCandidate]:
+            if not raw_text:
+                return []
+            raw_clean = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_text.strip(), flags=re.I)
             parsed_obj = None
             try:
                 parsed_obj = json.loads(raw_clean)
@@ -282,37 +228,125 @@ Retorne APENAS JSON no formato:
                         parsed_obj = json.loads(m.group(0))
                     except Exception:
                         parsed_obj = None
+            q_list: List[Dict[str, Any]] = []
             if parsed_obj is not None:
                 q_list = parsed_obj if isinstance(parsed_obj, list) else (parsed_obj.get("questions") or [])
-                for q in q_list:
-                    stmt = str(q.get("statement") or "").strip()
-                    opts = q.get("options") or []
-                    corr = str(q.get("correct_option") or "").strip().upper()
-                    if is_ce:
-                        opts = [{"letter": "C", "text": "Certo"}, {"letter": "E", "text": "Errado"}]
-                        corr = "C" if corr.startswith("C") else "E"
-                    else:
-                        if len(opts) < 5 or corr not in {"A", "B", "C", "D", "E"}:
-                            continue
-                    if len(stmt) < 20:
+            else:
+                # Salvage complete JSON question objects if output was truncated mid-array
+                decoder = json.JSONDecoder()
+                idx = raw_clean.find("[")
+                if idx != -1:
+                    pos = idx + 1
+                    n = len(raw_clean)
+                    while pos < n:
+                        while pos < n and raw_clean[pos] in " \t\r\n,":
+                            pos += 1
+                        if pos >= n or raw_clean[pos] != "{":
+                            break
+                        try:
+                            obj, end = decoder.raw_decode(raw_clean, pos)
+                            if isinstance(obj, dict) and obj.get("statement"):
+                                q_list.append(obj)
+                            pos = end
+                        except Exception:
+                            break
+            parsed_out: List[QuestionCandidate] = []
+            for q in q_list:
+                if not isinstance(q, dict):
+                    continue
+                stmt = str(q.get("statement") or "").strip()
+                opts = q.get("options") or []
+                corr = str(q.get("correct_option") or "").strip().upper()
+                if is_ce:
+                    opts = [{"letter": "C", "text": "Certo"}, {"letter": "E", "text": "Errado"}]
+                    corr = "C" if corr.startswith("C") else "E"
+                else:
+                    if len(opts) < 4 or corr not in {"A", "B", "C", "D", "E"}:
                         continue
-                    explanations = q.get("distractor_explanations") or {}
-                    clean_expl = {str(k).upper(): str(v).strip() for k, v in explanations.items() if str(v).strip()}
-                    out.append(
-                        QuestionCandidate(
-                            id=None,
-                            statement=stmt,
-                            options=opts[:2] if is_ce else opts[:5],
-                            correct_option=corr,
-                            justification=str(q.get("justification") or "Gabarito fundamentado na evidência do edital.").strip(),
-                            distractor_explanations=clean_expl,
-                            source_reference=str(q.get("source_reference") or f"{discipline_name} — {topic_title}")[:250],
-                            question_origin="ai_generated_grounded",
-                            board_name=board_name,
-                        )
+                if len(stmt) < 20:
+                    continue
+                explanations = q.get("distractor_explanations") or {}
+                clean_expl = {str(k).upper(): str(v).strip() for k, v in explanations.items() if str(v).strip()}
+                parsed_out.append(
+                    QuestionCandidate(
+                        id=None,
+                        statement=stmt,
+                        options=opts[:2] if is_ce else opts[:5],
+                        correct_option=corr,
+                        justification=str(q.get("justification") or "Gabarito fundamentado na evidência do edital.").strip(),
+                        distractor_explanations=clean_expl,
+                        source_reference=str(q.get("source_reference") or f"{discipline_name} — {topic_title}")[:250],
+                        question_origin="ai_generated_grounded",
+                        board_name=board_name,
                     )
-                    if len(out) >= quantity:
-                        break
+                )
+                if len(parsed_out) >= quantity:
+                    break
+            return parsed_out
+
+        out: List[QuestionCandidate] = []
+        provider_used: Optional[str] = None
+
+        # 1. Orquestrador Multi-IA (MOY Intelligence Engine — Gemini -> Ollama/Qwen -> NVIDIA, zero Grok/xAI)
+        try:
+            orch_res = await generate_with_fallback(
+                prompt=user_prompt,
+                system_prompt=system_prompt,
+                max_tokens=8192,
+                preferred_chain=["gemini", "ollama"],
+                public_source_only=False,
+            )
+            if orch_res and orch_res.get("text"):
+                out = _parse_raw(orch_res["text"])
+                if out:
+                    provider_used = orch_res.get("provider") or "ai_orchestrator"
+        except Exception as exc:
+            logger.warning(f"[UniversalQuestionEngine] ai_orchestrator fallback: {exc}")
+
+        # 2. Fallback direto Gemini JSON mode (responseMimeType=application/json, maxOutputTokens=8192)
+        if not out:
+            gkey = (os.getenv("GEMINI_API_KEY") or "").strip()
+            if gkey:
+                import httpx
+                gmodel = (os.getenv("GEMINI_MODEL") or "gemini-flash-lite-latest").strip()
+                gurl = f"https://generativelanguage.googleapis.com/v1beta/models/{gmodel}:generateContent?key={gkey}"
+                async with httpx.AsyncClient(timeout=60.0) as hc:
+                    gr = await hc.post(
+                        gurl,
+                        json={
+                            "systemInstruction": {"parts": [{"text": system_prompt}]},
+                            "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
+                            "generationConfig": {
+                                "temperature": 0.5,
+                                "maxOutputTokens": 8192,
+                                "responseMimeType": "application/json",
+                            },
+                        },
+                    )
+                    if gr.status_code == 200:
+                        cands = gr.json().get("candidates") or []
+                        if cands:
+                            parts = (cands[0].get("content") or {}).get("parts") or []
+                            raw_g = "".join(str(p.get("text") or "") for p in parts).strip() or None
+                            out = _parse_raw(raw_g)
+                            if out:
+                                provider_used = f"gemini:{gmodel}"
+
+        # 3. Fallback Ollama local
+        if not out:
+            raw_o = await ollama_service.generate_chat_response(
+                user_prompt=user_prompt,
+                system_prompt=system_prompt,
+                temperature=0.6,
+                format_json=True,
+                num_ctx=6144,
+                num_predict=4096,
+                timeout=55.0,
+            )
+            out = _parse_raw(raw_o)
+            if out:
+                provider_used = "ollama"
+
         return out, provider_used
 
     @classmethod
