@@ -96,10 +96,15 @@ class StudyPlannerService:
                 # Determina o tópico a ser estudado
                 topics = disc.get("topics", [])
                 topic_title = "Fundamentos e Leis"
+                topic_id = None
                 if topics:
                     t_idx = (day_count - 1) % len(topics)
                     t_val = topics[t_idx]
-                    topic_title = t_val if isinstance(t_val, str) else t_val.get("title", "Geral")
+                    if isinstance(t_val, str):
+                        topic_title = t_val
+                    else:
+                        topic_title = t_val.get("title", "Geral")
+                        topic_id = t_val.get("id")
 
                 # Alterna tipo de bloco: Teoria, Questões, Revisão Espaçada
                 duration = min(remaining_day_minutes, block_duration)
@@ -120,6 +125,7 @@ class StudyPlannerService:
                     "allocated_minutes": duration,
                     "discipline_id": disc["id"] if disc["id"] != "default" else None,
                     "discipline_name": disc["name"],
+                    "topic_id": str(topic_id) if topic_id else None,
                     "topic_name": topic_title,
                 })
 

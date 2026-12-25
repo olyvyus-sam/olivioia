@@ -56,7 +56,7 @@ async def generate_study_plan(
             "name": discipline["name"],
             "weight": discipline["weight"],
             "topics": [
-                topic["title"] for topic in discipline["topics"]
+                {"id": topic.get("id"), "title": topic["title"]} for topic in discipline["topics"]
                 if topic.get("validation_status") == "VALIDATED"
             ],
         }
@@ -110,9 +110,11 @@ async def generate_study_plan(
 
     for item in generated_schedule:
         disc_id = UUID(item["discipline_id"]) if item.get("discipline_id") else None
+        top_id = UUID(str(item["topic_id"])) if item.get("topic_id") else None
         plan_item = StudyPlanItem(
             study_plan_id=new_plan.id,
             discipline_id=disc_id,
+            topic_id=top_id,
             title=item["title"],
             item_type=item["item_type"],
             target_date=item["target_date"],

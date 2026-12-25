@@ -789,21 +789,69 @@ Retorne APENAS JSON no formato:
 }}"""
 
     generated: List[Dict[str, Any]] = []
+    raw: Optional[str] = None
     try:
-        raw = await ollama_service.generate_chat_response(
-            user_prompt=user_prompt,
-            system_prompt=system_prompt,
-            temperature=0.6,
-            format_json=True,
-            num_ctx=6144,
-            num_predict=4096,
-            timeout=55.0,
-        )
+        # 1. Unified MOY Intelligence Engine orchestrator (when integrated in branch)
+        try:
+            from app.services.ai_orchestrator import generate_with_fallback as _ie_generate
+            ie_res = await _ie_generate(
+                prompt=user_prompt,
+                system_prompt=system_prompt,
+                task_type="question_generation",
+                max_tokens=4096,
+            )
+            raw = (ie_res or {}).get("text") if isinstance(ie_res, dict) else (str(ie_res) if ie_res else None)
+        except ImportError:
+            raw = None
+
+        # 2. Gemini primary (default MOY provider, zero Grok/xAI)
+        if not raw:
+            import os as _os
+            import httpx as _httpx
+            _gkey = (_os.getenv("GEMINI_API_KEY") or "").strip()
+            if _gkey:
+                _gmodel = (_os.getenv("GEMINI_MODEL") or "gemini-flash-lite-latest").strip()
+                _gurl = f"https://generativelanguage.googleapis.com/v1beta/models/{_gmodel}:generateContent?key={_gkey}"
+                async with _httpx.AsyncClient(timeout=45.0) as _hc:
+                    _gr = await _hc.post(
+                        _gurl,
+                        json={
+                            "systemInstruction": {"parts": [{"text": system_prompt}]},
+                            "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
+                            "generationConfig": {"temperature": 0.5, "responseMimeType": "application/json"},
+                        },
+                    )
+                    if _gr.status_code == 200:
+                        _gdata = _gr.json()
+                        _cands = _gdata.get("candidates") or []
+                        if _cands:
+                            _parts = (_cands[0].get("content") or {}).get("parts") or []
+                            raw = "".join(str(p.get("text") or "") for p in _parts).strip() or None
+
+        # 3. Ollama/Qwen local fallback
+        if not raw:
+            raw = await ollama_service.generate_chat_response(
+                user_prompt=user_prompt,
+                system_prompt=system_prompt,
+                temperature=0.6,
+                format_json=True,
+                num_ctx=6144,
+                num_predict=4096,
+                timeout=55.0,
+            )
+
         if raw:
-            m = re.search(r"\{[\s\S]*\}", raw)
-            if m:
-                parsed = json.loads(m.group(0))
-                for q in parsed.get("questions") or []:
+            raw_clean = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw.strip(), flags=re.I)
+            parsed_obj = None
+            try:
+                parsed_obj = json.loads(raw_clean)
+            except Exception:
+                m = re.search(r"\{[\s\S]*\}", raw_clean)
+                if m:
+                    parsed_obj = json.loads(m.group(0))
+            if parsed_obj is not None:
+                q_list = parsed_obj if isinstance(parsed_obj, list) else (parsed_obj.get("questions") or [])
+                for q in q_list:
                     stmt = str(q.get("statement") or "").strip()
                     opts = q.get("options") or []
                     corr = str(q.get("correct_option") or "").strip().upper()
