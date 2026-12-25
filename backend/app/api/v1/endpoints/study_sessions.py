@@ -46,6 +46,8 @@ from app.models.question import (
 )
 from app.models.user import User
 from app.services.access_control import access_control_service
+from app.services.question_gateway.gateway_service import question_gateway_service
+from app.services.question_gateway.selection_engine import SelectionRequest, select_questions_hybrid
 from app.services.fsrs_engine import FSRSCardState, fsrs_engine
 from app.services.ollama_client import ollama_service
 from app.services.question_generator import QuestionGeneratorService
@@ -952,6 +954,7 @@ async def create_session_simulado(
 
     from app.services.universal_question_engine import (
         ExternalQuestionQuery,
+        MoyQuestionGatewayPortAdapter,
         UniversalQuestionEngine,
     )
     _ue_res = await UniversalQuestionEngine.select_questions(
@@ -968,6 +971,13 @@ async def create_session_simulado(
             exam_id=str(plan.exam_id),
             position_title=position_title,
         ),
+        gateway=MoyQuestionGatewayPortAdapter(
+            db=db,
+            user_id=current_user.id,
+            exam_id=plan.exam_id,
+            ssot_snapshot_id=plan.ssot_snapshot_id,
+            feature_origin="simulado_sessao",
+        ),
         topic_title=topic_name,
         discipline_name=disc_name,
         board_name=board_name,
@@ -975,6 +985,7 @@ async def create_session_simulado(
         difficulty=payload.difficulty,
         question_format=q_format,
         official_evidence_excerpt=official_context["excerpt"],
+    )
     )
     ai_questions = [
         {
@@ -1058,6 +1069,13 @@ async def create_session_simulado(
         "duration_minutes": sim.duration_minutes,
         "question_format": sim.question_format,
         "answers_draft": {},
+        "question_gateway_summary": {
+            "strategy_used": _ue_res.strategy_used,
+            "origins_breakdown": _ue_res.origins_breakdown,
+            "qg01_status": _ue_res.qg01_status,
+            "ai_provider_used": _ue_res.ai_provider_used,
+            "warnings": _ue_res.warnings,
+        },
         "questions": [
             {
                 "id": str(q.id),
