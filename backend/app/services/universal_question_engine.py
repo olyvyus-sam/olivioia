@@ -223,7 +223,8 @@ Retorne APENAS JSON no formato:
                 prompt=user_prompt,
                 system_prompt=system_prompt,
                 max_tokens=4096,
-                prefer_order=["gemini", "ollama"],
+                preferred_chain=["gemini", "ollama"],
+                public_source_only=False,
             )
             if orch_res and orch_res.get("text"):
                 raw = orch_res["text"]

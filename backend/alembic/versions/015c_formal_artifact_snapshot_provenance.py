@@ -36,9 +36,10 @@ def upgrade() -> None:
             IF snap.id IS NULL OR NEW.exam_id IS DISTINCT FROM snap.exam_id THEN
                 RAISE EXCEPTION 'Artifact exam does not match SSOT snapshot' USING ERRCODE = '23514';
             END IF;
-            IF TG_TABLE_NAME = 'study_plans' AND
-               (NEW.notice_id IS DISTINCT FROM snap.notice_id OR NEW.position_id IS DISTINCT FROM snap.position_id) THEN
-                RAISE EXCEPTION 'Study plan notice or position does not match SSOT snapshot' USING ERRCODE = '23514';
+            IF TG_TABLE_NAME = 'study_plans' THEN
+                IF NEW.notice_id IS DISTINCT FROM snap.notice_id OR NEW.position_id IS DISTINCT FROM snap.position_id THEN
+                    RAISE EXCEPTION 'Study plan notice or position does not match SSOT snapshot' USING ERRCODE = '23514';
+                END IF;
             END IF;
             IF TG_TABLE_NAME IN ('questions', 'study_summaries', 'flashcards', 'study_session_guides') THEN
                 IF NEW.discipline_id IS NULL OR NEW.topic_id IS NULL OR NOT EXISTS (
