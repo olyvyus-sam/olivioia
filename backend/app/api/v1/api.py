@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 from app.api.v1.endpoints import (
     admin_console,
+    admin_essential,
     agents,
     ai_ops,
     analytics,
@@ -67,6 +68,7 @@ api_router.include_router(contracts.router, prefix="/contracts", tags=["Contrata
 api_router.include_router(journey.router, prefix="/journey", tags=["Jornada Inteligente & DNA do Concurso"])
 api_router.include_router(ai_ops.router, prefix="/ai-ops", tags=["Central de IA & Roteamento"])
 api_router.include_router(admin_console.router, prefix="/admin", tags=["Console Gerencial Administrativo"])
+api_router.include_router(admin_essential.router, prefix="/admin/essential", tags=["MOY Control Center — Gestão Essencial"])
 
 api_router.include_router(audio_summary.router, prefix="/audio", tags=["Áudio-Resumo Neural PT-BR"])
 

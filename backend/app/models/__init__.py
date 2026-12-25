@@ -127,3 +127,5 @@ from app.models.question import UserQuestionExposure  # noqa: F401
 from app.models.security import TrialCpfLedger, SecurityEvent, SecurityRuleConfig  # noqa: F401
 
 from app.models.control_center import AdminSession, AdminRoleAssignment, MaintenanceScopeState, MaintenanceHistory  # noqa: F401
+
+from app.models.essential_ops import PriorityAction, FinancialVendor, FinancialExpense, FinancialRevenue, WebhookEventLog, CommercialCoupon  # noqa: F401
