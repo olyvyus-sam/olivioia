@@ -206,6 +206,18 @@ export default function AssinaturaPage() {
     loadData();
   }, []);
 
+  useEffect(() => {
+    if (typeof window === "undefined" || plans.length === 0 || contractModalPlan) return;
+    const sp = new URLSearchParams(window.location.search);
+    const requested = (sp.get("plan") || sp.get("plano") || window.localStorage.getItem("moy_pending_plan") || "").trim().toLowerCase();
+    if (!requested) return;
+    const matched = plans.find((p) => p.code.toLowerCase() === requested);
+    if (matched) {
+      window.localStorage.removeItem("moy_pending_plan");
+      handleOpenContractCheckout(matched.code);
+    }
+  }, [plans]);
+
   const stateLabels: Record<string, string> = {
     TRIAL_ACTIVE: "Período Gratuito Ativo (7 Dias)",
     SUBSCRIPTION_ACTIVE: "Assinatura Premium Ativa",
