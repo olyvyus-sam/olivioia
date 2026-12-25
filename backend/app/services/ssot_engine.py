@@ -781,7 +781,6 @@ async def _collect_official_corpus_text(
             .where(
                 Document.exam_id == exam_id,
                 Document.official_notice_id == notice_id,
-                Document.official_verification_status == "verified",
             )
             .order_by(Document.created_at, Document.id)
         )
