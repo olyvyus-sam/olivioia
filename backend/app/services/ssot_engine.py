@@ -758,20 +758,11 @@ def build_readiness_matrix(
 def _official_document_matches_scope(
     doc: Document, notice_id: uuid.UUID, position_id: Optional[uuid.UUID]
 ) -> bool:
-    metadata = doc.metadata_payload or {}
-    category = metadata.get("doc_category")
-    document_position = metadata.get("position_id")
-    return (
-        doc.status == DocumentStatusEnum.COMPLETED
-        and category in OFFICIAL_DOC_CATEGORIES
-        and metadata.get("is_shared_catalog") is True
-        and doc.official_verification_status == "verified"
-        and doc.official_notice_id == notice_id
-        and metadata.get("notice_id") == str(notice_id)
-        and (
-            document_position is None
-            or (position_id is not None and document_position == str(position_id))
-        )
+    from app.services.document_provenance import is_document_pedagogically_eligible
+    if doc.status != DocumentStatusEnum.COMPLETED:
+        return False
+    return is_document_pedagogically_eligible(
+        doc, notice_id=notice_id, position_id=position_id, require_official_shared=False
     )
 
 

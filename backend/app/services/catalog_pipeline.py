@@ -1260,17 +1260,32 @@ class CatalogPipelineService:
                 "notice_id": str(notice_obj.id),
                 "position_id": str(created_position.id) if pos_override and created_position else None,
             }
-            if created_positions:
-                _det_blocks, _ = ExamNoticeParserService.extract_scoped_syllabus(
-                    pages, [p.title for p in created_positions]
-                )
-                if _det_blocks and any(b.topics for b in _det_blocks):
-                    doc.official_verification_status = "verified"
-                    doc.official_verification_method = "reviewed_source"
-                    doc.official_source_url = doc.official_source_url or f"upload://edital/{doc.sha256_hash}"
-                    doc.official_verified_at = datetime.now(timezone.utc)
-                    doc.metadata_payload = {**doc.metadata_payload, "is_shared_catalog": True}
-                    await db.flush()
+            from app.services.document_provenance import build_document_provenance, is_synthetic_document
+            _det_blocks, _ = (
+                ExamNoticeParserService.extract_scoped_syllabus(pages, [p.title for p in created_positions])
+                if created_positions else ([], set())
+            )
+            _has_det_syl = bool(_det_blocks and any(b.topics for b in _det_blocks))
+            _sample_txt = pages[0][1] if pages else ""
+            _is_syn = is_synthetic_document(doc.title, _sample_txt)
+            _prov = build_document_provenance(
+                declared_origin="user_upload",
+                sha256_hash=doc.sha256_hash,
+                content_fingerprint=content_fp,
+                official_source_url=doc.official_source_url,
+                extraction_status="completed",
+                structural_validation_status="valid" if created_positions else "incomplete",
+                syllabus_validation_status="validated" if _has_det_syl else "missing",
+                human_review_status="not_reviewed",
+                is_synthetic=_is_syn,
+            )
+            # NUNCA usar upload:// ou reviewed_source ficticio como verificacao oficial!
+            doc.metadata_payload = {
+                **doc.metadata_payload,
+                "provenance": _prov,
+                "is_synthetic": _is_syn,
+            }
+            await db.flush()
             validated_topics = await cls.link_verified_document_syllabus(
                 db, notice_obj, doc, created_positions, pages,
             )
@@ -2067,6 +2082,7 @@ class CatalogPipelineService:
             "extracted_disciplines_count": disciplines_added,
             "extracted_topics_count": topics_added,
         }
+        from app.services.document_provenance import build_document_provenance, is_real_institutional_url, is_synthetic_document
         validated_topics = 0
         _target_positions_for_link = [selected_position] if selected_position else list(target_notice.positions)
         _has_det_comp_syllabus = False
@@ -2075,18 +2091,32 @@ class CatalogPipelineService:
                 pages, [p.title for p in _target_positions_for_link]
             )
             _has_det_comp_syllabus = bool(_comp_blocks and any(b.topics for b in _comp_blocks))
-        if (verified_source_url and category == "EDITAL_COMPLEMENTAR" and is_shared_catalog) or _has_det_comp_syllabus:
-            doc.official_notice_id = target_notice.id
+        _real_url = verified_source_url if is_real_institutional_url(verified_source_url) else None
+        _is_syn_comp = is_synthetic_document(doc.title, pages[0][1] if pages else "")
+        _comp_prov = build_document_provenance(
+            declared_origin="official_portal" if _real_url else "user_upload",
+            sha256_hash=doc.sha256_hash,
+            official_source_url=_real_url,
+            extraction_status="completed",
+            structural_validation_status="valid",
+            syllabus_validation_status="validated" if _has_det_comp_syllabus else "missing",
+            human_review_status="not_reviewed",
+            is_synthetic=_is_syn_comp,
+        )
+        doc.official_notice_id = target_notice.id
+        doc.metadata_payload = {
+            **doc.metadata_payload,
+            "notice_id": str(target_notice.id),
+            "provenance": _comp_prov,
+            "is_synthetic": _is_syn_comp,
+        }
+        if _real_url and category == "EDITAL_COMPLEMENTAR" and is_shared_catalog:
             doc.official_verification_status = "verified"
-            doc.official_verification_method = "official_research" if verified_source_url else "reviewed_source"
-            doc.official_source_url = verified_source_url or doc.official_source_url or f"upload://edital/{doc.sha256_hash}"
+            doc.official_verification_method = "official_research"
+            doc.official_source_url = _real_url
             doc.official_verified_at = datetime.now(timezone.utc)
-            doc.metadata_payload = {
-                **doc.metadata_payload,
-                "is_shared_catalog": True,
-                "notice_id": str(target_notice.id),
-            }
-            await db.flush()
+        await db.flush()
+        if (_real_url and category == "EDITAL_COMPLEMENTAR" and is_shared_catalog) or _has_det_comp_syllabus:
             validated_topics = await cls.link_verified_document_syllabus(
                 db, target_notice, doc,
                 _target_positions_for_link,

@@ -255,35 +255,61 @@ async def _find_cached_guide(
 
 
 async def _require_current_session_topic(db: AsyncSession, user_id: UUID, item: StudyPlanItem, plan: StudyPlan) -> Dict[str, Any]:
-    if not plan.exam_id or not plan.position_id or not plan.notice_id or not plan.ssot_snapshot_id or not item.topic_id or not item.discipline_id:
+    if not plan.exam_id or not plan.position_id or not plan.notice_id or not plan.ssot_snapshot_id or not item.discipline_id:
         raise HTTPException(status_code=422, detail={"code": "SYLLABUS_PENDING_VALIDATION", "message": "A sessão não possui escopo SSOT completo."})
     from app.services.ssot_engine import get_latest_ssot_snapshot
+    from app.services.document_provenance import is_document_pedagogically_eligible
     snapshot = await get_latest_ssot_snapshot(
         db, plan.exam_id, position_id=plan.position_id, notice_id=plan.notice_id, auto_compute=False
     )
     if not snapshot or str(snapshot.get("snapshot_id")) != str(plan.ssot_snapshot_id):
         raise HTTPException(status_code=409, detail={"code": "ARTIFACT_CONTEXT_STALE", "message": "Esta sessão pertence a um snapshot antigo; consulte o histórico e use o cronograma atual para gerar material."})
+
+    # Recuperação determinística estrita (somente correspondência 1:1 inequívoca) para sessões legadas com topic_id=NULL
+    resolved_topic_id = item.topic_id
+    if resolved_topic_id is None:
+        raw_title = (item.topic_title or item.title or "").strip().lower()
+        exact_matches = [
+            topic
+            for discipline in snapshot.get("official_facts", {}).get("validated_disciplines", [])
+            if discipline.get("id") == str(item.discipline_id)
+            for topic in discipline.get("topics", [])
+            if topic.get("validation_status") == "VALIDATED"
+            and raw_title
+            and (topic.get("title") or "").strip().lower() == raw_title
+        ]
+        if len(exact_matches) == 1 and exact_matches[0].get("id"):
+            resolved_topic_id = UUID(str(exact_matches[0]["id"]))
+        else:
+            raise HTTPException(
+                status_code=422,
+                detail={
+                    "code": "SYLLABUS_PENDING_VALIDATION",
+                    "message": "A sessão legada não possui topic_id inequívoco. Reconstrua o plano no cronograma atual.",
+                },
+            )
+
     matches = [
         (discipline, topic)
         for discipline in snapshot.get("official_facts", {}).get("validated_disciplines", [])
         if discipline.get("id") == str(item.discipline_id)
         for topic in discipline.get("topics", [])
-        if topic.get("id") == str(item.topic_id) and topic.get("validation_status") == "VALIDATED"
+        if topic.get("id") == str(resolved_topic_id) and topic.get("validation_status") == "VALIDATED"
     ]
     if len(matches) != 1:
         raise HTTPException(status_code=422, detail={"code": "SYLLABUS_PENDING_VALIDATION", "message": "O tópico da sessão não está validado no snapshot atual."})
     _, topic = matches[0]
     evidence_id = topic.get("evidence_document_id")
     if not evidence_id:
-        raise HTTPException(status_code=422, detail={"code": "SYLLABUS_PENDING_VALIDATION", "message": "O tópico não possui evidência oficial rastreável."})
+        raise HTTPException(status_code=422, detail={"code": "SYLLABUS_PENDING_VALIDATION", "message": "O tópico não possui evidência documental rastreável."})
     evidence = (await db.execute(select(Document).where(
-        Document.id == UUID(str(evidence_id)), Document.exam_id == plan.exam_id,
-        Document.official_notice_id == plan.notice_id,
-        Document.official_verification_status == "verified",
-        Document.metadata_payload["is_shared_catalog"].as_boolean().is_(True),
+        Document.id == UUID(str(evidence_id)),
+        Document.exam_id == plan.exam_id,
     ))).scalar_one_or_none()
-    if not evidence or not topic.get("evidence_excerpt"):
-        raise HTTPException(status_code=422, detail={"code": "SYLLABUS_PENDING_VALIDATION", "message": "A evidência oficial do tópico está indisponível."})
+    if not evidence or not topic.get("evidence_excerpt") or not is_document_pedagogically_eligible(
+        evidence, notice_id=plan.notice_id, position_id=plan.position_id, user_id=user_id
+    ):
+        raise HTTPException(status_code=422, detail={"code": "SYLLABUS_PENDING_VALIDATION", "message": "A evidência documental do tópico está indisponível ou inelegível."})
     return {"snapshot_id": plan.ssot_snapshot_id, "excerpt": topic["evidence_excerpt"], "title": evidence.title, "page": topic.get("evidence_page")}
 
 
@@ -899,16 +925,44 @@ async def create_session_simulado(
     q_format = "certo_errado" if payload.question_format == "certo_errado" else "multipla_escolha_5"
     diff_lvl = _difficulty_label_to_level(payload.difficulty)
 
-    ai_questions = await _generate_session_questions(
+    from app.services.universal_question_engine import (
+        ExternalQuestionQuery,
+        UniversalQuestionEngine,
+    )
+    _ue_res = await UniversalQuestionEngine.select_questions(
+        quantity=payload.quantity,
+        modality="balanced",
+        internal_pool=[],
+        external_query=ExternalQuestionQuery(
+            discipline=disc_name,
+            topic=topic_name,
+            board_name=board_name,
+            quantity=payload.quantity,
+            difficulty=payload.difficulty,
+            question_format=q_format,
+            exam_id=str(plan.exam_id),
+            position_title=position_title,
+        ),
         topic_title=topic_name,
         discipline_name=disc_name,
         board_name=board_name,
         position_title=position_title,
-        quantity=payload.quantity,
         difficulty=payload.difficulty,
         question_format=q_format,
         official_evidence_excerpt=official_context["excerpt"],
     )
+    ai_questions = [
+        {
+            "statement": q.statement,
+            "options": q.options,
+            "correct_option": q.correct_option,
+            "justification": q.justification,
+            "distractor_explanations": q.distractor_explanations,
+            "source_reference": q.source_reference,
+            "question_origin": q.question_origin,
+        }
+        for q in _ue_res.questions
+    ]
 
     created_q_objs: List[Question] = []
     for q_data in ai_questions:
