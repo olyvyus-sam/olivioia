@@ -52,11 +52,19 @@ interface WizardSsotResponse {
   exam_id: string;
   notice_id?: string | null;
   position_id?: string | null;
-  overall_status?: string;
-  syllabus_status?: string;
+  state?: string;
+  has_validated_syllabus?: boolean;
   friendly_title?: string;
   friendly_message?: string;
   missing_items?: string[];
+  open_dependencies?: Array<{
+    code?: string;
+    label?: string;
+    title?: string;
+    status?: string;
+    reason?: string;
+    description?: string;
+  }>;
   pending_dependencies?: Array<{
     code?: string;
     label?: string;
@@ -64,15 +72,22 @@ interface WizardSsotResponse {
     status?: string;
     reason?: string;
   }>;
-  modules?: Record<
+  readiness_matrix?: Record<
     string,
     {
-      status?: string;
-      ready?: boolean;
+      allowed?: boolean;
+      mode?: string;
       reason?: string;
-      message?: string;
+      availability_state?: string;
     }
   >;
+  official_facts?: {
+    validated_disciplines?: Array<{
+      id?: string;
+      name?: string;
+      topics?: unknown[];
+    }>;
+  };
   disciplines_count?: number;
   topics_count?: number;
 }
@@ -280,9 +295,11 @@ export function EditalToSessionWizard({
       const topCount = Array.isArray(sylRes)
         ? sylRes.reduce((acc, d) => acc + (Array.isArray(d.topics) ? d.topics.length : 0), 0)
         : 0;
+      const valDiscs = ssotRes.official_facts?.validated_disciplines || [];
+      const valTopCount = valDiscs.reduce((acc, d) => acc + (Array.isArray(d.topics) ? d.topics.length : 0), 0);
       setSyllabusCount({
-        disciplines: ssotRes.disciplines_count ?? discCount,
-        topics: ssotRes.topics_count ?? topCount,
+        disciplines: valDiscs.length > 0 ? valDiscs.length : (ssotRes.disciplines_count ?? discCount),
+        topics: valTopCount > 0 ? valTopCount : (ssotRes.topics_count ?? topCount),
       });
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Erro ao consultar programa e pendências.");
@@ -293,11 +310,14 @@ export function EditalToSessionWizard({
 
   const cronogramaReady = useMemo(() => {
     if (!ssot) return false;
-    const mod = ssot.modules?.cronograma;
-    if (mod && typeof mod.ready === "boolean") return mod.ready;
-    if (mod && mod.status) return ["ready", "validated", "partial_ready"].includes(mod.status.toLowerCase());
-    return syllabusCount.disciplines > 0 && syllabusCount.topics > 0;
-  }, [ssot, syllabusCount]);
+    if (typeof ssot.has_validated_syllabus === "boolean") {
+      const mod = ssot.readiness_matrix?.cronograma;
+      return ssot.has_validated_syllabus && (mod ? Boolean(mod.allowed) : true);
+    }
+    const mod = ssot.readiness_matrix?.cronograma;
+    if (mod && typeof mod.allowed === "boolean") return mod.allowed;
+    return false;
+  }, [ssot]);
 
   // Real recovery action 1: Upload supplementary syllabus PDF
   const handleUploadRecoverySyllabus = async (e: React.FormEvent) => {
@@ -747,14 +767,15 @@ export function EditalToSessionWizard({
                       </span>
                     </div>
 
-                    {ssot?.pending_dependencies && ssot.pending_dependencies.length > 0 && (
+                    {((ssot?.open_dependencies && ssot.open_dependencies.length > 0) ||
+                      (ssot?.pending_dependencies && ssot.pending_dependencies.length > 0)) && (
                       <div className="mt-3 pt-2 border-top">
                         <div className="small fw-bold text-navy mb-1">Pendências registradas:</div>
                         <ul className="small text-secondary mb-0 ps-3">
-                          {ssot.pending_dependencies.map((dep, i) => (
+                          {(ssot.open_dependencies || ssot.pending_dependencies || []).map((dep: any, i: number) => (
                             <li key={i}>
                               <strong>{dep.title || dep.label || dep.code}:</strong>{" "}
-                              {dep.reason || dep.status || "Aguardando evidência oficial"}
+                              {dep.description || dep.reason || dep.status || "Aguardando evidência oficial"}
                             </li>
                           ))}
                         </ul>
