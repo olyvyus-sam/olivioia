@@ -1133,11 +1133,17 @@ class CatalogPipelineService:
                     notice_id=notice_obj.id,
                     title=candidate.title[:250],
                     specialty=candidate.specialty[:100] or None,
+                    area=candidate.specialty[:100] or None,
                     education_level=candidate.education_level,
                     requirements=candidate.requirements,
                     salary_raw=candidate.salary,
                     vacancies_direct=candidate.vacancies_direct,
                     vacancies_cr=candidate.vacancies_cr,
+                    validation_status=(
+                        "VALIDATED"
+                        if (candidate.source_page > 0 and candidate.source_excerpt)
+                        else "EXTRACTED"
+                    ),
                 )
                 db.add(position)
                 created_positions.append(position)
