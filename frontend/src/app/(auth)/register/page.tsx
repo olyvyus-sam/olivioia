@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CreditCard, Eye, EyeOff, Lock, Mail, User } from "lucide-react";
@@ -23,6 +23,17 @@ export default function RegisterPage() {
   const router = useRouter();
   const [fullName, setFullName] = useState("");
   const [cpf, setCpf] = useState("");
+  const [selectedPlanParam, setSelectedPlanParam] = useState<string>("");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const sp = new URLSearchParams(window.location.search);
+    const plan = (sp.get("plan") || sp.get("plano") || "").trim().toLowerCase();
+    if (plan) {
+      setSelectedPlanParam(plan);
+      window.localStorage.setItem("moy_pending_plan", plan);
+    }
+  }, []);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);

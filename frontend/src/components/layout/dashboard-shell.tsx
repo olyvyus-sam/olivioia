@@ -266,6 +266,119 @@ export function DashboardShell({
 
         {!focusMode && <MobileBottomNav />}
         <SelectPositionModal />
+        {accessStatus && !accessStatus.has_access && pathname !== "/assinatura" && (
+          <div
+            className="fixed inset-0 z-[1150] bg-[#082446]/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="trial-expired-modal-title"
+            data-testid="trial-expired-purchase-modal"
+          >
+            <div className="w-full max-w-4xl rounded-3xl bg-white border border-[#082446]/15 p-6 sm:p-8 shadow-2xl space-y-6 my-auto">
+              <div className="text-center space-y-2">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#EA731A]/15 text-[#082446] text-xs font-extrabold uppercase tracking-wider">
+                  Período de teste gratuito encerrado
+                </span>
+                <h2
+                  id="trial-expired-modal-title"
+                  className="text-2xl sm:text-3xl font-extrabold text-[#082446] tracking-tight"
+                >
+                  Seu teste grátis de 7 dias terminou
+                </h2>
+                <p className="text-sm text-[#082446]/75 max-w-xl mx-auto">
+                  Escolha uma das 3 opções abaixo para continuar seus estudos na MOY com checkout seguro via AbacatePay. Todo o seu progresso foi preservado.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {[
+                  {
+                    code: "trimestral",
+                    badge: "RETA FINAL · 3 MESES",
+                    name: "Plano Trimestral",
+                    discount: "5% OFF no PIX",
+                    oldPrice: "R$ 129,90",
+                    price: "R$ 123,40",
+                    monthly: "Equivalente a R$ 41,13/mês",
+                    cta: "Assinar com 5% OFF",
+                    featured: false,
+                  },
+                  {
+                    code: "semestral",
+                    badge: "MAIS ESCOLHIDO · 6 MESES",
+                    name: "Plano Semestral",
+                    discount: "8% OFF no PIX",
+                    oldPrice: "R$ 239,90",
+                    price: "R$ 220,71",
+                    monthly: "Equivalente a R$ 36,79/mês",
+                    cta: "Assinar com 8% OFF",
+                    featured: false,
+                  },
+                  {
+                    code: "anual",
+                    badge: "APROVAÇÃO TOTAL · 12 MESES",
+                    name: "Plano Anual",
+                    discount: "10% OFF no PIX",
+                    oldPrice: "R$ 399,90",
+                    price: "R$ 359,91",
+                    monthly: "Equivalente a R$ 29,99/mês",
+                    cta: "Garantir Anual (10% OFF)",
+                    featured: true,
+                  },
+                ].map((opt) => (
+                  <div
+                    key={opt.code}
+                    data-testid={`trial-modal-plan-${opt.code}`}
+                    className={`rounded-2xl p-5 flex flex-col justify-between gap-4 border-2 ${
+                      opt.featured
+                        ? "border-[#EA731A] bg-[#082446] text-white shadow-lg"
+                        : "border-[#082446]/15 bg-[#F4F1E8]/50 text-[#082446]"
+                    }`}
+                  >
+                    <div className="space-y-2">
+                      <span
+                        className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider ${
+                          opt.featured
+                            ? "bg-[#EA731A] text-[#082446]"
+                            : "bg-[#082446] text-white"
+                        }`}
+                      >
+                        {opt.badge}
+                      </span>
+                      <h3 className="text-lg font-extrabold">{opt.name}</h3>
+                      <div className="flex items-center gap-2 text-xs">
+                        <span className="font-bold px-2 py-0.5 rounded bg-[#EA731A]/20 text-[#EA731A]">
+                          {opt.discount}
+                        </span>
+                        <span className="line-through opacity-60">{opt.oldPrice}</span>
+                      </div>
+                      <div className="text-3xl font-black tracking-tight">{opt.price}</div>
+                      <p className={`text-xs ${opt.featured ? "text-white/80" : "text-[#082446]/70"}`}>
+                        {opt.monthly} · PIX via AbacatePay
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      data-testid={`trial-modal-cta-${opt.code}`}
+                      onClick={() => {
+                        setForceExpiredNotice(false);
+                        router.push(`/assinatura?plan=${opt.code}`);
+                      }}
+                      className={`w-full py-3 px-4 rounded-xl font-extrabold text-sm transition ${
+                        opt.featured
+                          ? "bg-[#EA731A] hover:bg-[#d86512] text-[#082446]"
+                          : "bg-[#082446] hover:bg-[#0d3566] text-white"
+                      }`}
+                    >
+                      {opt.cta} →
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
           </QuestionModalProvider>
     </StudyProvider>

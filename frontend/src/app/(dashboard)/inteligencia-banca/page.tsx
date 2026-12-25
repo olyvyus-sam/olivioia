@@ -1,5 +1,7 @@
 "use client";
 
+import { MoyRaioXHub } from "@/components/intelligence/moy-raiox-hub";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
@@ -234,6 +236,7 @@ function DistributionList({
   if (!entries.length) {
     return (
       <p className="mb-0" style={{ fontSize: "0.9375rem", color: "var(--muted-text)" }}>
+      <div className="mb-8"><MoyRaioXHub /></div>
         {emptyMsg}
       </p>
     );

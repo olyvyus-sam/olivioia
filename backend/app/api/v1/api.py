@@ -17,6 +17,7 @@ from app.api.v1.endpoints import (
     exams,
     flashcards,
     health,
+    intelligence_engine,
     journey,
     lei_seca,
     my_usage,
@@ -71,3 +72,5 @@ api_router.include_router(admin_console.router, prefix="/admin", tags=["Console 
 api_router.include_router(audio_summary.router, prefix="/audio", tags=["Áudio-Resumo Neural PT-BR"])
 
 api_router.include_router(ssot.router, prefix="/ssot", tags=["SSOT, Investigação Autônoma & Copiloto"])
+
+api_router.include_router(intelligence_engine.router, prefix="/intelligence", tags=["MOY Intelligence Engine — Raio-X da Banca"])
