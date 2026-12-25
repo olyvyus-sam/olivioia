@@ -1219,9 +1219,8 @@ async def validate_and_consolidate_ssot(
                             exam_id=exam_id,
                             notice_id=resolved_notice_id,
                             position_id=uuid.UUID(str(topic_source_position)) if topic_source_position else None,
-                            official=(topic_metadata.get("is_shared_catalog") is True
-                                      and topic_metadata.get("doc_category") in OFFICIAL_DOC_CATEGORIES),
-                            verified=topic_doc.official_verification_status == "verified",
+                            official=_official_document_matches_scope(topic_doc, resolved_notice_id, target_position.id),
+                            verified=_official_document_matches_scope(topic_doc, resolved_notice_id, target_position.id),
                             page_number=int(page),
                             total_pages=int(topic_doc.total_pages),
                             page_text=page_text,
@@ -1303,9 +1302,8 @@ async def validate_and_consolidate_ssot(
                         exam_id=exam_id,
                         notice_id=resolved_notice_id,
                         position_id=uuid.UUID(str(source_position)) if source_position else None,
-                        official=(source_metadata.get("is_shared_catalog") is True
-                                  and source_metadata.get("doc_category") in OFFICIAL_DOC_CATEGORIES),
-                        verified=evidence_doc.official_verification_status == "verified",
+                        official=_official_document_matches_scope(evidence_doc, resolved_notice_id, target_position.id),
+                        verified=_official_document_matches_scope(evidence_doc, resolved_notice_id, target_position.id),
                         page_number=int(page),
                         total_pages=int(evidence_doc.total_pages or 0),
                         page_text=page_text,
