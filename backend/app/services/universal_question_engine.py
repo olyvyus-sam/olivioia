@@ -278,9 +278,16 @@ Retorne APENAS JSON no formato:
                 src_ref = str(q.get("source_reference") or f"{discipline_name} — {topic_title}").strip()[:250]
                 if len(stmt) < 20 or len(just_text) < 20:
                     continue
+                adv_opts = [
+                    {
+                        "key": str(o.get("key") or o.get("letter") or "").strip().upper(),
+                        "text": str(o.get("text") or "").strip(),
+                    }
+                    for o in (opts[:2] if is_ce else opts[:5])
+                ]
                 adv_report = validate_question_adversarially(
                     statement=stmt,
-                    options=opts[:2] if is_ce else opts[:5],
+                    options=adv_opts,
                     correct_option=corr,
                     justification=just_text,
                     source_reference=src_ref,
