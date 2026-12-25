@@ -125,3 +125,5 @@ from app.models.admin_audit import AdminAuditLog  # noqa: F401
 from app.models.question import UserQuestionExposure  # noqa: F401
 
 from app.models.security import TrialCpfLedger, SecurityEvent, SecurityRuleConfig  # noqa: F401
+
+from app.models.control_center import AdminSession, AdminRoleAssignment, MaintenanceScopeState, MaintenanceHistory  # noqa: F401

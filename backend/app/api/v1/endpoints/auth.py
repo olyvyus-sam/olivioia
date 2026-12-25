@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 import asyncio
 import os
 import secrets
@@ -6,7 +7,7 @@ from pydantic import BaseModel
 from datetime import timedelta
 import re
 from typing import Annotated
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import Response, APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import func, select, or_
 from sqlalchemy.exc import IntegrityError
@@ -608,10 +609,17 @@ class AdminLoginRequest(BaseModel):
 async def admin_login_json(
     login_data: AdminLoginRequest,
     request: Request,
+    response: Response,
     db: AsyncSession = Depends(get_db),
 ):
-    """Autentica exclusivamente administradores autorizados emitindo JWT com TTL de 8h e scope=admin."""
+    """Autentica exclusivamente administradores autorizados emitindo sessão revogável (cookie HttpOnly + Bearer)."""
     from app.models.admin_audit import AdminAuditLog
+    from app.models.control_center import AdminSession
+    from app.services.admin_rbac import (
+        ADMIN_COOKIE_NAME,
+        is_cookie_secure,
+        resolve_admin_rbac_role,
+    )
 
     ident = login_data.email.strip()
     user = await _find_user_by_identifier(db, ident)
@@ -637,26 +645,55 @@ async def admin_login_json(
             detail="Acesso restrito a administradores autorizados.",
         )
 
+    now = datetime.now(timezone.utc)
     admin_exp = timedelta(hours=8)
+    jti = uuid.uuid4().hex
+    rbac_role = await resolve_admin_rbac_role(db, user)
+
     access_token = create_access_token(
         subject=user.id,
         expires_delta=admin_exp,
-        extra_claims={"scope": "admin"},
+        extra_claims={"scope": "admin", "jti": jti, "rbac_role": rbac_role},
     )
     refresh_token = create_refresh_token(subject=user.id)
 
+    ip_addr = request.client.host if request.client else None
+    ua = (request.headers.get("user-agent") or "")[:250] or None
+
+    admin_sess = AdminSession(
+        jti=jti,
+        user_id=user.id,
+        rbac_role=rbac_role,
+        ip_address=ip_addr,
+        user_agent=ua,
+        mfa_verified=False,
+        created_at=now,
+        last_seen_at=now,
+        expires_at=now + admin_exp,
+    )
+    db.add(admin_sess)
     db.add(
         AdminAuditLog(
             admin_user_id=user.id,
             admin_email=user.email,
             action="admin_login",
             target_type="session",
-            target_id=str(user.id),
-            details_json={"scope": "admin", "ttl_hours": 8},
-            ip_address=request.client.host if request.client else None,
+            target_id=jti,
+            details_json={"scope": "admin", "rbac_role": rbac_role, "ttl_hours": 8},
+            ip_address=ip_addr,
         )
     )
     await db.commit()
+
+    response.set_cookie(
+        key=ADMIN_COOKIE_NAME,
+        value=access_token,
+        max_age=8 * 3600,
+        httponly=True,
+        secure=is_cookie_secure(),
+        samesite="lax",
+        path="/",
+    )
 
     return Token(
         access_token=access_token,
@@ -664,6 +701,123 @@ async def admin_login_json(
         token_type="bearer",
         expires_in=8 * 3600,
     )
+
+
+@router.post("/admin/logout", summary="Encerrar e revogar sessão administrativa no servidor")
+async def admin_logout(
+    request: Request,
+    response: Response,
+    db: AsyncSession = Depends(get_db),
+):
+    from app.models.admin_audit import AdminAuditLog
+    from app.services.admin_rbac import (
+        ADMIN_COOKIE_NAME,
+        get_current_admin_context,
+        is_cookie_secure,
+    )
+
+    revoked_jti = None
+    try:
+        ctx = await get_current_admin_context(request=request, db=db)
+        now = datetime.now(timezone.utc)
+        if ctx.session and ctx.session.revoked_at is None:
+            ctx.session.revoked_at = now
+            ctx.session.revoked_reason = "user_logout"
+            revoked_jti = ctx.session.jti
+        db.add(
+            AdminAuditLog(
+                admin_user_id=ctx.user.id,
+                admin_email=ctx.user.email,
+                action="admin_logout",
+                target_type="session",
+                target_id=revoked_jti or str(ctx.user.id),
+                details_json={"revoked": bool(revoked_jti)},
+                ip_address=request.client.host if request.client else None,
+            )
+        )
+        await db.commit()
+    except HTTPException:
+        pass
+
+    response.delete_cookie(
+        key=ADMIN_COOKIE_NAME,
+        path="/",
+        httponly=True,
+        secure=is_cookie_secure(),
+        samesite="lax",
+    )
+    return {"status": "logged_out", "revoked_jti": revoked_jti}
+
+
+@router.get("/admin/me", summary="Perfil, papel RBAC e permissões da sessão administrativa atual")
+async def admin_me(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+):
+    from sqlalchemy import func as sa_func
+    from app.models.control_center import AdminSession
+    from app.services.admin_rbac import RBAC_ROLES, get_current_admin_context
+
+    ctx = await get_current_admin_context(request=request, db=db)
+    now = datetime.now(timezone.utc)
+    active_sessions = (
+        await db.execute(
+            select(sa_func.count(AdminSession.id)).where(
+                AdminSession.user_id == ctx.user.id,
+                AdminSession.revoked_at.is_(None),
+                AdminSession.expires_at > now,
+            )
+        )
+    ).scalar_one()
+
+    role_meta = RBAC_ROLES.get(ctx.rbac_role, RBAC_ROLES["readonly"])
+    return {
+        "id": str(ctx.user.id),
+        "full_name": ctx.user.full_name,
+        "email": ctx.user.email,
+        "rbac_role": ctx.rbac_role,
+        "rbac_role_label": role_meta["label"],
+        "permissions": sorted(ctx.permissions),
+        "session_id": str(ctx.session.id) if ctx.session else None,
+        "expires_at": ctx.session.expires_at.isoformat() if ctx.session else None,
+        "active_sessions_count": int(active_sessions),
+    }
+
+
+@router.post("/admin/sessions/{session_id}/revoke", summary="Revogar sessão administrativa específica")
+async def admin_revoke_session(
+    session_id: uuid.UUID,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+):
+    from app.models.admin_audit import AdminAuditLog
+    from app.models.control_center import AdminSession
+    from app.services.admin_rbac import get_current_admin_context
+
+    ctx = await get_current_admin_context(request=request, db=db)
+    sess = (
+        await db.execute(select(AdminSession).where(AdminSession.id == session_id))
+    ).scalar_one_or_none()
+    if not sess:
+        raise HTTPException(status_code=404, detail="Sessão administrativa não encontrada.")
+    if sess.user_id != ctx.user.id and "security:write" not in ctx.permissions:
+        raise HTTPException(status_code=403, detail="Sem permissão para revogar sessão de outro administrador.")
+
+    sess.revoked_at = datetime.now(timezone.utc)
+    sess.revoked_reason = f"revoked_by:{ctx.user.email}"
+    db.add(
+        AdminAuditLog(
+            admin_user_id=ctx.user.id,
+            admin_email=ctx.user.email,
+            action="admin_session_revoked",
+            target_type="session",
+            target_id=str(sess.id),
+            details_json={"target_user_id": str(sess.user_id), "jti": sess.jti},
+            ip_address=request.client.host if request.client else None,
+        )
+    )
+    await db.commit()
+    return {"status": "revoked", "session_id": str(sess.id)}
 
 
 @router.get("/me", response_model=UserRead)

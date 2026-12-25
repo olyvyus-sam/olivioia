@@ -8,30 +8,35 @@ import {
   BarChart3,
   BookOpen,
   Bot,
-  Cpu,
+  CheckSquare,
   CreditCard,
   Database,
+  FileBarChart2,
   FileCheck2,
+  GraduationCap,
+  HeadphonesIcon,
+  Layers,
+  Lock,
   LogOut,
+  Megaphone,
   Menu,
-  MessageSquareWarning,
   Moon,
   RefreshCw,
+  Settings,
   ShieldCheck,
   Sun,
   Users,
+  Wrench,
   X,
 } from "lucide-react";
 import { BrandLogo } from "@/components/ui/brand-logo";
 import { AdminLoginModal } from "@/components/admin/admin-login-modal";
-import { clearAdminToken, fetchAdminApi, getAdminToken } from "@/lib/admin-api";
-
-interface AdminUserProfile {
-  id: string;
-  email: string;
-  full_name: string;
-  role: string;
-}
+import {
+  AdminMeProfile,
+  adminLogout,
+  clearAdminToken,
+  fetchAdminMe,
+} from "@/lib/admin-api";
 
 interface HealthSummary {
   status: string;
@@ -39,52 +44,81 @@ interface HealthSummary {
   services?: Record<string, string>;
 }
 
-const ADMIN_NAV = [
-  { name: "Visão Executiva", href: "/gestao", icon: BarChart3 },
-  { name: "Usuários & Acessos", href: "/gestao/usuarios", icon: Users },
-  { name: "Financeiro & Cotas", href: "/gestao/financeiro", icon: CreditCard },
-  { name: "Contratos & Assinaturas", href: "/gestao/contratos", icon: FileCheck2 },
-  { name: "Inteligência & Storage", href: "/gestao/inteligencia", icon: Cpu },
-  { name: "Central de IA", href: "/gestao/ia", icon: Bot },
-  { name: "Catálogo & Editais", href: "/gestao/catalogo", icon: BookOpen },
-  { name: "Bancas & BancaDNA", href: "/gestao/bancas", icon: Database },
-  { name: "Feedbacks & Qualidade", href: "/gestao/feedbacks", icon: MessageSquareWarning },
-  { name: "Privacidade & LGPD", href: "/gestao/privacidade", icon: ShieldCheck },
-  { name: "Saúde & Auditoria", href: "/gestao/auditoria", icon: Activity },
+interface NavDimension {
+  title: string;
+  items: { name: string; href: string; aliases?: string[]; icon: any }[];
+}
+
+// Arquitetura Definitiva MOY Control Center: 6 Dimensões Gerenciais e 18 Módulos
+const ADMIN_DIMENSIONS: NavDimension[] = [
+  {
+    title: "A — Gestão Estratégica",
+    items: [
+      { name: "01. Visão Executiva", href: "/gestao", icon: BarChart3 },
+      { name: "02. Relatórios Gerenciais", href: "/gestao/relatorios", icon: FileBarChart2 },
+    ],
+  },
+  {
+    title: "B — Comercial & Financeira",
+    items: [
+      { name: "03. Usuários & Assinantes", href: "/gestao/usuarios", icon: Users },
+      { name: "04. Gestão Financeira", href: "/gestao/financeiro", icon: CreditCard },
+      { name: "05. Planos & Contratos", href: "/gestao/assinaturas", aliases: ["/gestao/contratos"], icon: FileCheck2 },
+      { name: "06. Marketing & Crescimento", href: "/gestao/marketing", icon: Megaphone },
+    ],
+  },
+  {
+    title: "C — Gestão Acadêmica",
+    items: [
+      { name: "07. Concursos & Editais", href: "/gestao/concursos", aliases: ["/gestao/catalogo"], icon: BookOpen },
+      { name: "08. Inteligência de Bancas", href: "/gestao/bancas", icon: Database },
+      { name: "09. Acervo & Conhecimento", href: "/gestao/acervo", aliases: ["/gestao/inteligencia"], icon: Layers },
+      { name: "10. Inteligência Pedagógica", href: "/gestao/pedagogico", icon: GraduationCap },
+    ],
+  },
+  {
+    title: "D — Gestão Tecnológica",
+    items: [
+      { name: "11. Central de IA", href: "/gestao/ia", icon: Bot },
+      { name: "12. Infraestrutura & Serviços", href: "/gestao/infraestrutura", aliases: ["/gestao/auditoria"], icon: Activity },
+      { name: "13. Qualidade & Homologação", href: "/gestao/qualidade", icon: CheckSquare },
+    ],
+  },
+  {
+    title: "E — Gestão Administrativa",
+    items: [
+      { name: "14. Atendimento & Suporte", href: "/gestao/atendimento", aliases: ["/gestao/feedbacks"], icon: HeadphonesIcon },
+      { name: "15. Configurações & Governança", href: "/gestao/configuracoes", icon: Settings },
+    ],
+  },
+  {
+    title: "F — Segurança & Conformidade",
+    items: [
+      { name: "16. Segurança & Auditoria", href: "/gestao/seguranca", icon: Lock },
+      { name: "17. Privacidade & LGPD", href: "/gestao/privacidade", icon: ShieldCheck },
+      { name: "18. Manutenção & Incidentes", href: "/gestao/manutencao", icon: Wrench },
+    ],
+  },
 ];
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [checking, setChecking] = useState(true);
-  const [adminUser, setAdminUser] = useState<AdminUserProfile | null>(null);
+  const [adminUser, setAdminUser] = useState<AdminMeProfile | null>(null);
   const [health, setHealth] = useState<HealthSummary | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [isDark, setIsDark] = useState(false);
 
   const verifyAdminSession = useCallback(async () => {
-    const token = getAdminToken();
-    if (!token) {
-      setAdminUser(null);
-      setChecking(false);
-      return;
-    }
     setChecking(true);
     try {
-      const me = await fetchAdminApi<AdminUserProfile>("/auth/me");
-      const roleStr = String(me?.role || "").toLowerCase();
-      if (roleStr !== "admin") {
-        clearAdminToken();
-        setAdminUser(null);
-      } else {
-        setAdminUser(me);
-        try {
-          const hRes = await fetch("/api/v1/health");
-          if (hRes.ok) {
-            setHealth(await hRes.json());
-          }
-        } catch {
-          // ignore
-        }
+      const me = await fetchAdminMe();
+      setAdminUser(me);
+      try {
+        const hRes = await fetch("/api/v1/health", { cache: "no-store" });
+        if (hRes.ok) setHealth(await hRes.json());
+      } catch {
+        setHealth(null);
       }
     } catch {
       clearAdminToken();
@@ -110,214 +144,158 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   }, [verifyAdminSession]);
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      const saved = localStorage.getItem("olivio-theme");
-      const dark = saved === "dark";
-      setIsDark(dark);
-      document.documentElement.setAttribute("data-bs-theme", dark ? "dark" : "light");
-    }
-  }, []);
+    document.documentElement.setAttribute("data-bs-theme", isDark ? "dark" : "light");
+  }, [isDark]);
 
-  const toggleTheme = () => {
-    const next = !isDark;
-    setIsDark(next);
-    if (typeof window !== "undefined") {
-      localStorage.setItem("olivio-theme", next ? "dark" : "light");
-      document.documentElement.setAttribute("data-bs-theme", next ? "dark" : "light");
-    }
-  };
-
-  const handleLogoutAdmin = () => {
-    clearAdminToken();
+  const handleLogout = async () => {
+    await adminLogout();
     setAdminUser(null);
   };
 
-  const healthyServicesCount = health?.services
-    ? Object.values(health.services).filter((v) => v === "healthy").length
-    : 0;
-  const totalServicesCount = health?.services ? Object.keys(health.services).length : 0;
+  if (checking) {
+    return (
+      <div className="min-vh-100 d-flex flex-column align-items-center justify-content-center bg-light">
+        <div className="spinner-border text-primary mb-3" role="status" />
+        <p className="text-muted small">Verificando sessão administrativa MOY Control Center...</p>
+      </div>
+    );
+  }
+
+  if (!adminUser) {
+    return <AdminLoginModal onSuccess={verifyAdminSession} />;
+  }
+
+  const isHealthy = health?.status === "healthy";
 
   return (
-    <div className="min-vh-100 d-flex" style={{ backgroundColor: "var(--cream)", color: "var(--charcoal)" }}>
-      {/* Modal de Login Administrativo Isolado */}
-      {!checking && !adminUser && <AdminLoginModal onSuccess={verifyAdminSession} />}
-
-      {/* Overlay Mobile */}
-      {mobileOpen && (
-        <div
-          className="d-lg-none position-fixed top-0 start-0 w-100 h-100"
-          style={{ zIndex: 1040, backgroundColor: "rgba(0,0,0,0.55)" }}
-          onClick={() => setMobileOpen(false)}
-        />
-      )}
-
-      {/* Sidebar Gerencial Exclusiva */}
+    <div className="d-flex min-vh-100 bg-body-tertiary">
+      {/* Sidebar Desktop / Mobile */}
       <aside
-        className={`position-fixed top-0 start-0 h-100 d-flex flex-column shadow-lg ${
-          mobileOpen ? "d-flex" : "d-none d-lg-flex"
+        className={`bg-dark text-white d-flex flex-column flex-shrink-0 border-end border-secondary border-opacity-25 ${
+          mobileOpen ? "position-fixed top-0 start-0 h-100 z-3" : "d-none d-lg-flex"
         }`}
-        style={{
-          width: "268px",
-          zIndex: 1045,
-          backgroundColor: "var(--navy)",
-          color: "#F4F1E8",
-          borderRight: "1px solid rgba(214, 180, 106, 0.35)",
-        }}
+        style={{ width: 278, overflowY: "auto" }}
       >
-        <div
-          className="d-flex align-items-center justify-content-between px-3"
-          style={{ height: "68px", borderBottom: "1px solid rgba(214, 180, 106, 0.25)" }}
-        >
-          <Link href="/gestao" onClick={() => setMobileOpen(false)} className="d-flex align-items-center gap-2.5 text-decoration-none">
-            <BrandLogo size={38} />
-            <div className="d-flex flex-column">
-              <span className="fw-extrabold fs-6 text-cream lh-1">
-                OLIVIO <span className="text-gold">GESTÃO</span>
-              </span>
-              <span className="text-gold-light fw-semibold mt-1" style={{ fontSize: "10px", letterSpacing: "0.14em" }}>
-                CONSOLE EXECUTIVO
-              </span>
-            </div>
+        <div className="p-3 border-bottom border-secondary border-opacity-25 d-flex align-items-center justify-content-between">
+          <Link href="/gestao" onClick={() => setMobileOpen(false)} className="d-flex align-items-center gap-2 text-decoration-none text-white">
+            <BrandLogo variant="light" />
+            <span className="badge text-bg-info text-dark" style={{ fontSize: "0.65rem" }}>
+              CONTROL CENTER
+            </span>
           </Link>
           <button
             type="button"
+            className="btn btn-sm btn-outline-light d-lg-none"
             onClick={() => setMobileOpen(false)}
-            className="btn btn-sm btn-link text-cream d-lg-none p-1"
             aria-label="Fechar menu"
           >
-            <X className="w-5 h-5" />
+            <X size={16} />
           </button>
         </div>
 
-        <div className="flex-grow-1 overflow-auto p-3 d-flex flex-column gap-1.5">
-          {ADMIN_NAV.map((item) => {
-            const Icon = item.icon;
-            const isActive =
-              item.href === "/gestao"
-                ? pathname === "/gestao"
-                : pathname === item.href || pathname?.startsWith(`${item.href}/`);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setMobileOpen(false)}
-                className="d-flex align-items-center gap-2.5 px-3 py-2.5 rounded-3 text-decoration-none fw-semibold"
-                style={{
-                  fontSize: "0.9375rem",
-                  backgroundColor: isActive ? "var(--forest)" : "transparent",
-                  color: isActive ? "#DFC079" : "rgba(244, 241, 232, 0.85)",
-                  border: isActive ? "1px solid rgba(214, 180, 106, 0.45)" : "1px solid transparent",
-                  transition: "all 0.15s ease",
-                }}
+        <nav className="flex-grow-1 p-2" aria-label="Navegação do MOY Control Center">
+          {ADMIN_DIMENSIONS.map((dim) => (
+            <div key={dim.title} className="mb-3">
+              <div
+                className="px-2 py-1 text-uppercase fw-semibold"
+                style={{ fontSize: "0.66rem", letterSpacing: "0.06em", color: "#94A3B8" }}
               >
-                <Icon className="w-4 h-4 flex-shrink-0" />
-                <span>{item.name}</span>
-              </Link>
-            );
-          })}
-        </div>
-
-        <div className="p-3" style={{ borderTop: "1px solid rgba(214, 180, 106, 0.25)" }}>
-          {adminUser && (
-            <div className="mb-3 px-2">
-              <div className="fw-bold text-cream text-truncate" style={{ fontSize: "0.875rem" }}>
-                {adminUser.full_name}
+                {dim.title}
               </div>
-              <div className="text-gold-light text-truncate opacity-75" style={{ fontSize: "0.78rem" }}>
-                {adminUser.email}
-              </div>
+              <ul className="nav flex-column gap-1">
+                {dim.items.map((item) => {
+                  const Icon = item.icon;
+                  const active =
+                    item.href === "/gestao"
+                      ? pathname === "/gestao"
+                      : pathname === item.href ||
+                        pathname.startsWith(item.href + "/") ||
+                        Boolean(item.aliases?.some((a) => pathname === a || pathname.startsWith(a + "/")));
+                  return (
+                    <li key={item.href} className="nav-item">
+                      <Link
+                        href={item.href}
+                        onClick={() => setMobileOpen(false)}
+                        className={`nav-link rounded-2 px-2 py-1 d-flex align-items-center gap-2 small ${
+                          active ? "bg-primary text-white fw-semibold" : "text-light text-opacity-75"
+                        }`}
+                      >
+                        <Icon size={15} />
+                        <span className="text-truncate">{item.name}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
-          )}
+          ))}
+        </nav>
+
+        <div className="p-3 border-top border-secondary border-opacity-25 small">
+          <div className="fw-semibold text-white text-truncate">{adminUser.full_name}</div>
+          <div className="text-info text-truncate" style={{ fontSize: "0.73rem" }}>
+            {adminUser.rbac_role_label} ({adminUser.rbac_role})
+          </div>
+          <div className="text-white-50 text-truncate mb-2" style={{ fontSize: "0.72rem" }}>
+            {adminUser.email}
+          </div>
           <button
             type="button"
-            onClick={handleLogoutAdmin}
-            className="btn btn-sm btn-outline-light w-100 d-flex align-items-center justify-content-center gap-2 py-2"
-            style={{ borderColor: "rgba(214, 180, 106, 0.45)", color: "#F4F1E8" }}
+            onClick={handleLogout}
+            className="btn btn-sm btn-outline-danger w-100 d-flex align-items-center justify-content-center gap-1"
           >
-            <LogOut className="w-4 h-4 text-gold" />
-            Encerrar Sessão Admin
+            <LogOut size={14} />
+            Encerrar Sessão
           </button>
         </div>
       </aside>
 
-      {/* Conteúdo Principal do Console */}
-      <div className="flex-grow-1 d-flex flex-column olivio-shell-content">
-        <header
-          className="sticky-top d-flex align-items-center justify-content-between px-3 px-md-4 shadow-sm"
-          style={{
-            height: "68px",
-            backgroundColor: "var(--surface)",
-            borderBottom: "1px solid var(--border-subtle)",
-            zIndex: 1030,
-          }}
-        >
-          <div className="d-flex align-items-center gap-3">
+      {/* Main Content */}
+      <div className="flex-grow-1 d-flex flex-column min-w-0">
+        <header className="bg-body border-bottom px-3 px-md-4 py-2 d-flex align-items-center justify-content-between gap-2 sticky-top">
+          <div className="d-flex align-items-center gap-2">
             <button
               type="button"
+              className="btn btn-sm btn-outline-secondary d-lg-none"
               onClick={() => setMobileOpen(true)}
-              className="btn btn-sm btn-outline-secondary d-lg-none p-2"
-              aria-label="Abrir menu gerencial"
+              aria-label="Abrir menu"
             >
-              <Menu className="w-5 h-5" />
+              <Menu size={16} />
             </button>
-            <div className="d-flex align-items-center gap-2">
-              <ShieldCheck className="w-5 h-5 text-gold flex-shrink-0" />
-              <span className="fw-extrabold" style={{ fontSize: "1rem" }}>
-                Administração Geral — Olivio AI
-              </span>
-            </div>
+            <span className="fw-semibold small text-body-secondary">
+              MOY Control Center — <code>moy.ia.br/gestao</code>
+            </span>
           </div>
 
-          <div className="d-flex align-items-center gap-2.5">
-            {totalServicesCount > 0 && (
-              <Link
-                href="/gestao/auditoria"
-                className="badge rounded-pill px-3 py-2 text-decoration-none d-none d-sm-inline-flex align-items-center gap-1.5"
-                style={{
-                  backgroundColor:
-                    healthyServicesCount === totalServicesCount
-                      ? "rgba(28, 164, 93, 0.14)"
-                      : "rgba(220, 53, 69, 0.14)",
-                  color: healthyServicesCount === totalServicesCount ? "var(--emerald)" : "#dc3545",
-                  border: "1px solid currentColor",
-                  fontSize: "0.8rem",
-                }}
-              >
-                <Activity className="w-3.5 h-3.5" />
-                Infra: {healthyServicesCount}/{totalServicesCount} saudáveis
-              </Link>
-            )}
-
+          <div className="d-flex align-items-center gap-2">
+            <Link
+              href="/gestao/infraestrutura"
+              className={`badge text-decoration-none ${
+                health ? (isHealthy ? "text-bg-success" : "text-bg-warning") : "text-bg-secondary"
+              }`}
+            >
+              {health ? `API: ${health.status.toUpperCase()}` : "Saúde: indisponível"}
+            </Link>
             <button
               type="button"
-              onClick={toggleTheme}
-              className="btn btn-sm rounded-3 p-2"
-              style={{
-                backgroundColor: "var(--surface-subtle)",
-                color: "var(--charcoal)",
-                border: "1px solid var(--border-subtle)",
-              }}
-              aria-label="Alternar tema claro/escuro"
-              title="Alternar tema"
+              className="btn btn-sm btn-outline-secondary"
+              onClick={verifyAdminSession}
+              title="Revalidar sessão e saúde"
             >
-              {isDark ? <Sun className="w-4 h-4 text-gold" /> : <Moon className="w-4 h-4" />}
+              <RefreshCw size={14} />
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-secondary"
+              onClick={() => setIsDark((v) => !v)}
+              aria-label="Alternar tema"
+            >
+              {isDark ? <Sun size={14} /> : <Moon size={14} />}
             </button>
           </div>
         </header>
 
-        <main className="flex-grow-1 p-3 p-md-4 mx-auto w-100" style={{ maxWidth: "1260px" }}>
-          {checking ? (
-            <div
-              className="rounded-4 p-5 text-center shadow-sm"
-              style={{ backgroundColor: "var(--surface)", border: "1px solid var(--border-subtle)" }}
-            >
-              <RefreshCw className="w-8 h-8 text-gold animate-spin mx-auto mb-3" />
-              <p className="fw-semibold mb-0">Verificando sessão administrativa...</p>
-            </div>
-          ) : adminUser ? (
-            children
-          ) : null}
-        </main>
+        <main className="flex-grow-1 p-3 p-md-4">{children}</main>
       </div>
     </div>
   );

@@ -19,6 +19,7 @@ import {
   Users,
 } from "lucide-react";
 import { fetchAdminApi } from "@/lib/admin-api";
+import { MaintenanceControlCenter } from "@/components/admin/maintenance-control-center";
 
 interface ExecutiveSummary {
   admin_user: { id: string; full_name: string; email: string };
@@ -26,6 +27,10 @@ interface ExecutiveSummary {
   users: {
     total: number;
     active: number;
+    inactive?: number;
+    admins_active?: number;
+    courtesy_active?: number;
+    other_active?: number;
     new_7d: number;
     new_30d: number;
     trial_active: number;
@@ -44,8 +49,10 @@ interface ExecutiveSummary {
   operations: {
     open_feedbacks: number;
     pending_review_questions: number;
-    pix_confirmed_count: number;
-    pix_confirmed_brl: number;
+    pix_confirmed_count: number | null;
+    pix_confirmed_brl: number | null;
+    pix_data_status?: string;
+    pix_error_detail?: string | null;
   };
   recent_users: Array<{
     id: string;
@@ -359,6 +366,30 @@ export default function GestaoOverviewPage() {
           </div>
 
           {/* Últimos Usuários Cadastrados */}
+          <section className="rounded-4 p-4 shadow-sm mb-4" style={surfaceCard}>
+            <h2 className="h6 fw-extrabold mb-2">Conciliação Exata da Base de Usuários Ativos</h2>
+            <p className="text-muted small mb-3">
+              Fonte única de verdade (elimina divergências entre contas ativas e entitlements):
+            </p>
+            <div className="d-flex flex-wrap gap-2 small">
+              <span className="badge text-bg-primary">Ativos totais: {summary.users.active}</span>
+              <span className="badge text-bg-success">Pagantes: {summary.users.paid_active}</span>
+              <span className="badge text-bg-info">Trial ativo: {summary.users.trial_active}</span>
+              <span className="badge text-bg-warning">Trial expirado: {summary.users.trial_expired}</span>
+              <span className="badge text-bg-secondary">Cortesia (Admin): {summary.users.courtesy_active ?? 0}</span>
+              <span className="badge text-bg-dark">Administradores: {summary.users.admins_active ?? 0}</span>
+              <span className="badge text-bg-light border text-dark">Outros ativos: {summary.users.other_active ?? 0}</span>
+              <span className="badge text-bg-light border text-muted">Inativos: {summary.users.inactive ?? 0}</span>
+            </div>
+            {summary.operations.pix_data_status === "error" && (
+              <div className="alert alert-warning mt-3 mb-0 py-2 small">
+                <strong>Aviso de integridade:</strong> {summary.operations.pix_error_detail || "Falha ao consultar receita PIX (não exibido como zero)."}
+              </div>
+            )}
+          </section>
+
+          <MaintenanceControlCenter compact={true} />
+
           <section className="rounded-4 p-4 shadow-sm" style={surfaceCard}>
             <div className="d-flex justify-content-between align-items-center mb-3 pb-2" style={{ borderBottom: "1px solid var(--border-subtle)" }}>
               <h2 className="h6 fw-extrabold mb-0">Últimos Cadastros</h2>
