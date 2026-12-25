@@ -1,5 +1,5 @@
 """
-Endpoints da Jornada Inteligente de Preparação e DNA do Concurso — Olívio AI.
+Endpoints da Jornada Inteligente de Preparação e DNA do Concurso — Moy IA.
 """
 from __future__ import annotations
 
@@ -216,7 +216,7 @@ async def list_available_exams_for_journey(
     db: AsyncSession = Depends(get_db),
     search: Optional[str] = Query(default=None),
 ) -> Dict[str, Any]:
-    """Lista concursos já processados no Olívio AI com seus respectivos cargos para seleção direta."""
+    """Lista concursos já processados no Moy IA com seus respectivos cargos para seleção direta."""
     stmt = (
         select(Exam)
         .where(Exam.is_active == True)

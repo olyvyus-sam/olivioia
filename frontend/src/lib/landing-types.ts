@@ -88,7 +88,7 @@ export interface GoogleAdsSitelink {
 export const GOOGLE_ADS_SITELINKS: GoogleAdsSitelink[] = [
   {
     titulo: "Experimente Grátis",
-    descricao1: "Conheça o Olivio AI",
+    descricao1: "Conheça o Moy IA",
     descricao2: "Comece a estudar com IA",
     url: `${BASE_SITE_URL}/teste-gratis`,
     path: "/teste-gratis",

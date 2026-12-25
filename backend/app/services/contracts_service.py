@@ -1,5 +1,5 @@
 """
-Serviço de Contratação Eletrônica do Olívio AI.
+Serviço de Contratação Eletrônica do Moy IA.
 Implementa:
 - 7 tabelas auditáveis (contract_templates, contract_versions, commercial_offer_snapshots,
   customer_contracts, contract_acceptances, contract_events, contract_documents);
@@ -104,17 +104,17 @@ PLAN_CONTRACT_CATALOG: Dict[str, Dict[str, Any]] = {
     },
 }
 
-STANDARD_CONTRACT_V1_TEMPLATE = """CONTRATO ELETRÔNICO DE PRESTAÇÃO DE SERVIÇOS DE TECNOLOGIA EDUCACIONAL POR ASSINATURA — OLÍVIO AI
+STANDARD_CONTRACT_V1_TEMPLATE = """CONTRATO ELETRÔNICO DE PRESTAÇÃO DE SERVIÇOS DE TECNOLOGIA EDUCACIONAL POR ASSINATURA — Moy IA
 
 CLÁUSULA 1 — IDENTIFICAÇÃO DAS PARTES
 CONTRATADA: {{razao_social}}, nome fantasia {{nome_fantasia}}, inscrita no CNPJ sob o nº {{cnpj}}, com endereço empresarial em {{endereco_empresa}}, site oficial {{site_empresa}} e canal de atendimento {{email_empresa}}.
 CONTRATANTE: {{nome_contratante}}, inscrito(a) no CPF sob o nº {{cpf_contratante}}, e-mail {{email_contratante}}, identificador interno {{user_id}}.
 
 CLÁUSULA 2 — OBJETO DA CONTRATAÇÃO
-O presente contrato tem por objeto a concessão de licença pessoal, limitada, não exclusiva e intransferível de acesso e utilização da plataforma digital de tecnologia educacional Olívio AI, acessível em https://olivio.com.br, conforme o plano escolhido e as funcionalidades efetivamente disponibilizadas.
+O presente contrato tem por objeto a concessão de licença pessoal, limitada, não exclusiva e intransferível de acesso e utilização da plataforma digital de tecnologia educacional Moy IA, acessível em https://olivio.com.br, conforme o plano escolhido e as funcionalidades efetivamente disponibilizadas.
 
 CLÁUSULA 3 — NATUREZA DOS SERVIÇOS
-Os serviços prestados têm natureza estritamente tecnológica e educacional, consistindo em ambiente digital de apoio à organização de estudos, prática por questões, simulados, revisões e ferramentas assistidas por inteligência artificial. O Olívio AI é iniciativa independente, sem vínculo institucional com bancas examinadoras ou órgãos públicos.
+Os serviços prestados têm natureza estritamente tecnológica e educacional, consistindo em ambiente digital de apoio à organização de estudos, prática por questões, simulados, revisões e ferramentas assistidas por inteligência artificial. O Moy IA é iniciativa independente, sem vínculo institucional com bancas examinadoras ou órgãos públicos.
 
 CLÁUSULA 4 — FUNCIONALIDADES DISPONIBILIZADAS
 As funcionalidades compreendidas nesta contratação são aquelas especificamente listadas no plano selecionado: {{beneficios_plano}}.
@@ -150,7 +150,7 @@ CLÁUSULA 14 — LIMITAÇÕES E POSSIBILIDADE DE IMPRECISÕES DA INTELIGÊNCIA A
 O CONTRATANTE declara ciência de que conteúdos gerados por inteligência artificial podem conter erros, imprecisões ou referências desatualizadas. Informações críticas como editais, retificações, leis, datas de provas e gabaritos devem ser sempre confirmadas nas fontes oficiais do concurso.
 
 CLÁUSULA 15 — AUSÊNCIA DE GARANTIA DE APROVAÇÃO EM CONCURSOS
-A utilização do Olívio AI constitui ferramenta de apoio aos estudos e NÃO garante aprovação, classificação, nomeação, posse ou obtenção de notas mínimas em concursos públicos ou processos seletivos, sem prejuízo da responsabilidade da CONTRATADA pela regular prestação do serviço contratado.
+A utilização do Moy IA constitui ferramenta de apoio aos estudos e NÃO garante aprovação, classificação, nomeação, posse ou obtenção de notas mínimas em concursos públicos ou processos seletivos, sem prejuízo da responsabilidade da CONTRATADA pela regular prestação do serviço contratado.
 
 CLÁUSULA 16 — DISPONIBILIDADE DOS SERVIÇOS
 A CONTRATADA empregará esforços contínuos para manter a plataforma disponível, podendo ocorrer interrupções temporárias por manutenção, atualizações ou instabilidades de infraestrutura de terceiros, observados os direitos legais do consumidor em caso de falha relevante na prestação.
@@ -159,7 +159,7 @@ CLÁUSULA 17 — MANUTENÇÕES E ATUALIZAÇÕES
 Manutenções programadas que possam afetar significativamente o acesso serão comunicadas sempre que possível com antecedência. Melhorias evolutivas poderão ser incorporadas sem ônus adicional durante a vigência já paga.
 
 CLÁUSULA 18 — PROPRIEDADE INTELECTUAL
-A marca Olívio AI, códigos-fonte, interfaces, metodologias e conteúdos originais pertencem à CONTRATADA. Materiais inseridos pelo CONTRATANTE permanecem sob sua titularidade, autorizando-se apenas o tratamento técnico necessário à execução das funcionalidades solicitadas.
+A marca Moy IA, códigos-fonte, interfaces, metodologias e conteúdos originais pertencem à CONTRATADA. Materiais inseridos pelo CONTRATANTE permanecem sob sua titularidade, autorizando-se apenas o tratamento técnico necessário à execução das funcionalidades solicitadas.
 
 CLÁUSULA 19 — LICENÇA DE UTILIZAÇÃO DA PLATAFORMA
 É vedada a revenda, cessão, compartilhamento comercial de credenciais, engenharia reversa ou extração automatizada não autorizada dos conteúdos e bancos de dados da plataforma.
@@ -354,7 +354,7 @@ async def ensure_contracts_schema(db: AsyncSession) -> None:
         await db.execute(
             sa_text("""
                 INSERT INTO contract_templates (id, slug, name, is_active)
-                VALUES (:id, 'assinatura-padrao', 'Contrato Eletrônico de Prestação de Serviços de Tecnologia Educacional por Assinatura — Olívio AI', TRUE)
+                VALUES (:id, 'assinatura-padrao', 'Contrato Eletrônico de Prestação de Serviços de Tecnologia Educacional por Assinatura — Moy IA', TRUE)
             """),
             {"id": str(tpl_id)},
         )
@@ -373,7 +373,7 @@ async def ensure_contracts_schema(db: AsyncSession) -> None:
                      change_summary, status, published_by, published_at, effective_at)
                 VALUES
                     (:id, :tid, '1.0',
-                     'Contrato Eletrônico de Prestação de Serviços de Tecnologia Educacional por Assinatura — Olívio AI',
+                     'Contrato Eletrônico de Prestação de Serviços de Tecnologia Educacional por Assinatura — Moy IA',
                      :content, :sha,
                      'Versão inicial (1.0) com 31 cláusulas completas em conformidade com CDC, CC, Decreto 7.962/13, Marco Civil, LGPD e MP 2.200-2/01.',
                      'active', 'system', NOW(), NOW())
@@ -618,7 +618,7 @@ async def create_and_persist_contract(
             "osid": str(snapshot_id),
             "sid": (session_id or "")[:80] or None,
             "sha": preview["content_sha256"],
-            "cbtext": "Li e aceito o Contrato de Prestação de Serviços do Olívio AI e estou de acordo com as condições do plano selecionado.",
+            "cbtext": "Li e aceito o Contrato de Prestação de Serviços do Moy IA e estou de acordo com as condições do plano selecionado.",
             "iph": hash_ip(ip_address),
             "ua": (user_agent or "")[:250] or None,
             "acc": now,
@@ -645,7 +645,7 @@ async def create_and_persist_contract(
     filename = f"Contrato_{brand_tag}_{contract_number}.pdf"
     pdf_path = os.path.join(CONTRACTS_STORAGE_DIR, filename)
     summary_rows = [
-        ("Contratada", f"{COMPANY_INFO['razao_social']} (Olívio AI) — CNPJ {COMPANY_INFO['cnpj']}"),
+        ("Contratada", f"{COMPANY_INFO['razao_social']} (Moy IA) — CNPJ {COMPANY_INFO['cnpj']}"),
         ("Contratante", f"{user.full_name} — CPF {user.cpf or 'Não informado'} — {user.email}"),
         ("Plano Contratado", f"{preview['plan_name']} ({preview['duration_months']} meses)"),
         ("Modalidade / Renovação", preview["modality_label"]),
@@ -771,7 +771,7 @@ async def finalize_contract_on_payment_confirmed(
 
 # ==============================================================================
 # MODELO VERSIONADO 1.0-MOY (HOMOLOGAÇÃO — INATIVO ATÉ APROVAÇÃO FINAL)
-# Preserva STANDARD_CONTRACT_V1_TEMPLATE (Olívio AI v1.0) e seu SHA-256 intactos.
+# Preserva STANDARD_CONTRACT_V1_TEMPLATE (Moy IA v1.0) e seu SHA-256 intactos.
 # ==============================================================================
 
 MOY_CLAUSE_13_FINAL = (
@@ -787,10 +787,10 @@ MOY_CLAUSE_13_FINAL = (
 )
 
 def build_moy_v1_contract_template() -> str:
-    """Deriva a minuta 1.0-MOY a partir de v1.0 sem alterar o template histórico da Olívio AI."""
+    """Deriva a minuta 1.0-MOY a partir de v1.0 sem alterar o template histórico da Moy IA."""
     tpl = STANDARD_CONTRACT_V1_TEMPLATE
-    tpl = tpl.replace("OLÍVIO AI", "MOY")
-    tpl = tpl.replace("Olívio AI", "MOY")
+    tpl = tpl.replace("Moy IA", "MOY")
+    tpl = tpl.replace("Moy IA", "MOY")
     tpl = tpl.replace("suporte@olivio.com.br", "suporte@moy.ia.br")
     tpl = tpl.replace(
         "https://olivio.com.br/politica-de-privacidade",
@@ -814,7 +814,7 @@ async def seed_moy_contract_version(db: AsyncSession, activate: bool = False) ->
     """
     Cadastra a versão 1.0-MOY em contract_templates / contract_versions.
     Por padrão o template fica inativo e a versão em rascunho.
-    Nunca altera ou desativa o template histórico 'assinatura-padrao' (Olívio AI v1.0).
+    Nunca altera ou desativa o template histórico 'assinatura-padrao' (Moy IA v1.0).
     """
     await ensure_contracts_schema(db)
     t_row = (

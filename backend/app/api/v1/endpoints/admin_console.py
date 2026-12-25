@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import desc, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import require_role
+from app.services.admin_rbac import require_admin_permission
 from app.core.config import settings
 from app.core.database import get_db
 from app.models.admin_audit import AdminAuditLog
@@ -99,22 +100,48 @@ async def get_executive_summary(
         await db.execute(select(func.count(Question.id)).where(Question.review_status == "needs_review"))
     ).scalar_one()
 
-    # Receita PIX confirmada (se houver registros em pix_discount_usages)
-    pix_confirmed_cents = 0
-    pix_confirmed_count = 0
-    try:
-        pix_res = await db.execute(
-            text(
-                "SELECT count(*), COALESCE(SUM(discounted_price_cents), 0) "
-                "FROM pix_discount_usages WHERE status IN ('confirmed', 'received', 'paid', 'PAID')"
+    # Classificação completa de usuários ativos (elimina divergência de contas admin/cortesia/outros)
+    admins_active = (
+        await db.execute(
+            select(func.count(User.id)).where(
+                User.is_active == True,
+                User.role == UserRoleEnum.ADMIN,
             )
         )
-        row = pix_res.first()
+    ).scalar_one()
+    courtesy_active = (
+        await db.execute(
+            select(func.count(AccessEntitlement.id)).where(
+                AccessEntitlement.status == AccessStateEnum.ACCESS_GRANTED_ADMIN.value
+            )
+        )
+    ).scalar_one()
+    inactive_users = max(0, int(total_users) - int(active_users))
+    classified_active = int(paid_active) + int(trial_active) + int(trial_expired) + int(courtesy_active) + int(admins_active)
+    other_active_users = max(0, int(active_users) - classified_active)
+
+    # Receita PIX confirmada (honestidade de dados: nunca mascarar falha SQL como zero)
+    pix_confirmed_cents: Optional[int] = 0
+    pix_confirmed_count: Optional[int] = 0
+    pix_data_status = "observed"
+    pix_error_detail: Optional[str] = None
+    try:
+        async with db.begin_nested():
+            pix_res = await db.execute(
+                text(
+                    "SELECT count(*), COALESCE(SUM(discounted_price_cents), 0) "
+                    "FROM pix_discount_usages WHERE status IN ('confirmed', 'received', 'paid', 'PAID')"
+                )
+            )
+            row = pix_res.first()
         if row:
             pix_confirmed_count = int(row[0] or 0)
             pix_confirmed_cents = int(row[1] or 0)
-    except Exception:
-        pass
+    except Exception as exc:
+        pix_confirmed_count = None
+        pix_confirmed_cents = None
+        pix_data_status = "error"
+        pix_error_detail = f"Falha ao consultar pix_discount_usages: {type(exc).__name__}"
 
     recent_users_rows = (
         await db.execute(
@@ -137,6 +164,10 @@ async def get_executive_summary(
         "users": {
             "total": total_users,
             "active": active_users,
+            "inactive": inactive_users,
+            "admins_active": admins_active,
+            "courtesy_active": courtesy_active,
+            "other_active": other_active_users,
             "new_7d": new_users_7d,
             "new_30d": new_users_30d,
             "trial_active": trial_active,
@@ -156,7 +187,9 @@ async def get_executive_summary(
             "open_feedbacks": open_feedbacks,
             "pending_review_questions": pending_review_q,
             "pix_confirmed_count": pix_confirmed_count,
-            "pix_confirmed_brl": round(pix_confirmed_cents / 100.0, 2),
+            "pix_confirmed_brl": round(pix_confirmed_cents / 100.0, 2) if pix_confirmed_cents is not None else None,
+            "pix_data_status": pix_data_status,
+            "pix_error_detail": pix_error_detail,
         },
         "recent_users": [
             {
@@ -601,3 +634,218 @@ async def admin_update_security_rules(
     cfg.turnstile_enabled = payload.turnstile_enabled
     await db.commit()
     return {"message": "Regras de segurança atualizadas com sucesso."}
+
+
+# ============================================================================
+# CONTROLE INDEPENDENTE DO MODO DE MANUTENÇÃO (REQUISITO P0) & RBAC GRANULAR
+# ============================================================================
+
+class MaintenanceScopeUpdatePayload(BaseModel):
+    enabled: Optional[bool] = None
+    title: Optional[str] = Field(default=None, max_length=180)
+    message: Optional[str] = Field(default=None, max_length=2000)
+    scheduled_start_at: Optional[datetime] = None
+    scheduled_end_at: Optional[datetime] = None
+    estimated_return_at: Optional[datetime] = None
+    clear_schedule: bool = False
+    clear_estimated_return: bool = False
+    reason: str = Field(..., min_length=5, max_length=1000)
+    confirm_global: bool = False
+
+
+class CancelSchedulePayload(BaseModel):
+    reason: str = Field(..., min_length=5, max_length=1000)
+
+
+class AssignRbacRolePayload(BaseModel):
+    rbac_role: str = Field(..., min_length=2, max_length=48)
+    reason: str = Field(..., min_length=5, max_length=500)
+
+
+@router.get("/maintenance", summary="Estado real, agendamentos e histórico da Central de Manutenção")
+async def get_admin_maintenance_center(
+    history_limit: int = Query(30, ge=1, le=200),
+    ctx=Depends(require_admin_permission("maintenance:read")),
+    db: AsyncSession = Depends(get_db),
+):
+    from app.services.maintenance_service import get_admin_maintenance_overview
+
+    return await get_admin_maintenance_overview(db, history_limit=history_limit)
+
+
+@router.put("/maintenance/{scope_key}", summary="Ativar, desativar ou agendar manutenção por escopo independente")
+async def update_admin_maintenance_scope(
+    scope_key: str,
+    payload: MaintenanceScopeUpdatePayload,
+    request: Request,
+    ctx=Depends(require_admin_permission("maintenance:write")),
+    db: AsyncSession = Depends(get_db),
+):
+    from app.services.maintenance_service import VALID_SCOPE_KEYS, update_maintenance_scope
+
+    if scope_key not in VALID_SCOPE_KEYS:
+        raise HTTPException(status_code=404, detail=f"Escopo de manutenção inválido: {scope_key}")
+
+    if scope_key == "global_system":
+        if "maintenance:global" not in ctx.permissions:
+            raise HTTPException(status_code=403, detail="Permissão maintenance:global exigida para manutenção geral.")
+        if (payload.enabled is True or payload.scheduled_start_at is not None) and not payload.confirm_global:
+            raise HTTPException(
+                status_code=400,
+                detail="Ativação ou agendamento de manutenção geral exige confirmação explícita (confirm_global=true).",
+            )
+
+    try:
+        return await update_maintenance_scope(
+            db,
+            scope_key=scope_key,
+            actor=ctx.user,
+            reason=payload.reason,
+            enabled=payload.enabled,
+            title=payload.title,
+            message=payload.message,
+            scheduled_start_at=payload.scheduled_start_at,
+            scheduled_end_at=payload.scheduled_end_at,
+            estimated_return_at=payload.estimated_return_at,
+            clear_schedule=payload.clear_schedule,
+            clear_estimated_return=payload.clear_estimated_return,
+            ip_address=request.client.host if request.client else None,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/maintenance/{scope_key}/cancel-schedule", summary="Cancelar janela de manutenção agendada")
+async def cancel_admin_maintenance_schedule(
+    scope_key: str,
+    payload: CancelSchedulePayload,
+    request: Request,
+    ctx=Depends(require_admin_permission("maintenance:write")),
+    db: AsyncSession = Depends(get_db),
+):
+    from app.services.maintenance_service import VALID_SCOPE_KEYS, update_maintenance_scope
+
+    if scope_key not in VALID_SCOPE_KEYS:
+        raise HTTPException(status_code=404, detail=f"Escopo de manutenção inválido: {scope_key}")
+
+    try:
+        return await update_maintenance_scope(
+            db,
+            scope_key=scope_key,
+            actor=ctx.user,
+            reason=payload.reason,
+            clear_schedule=True,
+            ip_address=request.client.host if request.client else None,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.get("/maintenance/history", summary="Histórico auditável de alterações do modo de manutenção")
+async def get_admin_maintenance_history(
+    scope_key: Optional[str] = Query(None),
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    ctx=Depends(require_admin_permission("maintenance:read")),
+    db: AsyncSession = Depends(get_db),
+):
+    from app.models.control_center import MaintenanceHistory
+
+    stmt = select(MaintenanceHistory).order_by(desc(MaintenanceHistory.created_at))
+    if scope_key:
+        stmt = stmt.where(MaintenanceHistory.scope_key == scope_key)
+    rows = (await db.execute(stmt.offset(offset).limit(limit))).scalars().all()
+    return [
+        {
+            "id": str(h.id),
+            "scope_key": h.scope_key,
+            "action": h.action,
+            "reason": h.reason,
+            "actor_email": h.actor_email,
+            "previous_state": h.previous_state_json,
+            "new_state": h.new_state_json,
+            "cloudflare_purge_status": h.cloudflare_purge_status,
+            "cloudflare_purge_detail": h.cloudflare_purge_detail,
+            "correlation_id": h.correlation_id,
+            "created_at": h.created_at.isoformat() if h.created_at else None,
+        }
+        for h in rows
+    ]
+
+
+@router.get("/rbac/roles", summary="Catálogo oficial de perfis RBAC e permissões do MOY Control Center")
+async def list_admin_rbac_roles(
+    ctx=Depends(require_admin_permission("security:read")),
+):
+    from app.services.admin_rbac import RBAC_ROLES
+
+    return [
+        {
+            "role_key": key,
+            "label": meta["label"],
+            "description": meta["description"],
+            "permissions": sorted(meta["permissions"]),
+        }
+        for key, meta in RBAC_ROLES.items()
+    ]
+
+
+@router.put("/rbac/users/{target_user_id}/role", summary="Atribuir perfil RBAC granular a um administrador")
+async def assign_admin_rbac_role(
+    target_user_id: uuid.UUID,
+    payload: AssignRbacRolePayload,
+    request: Request,
+    ctx=Depends(require_admin_permission("security:write")),
+    db: AsyncSession = Depends(get_db),
+):
+    from app.models.control_center import AdminRoleAssignment
+    from app.services.admin_rbac import RBAC_ROLES
+
+    if payload.rbac_role not in RBAC_ROLES:
+        raise HTTPException(status_code=400, detail=f"Perfil RBAC inválido: {payload.rbac_role}")
+
+    target_user = (await db.execute(select(User).where(User.id == target_user_id))).scalar_one_or_none()
+    if not target_user:
+        raise HTTPException(status_code=404, detail="Usuário não encontrado.")
+    target_role_str = target_user.role.value if hasattr(target_user.role, "value") else str(target_user.role)
+    if target_role_str != UserRoleEnum.ADMIN.value:
+        raise HTTPException(status_code=400, detail="Apenas contas com papel ADMIN podem receber perfis RBAC do console.")
+
+    existing = (
+        await db.execute(select(AdminRoleAssignment).where(AdminRoleAssignment.user_id == target_user_id))
+    ).scalar_one_or_none()
+    previous_role = existing.rbac_role if existing else "superadmin"
+    if existing:
+        existing.rbac_role = payload.rbac_role
+        existing.assigned_by_id = ctx.user.id
+        existing.reason = payload.reason.strip()
+    else:
+        db.add(
+            AdminRoleAssignment(
+                user_id=target_user_id,
+                rbac_role=payload.rbac_role,
+                assigned_by_id=ctx.user.id,
+                reason=payload.reason.strip(),
+            )
+        )
+
+    await record_admin_audit(
+        db,
+        ctx.user,
+        action="rbac_role_assigned",
+        target_type="user",
+        target_id=str(target_user_id),
+        details={
+            "previous_role": previous_role,
+            "new_role": payload.rbac_role,
+            "reason": payload.reason.strip(),
+        },
+        ip_address=request.client.host if request.client else None,
+    )
+    await db.commit()
+    return {
+        "user_id": str(target_user_id),
+        "previous_role": previous_role,
+        "rbac_role": payload.rbac_role,
+        "status": "updated",
+    }

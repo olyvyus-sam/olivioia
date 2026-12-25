@@ -58,7 +58,7 @@ export async function generateMetadata({
       title,
       description,
       url: `https://olivio.com.br/concurso/${exam.id}`,
-      siteName: "OLIVIO AI",
+      siteName: "Moy IA",
       locale: "pt_BR",
       type: "website",
     },
@@ -83,7 +83,7 @@ export default async function PublicConcursoPage({
     description: `Plano de estudos inteligente, questões comentadas e Flashcards com revisão inteligente para ${exam.title}.`,
     provider: {
       "@type": "Organization",
-      name: "OLIVIO AI",
+      name: "Moy IA",
       sameAs: "https://olivio.com.br",
     },
   };
@@ -167,7 +167,7 @@ export default async function PublicConcursoPage({
 
             <div className="card bg-forest border border-gold rounded-4 p-4">
               <h2 className="h5 fw-extrabold text-cream mb-3">
-                O que você desbloqueia ao estudar este edital na OLIVIO AI
+                O que você desbloqueia ao estudar este edital na Moy IA
               </h2>
               <ul className="list-unstyled d-flex flex-column gap-2 small mb-0">
                 <li className="d-flex align-items-center gap-2">

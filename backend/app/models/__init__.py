@@ -150,3 +150,6 @@ from app.models.question_gateway import (
     ExternalQuestionUserHistory,
     AuthorialQuestionSyncRegistry,
 )
+
+from app.models.control_center import AdminSession, AdminRoleAssignment, MaintenanceScopeState, MaintenanceHistory  # noqa: F401
+

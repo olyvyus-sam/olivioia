@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ShieldAlert, ShieldCheck, RefreshCw, Save, CheckCircle2, Ban } from "lucide-react";
-import { fetchApi } from "@/lib/api";
+import { fetchAdminApi } from "@/lib/admin-api";
 
 interface SecurityOverview {
   total_users: number;
@@ -55,9 +55,9 @@ export default function GestaoSegurancaPage() {
     setLoading(true);
     try {
       const [ov, evs, rls] = await Promise.all([
-        fetchApi<SecurityOverview>("/admin/security/overview"),
-        fetchApi<SecurityEventItem[]>("/admin/security/events?limit=50"),
-        fetchApi<SecurityRules>("/admin/security/rules"),
+        fetchAdminApi<SecurityOverview>("/admin/security/overview"),
+        fetchAdminApi<SecurityEventItem[]>("/admin/security/events?limit=50"),
+        fetchAdminApi<SecurityRules>("/admin/security/rules"),
       ]);
       setOverview(ov);
       setEvents(evs);
@@ -79,7 +79,7 @@ export default function GestaoSegurancaPage() {
     setSavingRules(true);
     setFeedback(null);
     try {
-      const res = await fetchApi<{ message: string }>("/admin/security/rules", {
+      const res = await fetchAdminApi<{ message: string }>("/admin/security/rules", {
         method: "PUT",
         body: JSON.stringify(rules),
       });
@@ -93,7 +93,7 @@ export default function GestaoSegurancaPage() {
 
   const handleReview = async (id: string, decision: "approved" | "blocked") => {
     try {
-      await fetchApi(`/admin/security/events/${id}/review`, {
+      await fetchAdminApi(`/admin/security/events/${id}/review`, {
         method: "POST",
         body: JSON.stringify({ decision }),
       });

@@ -1,5 +1,5 @@
 """
-Serviço de Governança Jurídica, Privacidade e Conformidade LGPD do Olívio AI.
+Serviço de Governança Jurídica, Privacidade e Conformidade LGPD do Moy IA.
 Gerencia versionamento de documentos (SHA-256), histórico imutável de aceites,
 consentimentos opcionais, logs de cookies e solicitações de titulares (DSAR).
 """
@@ -35,20 +35,20 @@ CATEGORY_LABELS: Dict[str, str] = {
 }
 
 DEFAULT_TERMS_V1_SUMMARY = (
-    "Versão inicial oficial (1.0) dos Termos de Uso do Olívio AI — "
+    "Versão inicial oficial (1.0) dos Termos de Uso do Moy IA — "
     "publicada em 05/12/2026 por Olivio Pereira Ferreira (CNPJ 39.936.344/0001-42)."
 )
 
 DEFAULT_PRIVACY_V1_SUMMARY = (
-    "Versão inicial oficial (1.0) da Política de Privacidade do Olívio AI — "
+    "Versão inicial oficial (1.0) da Política de Privacidade do Moy IA — "
     "conformidade LGPD (Lei nº 13.709/2018) e Marco Civil da Internet, publicada em 05/12/2026."
 )
 
 # Textos integrais oficiais v1.0 (hash SHA-256 calculado dinamicamente na inicialização)
-DEFAULT_TERMS_V1_CONTENT = """TERMOS DE USO — OLÍVIO AI
+DEFAULT_TERMS_V1_CONTENT = """TERMOS DE USO — Moy IA
 Última atualização: 5 de dezembro de 2026
 
-1. Sobre o Olívio AI — Plataforma digital de tecnologia educacional com IA para preparação para concursos públicos (https://olivio.com.br).
+1. Sobre o Moy IA — Plataforma digital de tecnologia educacional com IA para preparação para concursos públicos (https://olivio.com.br).
 2. Cadastro e conta de usuário — Conta pessoal e intransferível; contratação de planos pagos destinada a maiores de 18 anos ou legalmente capazes.
 3. Utilização da inteligência artificial — Conteúdos gerados por IA podem conter imprecisões; consultar sempre editais, leis e gabaritos oficiais.
 4. Finalidade educacional e ausência de garantia de aprovação — Ferramenta de apoio; não garante aprovação, classificação ou posse.
@@ -64,7 +64,7 @@ DEFAULT_TERMS_V1_CONTENT = """TERMOS DE USO — OLÍVIO AI
 14. Legislação aplicável — CDC, Marco Civil da Internet e LGPD.
 15. Atendimento e contato — Olivio Pereira Ferreira | CNPJ: 39.936.344/0001-42 | Rua Ernestina Monteiro Pordeus, 113 Manaíra João Pessoa - PB | suporte@olivio.com.br."""
 
-DEFAULT_PRIVACY_V1_CONTENT = """POLÍTICA DE PRIVACIDADE — OLÍVIO AI
+DEFAULT_PRIVACY_V1_CONTENT = """POLÍTICA DE PRIVACIDADE — Moy IA
 Última atualização: 5 de dezembro de 2026
 
 1. Controlador dos dados pessoais — Olivio Pereira Ferreira | CNPJ: 39.936.344/0001-42 | Rua Ernestina Monteiro Pordeus, 113 Manaíra João Pessoa PB | Canal de privacidade: suporte@olivio.com.br.
@@ -206,8 +206,8 @@ async def ensure_privacy_schema(db: AsyncSession) -> None:
 
     # Seed v1.0 dos documentos oficiais (idempotente — nunca sobrescreve versões existentes)
     for doc_type, title, content, summary in (
-        ("terms_of_use", "Termos de Uso — Olívio AI", DEFAULT_TERMS_V1_CONTENT, DEFAULT_TERMS_V1_SUMMARY),
-        ("privacy_policy", "Política de Privacidade — Olívio AI", DEFAULT_PRIVACY_V1_CONTENT, DEFAULT_PRIVACY_V1_SUMMARY),
+        ("terms_of_use", "Termos de Uso — Moy IA", DEFAULT_TERMS_V1_CONTENT, DEFAULT_TERMS_V1_SUMMARY),
+        ("privacy_policy", "Política de Privacidade — Moy IA", DEFAULT_PRIVACY_V1_CONTENT, DEFAULT_PRIVACY_V1_SUMMARY),
     ):
         exists = (
             await db.execute(

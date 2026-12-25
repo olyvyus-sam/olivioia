@@ -8,8 +8,8 @@ class Settings(BaseSettings):
     SQL_ECHO: bool = False
     PROJECT_NAME: str = "Plataforma Concursos IA"
 
-    # Parametrização Multi-Marca (padrão preserva Olívio AI integralmente)
-    BRAND_NAME: str = "Olívio AI"
+    # Parametrização Multi-Marca (padrão preserva Moy IA integralmente)
+    BRAND_NAME: str = "Moy IA"
     BRAND_LEGAL_NAME: str = "Olivio Pereira Ferreira"
     BRAND_CNPJ: str = "39.936.344/0001-42"
     SUPPORT_EMAIL: str = "suporte@olivio.com.br"

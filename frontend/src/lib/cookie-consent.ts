@@ -24,7 +24,7 @@ export interface CookieAuditItem {
 export const COOKIE_AUDIT_INVENTORY: CookieAuditItem[] = [
   {
     name: "access_token / refresh_token",
-    provider: "Olívio AI (próprio)",
+    provider: "Moy IA (próprio)",
     category: "Essenciais",
     purpose: "Autenticação segura e manutenção da sessão logada do estudante.",
     retention: "Sessão / até 30 dias",
@@ -32,7 +32,7 @@ export const COOKIE_AUDIT_INVENTORY: CookieAuditItem[] = [
   },
   {
     name: "olivio_cookie_prefs_v1",
-    provider: "Olívio AI (próprio)",
+    provider: "Moy IA (próprio)",
     category: "Essenciais",
     purpose: "Armazena as preferências de privacidade e cookies escolhidas pelo visitante.",
     retention: "12 meses",
@@ -40,7 +40,7 @@ export const COOKIE_AUDIT_INVENTORY: CookieAuditItem[] = [
   },
   {
     name: "olivio-theme / contexto de estudo",
-    provider: "Olívio AI (próprio)",
+    provider: "Moy IA (próprio)",
     category: "Funcionalidade",
     purpose: "Lembra preferência de tema claro/escuro e concurso ativo na interface.",
     retention: "Persistente no navegador",

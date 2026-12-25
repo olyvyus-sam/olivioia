@@ -69,7 +69,7 @@ const FAQ_ITEMS: FaqItem[] = [
     answer:
       "Confirmado: a plataforma é totalmente responsiva e funciona diretamente no navegador em qualquer dispositivo.",
     pendingNote:
-      "A confirmar para a MOY: a referência da Olivio AI cita instalação como aplicativo (PWA); a disponibilidade do modo aplicativo no lançamento ainda precisa de confirmação.",
+      "A confirmar para a MOY: a referência da Moy IA cita instalação como aplicativo (PWA); a disponibilidade do modo aplicativo no lançamento ainda precisa de confirmação.",
   },
 ];
 
@@ -95,7 +95,7 @@ export function MoyFaqSection({ id = "faq" }: { id?: string }) {
             Perguntas frequentes sobre a MOY
           </h2>
           <p className="moy-faq-lead">
-            Lista completa na ordem oficial da Olivio AI, adaptada para a MOY e
+            Lista completa na ordem oficial da Moy IA, adaptada para a MOY e
             com sinalização explícita das condições ainda pendentes de
             confirmação.
           </p>

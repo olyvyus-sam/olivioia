@@ -376,7 +376,7 @@ export default function ExamDetailPage() {
         Voltar para Concursos Disponíveis
       </Link>
 
-      {/* Banner Principal do Concurso — Padrão Olivio AI (Navy & Gold) */}
+      {/* Banner Principal do Concurso — Padrão Moy IA (Navy & Gold) */}
       <div className="bg-navy text-cream border border-gold rounded-2xl p-6 lg:p-8 shadow-md space-y-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-2">

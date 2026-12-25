@@ -1,6 +1,6 @@
 """
 Camada de Segurança Documental, Deduplicação SHA-256, Proteção Anti-SSRF,
-Blindagem Anti-Prompt-Injection e Limpeza Segura de Arquivos Temporários do Olívio AI.
+Blindagem Anti-Prompt-Injection e Limpeza Segura de Arquivos Temporários do Moy IA.
 """
 from __future__ import annotations
 
@@ -289,7 +289,7 @@ async def run_safe_temp_cleanup(
     failed_retention_hours: int = 72,
 ) -> Dict[str, Any]:
     """
-    Rotina segura de limpeza de arquivos temporários do Olívio AI:
+    Rotina segura de limpeza de arquivos temporários do Moy IA:
     - Restrita exclusivamente a /app/storage/journey_tmp/
     - Impede execuções concorrentes via asyncio.Lock
     - Nunca elimina baseado apenas em idade: verifica status, persistência confirmada e ausência de tarefas ativas

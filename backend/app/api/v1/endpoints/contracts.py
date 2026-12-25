@@ -93,7 +93,7 @@ async def verify_contract_integrity(
         return {
             "valid": False,
             "exists": False,
-            "message": "Código de verificação não localizado na base de contratos do Olívio AI.",
+            "message": "Código de verificação não localizado na base de contratos do Moy IA.",
         }
 
     recomputed = _sha256(row["rendered_text"])

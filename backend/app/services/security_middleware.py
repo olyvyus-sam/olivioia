@@ -1,6 +1,6 @@
 """
 Middleware de Segurança HTTP (Headers OWASP) e Rate-Limiting em Redis (Anti-Brute-Force
-e Anti-Abuso de IA) — Olívio AI.
+e Anti-Abuso de IA) — Moy IA.
 """
 from __future__ import annotations
 

@@ -738,7 +738,7 @@ export function SessionSimuladoModal({
                 })}
               </div>
 
-              {/* Atalho exclusivo OLIVIO AI: Perguntar ao Tutor direto da questão respondida */}
+              {/* Atalho exclusivo Moy IA: Perguntar ao Tutor direto da questão respondida */}
               {currentFeedback && onAskTutor && (
                 <div className="flex justify-end">
                   <button
@@ -882,7 +882,7 @@ export function SessionSimuladoModal({
                 </div>
               </div>
 
-              {/* CTA exclusivo OLIVIO AI: Gerar Flashcards dos erros */}
+              {/* CTA exclusivo Moy IA: Gerar Flashcards dos erros */}
               {result.incorrect_count > 0 && onGenerateFlashcardsFromErrors && (
                 <button
                   type="button"

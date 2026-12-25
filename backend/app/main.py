@@ -11,6 +11,7 @@ from app.services.catalog_pipeline import catalog_pipeline_service
 from app.services.contest_dna_service import daily_maintenance_loop
 from app.services.document_research_agent import continuous_ssot_monitoring_loop
 from app.services.security_middleware import SecurityAndRateLimitMiddleware
+from app.services.maintenance_middleware import MaintenanceEnforcementMiddleware
 
 
 install_webhook_log_redaction()
@@ -43,6 +44,7 @@ app = FastAPI(
 
 # Segurança OWASP + Rate-Limiting em Redis
 app.add_middleware(SecurityAndRateLimitMiddleware)
+app.add_middleware(MaintenanceEnforcementMiddleware)
 
 # Configuração Segura de CORS
 if settings.ALLOWED_ORIGINS:

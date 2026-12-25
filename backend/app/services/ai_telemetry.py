@@ -1,6 +1,6 @@
 """
 Telemetria Real de IA, Cache Redis de Respostas LLM e Configurações Dinâmicas
-de Roteamento (incluindo Modo Custo Externo Zero) — Olívio AI.
+de Roteamento (incluindo Modo Custo Externo Zero) — Moy IA.
 """
 from __future__ import annotations
 

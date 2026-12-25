@@ -1,5 +1,5 @@
 """
-Módulo de Contexto de Preparação e Seleção de Cargo da Olivio AI.
+Módulo de Contexto de Preparação e Seleção de Cargo da Moy IA.
 Gerencia o edital e cargo ativos do estudante, compartilhados por todas as ferramentas da plataforma.
 """
 from typing import Annotated, Any, Dict, List, Optional

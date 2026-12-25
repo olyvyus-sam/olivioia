@@ -1,31 +1,41 @@
+from datetime import datetime, timezone
+from typing import Annotated, Optional
 import uuid
-from typing import Annotated
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.security import decode_token
+from app.models.control_center import AdminSession
 from app.models.user import User, UserRoleEnum
 from app.schemas.user import TokenPayload
 
 oauth2_scheme = OAuth2PasswordBearer(
-    tokenUrl=f"{settings.API_V1_STR}/auth/login"
+    tokenUrl=f"{settings.API_V1_STR}/auth/login",
+    auto_error=False,
 )
+
+ADMIN_COOKIE_NAME = "moy_admin_session"
 
 
 async def get_current_user(
+    request: Request,
     db: Annotated[AsyncSession, Depends(get_db)],
-    token: Annotated[str, Depends(oauth2_scheme)],
+    token: Annotated[Optional[str], Depends(oauth2_scheme)],
 ) -> User:
-    """Valida o token JWT e retorna o usuário autenticado atual."""
+    """Valida o token JWT (Bearer ou cookie HttpOnly administrativo) e retorna o usuário autenticado."""
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Credenciais inválidas ou expiradas",
         headers={"WWW-Authenticate": "Bearer"},
     )
-    payload = decode_token(token)
+    effective_token = token or request.cookies.get(ADMIN_COOKIE_NAME)
+    if not effective_token:
+        raise credentials_exception
+
+    payload = decode_token(effective_token)
     if not payload:
         raise credentials_exception
 
@@ -38,6 +48,19 @@ async def get_current_user(
         user_uuid = uuid.UUID(user_id_str)
     except ValueError:
         raise credentials_exception
+
+    # Se for sessão administrativa com jti, verificar revogação no servidor
+    if payload.get("scope") == "admin" and payload.get("jti"):
+        sess = (
+            await db.execute(select(AdminSession).where(AdminSession.jti == str(payload["jti"])))
+        ).scalar_one_or_none()
+        now = datetime.now(timezone.utc)
+        if not sess or sess.revoked_at is not None or sess.expires_at <= now:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Sessão administrativa expirada ou revogada",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
 
     result = await db.execute(select(User).where(User.id == user_uuid))
     user = result.scalar_one_or_none()

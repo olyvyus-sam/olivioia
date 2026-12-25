@@ -264,8 +264,8 @@ async def update_communication_preferences(
     """Atualiza preferências de comunicação opcionais preservando histórico imutável de consentimentos/revogações."""
     current = await get_latest_user_consents(db, current_user.id)
     purposes = {
-        "marketing_promotional": "Ofertas promocionais e campanhas comerciais do Olívio AI",
-        "newsletter": "Newsletter educacional do Olívio AI",
+        "marketing_promotional": "Ofertas promocionais e campanhas comerciais do Moy IA",
+        "newsletter": "Newsletter educacional do Moy IA",
         "exam_alerts": "Alertas de concursos e editais",
         "study_reminders": "Lembretes de rotina de estudos",
         "product_updates": "Novidades e atualizações da plataforma",
@@ -319,7 +319,7 @@ async def export_my_personal_data(
     return {
         "exported_at": datetime.now(timezone.utc).isoformat(),
         "controller": {
-            "name": "Olívio AI — Olivio Pereira Ferreira",
+            "name": "Moy IA — Olivio Pereira Ferreira",
             "cnpj": "39.936.344/0001-42",
             "contact": "suporte@olivio.com.br",
         },

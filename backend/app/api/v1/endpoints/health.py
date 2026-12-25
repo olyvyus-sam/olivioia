@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 import httpx
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -51,3 +51,15 @@ async def check_health(db: AsyncSession = Depends(get_db)):
         version="0.1.0",
         services=services_status,
     )
+
+
+@router.get("/maintenance", summary="Estado público dos escopos independentes de manutenção")
+async def get_public_maintenance_status(
+    response: Response,
+    db: AsyncSession = Depends(get_db),
+):
+    """Retorna o estado efetivo (imediato ou agendado) de cada escopo de manutenção."""
+    from app.services.maintenance_service import get_public_maintenance_snapshot
+
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    return await get_public_maintenance_snapshot(db, use_cache=True)

@@ -152,7 +152,7 @@ export function SessionFlashcardsModal({
       setGoodCount((c) => c + 1);
     }
 
-    // Re-enfileira cards esquecidos/errados 1 vez ao final da rodada (diferencial OLIVIO AI)
+    // Re-enfileira cards esquecidos/errados 1 vez ao final da rodada (diferencial Moy IA)
     let nextQueue = queue;
     const alreadyRepeated = queue.filter((c) => c.id === currentCard.id).length > 1;
     if (isMissed && !alreadyRepeated) {
