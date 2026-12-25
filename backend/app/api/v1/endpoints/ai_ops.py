@@ -1,5 +1,5 @@
 """
-Endpoints Administrativos da Central de IA, Roteamento, Telemetria e Benchmarks — Olívio AI.
+Endpoints Administrativos da Central de IA, Roteamento, Telemetria e Benchmarks — Moy IA.
 """
 from __future__ import annotations
 

@@ -1,5 +1,5 @@
 """
-Motor Híbrido Inteligente de IA do Olívio AI (v2):
+Motor Híbrido Inteligente de IA do Moy IA (v2):
 - ZERO chaves hardcoded (lê estritamente de variáveis de ambiente).
 - Embeddings Vetoriais: 100% Local via BGE-M3 no container exclusivo concurso-ollama.
 - Cache Redis automático de respostas LLM (economia de 30-50% em chamadas repetidas).

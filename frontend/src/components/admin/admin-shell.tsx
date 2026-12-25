@@ -121,7 +121,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         setHealth(null);
       }
     } catch {
-      clearAdminToken();
+      clearAdminToken(true);
       setAdminUser(null);
     } finally {
       setChecking(false);
@@ -178,7 +178,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       >
         <div className="p-3 border-bottom border-secondary border-opacity-25 d-flex align-items-center justify-content-between">
           <Link href="/gestao" onClick={() => setMobileOpen(false)} className="d-flex align-items-center gap-2 text-decoration-none text-white">
-            <BrandLogo variant="light" />
+            <BrandLogo variant="horizontal" theme="dark" />
             <span className="badge text-bg-info text-dark" style={{ fontSize: "0.65rem" }}>
               CONTROL CENTER
             </span>

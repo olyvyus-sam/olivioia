@@ -136,7 +136,7 @@ export default function GestaoOverviewPage() {
               className="badge rounded-pill px-3 py-1.5 fw-bold mb-2"
               style={{ backgroundColor: "rgba(23, 77, 58, 0.9)", color: "#DFC079", fontSize: "0.78rem" }}
             >
-              Painel Gerencial Completo • OLIVIO AI
+              Painel Gerencial Completo • Moy IA
             </span>
             <h1 className="h2 fw-extrabold mb-1" style={{ color: "#F4F1E8" }}>
               Visão Geral Executiva
@@ -203,10 +203,14 @@ export default function GestaoOverviewPage() {
                   <span>Receita PIX Confirmada</span>
                 </div>
                 <div className="fw-extrabold mb-1" style={{ fontSize: "1.75rem" }}>
-                  R$ {summary.operations.pix_confirmed_brl.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+                  {summary.operations.pix_confirmed_brl !== null
+                    ? `R$ ${summary.operations.pix_confirmed_brl.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`
+                    : "Indisponível"}
                 </div>
                 <div style={{ fontSize: "0.825rem", color: "var(--muted-text)" }}>
-                  {summary.operations.pix_confirmed_count} pagamentos PIX confirmados
+                  {summary.operations.pix_confirmed_count !== null
+                    ? `${summary.operations.pix_confirmed_count} pagamentos PIX confirmados`
+                    : (summary.operations.pix_error_detail || "Erro de consulta SQL")}
                 </div>
               </div>
             </div>

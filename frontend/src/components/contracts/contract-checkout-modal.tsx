@@ -117,7 +117,7 @@ export function ContractCheckoutModal({
     win.document.write(`
       <html>
         <head>
-          <title>Minuta do Contrato — ${preview.plan_name} — Olívio AI</title>
+          <title>Minuta do Contrato — ${preview.plan_name} — Moy IA</title>
           <style>
             body { font-family: Georgia, serif; max-width: 800px; margin: 32px auto; color: #111827; line-height: 1.6; font-size: 13pt; }
             pre { white-space: pre-wrap; font-family: inherit; }
@@ -304,7 +304,7 @@ export function ContractCheckoutModal({
                     className="form-check-label small fw-bold text-navy"
                     style={{ cursor: "pointer", lineHeight: 1.5 }}
                   >
-                    Li e aceito o Contrato de Prestação de Serviços do Olívio AI e estou de acordo com as condições do plano selecionado.
+                    Li e aceito o Contrato de Prestação de Serviços do Moy IA e estou de acordo com as condições do plano selecionado.
                   </label>
                 </div>
                 <div className="small text-secondary mt-2 ps-4">

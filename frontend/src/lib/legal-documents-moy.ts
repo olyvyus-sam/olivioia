@@ -28,7 +28,7 @@ export const MOY_TERMS_OF_USE_DOC: LegalDocumentData = {
       id: "escopo",
       heading: "2. Escopo da Fase Institucional",
       paragraphs: [
-        "Nesta fase institucional, o visitante pode consultar informações sobre a proposta educacional, áreas, bancas e guias informativos; visualizar planos, valores e descontos de caráter meramente informativo; gerenciar preferências de cookies; verificar a integridade SHA-256 de contratos eletrônicos já emitidos pela Olívio AI em /verificar-contrato; e entrar em contato pelos canais disponibilizados."
+        "Nesta fase institucional, o visitante pode consultar informações sobre a proposta educacional, áreas, bancas e guias informativos; visualizar planos, valores e descontos de caráter meramente informativo; gerenciar preferências de cookies; verificar a integridade SHA-256 de contratos eletrônicos já emitidos pela Moy IA em /verificar-contrato; e entrar em contato pelos canais disponibilizados."
       ]
     },
     {
@@ -46,14 +46,14 @@ export const MOY_TERMS_OF_USE_DOC: LegalDocumentData = {
         "Marca nominativa e slogans institucionais confirmados: MOY, Mind Over Yesterday e Supere o ontem. Conquiste o amanhã.",
         "Assinatura horizontal moy.ia e demais elementos gráficos oficiais publicados no site.",
         "Códigos-fonte, layouts, interfaces, textos editoriais e estruturas funcionais desenvolvidos para a plataforma.",
-        "A titularidade da marca histórica Olívio AI e seus registros contratuais permanece preservada em favor de Olivio Pereira Ferreira (CNPJ 39.936.344/0001-42)."
+        "A titularidade da marca histórica Moy IA e seus registros contratuais permanece preservada em favor de Olivio Pereira Ferreira (CNPJ 39.936.344/0001-42)."
       ]
     },
     {
       id: "historico",
       heading: "5. Preservação de Documentos e Contratos Históricos",
       paragraphs: [
-        "A publicação destes Termos não revoga nem altera os Termos de Uso versão 1.0 (https://olivio.com.br), os contratos eletrônicos já emitidos ou os hashes SHA-256 vinculados à Olívio AI. A verificação de integridade permanece acessível em /verificar-contrato."
+        "A publicação destes Termos não revoga nem altera os Termos de Uso versão 1.0 (https://olivio.com.br), os contratos eletrônicos já emitidos ou os hashes SHA-256 vinculados à Moy IA. A verificação de integridade permanece acessível em /verificar-contrato."
       ]
     },
     {
@@ -97,7 +97,7 @@ export const MOY_PRIVACY_POLICY_DOC: LegalDocumentData = {
         "Registros técnicos de navegação pública (endereço IP, data/hora, navegador e páginas acessadas) via infraestrutura Cloudflare e servidor de hospedagem.",
         "Preferências de cookies registradas pelo banner de consentimento (CookieConsentBanner) e gerenciáveis em /preferencias-de-cookies.",
         "Página de contato (/contato) e rodapé: não há formulário nem armazenamento próprio de mensagens nesta fase; o contato ocorre diretamente por link mailto:suporte@moy.ia.br ou link externo para WhatsApp (+54 9 11 6888-8202).",
-        "Verificador de contrato (/verificar-contrato): consulta técnica de código e hash SHA-256 para validação de integridade de contratos históricos da Olívio AI, sem exposição de dados pessoais."
+        "Verificador de contrato (/verificar-contrato): consulta técnica de código e hash SHA-256 para validação de integridade de contratos históricos da Moy IA, sem exposição de dados pessoais."
       ]
     },
     {
@@ -127,9 +127,9 @@ export const MOY_PRIVACY_POLICY_DOC: LegalDocumentData = {
     },
     {
       id: "preservacao",
-      heading: "6. Documentos Históricos da Olívio AI",
+      heading: "6. Documentos Históricos da Moy IA",
       paragraphs: [
-        "Os documentos jurídicos históricos (Política de Privacidade versão 1.0 de https://olivio.com.br), contratos emitidos e hashes SHA-256 vinculados à Olívio AI permanecem preservados integralmente."
+        "Os documentos jurídicos históricos (Política de Privacidade versão 1.0 de https://olivio.com.br), contratos emitidos e hashes SHA-256 vinculados à Moy IA permanecem preservados integralmente."
       ]
     }
   ],

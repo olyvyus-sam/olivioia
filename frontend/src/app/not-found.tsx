@@ -7,7 +7,7 @@ import { PublicFooter } from "@/components/marketing/public-footer";
 export const metadata: Metadata = {
   title: "Página não encontrada (404)",
   description:
-    "O endereço acessado não existe ou foi movido. Volte para a página inicial do Olivio AI ou explore nossos planos e bancas.",
+    "O endereço acessado não existe ou foi movido. Volte para a página inicial do Moy IA ou explore nossos planos e bancas.",
   robots: {
     index: false,
     follow: true,
@@ -36,7 +36,7 @@ export default function NotFound() {
             </div>
 
             <h1 className="h2 fw-bold text-navy font-display mb-3">
-              Não encontramos esta página no Olivio AI.
+              Não encontramos esta página no Moy IA.
             </h1>
 
             <p className="text-secondary mb-4" style={{ lineHeight: 1.65 }}>

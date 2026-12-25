@@ -290,6 +290,77 @@ export function MaintenanceControlCenter({ compact = false }: { compact?: boolea
           </div>
         ) : data ? (
           <>
+            {(() => {
+              const lp = data.scopes.find((s) => s.scope_key === "landing_page");
+              if (!lp) return null;
+              return (
+                <div
+                  data-testid="landing-maintenance-card"
+                  className={`rounded-3 p-3 p-md-4 mb-4 border-2 ${
+                    lp.effective_enabled
+                      ? "border-danger bg-danger bg-opacity-10"
+                      : "border-primary bg-primary bg-opacity-10"
+                  }`}
+                >
+                  <div className="d-flex flex-wrap justify-content-between align-items-start gap-3">
+                    <div style={{ maxWidth: 680 }}>
+                      <div className="d-flex flex-wrap align-items-center gap-2 mb-1">
+                        <span className="badge text-bg-dark">CONTROLE EXCLUSIVO P0</span>
+                        <h3 className="h6 fw-bold mb-0">Landing Page Institucional — https://moy.ia.br</h3>
+                        <span
+                          data-testid="landing-maintenance-status"
+                          className={`badge ${lp.effective_enabled ? "text-bg-danger" : "text-bg-success"}`}
+                        >
+                          {lp.effective_enabled ? "EM MANUTENÇÃO (HTTP 503)" : "OPERACIONAL (HTTP 200)"}
+                        </span>
+                      </div>
+                      <p className="small text-body-secondary mb-2">
+                        Ative ou desative exclusivamente a manutenção da Landing Page sem interromper a área do estudante, sessões autenticadas, simulados, Tutor Virtual, IA, assinaturas, webhooks financeiros ou o console <code>/gestao</code>.
+                      </p>
+                      <div className="d-flex flex-wrap gap-3 small text-muted">
+                        <span><strong>Última alteração:</strong> {fmtRecife(lp.updated_at)}</span>
+                        <span><strong>Responsável:</strong> {lp.updated_by_email || "—"}</span>
+                        {lp.last_reason && <span><strong>Justificativa:</strong> {lp.last_reason}</span>}
+                        {lp.estimated_return_at && (
+                          <span><strong>Previsão de retorno:</strong> {fmtRecife(lp.estimated_return_at)}</span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="d-flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        data-testid="btn-toggle-landing-maintenance"
+                        className={`btn btn-sm fw-semibold d-inline-flex align-items-center gap-1 ${
+                          lp.effective_enabled ? "btn-success" : "btn-danger"
+                        }`}
+                        onClick={() => openEditor(lp)}
+                      >
+                        <Power size={15} />
+                        {lp.effective_enabled
+                          ? "Desativar Manutenção da Landing Page"
+                          : "Ativar Manutenção da Landing Page"}
+                      </button>
+                      <a
+                        href={buildPreviewUrl(lp)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn btn-sm btn-outline-dark d-inline-flex align-items-center gap-1"
+                      >
+                        <ExternalLink size={14} />
+                        Pré-visualizar
+                      </a>
+                      <a
+                        href="#maintenance-history-section"
+                        className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1"
+                      >
+                        <History size={14} />
+                        Histórico
+                      </a>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
             <div className="row g-3">
               {data.scopes.map((scope) => {
                 const isLanding = scope.scope_key === "landing_page";
@@ -540,7 +611,7 @@ export function MaintenanceControlCenter({ compact = false }: { compact?: boolea
               </div>
             )}
 
-            <div className="mt-4">
+            <div id="maintenance-history-section" className="mt-4">
               <div className="d-flex align-items-center gap-2 mb-2">
                 <History size={16} className="text-secondary" />
                 <h3 className="h6 fw-bold mb-0">Histórico Auditável de Alterações</h3>

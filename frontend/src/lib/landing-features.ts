@@ -12,7 +12,7 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
       keywords: [
         "teste gratis concurso ia",
         "experimentar plataforma concurso",
-        "olivio ai teste gratis",
+        "Moy IA teste gratis",
         "estudar para concurso com ia gratis",
       ],
     },

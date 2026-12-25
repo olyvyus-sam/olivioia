@@ -76,7 +76,7 @@ export function AdminLoginModal({ onSuccess }: AdminLoginModalProps) {
             Acesso Restrito • Console Gerencial
           </span>
           <h1 id="admin-login-title" className="h4 fw-extrabold mb-1" style={{ color: "#F4F1E8" }}>
-            OLIVIO AI <span className="text-gold">Gestão</span>
+            Moy IA <span className="text-gold">Gestão</span>
           </h1>
           <p className="mb-0" style={{ fontSize: "0.875rem", color: "rgba(244, 241, 232, 0.78)" }}>
             Autenticação administrativa isolada (sessão independente de 8 horas).

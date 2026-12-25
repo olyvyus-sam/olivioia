@@ -315,7 +315,7 @@ async def register(
         consent_type="marketing_promotional",
         granted=bool(user_in.marketing_opt_in),
         origin="register",
-        purpose="Novidades, informações sobre concursos, conteúdos educacionais e ofertas do Olívio AI",
+        purpose="Novidades, informações sobre concursos, conteúdos educacionais e ofertas do Moy IA",
     )
 
     await record_security_event(

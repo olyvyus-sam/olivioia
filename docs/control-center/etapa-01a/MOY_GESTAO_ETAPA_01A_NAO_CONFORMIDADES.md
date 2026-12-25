@@ -1,0 +1,15 @@
+# MOY_GESTAO_ETAPA_01A_NAO_CONFORMIDADES.md
+
+**Projeto:** MOY Control Center (`https://moy.ia.br/gestao`)  
+**Etapa:** ETAPA 01-A — Registro de Auditoria Adversarial e Não Conformidades (Seção 19)
+
+---
+
+| ID | Criticidade | Descrição | Causa Raiz | Correção Aplicada | Teste de Confirmação | Estado Final |
+|---|---|---|---|---|---|---|
+| `NC-01A-01` | **ALTA** | Loop infinito de `GET /api/v1/auth/admin/me` (401) ao abrir `/gestao` sem sessão. | `clearAdminToken()` disparava `olivio:admin-session-changed` mesmo sem token, reacionando `verifyAdminSession()` em `admin-shell.tsx`. | `clearAdminToken(silent = false)` só dispara evento se havia token; chamadas em 401/catch passam `silent = true`. | Playwright `SEC-01`/`SEC-02`/`AUTH-01` atingindo `networkidle` instantaneamente (**PASS**). | **CORRIGIDA E HOMOLOGADA** |
+| `NC-01A-02` | **ALTA** | GTM e Google Ads (`AW-18613931323`) disparando em ambiente de preview (`127.0.0.1:3064`) e em `/gestao`. | `layout.tsx` habilitava GTM sempre que `NEXT_PUBLIC_MOY_INSTITUTIONAL !== "true"`. | Alterado para opt-in explícito `NEXT_PUBLIC_ENABLE_TRACKING === "true"`. | Playwright `ISO-01`: `trackers=0` (**PASS**). | **CORRIGIDA E HOMOLOGADA** |
+| `NC-01A-03` | **MÉDIA** | Chunks `/_next/static/*` retornando HTTP 400 no servidor standalone. | `node server.js` iniciado fora do diretório `.next/standalone`. | `start_cc_preview.sh` ajustado para executar a partir de `cd .next/standalone`. | Playwright Rodadas 1 e 2 com `page_errors=0` e 100% dos assets carregados (**PASS**). | **CORRIGIDA E HOMOLOGADA** |
+| `NC-01A-04` | **MÉDIA** | Página de manutenção sob rewrite transparente (`/` → `/manutencao`) exibia fallback `global_system` em vez do botão de acesso do estudante. | `useSearchParams().get("scope")` é vazio sob `NextResponse.rewrite` (URL permanece `/`). | `app/manutencao/page.tsx` resolve o escopo ativo diretamente de `GET /api/v1/health/maintenance` (`active_scopes`). | Playwright `P0-LP-05`: botão "Acessar Área de Estudos" exibido na raiz `/` em HTTP 503 (**PASS**). | **CORRIGIDA E HOMOLOGADA** |
+| `NC-01A-05` | **MÉDIA** | 3 erros TypeScript em `gestao/page.tsx` (`pix_confirmed_brl` nullable) e `BrandLogo variant="light"`. | Tipagem rígida do novo contrato honesto de erro SQL e `BrandLogoVariant`. | Corrigidos para exibir `"Indisponível"` quando `null` e `BrandLogo variant="horizontal" theme="dark"`. | `tsc --noEmit` Exit `0` (**PASS**). | **CORRIGIDA E HOMOLOGADA** |
+| `NC-01A-06` | **INFORMATIVA / BLOQUEIO EXTERNO** | Purge ativo via API Cloudflare (`purge_cloudflare_cache_for_scope`) não testado contra zona real. | Ausência de `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ZONE_ID` em staging. | Mitigado no Cloudflare Free via `CDN-Cache-Control: no-store` e `Cloudflare-CDN-Cache-Control: no-store` no HTML da Landing Page e HTTP 503; conector retorna honestamente `not_configured`. | Playwright `CF-01` e `P0-LP-03` (**PASS**). Teste de API Cloudflare permanece **BLOQUEADO**. | **BLOQUEADA (DECISÃO DO PROPRIETÁRIO)** |

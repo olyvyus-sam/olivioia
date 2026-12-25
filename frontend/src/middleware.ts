@@ -99,7 +99,13 @@ export async function middleware(request: NextRequest) {
 
   const active = new Set(snapshot?.active_scopes || []);
   if (active.size === 0) {
-    return NextResponse.next();
+    const passRes = NextResponse.next();
+    if (LANDING_PAGE_EXACT.has(pathname)) {
+      passRes.headers.set("Cache-Control", "public, max-age=0, must-revalidate");
+      passRes.headers.set("CDN-Cache-Control", "no-store");
+      passRes.headers.set("Cloudflare-CDN-Cache-Control", "no-store");
+    }
+    return passRes;
   }
 
   let matchedScope: string | null = null;
@@ -116,7 +122,13 @@ export async function middleware(request: NextRequest) {
   }
 
   if (!matchedScope) {
-    return NextResponse.next();
+    const passRes = NextResponse.next();
+    if (LANDING_PAGE_EXACT.has(pathname)) {
+      passRes.headers.set("Cache-Control", "public, max-age=0, must-revalidate");
+      passRes.headers.set("CDN-Cache-Control", "no-store");
+      passRes.headers.set("Cloudflare-CDN-Cache-Control", "no-store");
+    }
+    return passRes;
   }
 
   const targetUrl = request.nextUrl.clone();
@@ -125,6 +137,9 @@ export async function middleware(request: NextRequest) {
 
   const response = NextResponse.rewrite(targetUrl, { status: 503 });
   response.headers.set("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+  response.headers.set("CDN-Cache-Control", "no-store");
+  response.headers.set("Cloudflare-CDN-Cache-Control", "no-store");
+  response.headers.set("Pragma", "no-cache");
   const retryAfter = snapshot?.scopes?.[matchedScope]?.retry_after_seconds;
   if (typeof retryAfter === "number" && retryAfter > 0) {
     response.headers.set("Retry-After", String(retryAfter));

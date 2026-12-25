@@ -23,10 +23,13 @@ export function setAdminToken(token: string): void {
   window.dispatchEvent(new CustomEvent("olivio:admin-session-changed"));
 }
 
-export function clearAdminToken(): void {
+export function clearAdminToken(silent = false): void {
   if (typeof window === "undefined") return;
+  const hadToken = localStorage.getItem(ADMIN_TOKEN_KEY) !== null;
   localStorage.removeItem(ADMIN_TOKEN_KEY);
-  window.dispatchEvent(new CustomEvent("olivio:admin-session-changed"));
+  if (!silent && hadToken) {
+    window.dispatchEvent(new CustomEvent("olivio:admin-session-changed"));
+  }
 }
 
 export async function adminLogin(email: string, password: string): Promise<string> {
@@ -104,7 +107,7 @@ export async function fetchAdminApi<T>(
 
   if (response.status === 401 || response.status === 403) {
     if (response.status === 401) {
-      clearAdminToken();
+      clearAdminToken(true);
       if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("olivio:admin-auth-required"));
       }

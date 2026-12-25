@@ -1,6 +1,6 @@
 """Study Sessions Router (/api/v1/study-sessions)
 
-Implementa o fluxo completo de Sessão de Estudo do OLIVIO AI:
+Implementa o fluxo completo de Sessão de Estudo do Moy IA:
 - Ciclo de vida da sessão: pending -> in_progress <-> paused -> completed | skipped
 - Guia de Estudo com IA estruturado por banca/cargo + cache por tópico (reuso em 0s nas revisões)
 - Revisões Espaçadas automáticas (1, 3, 7, 14 e 21 dias, 15 min, até a véspera da prova)

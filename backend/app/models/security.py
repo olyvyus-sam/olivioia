@@ -1,5 +1,5 @@
 """
-Modelos de Segurança Cadastral, Prevenção de Fraudes e Governança LGPD — Olívio AI.
+Modelos de Segurança Cadastral, Prevenção de Fraudes e Governança LGPD — Moy IA.
 """
 from datetime import datetime
 from typing import Optional

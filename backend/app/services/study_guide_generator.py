@@ -1,6 +1,6 @@
 """Study Guide Generator Service
 
-Gera o Guia de Estudo Estruturado com IA para Sessões de Estudo do Olivio AI,
+Gera o Guia de Estudo Estruturado com IA para Sessões de Estudo do Moy IA,
 seguindo o template pedagógico para concursos públicos personalizado por banca e cargo:
 1. Visão geral do tópico
 2. Pontos essenciais (Conceito, Regra, Fundamento, Exemplo, Como cai + prioridade)
@@ -98,7 +98,7 @@ class StudyGuideGeneratorService:
         role_hint = f" para o cargo de {position_title}" if position_title else ""
 
         system_prompt = (
-            f"Você é o professor-chefe de concursos públicos do OLIVIO AI, especialista na banca {board_name}. "
+            f"Você é o professor-chefe de concursos públicos do Moy IA, especialista na banca {board_name}. "
             f"Sua tarefa é produzir um Guia de Estudo completo, rigoroso, didático e focado em prova{role_hint}. "
             "Responda EXCLUSIVAMENTE com um objeto JSON válido seguindo exatamente o schema solicitado, "
             "em português do Brasil culto e sem blocos markdown fora do JSON."

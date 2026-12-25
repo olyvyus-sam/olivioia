@@ -1,7 +1,7 @@
 import html
 
 
-OLIVIO_PDF_LOGO_SVG = """<svg xmlns="http://www.w3.org/2000/svg" width="38" height="38" viewBox="0 0 120 120" fill="none" aria-label="OLIVIO AI">
+OLIVIO_PDF_LOGO_SVG = """<svg xmlns="http://www.w3.org/2000/svg" width="38" height="38" viewBox="0 0 120 120" fill="none" aria-label="Moy IA">
   <circle cx="60" cy="60" r="46" fill="none" stroke="#D6B46A" stroke-width="7"/>
   <path d="M34.5 62.5L52 80L86 38.5" fill="none" stroke="#D6B46A" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
   <circle cx="94.5" cy="27.5" r="7.75" fill="#D6B46A" stroke="#142B45" stroke-width="4"/>
@@ -12,7 +12,7 @@ class PDFExportService:
     @staticmethod
     def markdown_to_printable_html(title: str, content_markdown: str, summary_type: str) -> str:
         """
-        Converte o resumo em Markdown para um documento HTML institucional OLIVIO AI,
+        Converte o resumo em Markdown para um documento HTML institucional Moy IA,
         otimizado para impressão (@media print) e exportação em PDF pelo navegador.
         """
         body_html = html.escape(content_markdown)
@@ -26,7 +26,7 @@ class PDFExportService:
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <title>{html.escape(title)} — OLIVIO AI</title>
+  <title>{html.escape(title)} — Moy IA</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
@@ -168,7 +168,7 @@ class PDFExportService:
   </div>
 
   <div class="footer">
-    <span>OLIVIO AI — Inteligência para conquistar. • olivio.com.br</span>
+    <span>Moy IA — Inteligência para conquistar. • olivio.com.br</span>
     <span>Material de estudo personalizado ancorado em fontes oficiais</span>
   </div>
 </body>

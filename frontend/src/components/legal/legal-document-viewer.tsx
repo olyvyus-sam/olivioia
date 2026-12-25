@@ -11,7 +11,7 @@ interface LegalDocumentViewerProps {
   brandLabel?: string;
 }
 
-export function LegalDocumentViewer({ doc, brandLabel = "Documentação Oficial • Olívio AI" }: LegalDocumentViewerProps) {
+export function LegalDocumentViewer({ doc, brandLabel = "Documentação Oficial • Moy IA" }: LegalDocumentViewerProps) {
   const otherLink =
     doc.docType === "terms_of_use"
       ? { href: "/politica-de-privacidade", label: "Ler Política de Privacidade" }

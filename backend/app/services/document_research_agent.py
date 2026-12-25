@@ -1,5 +1,5 @@
 """
-Olivio AI — Autonomous Document Research Agent
+Moy IA — Autonomous Document Research Agent
 Detecção determinística e semântica de dependências documentais + investigação autônoma segura
 de fontes oficiais (protegida contra SSRF, prompt injection e documentos de outros certames).
 """

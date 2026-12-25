@@ -1,6 +1,6 @@
 """
 Serviço de e-mail transacional multi-marca via Brevo SMTP 587 (STARTTLS, DKIM + DMARC).
-Padrão preserva integralmente Olívio AI; parametrizável por variáveis de ambiente para MOY.
+Padrão preserva integralmente Moy IA; parametrizável por variáveis de ambiente para MOY.
 Nunca bloqueia operações críticas se o SMTP estiver temporariamente indisponível.
 """
 from email.message import EmailMessage
@@ -15,7 +15,7 @@ def _brand_ctx() -> dict:
     base_url = (settings.FRONTEND_BASE_URL or "https://olivio.com.br").rstrip("/")
     parsed = urlparse(base_url)
     ehlo_domain = parsed.hostname or "olivio.com.br"
-    brand_name = (settings.BRAND_NAME or "Olívio AI").strip()
+    brand_name = (settings.BRAND_NAME or "Moy IA").strip()
     support_email = (settings.SUPPORT_EMAIL or "suporte@olivio.com.br").strip()
     contact_email = (settings.CONTACT_EMAIL or "contato@olivio.com.br").strip()
     return {

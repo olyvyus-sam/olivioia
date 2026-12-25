@@ -52,7 +52,7 @@ export default function GestaoPrivacidadePage() {
   const [showNewDoc, setShowNewDoc] = useState(false);
   const [docType, setDocType] = useState<"terms_of_use" | "privacy_policy">("terms_of_use");
   const [docVersion, setDocVersion] = useState("1.1");
-  const [docTitle, setDocTitle] = useState("Termos de Uso — Olívio AI");
+  const [docTitle, setDocTitle] = useState("Termos de Uso — Moy IA");
   const [docSummary, setDocSummary] = useState("");
   const [docContent, setDocContent] = useState("");
   const [requiresReacc, setRequiresReacc] = useState(false);

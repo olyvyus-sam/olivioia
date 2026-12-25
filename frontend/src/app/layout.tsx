@@ -100,7 +100,7 @@ export default function RootLayout({
           type="font/woff2"
           crossOrigin="anonymous"
         />
-        {process.env.NEXT_PUBLIC_MOY_INSTITUTIONAL !== "true" && (
+        {process.env.NEXT_PUBLIC_ENABLE_TRACKING === "true" && process.env.NEXT_PUBLIC_MOY_INSTITUTIONAL !== "true" && (
           <>
             <script
               dangerouslySetInnerHTML={{
@@ -129,7 +129,7 @@ export default function RootLayout({
         )}
       </head>
       <body className="min-vh-100 bg-cream text-charcoal overflow-x-hidden">
-        {process.env.NEXT_PUBLIC_MOY_INSTITUTIONAL !== "true" && (
+        {process.env.NEXT_PUBLIC_ENABLE_TRACKING === "true" && process.env.NEXT_PUBLIC_MOY_INSTITUTIONAL !== "true" && (
           <noscript>
             <iframe
               src="https://www.googletagmanager.com/ns.html?id=GTM-NBLQRKXJ"

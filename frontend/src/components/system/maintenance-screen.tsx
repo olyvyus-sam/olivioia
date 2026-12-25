@@ -70,7 +70,7 @@ export function MaintenanceScreen({
         }}
       >
         <div className="d-flex justify-content-center mb-4">
-          <BrandLogo variant="light" />
+          <BrandLogo variant="horizontal" theme="dark" />
         </div>
 
         <div

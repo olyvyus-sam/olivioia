@@ -263,3 +263,72 @@ async def test_etapa01_p0_independent_maintenance_and_server_503():
         assert len(r_hist.json()) >= 5
 
     await _reset_all_maintenance_scopes()
+
+
+@pytest.mark.asyncio
+async def test_etapa01a_simultaneous_precedence_and_active_schedule():
+    """Comprova precedência (desativar global não desativa landing_page) e agendamento automático sem admin conectado."""
+    await _reset_all_maintenance_scopes()
+    admin_email, admin_pwd, _ = await _create_user(UserRoleEnum.ADMIN, "prec_admin")
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        r_adm = await client.post("/api/v1/auth/admin/login", json={"email": admin_email, "password": admin_pwd})
+        assert r_adm.status_code == 200
+        adm_headers = {"Authorization": "Bearer " + r_adm.json()["access_token"]}
+
+        # 1. Ativa landing_page E global_system simultaneamente
+        r1 = await client.put(
+            "/api/v1/admin/maintenance/landing_page",
+            headers=adm_headers,
+            json={"enabled": True, "reason": "Teste de precedência: landing ativa"},
+        )
+        assert r1.status_code == 200
+        r2 = await client.put(
+            "/api/v1/admin/maintenance/global_system",
+            headers=adm_headers,
+            json={"enabled": True, "confirm_global": True, "reason": "Teste de precedência: global ativa"},
+        )
+        assert r2.status_code == 200
+
+        # 2. Desativa APENAS global_system -> landing_page DEVE continuar ativa!
+        r3 = await client.put(
+            "/api/v1/admin/maintenance/global_system",
+            headers=adm_headers,
+            json={"enabled": False, "reason": "Desativando apenas manutenção geral"},
+        )
+        assert r3.status_code == 200
+
+        r_pub = await client.get("/api/v1/health/maintenance")
+        assert r_pub.status_code == 200
+        assert r_pub.json()["enabled"] is False
+        assert "landing_page" in r_pub.json()["active_scopes"]
+
+        # 3. Agendamento ATIVO no momento (start no passado, end no futuro) funciona mesmo com enabled=False e após logout!
+        now = datetime.now(timezone.utc)
+        r4 = await client.put(
+            "/api/v1/admin/maintenance/new_signups",
+            headers=adm_headers,
+            json={
+                "enabled": False,
+                "scheduled_start_at": (now - timedelta(minutes=5)).isoformat(),
+                "scheduled_end_at": (now + timedelta(minutes=25)).isoformat(),
+                "reason": "Janela agendada em execução automática",
+            },
+        )
+        assert r4.status_code == 200
+        assert r4.json()["scope"]["scheduled_active"] is True
+        assert r4.json()["scope"]["effective_enabled"] is True
+
+        # Admin faz logout -> agendamento continua vigorando automaticamente e bloqueia POST /auth/register com 503!
+        await client.post("/api/v1/auth/admin/logout", headers=adm_headers)
+        client.cookies.clear()
+        r_reg = await client.post(
+            "/api/v1/auth/register",
+            json={"email": "blocked_by_sched@moy.ia.br", "password": "Password123!", "full_name": "Blocked"},
+        )
+        assert r_reg.status_code == 503
+        assert "Retry-After" in r_reg.headers
+        assert r_reg.json()["scope_key"] == "new_signups"
+
+    await _reset_all_maintenance_scopes()

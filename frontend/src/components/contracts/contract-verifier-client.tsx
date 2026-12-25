@@ -80,7 +80,7 @@ export function ContractVerifierClient() {
             <h2 className="h5 fw-bold text-navy mb-0">Consultar Código de Verificação</h2>
           </div>
           <p className="small text-secondary mb-4" style={{ lineHeight: 1.6 }}>
-            Digite o código de verificação impresso no cabeçalho ou no bloco de integridade do PDF do seu Contrato Eletrônico do Olívio AI. Por proteção à privacidade (LGPD), esta consulta pública exibe exclusivamente o número do contrato, versão, status, data de emissão/aceite e o hash SHA-256 — <strong>nenhum dado pessoal do assinante é exibido</strong>.
+            Digite o código de verificação impresso no cabeçalho ou no bloco de integridade do PDF do seu Contrato Eletrônico do Moy IA. Por proteção à privacidade (LGPD), esta consulta pública exibe exclusivamente o número do contrato, versão, status, data de emissão/aceite e o hash SHA-256 — <strong>nenhum dado pessoal do assinante é exibido</strong>.
           </p>
 
           <form onSubmit={handleSubmit} className="d-flex flex-column flex-sm-row gap-2 mb-4">
