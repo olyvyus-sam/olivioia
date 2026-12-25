@@ -202,7 +202,7 @@ class DidacticRehearsalRequest(BaseModel):
 
 @router.get("/ai-matrix")
 async def get_ai_matrix(current_user: User = Depends(get_current_user)):
-    """Inventário real e verificável dos provedores de IA (Ollama, Qwen, Gemini, NVIDIA, Groq, Grok)."""
+    """Inventário real e verificável dos provedores de IA (Ollama, Qwen, Gemini, NVIDIA, Groq)."""
     return get_ai_ecosystem_matrix()
 
 

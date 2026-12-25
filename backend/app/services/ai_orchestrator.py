@@ -12,8 +12,6 @@ Inventário real e verificado dos recursos do ecossistema MOY:
 5. NVIDIA Nemotron 3.5 Parse (`nvidia_parse_client.py`):
    extração estruturada de PDFs/tabelas complexas como fallback controlado ao `pypdf`.
 6. Groq via LiteLLM (`olivio-groq` / `GROQ_API_KEY`): inferência rápida complementar quando configurada.
-7. Grok (xAI — `XAI_API_KEY`): adaptador opcional; reportado honestamente como `not_configured`
-   enquanto a credencial não estiver presente no ambiente.
 
 Princípios obrigatórios:
 - Ollama é runtime, nunca listado como modelo independente.
@@ -44,7 +42,6 @@ def get_ai_ecosystem_matrix() -> Dict[str, Any]:
     nvidia_lightning_enabled = (os.getenv("NVIDIA_LIGHTNING_STAGING_ENABLED") or "false").strip().lower() == "true"
     nvidia_parse_enabled = (os.getenv("NVIDIA_PARSE_STAGING_ENABLED") or "false").strip().lower() == "true"
     groq_configured = bool((os.getenv("GROQ_API_KEY") or "").strip())
-    xai_grok_configured = bool((os.getenv("XAI_API_KEY") or os.getenv("GROK_API_KEY") or "").strip())
     litellm_url = (os.getenv("LITELLM_BASE_URL") or "http://concurso-litellm:4000").strip()
 
     providers: List[Dict[str, Any]] = [
@@ -100,16 +97,6 @@ def get_ai_ecosystem_matrix() -> Dict[str, Any]:
             "models": ["nvidia/nemotron-3.5-parse"],
             "role": "Fallback estruturado de extração de PDFs, quadros de vagas e tabelas complexas quando pypdf for insuficiente.",
             "limitations": "Gate fail-closed de privacidade; controle de concorrência e limite de páginas.",
-        },
-        {
-            "id": "grok_xai",
-            "name": "Grok (xAI)",
-            "kind": "llm_cloud_optional",
-            "endpoint": "https://api.x.ai/v1/chat/completions",
-            "configured": xai_grok_configured,
-            "models": ["grok-2-latest"] if xai_grok_configured else [],
-            "role": "Contestação independente complementar (habilitado somente quando XAI_API_KEY estiver configurada).",
-            "limitations": "Credencial XAI_API_KEY não configurada neste ambiente; revisão independente delegada a NVIDIA Lightning / Qwen local.",
         },
         {
             "id": "groq_litellm",
