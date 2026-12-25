@@ -55,8 +55,15 @@ def build_document_provenance(
     is_rectification: bool = False,
     is_synthetic: bool = False,
     incompatible_position: bool = False,
+    institutional_fetch_verified: bool = False,
 ) -> Dict[str, Any]:
-    """Constrói o registro formal das 10 dimensões sem jamais falsificar verificação oficial ou revisão humana."""
+    """Constrói o registro formal das 10 dimensões sem jamais falsificar verificação oficial ou revisão humana.
+
+    Regra de Consolidação (Sec. 5):
+    - O hash de um arquivo NUNCA comprova autenticidade institucional.
+    - Uma URL institucional, isoladamente, TAMBÉM NÃO comprova autenticidade (exige coleta institucional
+      verificada `institutional_fetch_verified=True` ou revisão humana aprovada com revisor identificado).
+    """
     real_url = is_real_institutional_url(official_source_url)
 
     if is_synthetic:
@@ -64,7 +71,7 @@ def build_document_provenance(
         provenance_status = "synthetic"
         official_verif = "pending"
         homologation_state = "synthetic_isolated"
-    elif real_url and declared_origin == "official_portal":
+    elif real_url and declared_origin == "official_portal" and institutional_fetch_verified:
         declared = "official_portal"
         provenance_status = "official_confirmed"
         official_verif = "verified"
@@ -74,6 +81,11 @@ def build_document_provenance(
         provenance_status = "official_confirmed"
         official_verif = "verified"
         homologation_state = "approved" if syllabus_validation_status == "validated" else "pending"
+    elif real_url and declared_origin == "official_portal" and not institutional_fetch_verified:
+        declared = "official_portal"
+        provenance_status = "url_declared_unverified"
+        official_verif = "pending"
+        homologation_state = "pending" if syllabus_validation_status == "validated" else "blocked"
     else:
         declared = declared_origin or "user_upload"
         provenance_status = "user_supplied" if declared == "user_upload" else "unverified"
