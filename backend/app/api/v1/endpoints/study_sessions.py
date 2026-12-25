@@ -873,7 +873,7 @@ async def create_session_simulado(
     disc_name, topic_name = _extract_discipline_and_topic(item, disc)
     board_name = board.name if board else "Banca Organizadora"
 
-    q_format = "certo_errado" if payload.question_format == "certo_errado" else "multipla_escolha_5"
+    q_format = payload.question_format if payload.question_format in ("certo_errado", "multipla_escolha_4", "multipla_escolha_5", "multipla_escolha_8", "multipla_escolha_16", "combinatoria") else "multipla_escolha_5"
     diff_lvl = _difficulty_label_to_level(payload.difficulty)
 
     ai_questions = await _generate_session_questions(

@@ -385,6 +385,8 @@ async def import_ufrn_151_2026(
                     order_index=t_idx,
                     validation_status="VALIDATED",
                     evidence_document_id=verified_doc.id,
+                    evidence_page=17,
+                    evidence_excerpt=f"Eixo {axis['code']} ({axis['name']}): {t_title}",
                     scope_position_id=position.id,
                 )
                 db.add(topic)
@@ -562,6 +564,8 @@ async def import_ufrn_151_2026(
                     "title": t.title,
                     "validation_status": "VALIDATED",
                     "evidence_document_id": str(verified_doc.id),
+                    "evidence_page": t.evidence_page or 17,
+                    "evidence_excerpt": t.evidence_excerpt or f"Tópico validado: {t.title}",
                 }
                 for t in topics_by_axis[code]
             ],
@@ -1430,6 +1434,14 @@ async def generate_four_week_study_plan_ufrn(
     db.add(plan)
     await db.flush()
 
+    plan_discs = (
+        await db.execute(select(Discipline).where(Discipline.notice_id == notice_row.id).order_by(Discipline.order_index.asc()))
+    ).scalars().all() if notice_row else []
+    plan_disc_topics = []
+    for pd_row in plan_discs:
+        ts = (await db.execute(select(Topic).where(Topic.discipline_id == pd_row.id).order_by(Topic.order_index.asc()))).scalars().all()
+        for t_row in ts:
+            plan_disc_topics.append((pd_row.id, t_row.id))
     start_day = date.today()
     items_created = 0
     for c in cycles:
@@ -1446,6 +1458,8 @@ async def generate_four_week_study_plan_ufrn(
             db.add(
                 StudyPlanItem(
                     study_plan_id=plan.id,
+                    discipline_id=plan_disc_topics[items_created % len(plan_disc_topics)][0] if plan_disc_topics else None,
+                    topic_id=plan_disc_topics[items_created % len(plan_disc_topics)][1] if plan_disc_topics else None,
                     target_date=item_date,
                     item_type="revision" if is_didactic_day else "theory",
                     title=(title[:200] + f" [{session_minutes}m | rev 24h/72h/7d]"),

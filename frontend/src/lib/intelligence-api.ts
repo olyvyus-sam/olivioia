@@ -32,6 +32,21 @@ export const intelligenceApi = {
   importUfrn: () =>
     fetchApi<any>("/intelligence/ufrn/import", { method: "POST" }),
 
+  listContests: () =>
+    fetchApi<{ total: number; contests: any[] }>("/intelligence/contests"),
+
+  enrollContest: (examId: string, setAsPrimary: boolean = false) =>
+    fetchApi<any>(`/intelligence/contests/${examId}/enroll`, {
+      method: "POST",
+      body: JSON.stringify({ set_as_primary: setAsPrimary }),
+    }),
+
+  generateAiQuestions: (body: { exam_id?: string; quantity?: number; question_format?: string; axis_code?: string }) =>
+    fetchApi<any>("/intelligence/questions/generate-ai", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
   getAiMatrix: () =>
     fetchApi<any>("/intelligence/ai-matrix"),
 

@@ -167,8 +167,8 @@ async def test_full_e2e_intelligence_engine_postgres():
         u1 = User(
             email=u1_email,
             hashed_password=get_password_hash("TestPass123!"),
-            full_name="Estudante Homologacao 1",
-            role=UserRoleEnum.STUDENT,
+            full_name="Admin Homologacao 1",
+            role=UserRoleEnum.ADMIN,
             is_active=True,
             is_verified=True,
         )
@@ -191,7 +191,13 @@ async def test_full_e2e_intelligence_engine_postgres():
 
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
-        # 1. Importação idempotente UFRN (rodar 2x e conferir zero duplicatas)
+        # 0. Segurança: STUDENT recebe 403 em /ufrn/import e /control-center/summary
+        r_stu_imp = await client.post("/api/v1/intelligence/ufrn/import", headers=h2)
+        assert r_stu_imp.status_code == 403
+        r_stu_cc = await client.get("/api/v1/intelligence/control-center/summary", headers=h2)
+        assert r_stu_cc.status_code == 403
+
+        # 1. Importação idempotente UFRN por ADMIN (rodar 2x e conferir zero duplicatas)
         r_imp1 = await client.post("/api/v1/intelligence/ufrn/import", headers=h1)
         assert r_imp1.status_code == 200, r_imp1.text
         d1 = r_imp1.json()

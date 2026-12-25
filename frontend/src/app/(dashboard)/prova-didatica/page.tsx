@@ -49,10 +49,24 @@ export default function ProvaDidaticaPage() {
   }, []);
 
   useEffect(() => {
+    if (!selectedTheme?.id) return;
+    const saved = typeof window !== "undefined" ? localStorage.getItem(`moy_didactic_timer_${selectedTheme.id}`) : null;
+    if (saved) setSeconds(Number(saved) || 0);
+  }, [selectedTheme?.id]);
+
+  useEffect(() => {
     if (!running) return;
-    const t = setInterval(() => setSeconds((s) => s + 1), 1000);
+    const t = setInterval(() => {
+      setSeconds((s) => {
+        const next = s + 1;
+        if (selectedTheme?.id && typeof window !== "undefined") {
+          localStorage.setItem(`moy_didactic_timer_${selectedTheme.id}`, String(next));
+        }
+        return next;
+      });
+    }, 1000);
     return () => clearInterval(t);
-  }, [running]);
+  }, [running, selectedTheme?.id]);
 
   const formatTime = (s: number) => {
     const mm = String(Math.floor(s / 60)).padStart(2, "0");
@@ -310,7 +324,7 @@ export default function ProvaDidaticaPage() {
                       <AlertTriangle className="w-4 h-4" />
                       ESTIMATIVA PEDAGÓGICA (NÃO É NOTA OFICIAL)
                     </div>
-                    <p className="text-xs text-amber-800">{lastEstimate.disclaimer}</p>
+                    <p className="text-xs text-amber-800">{lastEstimate.disclaimer} Evidências observadas: apenas plano de aula escrito, duração registrada e respostas textuais de arguição (não avalia desempenho oral não observado).</p>
                     {lastEstimate.feedback_text && (
                       <div className="text-slate-800 whitespace-pre-wrap pt-1">{lastEstimate.feedback_text}</div>
                     )}

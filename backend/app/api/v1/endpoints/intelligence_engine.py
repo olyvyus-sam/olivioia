@@ -42,9 +42,10 @@ from app.models.question import (
     SimulatedExam,
     SimulatedExamAttempt,
 )
-from app.models.user import User
+from app.models.user import User, UserRoleEnum
 from app.services.adversarial_validator import classify_student_answer
 from app.services.ai_orchestrator import generate_with_fallback, get_ai_ecosystem_matrix
+from app.services.autonomous_hack_pipeline import generate_new_ai_questions
 from app.services.moy_intelligence_engine import (
     bootstrap_generic_contest,
     build_tutor_grounding_response,
@@ -211,7 +212,12 @@ async def trigger_ufrn_import(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Importação 100% idempotente do concurso UFRN 151/2026-PROGESP vinculada ao usuário atual."""
+    """Importação administrativa (ADMIN-ONLY) e idempotente do concurso UFRN 151/2026-PROGESP."""
+    if current_user.role != UserRoleEnum.ADMIN:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Apenas administradores podem importar ou alterar dados compartilhados de concursos. Use /contests/{exam_id}/enroll para vincular sua conta.",
+        )
     return await import_ufrn_151_2026(db, user_id=current_user.id, create_user_simulation=True)
 
 
@@ -1222,4 +1228,128 @@ async def get_real_dashboard_metrics(
         ],
         "didactic_rehearsals_count": len(rehearsals),
         "open_documentary_gaps_count": len(gaps),
+    }
+
+
+class EnrollContestRequest(BaseModel):
+    set_as_primary: bool = False
+
+
+class GenerateAIQuestionsRequest(BaseModel):
+    exam_id: Optional[UUID] = None
+    quantity: int = Field(default=2, ge=1, le=5)
+    question_format: str = Field(default="multipla_escolha_5")
+    axis_code: Optional[str] = None
+
+
+@router.get("/contests")
+async def list_intelligence_contests(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Lista todos os concursos com perfil no MOY Intelligence Engine para alternância segura de contexto."""
+    profs = (
+        await db.execute(
+            select(ContestIntelligenceProfile)
+            .where(ContestIntelligenceProfile.is_synthetic_fixture == False)  # noqa: E712
+            .order_by(desc(ContestIntelligenceProfile.created_at))
+        )
+    ).scalars().all()
+    return {
+        "total": len(profs),
+        "contests": [
+            {
+                "exam_id": str(p.exam_id),
+                "profile_id": str(p.id),
+                "institution": p.institution,
+                "edital_number": p.edital_number,
+                "cargo": p.cargo,
+                "area": p.area,
+                "status": p.status,
+                "requires_didactic_exam": p.requires_didactic_exam,
+                "requires_discursive_exam": p.requires_discursive_exam,
+            }
+            for p in profs
+        ],
+    }
+
+
+@router.post("/contests/{exam_id}/enroll")
+async def enroll_student_in_contest(
+    exam_id: UUID,
+    payload: EnrollContestRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Vincula um estudante a um concurso já aprovado SEM alterar dados compartilhados."""
+    profile = (
+        await db.execute(select(ContestIntelligenceProfile).where(ContestIntelligenceProfile.exam_id == exam_id))
+    ).scalar_one_or_none()
+    if not profile:
+        raise HTTPException(status_code=404, detail="Concurso não encontrado no MOY Intelligence Engine.")
+
+    existing = (
+        await db.execute(select(UserExam).where(UserExam.user_id == current_user.id, UserExam.exam_id == exam_id))
+    ).scalar_one_or_none()
+    if payload.set_as_primary:
+        others = (await db.execute(select(UserExam).where(UserExam.user_id == current_user.id))).scalars().all()
+        for o in others:
+            o.is_primary = False
+    if not existing:
+        db.add(UserExam(user_id=current_user.id, exam_id=exam_id, position_id=profile.position_id, is_primary=payload.set_as_primary))
+    elif payload.set_as_primary:
+        existing.is_primary = True
+    await db.commit()
+    return {"enrolled": True, "exam_id": str(exam_id), "set_as_primary": payload.set_as_primary}
+
+
+@router.post("/questions/generate-ai")
+async def generate_ai_questions_endpoint(
+    payload: GenerateAIQuestionsRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Geração REAL de questões inéditas com deduplicação BGE-M3 e validação adversarial em 5 dimensões."""
+    resolved_exam_id = await _resolve_active_exam_id(db, current_user, payload.exam_id)
+    if not resolved_exam_id:
+        raise HTTPException(status_code=400, detail="Nenhum concurso ativo selecionado.")
+    try:
+        return await generate_new_ai_questions(
+            db,
+            exam_id=resolved_exam_id,
+            quantity=payload.quantity,
+            question_format=payload.question_format,
+            axis_code=payload.axis_code,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+
+@router.get("/control-center/summary")
+async def get_control_center_integration_summary(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Contrato de integração somente leitura para o MOY Control Center (ADMIN-ONLY)."""
+    if current_user.role != UserRoleEnum.ADMIN:
+        raise HTTPException(status_code=403, detail="Acesso restrito a administradores do MOY Control Center.")
+
+    profiles_count = (await db.execute(select(func.count(ContestIntelligenceProfile.id)))).scalar_one()
+    questions_total = (await db.execute(select(func.count(Question.id)))).scalar_one()
+    questions_ai = (await db.execute(select(func.count(Question.id)).where(Question.is_ai_generated == True))).scalar_one()  # noqa: E712
+    val_approved = (await db.execute(select(func.count(AdversarialValidationLog.id)).where(AdversarialValidationLog.verdict == "approved"))).scalar_one()
+    val_blocked = (await db.execute(select(func.count(AdversarialValidationLog.id)).where(AdversarialValidationLog.verdict == "blocked"))).scalar_one()
+    gaps_open = (await db.execute(select(func.count(DocumentaryGap.id)).where(DocumentaryGap.is_resolved == False))).scalar_one()  # noqa: E712
+    bib_sources = (await db.execute(select(func.count(BibliographySource.id)))).scalar_one()
+
+    return {
+        "contract_version": "1.0",
+        "profiles_count": profiles_count,
+        "questions_total": questions_total,
+        "questions_ai_generated": questions_ai,
+        "validations_approved": val_approved,
+        "validations_blocked": val_blocked,
+        "open_documentary_gaps": gaps_open,
+        "bibliography_sources": bib_sources,
+        "ai_matrix": get_ai_ecosystem_matrix(),
     }

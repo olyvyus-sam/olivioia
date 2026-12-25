@@ -24,6 +24,8 @@ type TabId = "overview" | "historical" | "transposition" | "bibliography" | "tut
 export function MoyRaioXHub() {
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<IntelligenceProfileResponse | null>(null);
+  const [contestsList, setContestsList] = useState<any[]>([]);
+  const [selectedExamId, setSelectedExamId] = useState<string | undefined>(undefined);
   const [aiMatrix, setAiMatrix] = useState<any | null>(null);
   const [metrics, setMetrics] = useState<any | null>(null);
   const [errorEntries, setErrorEntries] = useState<any[]>([]);
@@ -42,13 +44,16 @@ export function MoyRaioXHub() {
   // Error reason editing
   const [reasonDrafts, setReasonDrafts] = useState<Record<string, string>>({});
 
-  const loadAll = async () => {
+  const loadAll = async (targetExamId?: string) => {
     setLoading(true);
     try {
-      const [prof, matrix] = await Promise.all([
-        intelligenceApi.getProfile(),
+      const [prof, matrix, cList] = await Promise.all([
+        intelligenceApi.getProfile(targetExamId),
         intelligenceApi.getAiMatrix().catch(() => null),
+        intelligenceApi.listContests().catch(() => ({ contests: [] })),
       ]);
+      setContestsList(cList.contests || []);
+      if (prof.exam_id) setSelectedExamId(prof.exam_id);
       setData(prof);
       setAiMatrix(matrix);
       if (prof.exam_id) {
@@ -159,13 +164,24 @@ export function MoyRaioXHub() {
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <button
-              disabled={importing}
-              onClick={handleImportUfrn}
-              className="px-4 py-2.5 rounded-xl bg-[#EA731A] text-white text-sm font-bold hover:opacity-90 disabled:opacity-50"
-            >
-              {importing ? "Sincronizando..." : profile ? "Sincronizar UFRN 151/2026" : "Ativar Concurso UFRN 151/2026"}
-            </button>
+            {contestsList.length > 0 && (
+              <select
+                aria-label="Selecionar concurso no Raio-X da Banca"
+                value={selectedExamId || ""}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  setSelectedExamId(nextId);
+                  loadAll(nextId);
+                }}
+                className="px-3 py-2.5 rounded-xl bg-white/15 text-white text-xs font-bold border border-white/25 max-w-[280px]"
+              >
+                {contestsList.map((c: any) => (
+                  <option key={c.exam_id} value={c.exam_id} className="text-[#082446]">
+                    {c.institution} — {c.edital_number}
+                  </option>
+                ))}
+              </select>
+            )}
             <Link
               href="/simulados/combinatorio"
               className="px-4 py-2.5 rounded-xl bg-white text-[#082446] text-sm font-bold hover:bg-[#F4F1E8] flex items-center gap-1.5"
