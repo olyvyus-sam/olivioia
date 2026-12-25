@@ -1,0 +1,4150 @@
+{
+  "questions_30": [
+    {
+      "number": 1,
+      "axis_code": "E1",
+      "axis_name": "Tradição do conflito",
+      "topic_title": "Estratificação multidimensional",
+      "question_type": "multipla_escolha_16",
+      "difficulty_level": 4,
+      "estimated_difficulty": "Alta",
+      "statement": "À luz da reconstrução de Weber na tradição do conflito apresentada por Randall Collins, considere:",
+      "assertions": [
+        {
+          "label": "I",
+          "text": "Situações de classe relacionam-se às oportunidades econômicas disponíveis em um mercado.",
+          "is_true": true,
+          "justification": "A posição de mercado condiciona oportunidades econômicas e de vida."
+        },
+        {
+          "label": "II",
+          "text": "Grupos de status distinguem-se por honra social e padrões de pertencimento, que não coincidem necessariamente com classe econômica.",
+          "is_true": true,
+          "justification": "Status envolve estima ou honra social, não renda em si."
+        },
+        {
+          "label": "III",
+          "text": "A formação de partidos é definida exclusivamente pela partilha de prestígio, independentemente da disputa pelo poder.",
+          "is_true": false,
+          "justification": "Partidos são formas de ação associativa orientadas ao poder; não se confundem com grupos de status."
+        },
+        {
+          "label": "IV",
+          "text": "A estratificação weberiana pode apresentar combinações distintas entre recursos econômicos, honra e poder político.",
+          "is_true": true,
+          "justification": "A análise não reduz as três dimensões a uma única escala."
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "I e II"
+        },
+        {
+          "key": "B",
+          "text": "I e III"
+        },
+        {
+          "key": "C",
+          "text": "I e IV"
+        },
+        {
+          "key": "D",
+          "text": "II e III"
+        },
+        {
+          "key": "E",
+          "text": "II e IV"
+        },
+        {
+          "key": "F",
+          "text": "III e IV"
+        },
+        {
+          "key": "G",
+          "text": "I, II e III"
+        },
+        {
+          "key": "H",
+          "text": "I, II e IV"
+        },
+        {
+          "key": "I",
+          "text": "I, III e IV"
+        },
+        {
+          "key": "J",
+          "text": "II, III e IV"
+        },
+        {
+          "key": "K",
+          "text": "I, II, III e IV"
+        },
+        {
+          "key": "L",
+          "text": "Apenas I"
+        },
+        {
+          "key": "M",
+          "text": "Apenas II"
+        },
+        {
+          "key": "N",
+          "text": "Apenas III"
+        },
+        {
+          "key": "O",
+          "text": "Apenas IV"
+        },
+        {
+          "key": "P",
+          "text": "Nenhuma"
+        }
+      ],
+      "correct_option": "H",
+      "correct_subset_label": "I, II e IV",
+      "vf_sequence": [
+        "V",
+        "V",
+        "F",
+        "V"
+      ],
+      "justification": "Gabarito H (I, II e IV) — Sequência V / V / F / V. I (V): A posição de mercado condiciona oportunidades econômicas e de vida. II (V): Status envolve estima ou honra social, não renda em si. III (F): Partidos são formas de ação associativa orientadas ao poder; não se confundem com grupos de status. IV (V): A análise não reduz as três dimensões a uma única escala. | Fundamentação: Collins, cap. 1, p. 77-86; Sell, cap. IV (2010). | Transposição: Q1/2023: troca de categorias e condições de dominação.",
+      "distractor_note": "A, B, C, D, E, F, G, I, J, K, L, M, N, O, P são descartados porque representam conjuntos diferentes de I, II e IV.",
+      "source_reference": "Collins, cap. 1, p. 77-86; Sell, cap. IV (2010).",
+      "transposition_note": "Q1/2023: troca de categorias e condições de dominação.",
+      "question_origin": "inedita_autoral",
+      "is_ai_generated": false,
+      "is_annulled": false
+    },
+    {
+      "number": 2,
+      "axis_code": "E1",
+      "axis_name": "Tradição do conflito",
+      "topic_title": "Marx e conflito histórico",
+      "question_type": "multipla_escolha_16",
+      "difficulty_level": 4,
+      "estimated_difficulty": "Alta",
+      "statement": "Considere as proposições sobre o lugar de Marx na tradição do conflito:",
+      "assertions": [
+        {
+          "label": "I",
+          "text": "No capitalismo, vender força de trabalho torna o assalariado proprietário dos meios de produção de seu empregador.",
+          "is_true": false,
+          "justification": "A relação assalariada pressupõe a separação entre trabalhador e meios de produção, não sua apropriação por ele."
+        },
+        {
+          "label": "II",
+          "text": "Interesses antagônicos entre classes são compreendidos a partir das relações sociais historicamente estabelecidas na produção.",
+          "is_true": true,
+          "justification": "A posição nas relações de produção estrutura antagonismos."
+        },
+        {
+          "label": "III",
+          "text": "A ideologia é explicável por sua inserção em relações sociais e de dominação, e não somente como erro psicológico individual.",
+          "is_true": true,
+          "justification": "A crítica da ideologia situa ideias nas relações históricas e materiais."
+        },
+        {
+          "label": "IV",
+          "text": "A história, nessa perspectiva, deve ser explicada primariamente por características morais inatas dos governantes.",
+          "is_true": false,
+          "justification": "Isso substitui análise de relações históricas por uma causalidade personalista."
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "I e II"
+        },
+        {
+          "key": "B",
+          "text": "I e III"
+        },
+        {
+          "key": "C",
+          "text": "I e IV"
+        },
+        {
+          "key": "D",
+          "text": "II e III"
+        },
+        {
+          "key": "E",
+          "text": "II e IV"
+        },
+        {
+          "key": "F",
+          "text": "III e IV"
+        },
+        {
+          "key": "G",
+          "text": "I, II e III"
+        },
+        {
+          "key": "H",
+          "text": "I, II e IV"
+        },
+        {
+          "key": "I",
+          "text": "I, III e IV"
+        },
+        {
+          "key": "J",
+          "text": "II, III e IV"
+        },
+        {
+          "key": "K",
+          "text": "I, II, III e IV"
+        },
+        {
+          "key": "L",
+          "text": "Apenas I"
+        },
+        {
+          "key": "M",
+          "text": "Apenas II"
+        },
+        {
+          "key": "N",
+          "text": "Apenas III"
+        },
+        {
+          "key": "O",
+          "text": "Apenas IV"
+        },
+        {
+          "key": "P",
+          "text": "Nenhuma"
+        }
+      ],
+      "correct_option": "D",
+      "correct_subset_label": "II e III",
+      "vf_sequence": [
+        "F",
+        "V",
+        "V",
+        "F"
+      ],
+      "justification": "Gabarito D (II e III) — Sequência F / V / V / F. I (F): A relação assalariada pressupõe a separação entre trabalhador e meios de produção, não sua apropriação por ele. II (V): A posição nas relações de produção estrutura antagonismos. III (V): A crítica da ideologia situa ideias nas relações históricas e materiais. IV (F): Isso substitui análise de relações históricas por uma causalidade personalista. | Fundamentação: Collins, cap. 1, p. 51-68; Sell, cap. II (2010). | Transposição: Q2/2023: deslocamento causal e unidade de explicação.",
+      "distractor_note": "A, B, C, E, F, G, H, I, J, K, L, M, N, O, P são descartados porque representam conjuntos diferentes de II e III.",
+      "source_reference": "Collins, cap. 1, p. 51-68; Sell, cap. II (2010).",
+      "transposition_note": "Q2/2023: deslocamento causal e unidade de explicação.",
+      "question_origin": "inedita_autoral",
+      "is_ai_generated": false,
+      "is_annulled": false
+    },
+    {
+      "number": 3,
+      "axis_code": "E1",
+      "axis_name": "Tradição do conflito",
+      "topic_title": "Conflito e coesão",
+      "question_type": "multipla_escolha_8",
+      "difficulty_level": 4,
+      "estimated_difficulty": "Alta",
+      "statement": "Considerando a discussão de Simmel e Coser em Collins, examine:",
+      "assertions": [
+        {
+          "label": "I",
+          "text": "Em todas as circunstâncias, um conflito produz necessariamente a dissolução de seus grupos participantes.",
+          "is_true": false,
+          "justification": "A afirmação universal contraria as funções integradoras possíveis."
+        },
+        {
+          "label": "II",
+          "text": "A intensidade e os efeitos do conflito podem depender das relações prévias entre antagonistas.",
+          "is_true": true,
+          "justification": "A proximidade e a configuração relacional importam para a dinâmica do conflito."
+        },
+        {
+          "label": "III",
+          "text": "O conflito entre grupos pode reforçar fronteiras e solidariedade no interior de cada grupo.",
+          "is_true": true,
+          "justification": "Coser mostra que o antagonismo também pode organizar e unir coletividades."
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "I e II"
+        },
+        {
+          "key": "B",
+          "text": "I e III"
+        },
+        {
+          "key": "C",
+          "text": "II e III"
+        },
+        {
+          "key": "D",
+          "text": "I, II e III"
+        },
+        {
+          "key": "E",
+          "text": "Apenas I"
+        },
+        {
+          "key": "F",
+          "text": "Apenas II"
+        },
+        {
+          "key": "G",
+          "text": "Apenas III"
+        },
+        {
+          "key": "H",
+          "text": "Nenhuma"
+        }
+      ],
+      "correct_option": "C",
+      "correct_subset_label": "II e III",
+      "vf_sequence": [
+        "F",
+        "V",
+        "V"
+      ],
+      "justification": "Gabarito C (II e III) — Sequência F / V / V. I (F): A afirmação universal contraria as funções integradoras possíveis. II (V): A proximidade e a configuração relacional importam para a dinâmica do conflito. III (V): Coser mostra que o antagonismo também pode organizar e unir coletividades. | Fundamentação: Collins, cap. 1, apêndice, p. 102-105. | Transposição: Q9/2023: falsa oposição e generalização.",
+      "distractor_note": "A, B, D, E, F, G, H são descartados porque representam conjuntos diferentes de II e III.",
+      "source_reference": "Collins, cap. 1, apêndice, p. 102-105.",
+      "transposition_note": "Q9/2023: falsa oposição e generalização.",
+      "question_origin": "inedita_autoral",
+      "is_ai_generated": false,
+      "is_annulled": false
+    },
+    {
+      "number": 4,
+      "axis_code": "E1",
+      "axis_name": "Tradição do conflito",
+      "topic_title": "Organizações e poder",
+      "question_type": "multipla_escolha_16",
+      "difficulty_level": 4,
+      "estimated_difficulty": "Alta",
+      "statement": "A tradição do conflito examina organizações e mobilizações. Julgue as afirmações:",
+      "assertions": [
+        {
+          "label": "I",
+          "text": "Toda desigualdade organizacional é redução direta e integral da diferença de rendimentos monetários.",
+          "is_true": false,
+          "justification": "Poder, posições, autoridade e cultura também integram a explicação."
+        },
+        {
+          "label": "II",
+          "text": "A análise das organizações na tradição do conflito toma a distribuição formal de cargos como representação suficiente das relações efetivas de poder.",
+          "is_true": false,
+          "justification": "Collins explora lutas organizacionais que não se esgotam na estrutura formal."
+        },
+        {
+          "label": "III",
+          "text": "A capacidade de mobilizar recursos e organizar participantes pode ser relevante para a ação coletiva de classe.",
+          "is_true": true,
+          "justification": "A mobilização não decorre automática e exclusivamente da posição de classe."
+        },
+        {
+          "label": "IV",
+          "text": "A existência de regras formais elimina a possibilidade de disputa pelo controle dos recursos em uma organização.",
+          "is_true": false,
+          "justification": "Organizações formalizadas permanecem arenas de luta pelo poder."
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "I e II"
+        },
+        {
+          "key": "B",
+          "text": "I e III"
+        },
+        {
+          "key": "C",
+          "text": "I e IV"
+        },
+        {
+          "key": "D",
+          "text": "II e III"
+        },
+        {
+          "key": "E",
+          "text": "II e IV"
+        },
+        {
+          "key": "F",
+          "text": "III e IV"
+        },
+        {
+          "key": "G",
+          "text": "I, II e III"
+        },
+        {
+          "key": "H",
+          "text": "I, II e IV"
+        },
+        {
+          "key": "I",
+          "text": "I, III e IV"
+        },
+        {
+          "key": "J",
+          "text": "II, III e IV"
+        },
+        {
+          "key": "K",
+          "text": "I, II, III e IV"
+        },
+        {
+          "key": "L",
+          "text": "Apenas I"
+        },
+        {
+          "key": "M",
+          "text": "Apenas II"
+        },
+        {
+          "key": "N",
+          "text": "Apenas III"
+        },
+        {
+          "key": "O",
+          "text": "Apenas IV"
+        },
+        {
+          "key": "P",
+          "text": "Nenhuma"
+        }
+      ],
+      "correct_option": "N",
+      "correct_subset_label": "Apenas III",
+      "vf_sequence": [
+        "F",
+        "F",
+        "V",
+        "F"
+      ],
+      "justification": "Gabarito N (Apenas III) — Sequência F / F / V / F. I (F): Poder, posições, autoridade e cultura também integram a explicação. II (F): Collins explora lutas organizacionais que não se esgotam na estrutura formal. III (V): A mobilização não decorre automática e exclusivamente da posição de classe. IV (F): Organizações formalizadas permanecem arenas de luta pelo poder. | Fundamentação: Collins, cap. 1, p. 88-101. | Transposição: Q6/2023: reificação de relações; Q2: explicação processual.",
+      "distractor_note": "A, B, C, D, E, F, G, H, I, J, K, L, M, O, P são descartados porque representam conjuntos diferentes de Apenas III.",
+      "source_reference": "Collins, cap. 1, p. 88-101.",
+      "transposition_note": "Q6/2023: reificação de relações; Q2: explicação processual.",
+      "question_origin": "inedita_autoral",
+      "is_ai_generated": false,
+      "is_annulled": false
+    },
+    {
+      "number": 5,
+      "axis_code": "E2",
+      "axis_name": "Tradição racional-utilitarista",
+      "topic_title": "Dilema da cooperação",
+      "question_type": "multipla_escolha_16",
+      "difficulty_level": 4,
+      "estimated_difficulty": "Alta",
+      "statement": "Dois agentes, incapazes de assegurar compromisso recíproco, enfrentam um jogo em que a deserção é individualmente dominante, embora a cooperação mútua lhes ofereça resultado conjunto melhor. Na tradição racional-utilitarista apresentada por Collins:",
+      "assertions": [
+        {
+          "label": "I",
+          "text": "O resultado individualmente racional de cada decisão garante, por definição, o máximo benefício conjunto.",
+          "is_true": false,
+          "justification": "O dilema precisamente separa escolha individual de resultado coletivo."
+        },
+        {
+          "label": "II",
+          "text": "Instituições que modifiquem incentivos, informação ou compromissos podem alterar as condições da interação.",
+          "is_true": true,
+          "justification": "Mudar o jogo pode transformar os incentivos à cooperação."
+        },
+        {
+          "label": "III",
+          "text": "O dilema prova que ações coletivas cooperativas são logicamente impossíveis sob quaisquer instituições.",
+          "is_true": false,
+          "justification": "Não se pode generalizar o resultado de um jogo específico para toda interação."
+        },
+        {
+          "label": "IV",
+          "text": "Um resultado coletivamente inferior pode emergir sem que qualquer agente tenha escolhido de modo irracional segundo a estrutura do jogo.",
+          "is_true": true,
+          "justification": "A dominância individual pode produzir deserção mútua."
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "I e II"
+        },
+        {
+          "key": "B",
+          "text": "I e III"
+        },
+        {
+          "key": "C",
+          "text": "I e IV"
+        },
+        {
+          "key": "D",
+          "text": "II e III"
+        },
+        {
+          "key": "E",
+          "text": "II e IV"
+        },
+        {
+          "key": "F",
+          "text": "III e IV"
+        },
+        {
+          "key": "G",
+          "text": "I, II e III"
+        },
+        {
+          "key": "H",
+          "text": "I, II e IV"
+        },
+        {
+          "key": "I",
+          "text": "I, III e IV"
+        },
+        {
+          "key": "J",
+          "text": "II, III e IV"
+        },
+        {
+          "key": "K",
+          "text": "I, II, III e IV"
+        },
+        {
+          "key": "L",
+          "text": "Apenas I"
+        },
+        {
+          "key": "M",
+          "text": "Apenas II"
+        },
+        {
+          "key": "N",
+          "text": "Apenas III"
+        },
+        {
+          "key": "O",
+          "text": "Apenas IV"
+        },
+        {
+          "key": "P",
+          "text": "Nenhuma"
+        }
+      ],
+      "correct_option": "E",
+      "correct_subset_label": "II e IV",
+      "vf_sequence": [
+        "F",
+        "V",
+        "F",
+        "V"
+      ],
+      "justification": "Gabarito E (II e IV) — Sequência F / V / F / V. I (F): O dilema precisamente separa escolha individual de resultado coletivo. II (V): Mudar o jogo pode transformar os incentivos à cooperação. III (F): Não se pode generalizar o resultado de um jogo específico para toda interação. IV (V): A dominância individual pode produzir deserção mútua. | Fundamentação: Collins, cap. 2, p. 117-122, 135-143. | Transposição: Q7/2023: condição, causa e consequência.",
+      "distractor_note": "A, B, C, D, F, G, H, I, J, K, L, M, N, O, P são descartados porque representam conjuntos diferentes de II e IV.",
+      "source_reference": "Collins, cap. 2, p. 117-122, 135-143.",
+      "transposition_note": "Q7/2023: condição, causa e consequência.",
+      "question_origin": "inedita_autoral",
+      "is_ai_generated": false,
+      "is_annulled": false
+    },
+    {
+      "number": 6,
+      "axis_code": "E2",
+      "axis_name": "Tradição racional-utilitarista",
+      "topic_title": "O problema do carona",
+      "question_type": "multipla_escolha_16",
+      "difficulty_level": 4,
+      "estimated_difficulty": "Alta",
+      "statement": "Uma associação pretende financiar um bem coletivo. Alguns beneficiários podem usufruir dele mesmo sem contribuir. Considerando a discussão racionalista da ação coletiva:",
+      "assertions": [
+        {
+          "label": "I",
+          "text": "A não contribuição de um beneficiário demonstra, por si só, que ele não atribui qualquer valor ao bem coletivo.",
+          "is_true": false,
+          "justification": "Pode valorizar o bem e ainda preferir que outros paguem."
+        },
+        {
+          "label": "II",
+          "text": "A existência de interesse comum é suficiente para assegurar que todos contribuam voluntariamente.",
+          "is_true": false,
+          "justification": "Interesse comum não suprime incentivo individual de usufruir sem pagar."
+        },
+        {
+          "label": "III",
+          "text": "O problema do carona revela tensão entre interesses individuais e realização do bem coletivo.",
+          "is_true": true,
+          "justification": "A possibilidade de benefício sem contribuição cria esse problema."
+        },
+        {
+          "label": "IV",
+          "text": "Incentivos seletivos podem modificar a relação entre contribuição individual e benefícios recebidos.",
+          "is_true": true,
+          "justification": "Benefícios ou custos condicionados à participação podem reduzir a deserção."
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "I e II"
+        },
+        {
+          "key": "B",
+          "text": "I e III"
+        },
+        {
+          "key": "C",
+          "text": "I e IV"
+        },
+        {
+          "key": "D",
+          "text": "II e III"
+        },
+        {
+          "key": "E",
+          "text": "II e IV"
+        },
+        {
+          "key": "F",
+          "text": "III e IV"
+        },
+        {
+          "key": "G",
+          "text": "I, II e III"
+        },
+        {
+          "key": "H",
+          "text": "I, II e IV"
+        },
+        {
+          "key": "I",
+          "text": "I, III e IV"
+        },
+        {
+          "key": "J",
+          "text": "II, III e IV"
+        },
+        {
+          "key": "K",
+          "text": "I, II, III e IV"
+        },
+        {
+          "key": "L",
+          "text": "Apenas I"
+        },
+        {
+          "key": "M",
+          "text": "Apenas II"
+        },
+        {
+          "key": "N",
+          "text": "Apenas III"
+        },
+        {
+          "key": "O",
+          "text": "Apenas IV"
+        },
+        {
+          "key": "P",
+          "text": "Nenhuma"
+        }
+      ],
+      "correct_option": "F",
+      "correct_subset_label": "III e IV",
+      "vf_sequence": [
+        "F",
+        "F",
+        "V",
+        "V"
+      ],
+      "justification": "Gabarito F (III e IV) — Sequência F / F / V / V. I (F): Pode valorizar o bem e ainda preferir que outros paguem. II (F): Interesse comum não suprime incentivo individual de usufruir sem pagar. III (V): A possibilidade de benefício sem contribuição cria esse problema. IV (V): Benefícios ou custos condicionados à participação podem reduzir a deserção. | Fundamentação: Collins, cap. 2, p. 135-143; discussão de Mancur Olson. | Transposição: Q2/2023 e Q7/2023: mecanismo versus intenção.",
+      "distractor_note": "A, B, C, D, E, G, H, I, J, K, L, M, N, O, P são descartados porque representam conjuntos diferentes de III e IV.",
+      "source_reference": "Collins, cap. 2, p. 135-143; discussão de Mancur Olson.",
+      "transposition_note": "Q2/2023 e Q7/2023: mecanismo versus intenção.",
+      "question_origin": "inedita_autoral",
+      "is_ai_generated": false,
+      "is_annulled": false
+    },
+    {
+      "number": 7,
+      "axis_code": "E2",
+      "axis_name": "Tradição racional-utilitarista",
+      "topic_title": "Racionalidade limitada",
+      "question_type": "multipla_escolha_16",
+      "difficulty_level": 4,
+      "estimated_difficulty": "Alta",
+      "statement": "Sobre limites da racionalidade discutidos por Collins, examine:",
+      "assertions": [
+        {
+          "label": "I",
+          "text": "O modelo de maximização perfeita supõe informações e capacidade de cálculo que podem não estar disponíveis em decisões concretas.",
+          "is_true": true,
+          "justification": "Há restrições cognitivas, informacionais e temporais."
+        },
+        {
+          "label": "II",
+          "text": "A racionalidade limitada é idêntica à premissa de um decisor com conhecimento completo de todas as consequências possíveis.",
+          "is_true": false,
+          "justification": "Os dois modelos diferem justamente acerca dessas condições."
+        },
+        {
+          "label": "III",
+          "text": "Uma decisão satisfatória pode resultar da busca por uma solução que atinja um patamar de aceitabilidade.",
+          "is_true": true,
+          "justification": "Satisficing é escolha suficiente sob restrições, distinta da otimização exaustiva."
+        },
+        {
+          "label": "IV",
+          "text": "Reconhecer limites cognitivos implica negar que atores estabeleçam objetivos ou comparem alternativas.",
+          "is_true": false,
+          "justification": "Racionalidade limitada não equivale à ausência de orientação por objetivos."
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "I e II"
+        },
+        {
+          "key": "B",
+          "text": "I e III"
+        },
+        {
+          "key": "C",
+          "text": "I e IV"
+        },
+        {
+          "key": "D",
+          "text": "II e III"
+        },
+        {
+          "key": "E",
+          "text": "II e IV"
+        },
+        {
+          "key": "F",
+          "text": "III e IV"
+        },
+        {
+          "key": "G",
+          "text": "I, II e III"
+        },
+        {
+          "key": "H",
+          "text": "I, II e IV"
+        },
+        {
+          "key": "I",
+          "text": "I, III e IV"
+        },
+        {
+          "key": "J",
+          "text": "II, III e IV"
+        },
+        {
+          "key": "K",
+          "text": "I, II, III e IV"
+        },
+        {
+          "key": "L",
+          "text": "Apenas I"
+        },
+        {
+          "key": "M",
+          "text": "Apenas II"
+        },
+        {
+          "key": "N",
+          "text": "Apenas III"
+        },
+        {
+          "key": "O",
+          "text": "Apenas IV"
+        },
+        {
+          "key": "P",
+          "text": "Nenhuma"
+        }
+      ],
+      "correct_option": "B",
+      "correct_subset_label": "I e III",
+      "vf_sequence": [
+        "V",
+        "F",
+        "V",
+        "F"
+      ],
+      "justification": "Gabarito B (I e III) — Sequência V / F / V / F. I (V): Há restrições cognitivas, informacionais e temporais. II (F): Os dois modelos diferem justamente acerca dessas condições. III (V): Satisficing é escolha suficiente sob restrições, distinta da otimização exaustiva. IV (F): Racionalidade limitada não equivale à ausência de orientação por objetivos. | Fundamentação: Collins, cap. 2, seção dos paradoxos e limites da racionalidade, p. 135-140 (March e Simon). | Transposição: Q4/2023: termos absolutos.",
+      "distractor_note": "A, C, D, E, F, G, H, I, J, K, L, M, N, O, P são descartados porque representam conjuntos diferentes de I e III.",
+      "source_reference": "Collins, cap. 2, seção dos paradoxos e limites da racionalidade, p. 135-140 (March e Simon).",
+      "transposition_note": "Q4/2023: termos absolutos.",
+      "question_origin": "inedita_autoral",
+      "is_ai_generated": false,
+      "is_annulled": false
+    },
+    {
+      "number": 8,
+      "axis_code": "E2",
+      "axis_name": "Tradição racional-utilitarista",
+      "topic_title": "Trocas, poder e dependência",
+      "question_type": "multipla_escolha_8",
+      "difficulty_level": 4,
+      "estimated_difficulty": "Alta",
+      "statement": "A teoria sociológica da troca amplia a análise de interações orientadas por recompensas. Considere:",
+      "assertions": [
+        {
+          "label": "I",
+          "text": "A troca social exclui por definição qualquer vínculo entre reciprocidade e poder.",
+          "is_true": false,
+          "justification": "As assimetrias de troca podem constituir relações de poder."
+        },
+        {
+          "label": "II",
+          "text": "A troca social exige necessariamente uma moeda como unidade comum de todas as recompensas.",
+          "is_true": false,
+          "justification": "Recompensas podem ser materiais e não materiais."
+        },
+        {
+          "label": "III",
+          "text": "A dependência de parceiros pode produzir assimetrias quando as alternativas relevantes não estão igualmente disponíveis.",
+          "is_true": true,
+          "justification": "Possibilidades alternativas afetam dependência e, por extensão, poder."
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "I e II"
+        },
+        {
+          "key": "B",
+          "text": "I e III"
+        },
+        {
+          "key": "C",
+          "text": "II e III"
+        },
+        {
+          "key": "D",
+          "text": "I, II e III"
+        },
+        {
+          "key": "E",
+          "text": "Apenas I"
+        },
+        {
+          "key": "F",
+          "text": "Apenas II"
+        },
+        {
+          "key": "G",
+          "text": "Apenas III"
+        },
+        {
+          "key": "H",
+          "text": "Nenhuma"
+        }
+      ],
+      "correct_option": "G",
+      "correct_subset_label": "Apenas III",
+      "vf_sequence": [
+        "F",
+        "F",
+        "V"
+      ],
+      "justification": "Gabarito G (Apenas III) — Sequência F / F / V. I (F): As assimetrias de troca podem constituir relações de poder. II (F): Recompensas podem ser materiais e não materiais. III (V): Possibilidades alternativas afetam dependência e, por extensão, poder. | Fundamentação: Collins, cap. 2, p. 107-122, 124-126; Homans e Blau. | Transposição: Q1/2023: categorias próximas.",
+      "distractor_note": "A, B, C, D, E, F, H são descartados porque representam conjuntos diferentes de Apenas III.",
+      "source_reference": "Collins, cap. 2, p. 107-122, 124-126; Homans e Blau.",
+      "transposition_note": "Q1/2023: categorias próximas.",
+      "question_origin": "inedita_autoral",
+      "is_ai_generated": false,
+      "is_annulled": false
+    },
+    {
+      "number": 9,
+      "axis_code": "E2",
+      "axis_name": "Tradição racional-utilitarista",
+      "topic_title": "Interesse e solidariedade",
+      "question_type": "multipla_escolha_16",
+      "difficulty_level": 4,
+      "estimated_difficulty": "Alta",
+      "statement": "Collins discute as dificuldades da tradição racional-utilitarista em explicar a ordem social somente pelo interesse individual. Julgue:",
+      "assertions": [
+        {
+          "label": "I",
+          "text": "O problema da produção de vínculos emocionais e morais permite aproximar a discussão da tradição durkheimiana.",
+          "is_true": true,
+          "justification": "Collins contrasta explicação por interesse com a produção ritual de solidariedade."
+        },
+        {
+          "label": "II",
+          "text": "A tradição racional-utilitarista formula explicações para cooperação e coordenação a partir das condições de interesse e troca.",
+          "is_true": true,
+          "justification": "Esses são mecanismos centrais examinados no capítulo."
+        },
+        {
+          "label": "III",
+          "text": "A possibilidade de comparação entre as duas tradições exige considerar que seus mecanismos são rigorosamente idênticos.",
+          "is_true": false,
+          "justification": "Comparar pressupõe discriminar mecanismos, não identificá-los."
+        },
+        {
+          "label": "IV",
+          "text": "O apelo ao interesse individual resolve automaticamente todos os problemas de solidariedade e de ação coletiva.",
+          "is_true": false,
+          "justification": "O livro enfatiza paradoxos e limites desse apelo."
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "I e II"
+        },
+        {
+          "key": "B",
+          "text": "I e III"
+        },
+        {
+          "key": "C",
+          "text": "I e IV"
+        },
+        {
+          "key": "D",
+          "text": "II e III"
+        },
+        {
+          "key": "E",
+          "text": "II e IV"
+        },
+        {
+          "key": "F",
+          "text": "III e IV"
+        },
+        {
+          "key": "G",
+          "text": "I, II e III"
+        },
+        {
+          "key": "H",
+          "text": "I, II e IV"
+        },
+        {
+          "key": "I",
+          "text": "I, III e IV"
+        },
+        {
+          "key": "J",
+          "text": "II, III e IV"
+        },
+        {
+          "key": "K",
+          "text": "I, II, III e IV"
+        },
+        {
+          "key": "L",
+          "text": "Apenas I"
+        },
+        {
+          "key": "M",
+          "text": "Apenas II"
+        },
+        {
+          "key": "N",
+          "text": "Apenas III"
+        },
+        {
+          "key": "O",
+          "text": "Apenas IV"
+        },
+        {
+          "key": "P",
+          "text": "Nenhuma"
+        }
+      ],
+      "correct_option": "A",
+      "correct_subset_label": "I e II",
+      "vf_sequence": [
+        "V",
+        "V",
+        "F",
+        "F"
+      ],
+      "justification": "Gabarito A (I e II) — Sequência V / V / F / F. I (V): Collins contrasta explicação por interesse com a produção ritual de solidariedade. II (V): Esses são mecanismos centrais examinados no capítulo. III (F): Comparar pressupõe discriminar mecanismos, não identificá-los. IV (F): O livro enfatiza paradoxos e limites desse apelo. | Fundamentação: Collins, cap. 2, p. 140-156; cap. 3, início. | Transposição: Q9/2023: exclusão indevida de dimensão.",
+      "distractor_note": "B, C, D, E, F, G, H, I, J, K, L, M, N, O, P são descartados porque representam conjuntos diferentes de I e II.",
+      "source_reference": "Collins, cap. 2, p. 140-156; cap. 3, início.",
+      "transposition_note": "Q9/2023: exclusão indevida de dimensão.",
+      "question_origin": "inedita_autoral",
+      "is_ai_generated": false,
+      "is_annulled": false
+    },
+    {
+      "number": 10,
+      "axis_code": "E3",
+      "axis_name": "Tradição durkheimiana",
+      "topic_title": "Duas linhagens durkheimianas",
+      "question_type": "multipla_escolha_16",
+      "difficulty_level": 4,
+      "estimated_difficulty": "Alta",
+      "statement": "Segundo a organização da tradição durkheimiana feita por Collins, considere:",
+      "assertions": [
+        {
+          "label": "I",
+          "text": "A produção coletiva de solidariedade implica ausência necessária de exclusão e de diferenças de poder.",
+          "is_true": false,
+          "justification": "A solidariedade pode delimitar membros e não membros, e coexistir com hierarquias."
+        },
+        {
+          "label": "II",
+          "text": "O exame de símbolos e fronteiras de pertencimento pode articular interação local e padrões de estratificação.",
+          "is_true": true,
+          "justification": "A linhagem ritual conecta interação e desigualdade."
+        },
+        {
+          "label": "III",
+          "text": "A tradição durkheimiana, tal como reconstruída por Collins, restringe-se ao funcionalismo macrossociológico.",
+          "is_true": false,
+          "justification": "Collins distingue uma linhagem macro e outra ritual/antropológica."
+        },
+        {
+          "label": "IV",
+          "text": "A investigação de rituais permite analisar mecanismos concretos de produção de solidariedade.",
+          "is_true": true,
+          "justification": "Rituais criam vínculos e símbolos compartilhados."
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "I e II"
+        },
+        {
+          "key": "B",
+          "text": "I e III"
+        },
+        {
+          "key": "C",
+          "text": "I e IV"
+        },
+        {
+          "key": "D",
+          "text": "II e III"
+        },
+        {
+          "key": "E",
+          "text": "II e IV"
+        },
+        {
+          "key": "F",
+          "text": "III e IV"
+        },
+        {
+          "key": "G",
+          "text": "I, II e III"
+        },
+        {
+          "key": "H",
+          "text": "I, II e IV"
+        },
+        {
+          "key": "I",
+          "text": "I, III e IV"
+        },
+        {
+          "key": "J",
+          "text": "II, III e IV"
+        },
+        {
+          "key": "K",
+          "text": "I, II, III e IV"
+        },
+        {
+          "key": "L",
+          "text": "Apenas I"
+        },
+        {
+          "key": "M",
+          "text": "Apenas II"
+        },
+        {
+          "key": "N",
+          "text": "Apenas III"
+        },
+        {
+          "key": "O",
+          "text": "Apenas IV"
+        },
+        {
+          "key": "P",
+          "text": "Nenhuma"
+        }
+      ],
+      "correct_option": "E",
+      "correct_subset_label": "II e IV",
+      "vf_sequence": [
+        "F",
+        "V",
+        "F",
+        "V"
+      ],
+      "justification": "Gabarito E (II e IV) — Sequência F / V / F / V. I (F): A solidariedade pode delimitar membros e não membros, e coexistir com hierarquias. II (V): A linhagem ritual conecta interação e desigualdade. III (F): Collins distingue uma linhagem macro e outra ritual/antropológica. IV (V): Rituais criam vínculos e símbolos compartilhados. | Fundamentação: Collins, cap. 3, p. 157-195. | Transposição: Q5/Q6/2023: níveis de análise.",
+      "distractor_note": "A, B, C, D, F, G, H, I, J, K, L, M, N, O, P são descartados porque representam conjuntos diferentes de II e IV.",
+      "source_reference": "Collins, cap. 3, p. 157-195.",
+      "transposition_note": "Q5/Q6/2023: níveis de análise.",
+      "question_origin": "inedita_autoral",
+      "is_ai_generated": false,
+      "is_annulled": false
+    },
+    {
+      "number": 11,
+      "axis_code": "E3",
+      "axis_name": "Tradição durkheimiana",
+      "topic_title": "Ritual e simbolismo",
+      "question_type": "multipla_escolha_16",
+      "difficulty_level": 4,
+      "estimated_difficulty": "Alta",
+      "statement": "Sobre o mecanismo ritual na tradição durkheimiana e seus desenvolvimentos em Collins:",
+      "assertions": [
+        {
+          "label": "I",
+          "text": "A participação conjunta pode concentrar atenção e produzir sentimentos de pertencimento.",
+          "is_true": true,
+          "justification": "Consciência compartilhada e emoção são mecanismos centrais do ritual."
+        },
+        {
+          "label": "II",
+          "text": "Símbolos coletivos possuem significado social independente de quaisquer relações ou práticas dos grupos que os investem de sentido.",
+          "is_true": false,
+          "justification": "Sua força resulta de processos coletivos de produção e investimento afetivo."
+        },
+        {
+          "label": "III",
+          "text": "A proibição de profanar símbolos pode reforçar fronteiras morais do grupo.",
+          "is_true": true,
+          "justification": "A distinção entre sagrado e profano expressa e sustenta pertencimento."
+        },
+        {
+          "label": "IV",
+          "text": "Rituais de interação são analisáveis também na vida cotidiana, e não somente em cerimônias religiosas.",
+          "is_true": true,
+          "justification": "Goffman e Collins estendem os mecanismos para interações ordinárias."
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "I e II"
+        },
+        {
+          "key": "B",
+          "text": "I e III"
+        },
+        {
+          "key": "C",
+          "text": "I e IV"
+        },
+        {
+          "key": "D",
+          "text": "II e III"
+        },
+        {
+          "key": "E",
+          "text": "II e IV"
+        },
+        {
+          "key": "F",
+          "text": "III e IV"
+        },
+        {
+          "key": "G",
+          "text": "I, II e III"
+        },
+        {
+          "key": "H",
+          "text": "I, II e IV"
+        },
+        {
+          "key": "I",
+          "text": "I, III e IV"
+        },
+        {
+          "key": "J",
+          "text": "II, III e IV"
+        },
+        {
+          "key": "K",
+          "text": "I, II, III e IV"
+        },
+        {
+          "key": "L",
+          "text": "Apenas I"
+        },
+        {
+          "key": "M",
+          "text": "Apenas II"
+        },
+        {
+          "key": "N",
+          "text": "Apenas III"
+        },
+        {
+          "key": "O",
+          "text": "Apenas IV"
+        },
+        {
+          "key": "P",
+          "text": "Nenhuma"
+        }
+      ],
+      "correct_option": "I",
+      "correct_subset_label": "I, III e IV",
+      "vf_sequence": [
+        "V",
+        "F",
+        "V",
+        "V"
+      ],
+      "justification": "Gabarito I (I, III e IV) — Sequência V / F / V / V. I (V): Consciência compartilhada e emoção são mecanismos centrais do ritual. II (F): Sua força resulta de processos coletivos de produção e investimento afetivo. III (V): A distinção entre sagrado e profano expressa e sustenta pertencimento. IV (V): Goffman e Collins estendem os mecanismos para interações ordinárias. | Fundamentação: Collins, cap. 3, p. 183-195, 201-203. | Transposição: Q10/2023: relação entre dimensões.",
+      "distractor_note": "A, B, C, D, E, F, G, H, J, K, L, M, N, O, P são descartados porque representam conjuntos diferentes de I, III e IV.",
+      "source_reference": "Collins, cap. 3, p. 183-195, 201-203.",
+      "transposition_note": "Q10/2023: relação entre dimensões.",
+      "question_origin": "inedita_autoral",
+      "is_ai_generated": false,
+      "is_annulled": false
+    },
+    {
+      "number": 12,
+      "axis_code": "E3",
+      "axis_name": "Tradição durkheimiana",
+      "topic_title": "Mauss e a circulação de dons",
+      "question_type": "multipla_escolha_16",
+      "difficulty_level": 4,
+      "estimated_difficulty": "Alta",
+      "statement": "Em relação à discussão das trocas de dons na linhagem durkheimiana, julgue:",
+      "assertions": [
+        {
+          "label": "I",
+          "text": "A obrigação de retribuir um dom torna a circulação de bens um componente das relações entre os participantes.",
+          "is_true": true,
+          "justification": "A reciprocidade é uma obrigação social, não apenas propriedade material do bem."
+        },
+        {
+          "label": "II",
+          "text": "O significado social do dom pode variar segundo a relação e o contexto da troca.",
+          "is_true": true,
+          "justification": "O objeto circulante não esgota seu sentido relacional."
+        },
+        {
+          "label": "III",
+          "text": "A reciprocidade pode constituir uma rede durável de vinculações sociais.",
+          "is_true": true,
+          "justification": "Dádivas e retribuições produzem laços e relações."
+        },
+        {
+          "label": "IV",
+          "text": "A circulação de dons envolve obrigações sociais de dar, receber e retribuir, não sendo reduzível a compra e venda monetária.",
+          "is_true": true,
+          "justification": "Mauss enfatiza o vínculo social criado na dádiva."
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "I e II"
+        },
+        {
+          "key": "B",
+          "text": "I e III"
+        },
+        {
+          "key": "C",
+          "text": "I e IV"
+        },
+        {
+          "key": "D",
+          "text": "II e III"
+        },
+        {
+          "key": "E",
+          "text": "II e IV"
+        },
+        {
+          "key": "F",
+          "text": "III e IV"
+        },
+        {
+          "key": "G",
+          "text": "I, II e III"
+        },
+        {
+          "key": "H",
+          "text": "I, II e IV"
+        },
+        {
+          "key": "I",
+          "text": "I, III e IV"
+        },
+        {
+          "key": "J",
+          "text": "II, III e IV"
+        },
+        {
+          "key": "K",
+          "text": "I, II, III e IV"
+        },
+        {
+          "key": "L",
+          "text": "Apenas I"
+        },
+        {
+          "key": "M",
+          "text": "Apenas II"
+        },
+        {
+          "key": "N",
+          "text": "Apenas III"
+        },
+        {
+          "key": "O",
+          "text": "Apenas IV"
+        },
+        {
+          "key": "P",
+          "text": "Nenhuma"
+        }
+      ],
+      "correct_option": "K",
+      "correct_subset_label": "I, II, III e IV",
+      "vf_sequence": [
+        "V",
+        "V",
+        "V",
+        "V"
+      ],
+      "justification": "Gabarito K (I, II, III e IV) — Sequência V / V / V / V. I (V): A reciprocidade é uma obrigação social, não apenas propriedade material do bem. II (V): O objeto circulante não esgota seu sentido relacional. III (V): Dádivas e retribuições produzem laços e relações. IV (V): Mauss enfatiza o vínculo social criado na dádiva. | Fundamentação: Collins, cap. 3, p. 195-201 (Marcel Mauss e redes de troca). | Transposição: Q7/2023: distinguir mecanismo de finalidade.",
+      "distractor_note": "A, B, C, D, E, F, G, H, I, J, L, M, N, O, P são descartados porque representam conjuntos diferentes de I, II, III e IV.",
+      "source_reference": "Collins, cap. 3, p. 195-201 (Marcel Mauss e redes de troca).",
+      "transposition_note": "Q7/2023: distinguir mecanismo de finalidade.",
+      "question_origin": "inedita_autoral",
+      "is_ai_generated": false,
+      "is_annulled": false
+    },
+    {
+      "number": 13,
+      "axis_code": "E3",
+      "axis_name": "Tradição durkheimiana",
+      "topic_title": "Disciplina moral",
+      "question_type": "multipla_escolha_8",
+      "difficulty_level": 4,
+      "estimated_difficulty": "Alta",
+      "statement": "Com base em A educação moral de Durkheim, examine:",
+      "assertions": [
+        {
+          "label": "I",
+          "text": "Uma regra moral é inteiramente equivalente a qualquer projeto pessoal que se altera ao sabor da vontade individual.",
+          "is_true": false,
+          "justification": "Durkheim separa projeto particular de regra social com autoridade."
+        },
+        {
+          "label": "II",
+          "text": "A regularidade do comportamento, por si só, esgota o significado da disciplina moral.",
+          "is_true": false,
+          "justification": "A regra moral inclui autoridade e exterioridade, para além do hábito."
+        },
+        {
+          "label": "III",
+          "text": "O espírito de disciplina envolve reconhecimento da autoridade das regras e regulação dos desejos.",
+          "is_true": true,
+          "justification": "A disciplina orienta e limita aspirações individuais."
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "I e II"
+        },
+        {
+          "key": "B",
+          "text": "I e III"
+        },
+        {
+          "key": "C",
+          "text": "II e III"
+        },
+        {
+          "key": "D",
+          "text": "I, II e III"
+        },
+        {
+          "key": "E",
+          "text": "Apenas I"
+        },
+        {
+          "key": "F",
+          "text": "Apenas II"
+        },
+        {
+          "key": "G",
+          "text": "Apenas III"
+        },
+        {
+          "key": "H",
+          "text": "Nenhuma"
+        }
+      ],
+      "correct_option": "G",
+      "correct_subset_label": "Apenas III",
+      "vf_sequence": [
+        "F",
+        "F",
+        "V"
+      ],
+      "justification": "Gabarito G (Apenas III) — Sequência F / F / V. I (F): Durkheim separa projeto particular de regra social com autoridade. II (F): A regra moral inclui autoridade e exterioridade, para além do hábito. III (V): A disciplina orienta e limita aspirações individuais. | Fundamentação: Durkheim, L’éducation morale, lições 2-4, original francês (Félix Alcan, 1934). | Transposição: Q11/2023: alteração de definição.",
+      "distractor_note": "A, B, C, D, E, F, H são descartados porque representam conjuntos diferentes de Apenas III.",
+      "source_reference": "Durkheim, L’éducation morale, lições 2-4, original francês (Félix Alcan, 1934).",
+      "transposition_note": "Q11/2023: alteração de definição.",
+      "question_origin": "inedita_autoral",
+      "is_ai_generated": false,
+      "is_annulled": false
+    },
+    {
+      "number": 14,
+      "axis_code": "E3",
+      "axis_name": "Tradição durkheimiana",
+      "topic_title": "Vínculo coletivo e autonomia",
+      "question_type": "multipla_escolha_16",
+      "difficulty_level": 4,
+      "estimated_difficulty": "Alta",
+      "statement": "Na concepção durkheimiana da moral, julgue:",
+      "assertions": [
+        {
+          "label": "I",
+          "text": "A autonomia consiste em a vontade individual produzir livremente todas as regras, sem condicionamento social.",
+          "is_true": false,
+          "justification": "O terceiro elemento consiste na aceitação esclarecida das razões sociais da regra."
+        },
+        {
+          "label": "II",
+          "text": "A moral laica, nessa abordagem, exclui a possibilidade de autoridade moral nas escolas por rejeitar princípios religiosos revelados.",
+          "is_true": false,
+          "justification": "A laicidade não elimina autoridade social; fundamenta-a racional e sociologicamente."
+        },
+        {
+          "label": "III",
+          "text": "Compreender as razões das regras é compatível com a importância de disciplina e vínculo coletivo.",
+          "is_true": true,
+          "justification": "Os elementos da moral são complementares; consciência dos motivos não dissolve obrigação."
+        },
+        {
+          "label": "IV",
+          "text": "O apego aos grupos exprime a orientação para fins que excedem a satisfação exclusivamente individual.",
+          "is_true": true,
+          "justification": "A sociedade é realidade moral que ultrapassa a simples soma de indivíduos."
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "I e II"
+        },
+        {
+          "key": "B",
+          "text": "I e III"
+        },
+        {
+          "key": "C",
+          "text": "I e IV"
+        },
+        {
+          "key": "D",
+          "text": "II e III"
+        },
+        {
+          "key": "E",
+          "text": "II e IV"
+        },
+        {
+          "key": "F",
+          "text": "III e IV"
+        },
+        {
+          "key": "G",
+          "text": "I, II e III"
+        },
+        {
+          "key": "H",
+          "text": "I, II e IV"
+        },
+        {
+          "key": "I",
+          "text": "I, III e IV"
+        },
+        {
+          "key": "J",
+          "text": "II, III e IV"
+        },
+        {
+          "key": "K",
+          "text": "I, II, III e IV"
+        },
+        {
+          "key": "L",
+          "text": "Apenas I"
+        },
+        {
+          "key": "M",
+          "text": "Apenas II"
+        },
+        {
+          "key": "N",
+          "text": "Apenas III"
+        },
+        {
+          "key": "O",
+          "text": "Apenas IV"
+        },
+        {
+          "key": "P",
+          "text": "Nenhuma"
+        }
+      ],
+      "correct_option": "F",
+      "correct_subset_label": "III e IV",
+      "vf_sequence": [
+        "F",
+        "F",
+        "V",
+        "V"
+      ],
+      "justification": "Gabarito F (III e IV) — Sequência F / F / V / V. I (F): O terceiro elemento consiste na aceitação esclarecida das razões sociais da regra. II (F): A laicidade não elimina autoridade social; fundamenta-a racional e sociologicamente. III (V): Os elementos da moral são complementares; consciência dos motivos não dissolve obrigação. IV (V): A sociedade é realidade moral que ultrapassa a simples soma de indivíduos. | Fundamentação: Durkheim, L’éducation morale, lições 4-8. | Transposição: Q9/2023: falsa dicotomia; Q11/2023: distinções.",
+      "distractor_note": "A, B, C, D, E, G, H, I, J, K, L, M, N, O, P são descartados porque representam conjuntos diferentes de III e IV.",
+      "source_reference": "Durkheim, L’éducation morale, lições 4-8.",
+      "transposition_note": "Q9/2023: falsa dicotomia; Q11/2023: distinções.",
+      "question_origin": "inedita_autoral",
+      "is_ai_generated": false,
+      "is_annulled": false
+    },
+    {
+      "number": 15,
+      "axis_code": "E3",
+      "axis_name": "Tradição durkheimiana",
+      "topic_title": "Família, escola e sanção",
+      "question_type": "multipla_escolha_16",
+      "difficulty_level": 4,
+      "estimated_difficulty": "Alta",
+      "statement": "Considerando a segunda parte de A educação moral, julgue:",
+      "assertions": [
+        {
+          "label": "I",
+          "text": "A escola não possui papel moral distinto daquele da família, pois as relações escolares são necessariamente privadas e íntimas.",
+          "is_true": false,
+          "justification": "A escola proporciona regras impessoais e participação em grupo mais amplo."
+        },
+        {
+          "label": "II",
+          "text": "A sanção escolar pode expressar desaprovação e reafirmar a autoridade da regra, sem ser concebida como sofrimento expiatório.",
+          "is_true": true,
+          "justification": "A função moral da sanção envolve a expressão da reprovação, não causar dor por si."
+        },
+        {
+          "label": "III",
+          "text": "A educação doméstica pode preparar a criança para regularidade e vínculos afetivos.",
+          "is_true": true,
+          "justification": "Durkheim reconhece o papel preparatório e afetivo da família."
+        },
+        {
+          "label": "IV",
+          "text": "Durkheim toma o castigo corporal como requisito indispensável para a sustentação da disciplina.",
+          "is_true": false,
+          "justification": "A análise rejeita castigos corporais como método moral."
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "I e II"
+        },
+        {
+          "key": "B",
+          "text": "I e III"
+        },
+        {
+          "key": "C",
+          "text": "I e IV"
+        },
+        {
+          "key": "D",
+          "text": "II e III"
+        },
+        {
+          "key": "E",
+          "text": "II e IV"
+        },
+        {
+          "key": "F",
+          "text": "III e IV"
+        },
+        {
+          "key": "G",
+          "text": "I, II e III"
+        },
+        {
+          "key": "H",
+          "text": "I, II e IV"
+        },
+        {
+          "key": "I",
+          "text": "I, III e IV"
+        },
+        {
+          "key": "J",
+          "text": "II, III e IV"
+        },
+        {
+          "key": "K",
+          "text": "I, II, III e IV"
+        },
+        {
+          "key": "L",
+          "text": "Apenas I"
+        },
+        {
+          "key": "M",
+          "text": "Apenas II"
+        },
+        {
+          "key": "N",
+          "text": "Apenas III"
+        },
+        {
+          "key": "O",
+          "text": "Apenas IV"
+        },
+        {
+          "key": "P",
+          "text": "Nenhuma"
+        }
+      ],
+      "correct_option": "D",
+      "correct_subset_label": "II e III",
+      "vf_sequence": [
+        "F",
+        "V",
+        "V",
+        "F"
+      ],
+      "justification": "Gabarito D (II e III) — Sequência F / V / V / F. I (F): A escola proporciona regras impessoais e participação em grupo mais amplo. II (V): A função moral da sanção envolve a expressão da reprovação, não causar dor por si. III (V): Durkheim reconhece o papel preparatório e afetivo da família. IV (F): A análise rejeita castigos corporais como método moral. | Fundamentação: Durkheim, L’éducation morale, lições 9-13; 15-16. | Transposição: Q11/2023: definição e consequência pedagógica.",
+      "distractor_note": "A, B, C, E, F, G, H, I, J, K, L, M, N, O, P são descartados porque representam conjuntos diferentes de II e III.",
+      "source_reference": "Durkheim, L’éducation morale, lições 9-13; 15-16.",
+      "transposition_note": "Q11/2023: definição e consequência pedagógica.",
+      "question_origin": "inedita_autoral",
+      "is_ai_generated": false,
+      "is_annulled": false
+    },
+    {
+      "number": 16,
+      "axis_code": "E4",
+      "axis_name": "Tradição microinteracionista",
+      "topic_title": "Cooley e Mead",
+      "question_type": "multipla_escolha_16",
+      "difficulty_level": 4,
+      "estimated_difficulty": "Alta",
+      "statement": "Considerando as contribuições de Cooley e Mead à tradição microinteracionista:",
+      "assertions": [
+        {
+          "label": "I",
+          "text": "O eu refletido de Cooley deriva somente das avaliações que os outros exprimem explicitamente, sem considerar como o sujeito imagina julgamentos alheios.",
+          "is_true": false,
+          "justification": "A avaliação imaginada é central ao eu refletido, não apenas o feedback verbal real."
+        },
+        {
+          "label": "II",
+          "text": "O I é sinônimo do conjunto fixo de expectativas sociais internalizadas.",
+          "is_true": false,
+          "justification": "I é a resposta do sujeito a essas atitudes, não a própria internalização definida pelo Me."
+        },
+        {
+          "label": "III",
+          "text": "A constituição social do self significa que a capacidade reflexiva é inerentemente impossível.",
+          "is_true": false,
+          "justification": "A interação é precisamente condição para o self reflexivo."
+        },
+        {
+          "label": "IV",
+          "text": "Em Mead, o Me representa atitudes socialmente organizadas internalizadas pelo sujeito.",
+          "is_true": true,
+          "justification": "Me é a dimensão socialmente organizada do self."
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "I e II"
+        },
+        {
+          "key": "B",
+          "text": "I e III"
+        },
+        {
+          "key": "C",
+          "text": "I e IV"
+        },
+        {
+          "key": "D",
+          "text": "II e III"
+        },
+        {
+          "key": "E",
+          "text": "II e IV"
+        },
+        {
+          "key": "F",
+          "text": "III e IV"
+        },
+        {
+          "key": "G",
+          "text": "I, II e III"
+        },
+        {
+          "key": "H",
+          "text": "I, II e IV"
+        },
+        {
+          "key": "I",
+          "text": "I, III e IV"
+        },
+        {
+          "key": "J",
+          "text": "II, III e IV"
+        },
+        {
+          "key": "K",
+          "text": "I, II, III e IV"
+        },
+        {
+          "key": "L",
+          "text": "Apenas I"
+        },
+        {
+          "key": "M",
+          "text": "Apenas II"
+        },
+        {
+          "key": "N",
+          "text": "Apenas III"
+        },
+        {
+          "key": "O",
+          "text": "Apenas IV"
+        },
+        {
+          "key": "P",
+          "text": "Nenhuma"
+        }
+      ],
+      "correct_option": "O",
+      "correct_subset_label": "Apenas IV",
+      "vf_sequence": [
+        "F",
+        "F",
+        "F",
+        "V"
+      ],
+      "justification": "Gabarito O (Apenas IV) — Sequência F / F / F / V. I (F): A avaliação imaginada é central ao eu refletido, não apenas o feedback verbal real. II (F): I é a resposta do sujeito a essas atitudes, não a própria internalização definida pelo Me. III (F): A interação é precisamente condição para o self reflexivo. IV (V): Me é a dimensão socialmente organizada do self. | Fundamentação: Collins, cap. 4, p. 214-220. | Transposição: Q6/2023: unidade relacional.",
+      "distractor_note": "A, B, C, D, E, F, G, H, I, J, K, L, M, N, P são descartados porque representam conjuntos diferentes de Apenas IV.",
+      "source_reference": "Collins, cap. 4, p. 214-220.",
+      "transposition_note": "Q6/2023: unidade relacional.",
+      "question_origin": "inedita_autoral",
+      "is_ai_generated": false,
+      "is_annulled": false
+    },
+    {
+      "number": 17,
+      "axis_code": "E4",
+      "axis_name": "Tradição microinteracionista",
+      "topic_title": "Blumer e significado",
+      "question_type": "multipla_escolha_16",
+      "difficulty_level": 4,
+      "estimated_difficulty": "Alta",
+      "statement": "Um mesmo objeto adquire sentidos distintos em interações diferentes. A partir da formulação de Blumer, julgue:",
+      "assertions": [
+        {
+          "label": "I",
+          "text": "O processo interpretativo permite reavaliar significados à medida que a situação se desenvolve.",
+          "is_true": true,
+          "justification": "O ator trabalha com significados, não os recebe como códigos imutáveis."
+        },
+        {
+          "label": "II",
+          "text": "Os significados podem variar entre coletividades e situações mesmo quando o objeto material permanece o mesmo.",
+          "is_true": true,
+          "justification": "O significado não é uma essência intrínseca e fixa do objeto."
+        },
+        {
+          "label": "III",
+          "text": "A ação em relação às coisas depende dos significados que possuem para o ator.",
+          "is_true": true,
+          "justification": "O sentido orienta a ação."
+        },
+        {
+          "label": "IV",
+          "text": "Os significados podem ser produzidos nas relações sociais.",
+          "is_true": true,
+          "justification": "Interação é fonte do significado."
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "I e II"
+        },
+        {
+          "key": "B",
+          "text": "I e III"
+        },
+        {
+          "key": "C",
+          "text": "I e IV"
+        },
+        {
+          "key": "D",
+          "text": "II e III"
+        },
+        {
+          "key": "E",
+          "text": "II e IV"
+        },
+        {
+          "key": "F",
+          "text": "III e IV"
+        },
+        {
+          "key": "G",
+          "text": "I, II e III"
+        },
+        {
+          "key": "H",
+          "text": "I, II e IV"
+        },
+        {
+          "key": "I",
+          "text": "I, III e IV"
+        },
+        {
+          "key": "J",
+          "text": "II, III e IV"
+        },
+        {
+          "key": "K",
+          "text": "I, II, III e IV"
+        },
+        {
+          "key": "L",
+          "text": "Apenas I"
+        },
+        {
+          "key": "M",
+          "text": "Apenas II"
+        },
+        {
+          "key": "N",
+          "text": "Apenas III"
+        },
+        {
+          "key": "O",
+          "text": "Apenas IV"
+        },
+        {
+          "key": "P",
+          "text": "Nenhuma"
+        }
+      ],
+      "correct_option": "K",
+      "correct_subset_label": "I, II, III e IV",
+      "vf_sequence": [
+        "V",
+        "V",
+        "V",
+        "V"
+      ],
+      "justification": "Gabarito K (I, II, III e IV) — Sequência V / V / V / V. I (V): O ator trabalha com significados, não os recebe como códigos imutáveis. II (V): O significado não é uma essência intrínseca e fixa do objeto. III (V): O sentido orienta a ação. IV (V): Interação é fonte do significado. | Fundamentação: Collins, cap. 4, p. 220-224. | Transposição: Q11/2023: alteração mínima de definição.",
+      "distractor_note": "A, B, C, D, E, F, G, H, I, J, L, M, N, O, P são descartados porque representam conjuntos diferentes de I, II, III e IV.",
+      "source_reference": "Collins, cap. 4, p. 220-224.",
+      "transposition_note": "Q11/2023: alteração mínima de definição.",
+      "question_origin": "inedita_autoral",
+      "is_ai_generated": false,
+      "is_annulled": false
+    },
+    {
+      "number": 18,
+      "axis_code": "E4",
+      "axis_name": "Tradição microinteracionista",
+      "topic_title": "Schutz e Garfinkel",
+      "question_type": "multipla_escolha_8",
+      "difficulty_level": 4,
+      "estimated_difficulty": "Alta",
+      "statement": "Considere as proposições relativas às abordagens do mundo cotidiano:",
+      "assertions": [
+        {
+          "label": "I",
+          "text": "A etnometodologia tem como premissa reduzir toda prática cotidiana a um cálculo formal de maximização de lucro.",
+          "is_true": false,
+          "justification": "Esse reducionismo desloca o objeto para uma explicação utilitarista que não a define."
+        },
+        {
+          "label": "II",
+          "text": "Schutz investiga a constituição intersubjetiva de um mundo vivido e tipificações que tornam a experiência inteligível.",
+          "is_true": true,
+          "justification": "A fenomenologia social focaliza experiência e conhecimento compartilhado."
+        },
+        {
+          "label": "III",
+          "text": "Garfinkel examina os métodos práticos pelos quais membros produzem uma ordem social reconhecível em situações ordinárias.",
+          "is_true": true,
+          "justification": "O enfoque etnometodológico trata da produção situada da inteligibilidade."
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "I e II"
+        },
+        {
+          "key": "B",
+          "text": "I e III"
+        },
+        {
+          "key": "C",
+          "text": "II e III"
+        },
+        {
+          "key": "D",
+          "text": "I, II e III"
+        },
+        {
+          "key": "E",
+          "text": "Apenas I"
+        },
+        {
+          "key": "F",
+          "text": "Apenas II"
+        },
+        {
+          "key": "G",
+          "text": "Apenas III"
+        },
+        {
+          "key": "H",
+          "text": "Nenhuma"
+        }
+      ],
+      "correct_option": "C",
+      "correct_subset_label": "II e III",
+      "vf_sequence": [
+        "F",
+        "V",
+        "V"
+      ],
+      "justification": "Gabarito C (II e III) — Sequência F / V / V. I (F): Esse reducionismo desloca o objeto para uma explicação utilitarista que não a define. II (V): A fenomenologia social focaliza experiência e conhecimento compartilhado. III (V): O enfoque etnometodológico trata da produção situada da inteligibilidade. | Fundamentação: Collins, cap. 4, p. 225-232 (Husserl, Schutz, Garfinkel). | Transposição: Q4/2023: distinção epistemológica.",
+      "distractor_note": "A, B, D, E, F, G, H são descartados porque representam conjuntos diferentes de II e III.",
+      "source_reference": "Collins, cap. 4, p. 225-232 (Husserl, Schutz, Garfinkel).",
+      "transposition_note": "Q4/2023: distinção epistemológica.",
+      "question_origin": "inedita_autoral",
+      "is_ai_generated": false,
+      "is_annulled": false
+    },
+    {
+      "number": 19,
+      "axis_code": "E4",
+      "axis_name": "Tradição microinteracionista",
+      "topic_title": "Goffman na fronteira das tradições",
+      "question_type": "multipla_escolha_16",
+      "difficulty_level": 4,
+      "estimated_difficulty": "Alta",
+      "statement": "Sobre a localização de Goffman na reconstrução de Collins, considere:",
+      "assertions": [
+        {
+          "label": "I",
+          "text": "Goffman só pode ser classificado na tradição macrofuncionalista, sem pertinência para interação face a face.",
+          "is_true": false,
+          "justification": "Sua contribuição central inclui a ordem interacional e seus rituais."
+        },
+        {
+          "label": "II",
+          "text": "Enquadrar uma situação envolve esquemas de interpretação que organizam a experiência.",
+          "is_true": true,
+          "justification": "Os enquadramentos organizam a inteligibilidade dos acontecimentos."
+        },
+        {
+          "label": "III",
+          "text": "A abordagem de Goffman permite reconhecer rituais de consideração do indivíduo em encontros cotidianos.",
+          "is_true": true,
+          "justification": "A análise estende a lógica durkheimiana a interações ordinárias."
+        },
+        {
+          "label": "IV",
+          "text": "A proximidade de sua obra com tradições diversas mostra que elas não são compartimentos intelectuais impermeáveis.",
+          "is_true": true,
+          "justification": "Collins utiliza Goffman como ponto de articulação entre perspectivas."
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "I e II"
+        },
+        {
+          "key": "B",
+          "text": "I e III"
+        },
+        {
+          "key": "C",
+          "text": "I e IV"
+        },
+        {
+          "key": "D",
+          "text": "II e III"
+        },
+        {
+          "key": "E",
+          "text": "II e IV"
+        },
+        {
+          "key": "F",
+          "text": "III e IV"
+        },
+        {
+          "key": "G",
+          "text": "I, II e III"
+        },
+        {
+          "key": "H",
+          "text": "I, II e IV"
+        },
+        {
+          "key": "I",
+          "text": "I, III e IV"
+        },
+        {
+          "key": "J",
+          "text": "II, III e IV"
+        },
+        {
+          "key": "K",
+          "text": "I, II, III e IV"
+        },
+        {
+          "key": "L",
+          "text": "Apenas I"
+        },
+        {
+          "key": "M",
+          "text": "Apenas II"
+        },
+        {
+          "key": "N",
+          "text": "Apenas III"
+        },
+        {
+          "key": "O",
+          "text": "Apenas IV"
+        },
+        {
+          "key": "P",
+          "text": "Nenhuma"
+        }
+      ],
+      "correct_option": "J",
+      "correct_subset_label": "II, III e IV",
+      "vf_sequence": [
+        "F",
+        "V",
+        "V",
+        "V"
+      ],
+      "justification": "Gabarito J (II, III e IV) — Sequência F / V / V / V. I (F): Sua contribuição central inclui a ordem interacional e seus rituais. II (V): Os enquadramentos organizam a inteligibilidade dos acontecimentos. III (V): A análise estende a lógica durkheimiana a interações ordinárias. IV (V): Collins utiliza Goffman como ponto de articulação entre perspectivas. | Fundamentação: Collins, cap. 3, p. 189-195; cap. 4, p. 233-243. | Transposição: Q5/2023: superar falsa oposição.",
+      "distractor_note": "A, B, C, D, E, F, G, H, I, K, L, M, N, O, P são descartados porque representam conjuntos diferentes de II, III e IV.",
+      "source_reference": "Collins, cap. 3, p. 189-195; cap. 4, p. 233-243.",
+      "transposition_note": "Q5/2023: superar falsa oposição.",
+      "question_origin": "inedita_autoral",
+      "is_ai_generated": false,
+      "is_annulled": false
+    },
+    {
+      "number": 20,
+      "axis_code": "E5",
+      "axis_name": "Epistemologia e metodologia",
+      "topic_title": "Tema e objeto sociológico",
+      "question_type": "multipla_escolha_16",
+      "difficulty_level": 4,
+      "estimated_difficulty": "Alta",
+      "statement": "Uma secretaria solicita diagnóstico sobre evasão universitária e apresenta previamente a explicação de que os estudantes carecem de perseverança. Segundo Paugam, no capítulo sobre prenoções, examine:",
+      "assertions": [
+        {
+          "label": "I",
+          "text": "O pesquisador deve distinguir a demanda institucional do objeto sociológico a construir.",
+          "is_true": true,
+          "justification": "A questão sociológica não se confunde com a encomenda inicial."
+        },
+        {
+          "label": "II",
+          "text": "A explicação oferecida pela secretaria não é premissa comprovada: deve ser reconstruída, problematizada e confrontada com evidências.",
+          "is_true": true,
+          "justification": "Distanciar-se da definição institucional implica reconstruir o problema em vez de aceitá-lo como dado."
+        },
+        {
+          "label": "III",
+          "text": "O envolvimento pessoal com o tema torna toda objetivação sociológica necessariamente impossível.",
+          "is_true": false,
+          "justification": "Paugam propõe trabalho crítico de distanciamento, não a impossibilidade de pesquisar temas próximos."
+        },
+        {
+          "label": "IV",
+          "text": "A seleção de uma técnica de coleta antes de problematizar já garante a construção de um objeto científico.",
+          "is_true": false,
+          "justification": "A escolha metodológica precisa ser informada pela problemática."
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "I e II"
+        },
+        {
+          "key": "B",
+          "text": "I e III"
+        },
+        {
+          "key": "C",
+          "text": "I e IV"
+        },
+        {
+          "key": "D",
+          "text": "II e III"
+        },
+        {
+          "key": "E",
+          "text": "II e IV"
+        },
+        {
+          "key": "F",
+          "text": "III e IV"
+        },
+        {
+          "key": "G",
+          "text": "I, II e III"
+        },
+        {
+          "key": "H",
+          "text": "I, II e IV"
+        },
+        {
+          "key": "I",
+          "text": "I, III e IV"
+        },
+        {
+          "key": "J",
+          "text": "II, III e IV"
+        },
+        {
+          "key": "K",
+          "text": "I, II, III e IV"
+        },
+        {
+          "key": "L",
+          "text": "Apenas I"
+        },
+        {
+          "key": "M",
+          "text": "Apenas II"
+        },
+        {
+          "key": "N",
+          "text": "Apenas III"
+        },
+        {
+          "key": "O",
+          "text": "Apenas IV"
+        },
+        {
+          "key": "P",
+          "text": "Nenhuma"
+        }
+      ],
+      "correct_option": "A",
+      "correct_subset_label": "I e II",
+      "vf_sequence": [
+        "V",
+        "V",
+        "F",
+        "F"
+      ],
+      "justification": "Gabarito A (I e II) — Sequência V / V / F / F. I (V): A questão sociológica não se confunde com a encomenda inicial. II (V): Distanciar-se da definição institucional implica reconstruir o problema em vez de aceitá-lo como dado. III (F): Paugam propõe trabalho crítico de distanciamento, não a impossibilidade de pesquisar temas próximos. IV (F): A escolha metodológica precisa ser informada pela problemática. | Fundamentação: Paugam (coord.), cap. 1, p. 17-32, 2015. | Transposição: Q3/2023: ruptura epistemológica; Q14/2019: estranhamento.",
+      "distractor_note": "B, C, D, E, F, G, H, I, J, K, L, M, N, O, P são descartados porque representam conjuntos diferentes de I e II.",
+      "source_reference": "Paugam (coord.), cap. 1, p. 17-32, 2015.",
+      "transposition_note": "Q3/2023: ruptura epistemológica; Q14/2019: estranhamento.",
+      "question_origin": "inedita_autoral",
+      "is_ai_generated": false,
+      "is_annulled": false
+    },
+    {
+      "number": 21,
+      "axis_code": "E5",
+      "axis_name": "Epistemologia e metodologia",
+      "topic_title": "Problematizar o aparentemente normal",
+      "question_type": "multipla_escolha_16",
+      "difficulty_level": 4,
+      "estimated_difficulty": "Alta",
+      "statement": "Um pesquisador constata que quase todos os estudantes de determinado curso procuram estágio antes de se formar. Apenas poucos optam por outra trajetória. Considerando Lemieux:",
+      "assertions": [
+        {
+          "label": "I",
+          "text": "Uma problematização sociológica pode tornar enigmática a prática majoritária, embora ela seja socialmente esperada.",
+          "is_true": true,
+          "justification": "O evidente também exige explicação."
+        },
+        {
+          "label": "II",
+          "text": "O dado empírico é desnecessário à construção e verificação do problema quando há uma teoria sociológica disponível.",
+          "is_true": false,
+          "justification": "A problematização exige confronto empírico."
+        },
+        {
+          "label": "III",
+          "text": "A explicação deve contemplar as condições sociais que produzem tanto a regularidade quanto as exceções.",
+          "is_true": true,
+          "justification": "A exigência de simetria orienta o estudo de fato e contrafato."
+        },
+        {
+          "label": "IV",
+          "text": "A trajetória majoritária é suficientemente explicada pela sua frequência estatística, sem investigar mecanismos.",
+          "is_true": false,
+          "justification": "Frequência descreve, não explica por si."
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "I e II"
+        },
+        {
+          "key": "B",
+          "text": "I e III"
+        },
+        {
+          "key": "C",
+          "text": "I e IV"
+        },
+        {
+          "key": "D",
+          "text": "II e III"
+        },
+        {
+          "key": "E",
+          "text": "II e IV"
+        },
+        {
+          "key": "F",
+          "text": "III e IV"
+        },
+        {
+          "key": "G",
+          "text": "I, II e III"
+        },
+        {
+          "key": "H",
+          "text": "I, II e IV"
+        },
+        {
+          "key": "I",
+          "text": "I, III e IV"
+        },
+        {
+          "key": "J",
+          "text": "II, III e IV"
+        },
+        {
+          "key": "K",
+          "text": "I, II, III e IV"
+        },
+        {
+          "key": "L",
+          "text": "Apenas I"
+        },
+        {
+          "key": "M",
+          "text": "Apenas II"
+        },
+        {
+          "key": "N",
+          "text": "Apenas III"
+        },
+        {
+          "key": "O",
+          "text": "Apenas IV"
+        },
+        {
+          "key": "P",
+          "text": "Nenhuma"
+        }
+      ],
+      "correct_option": "B",
+      "correct_subset_label": "I e III",
+      "vf_sequence": [
+        "V",
+        "F",
+        "V",
+        "F"
+      ],
+      "justification": "Gabarito B (I e III) — Sequência V / F / V / F. I (V): O evidente também exige explicação. II (F): A problematização exige confronto empírico. III (V): A exigência de simetria orienta o estudo de fato e contrafato. IV (F): Frequência descreve, não explica por si. | Fundamentação: Cyril Lemieux, em Paugam (coord.), cap. 2, p. 33-52. | Transposição: Q3/2023 e Q2/2023: construção explicativa.",
+      "distractor_note": "A, C, D, E, F, G, H, I, J, K, L, M, N, O, P são descartados porque representam conjuntos diferentes de I e III.",
+      "source_reference": "Cyril Lemieux, em Paugam (coord.), cap. 2, p. 33-52.",
+      "transposition_note": "Q3/2023 e Q2/2023: construção explicativa.",
+      "question_origin": "inedita_autoral",
+      "is_ai_generated": false,
+      "is_annulled": false
+    },
+    {
+      "number": 22,
+      "axis_code": "E5",
+      "axis_name": "Epistemologia e metodologia",
+      "topic_title": "Dupla homogeneidade",
+      "question_type": "multipla_escolha_16",
+      "difficulty_level": 4,
+      "estimated_difficulty": "Alta",
+      "statement": "Sobre a dupla homogeneidade da explicação sociológica discutida por Cyril Lemieux:",
+      "assertions": [
+        {
+          "label": "I",
+          "text": "Em sua investigação, a igualdade de exigência explicativa elimina a necessidade de construir um objeto sociológico.",
+          "is_true": false,
+          "justification": "O objeto reconstruído é condição para aplicar a simetria adequadamente."
+        },
+        {
+          "label": "II",
+          "text": "A simetria explicativa significa que as ocorrências empíricas de fato e contrafato devem possuir necessariamente a mesma frequência.",
+          "is_true": false,
+          "justification": "A simetria diz respeito ao tipo de explicação, não às frequências."
+        },
+        {
+          "label": "III",
+          "text": "A homogeneidade vertical exige explicar fatos sociais por outros fatos sociais, no sentido durkheimiano discutido no capítulo.",
+          "is_true": true,
+          "justification": "Lemieux associa essa cláusula à simetria."
+        },
+        {
+          "label": "IV",
+          "text": "A homogeneidade horizontal exige usar critérios explicativos comparáveis para o fenômeno e seu contrafato.",
+          "is_true": true,
+          "justification": "Ela evita explicar somente o desviante por causas sociais."
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "I e II"
+        },
+        {
+          "key": "B",
+          "text": "I e III"
+        },
+        {
+          "key": "C",
+          "text": "I e IV"
+        },
+        {
+          "key": "D",
+          "text": "II e III"
+        },
+        {
+          "key": "E",
+          "text": "II e IV"
+        },
+        {
+          "key": "F",
+          "text": "III e IV"
+        },
+        {
+          "key": "G",
+          "text": "I, II e III"
+        },
+        {
+          "key": "H",
+          "text": "I, II e IV"
+        },
+        {
+          "key": "I",
+          "text": "I, III e IV"
+        },
+        {
+          "key": "J",
+          "text": "II, III e IV"
+        },
+        {
+          "key": "K",
+          "text": "I, II, III e IV"
+        },
+        {
+          "key": "L",
+          "text": "Apenas I"
+        },
+        {
+          "key": "M",
+          "text": "Apenas II"
+        },
+        {
+          "key": "N",
+          "text": "Apenas III"
+        },
+        {
+          "key": "O",
+          "text": "Apenas IV"
+        },
+        {
+          "key": "P",
+          "text": "Nenhuma"
+        }
+      ],
+      "correct_option": "F",
+      "correct_subset_label": "III e IV",
+      "vf_sequence": [
+        "F",
+        "F",
+        "V",
+        "V"
+      ],
+      "justification": "Gabarito F (III e IV) — Sequência F / F / V / V. I (F): O objeto reconstruído é condição para aplicar a simetria adequadamente. II (F): A simetria diz respeito ao tipo de explicação, não às frequências. III (V): Lemieux associa essa cláusula à simetria. IV (V): Ela evita explicar somente o desviante por causas sociais. | Fundamentação: Paugam (coord.), cap. 2, seção sobre dupla homogeneidade da explicação. | Transposição: Q3/2023: unidade causal; Q4/2023: pressuposto epistemológico.",
+      "distractor_note": "A, B, C, D, E, G, H, I, J, K, L, M, N, O, P são descartados porque representam conjuntos diferentes de III e IV.",
+      "source_reference": "Paugam (coord.), cap. 2, seção sobre dupla homogeneidade da explicação.",
+      "transposition_note": "Q3/2023: unidade causal; Q4/2023: pressuposto epistemológico.",
+      "question_origin": "inedita_autoral",
+      "is_ai_generated": false,
+      "is_annulled": false
+    },
+    {
+      "number": 23,
+      "axis_code": "E5",
+      "axis_name": "Epistemologia e metodologia",
+      "topic_title": "Hipóteses e objetivação",
+      "question_type": "multipla_escolha_16",
+      "difficulty_level": 4,
+      "estimated_difficulty": "Alta",
+      "statement": "Durante a pesquisa, entrevistas exploratórias revelam que as categorias inicialmente utilizadas ocultavam diferenças importantes. Segundo Paugam, no capítulo sobre objetivação:",
+      "assertions": [
+        {
+          "label": "I",
+          "text": "A ciência sociológica exige manter hipótese original mesmo quando os dados revelam insuficiência de suas categorias.",
+          "is_true": false,
+          "justification": "Rigidez diante de indícios contrários compromete a investigação."
+        },
+        {
+          "label": "II",
+          "text": "Explicitar limites do modo de objetivação é compatível com buscar maior rigor na investigação.",
+          "is_true": true,
+          "justification": "A consciência dos limites demanda vigilância e escolhas justificadas."
+        },
+        {
+          "label": "III",
+          "text": "Revisar hipóteses diante de evidências pertinentes é compatível com o trabalho de construção do objeto.",
+          "is_true": true,
+          "justification": "A investigação envolve desenvolvimento e possível reformulação da hipótese."
+        },
+        {
+          "label": "IV",
+          "text": "A objetivação passa por escolhas metodológicas conscientes, justificadas em relação à problemática.",
+          "is_true": true,
+          "justification": "Há que escolher e avaliar um modo apropriado de objetivação."
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "I e II"
+        },
+        {
+          "key": "B",
+          "text": "I e III"
+        },
+        {
+          "key": "C",
+          "text": "I e IV"
+        },
+        {
+          "key": "D",
+          "text": "II e III"
+        },
+        {
+          "key": "E",
+          "text": "II e IV"
+        },
+        {
+          "key": "F",
+          "text": "III e IV"
+        },
+        {
+          "key": "G",
+          "text": "I, II e III"
+        },
+        {
+          "key": "H",
+          "text": "I, II e IV"
+        },
+        {
+          "key": "I",
+          "text": "I, III e IV"
+        },
+        {
+          "key": "J",
+          "text": "II, III e IV"
+        },
+        {
+          "key": "K",
+          "text": "I, II, III e IV"
+        },
+        {
+          "key": "L",
+          "text": "Apenas I"
+        },
+        {
+          "key": "M",
+          "text": "Apenas II"
+        },
+        {
+          "key": "N",
+          "text": "Apenas III"
+        },
+        {
+          "key": "O",
+          "text": "Apenas IV"
+        },
+        {
+          "key": "P",
+          "text": "Nenhuma"
+        }
+      ],
+      "correct_option": "J",
+      "correct_subset_label": "II, III e IV",
+      "vf_sequence": [
+        "F",
+        "V",
+        "V",
+        "V"
+      ],
+      "justification": "Gabarito J (II, III e IV) — Sequência F / V / V / V. I (F): Rigidez diante de indícios contrários compromete a investigação. II (V): A consciência dos limites demanda vigilância e escolhas justificadas. III (V): A investigação envolve desenvolvimento e possível reformulação da hipótese. IV (V): Há que escolher e avaliar um modo apropriado de objetivação. | Fundamentação: Paugam (coord.), cap. 3, p. 53-64. | Transposição: Q4/2023 e Q5/2023: limites e reflexividade.",
+      "distractor_note": "A, B, C, D, E, F, G, H, I, K, L, M, N, O, P são descartados porque representam conjuntos diferentes de II, III e IV.",
+      "source_reference": "Paugam (coord.), cap. 3, p. 53-64.",
+      "transposition_note": "Q4/2023 e Q5/2023: limites e reflexividade.",
+      "question_origin": "inedita_autoral",
+      "is_ai_generated": false,
+      "is_annulled": false
+    },
+    {
+      "number": 24,
+      "axis_code": "E5",
+      "axis_name": "Epistemologia e metodologia",
+      "topic_title": "Neutralidade e equidade",
+      "question_type": "multipla_escolha_8",
+      "difficulty_level": 4,
+      "estimated_difficulty": "Alta",
+      "statement": "Na discussão de Raymond Aron reconstruída por Paugam, assinale o conjunto correto:",
+      "assertions": [
+        {
+          "label": "I",
+          "text": "Aron distingue a compreensão equitativa de uma pretensão de perfeita neutralidade, sem abandonar a exigência científica.",
+          "is_true": true,
+          "justification": "Paugam explicita esse contraste no capítulo."
+        },
+        {
+          "label": "II",
+          "text": "Equidade é concebida como mera adesão à posição política preferida do pesquisador, dispensando exame de objeções.",
+          "is_true": false,
+          "justification": "A equidade pede consideração de conjunto e méritos/limites de posições."
+        },
+        {
+          "label": "III",
+          "text": "A presença de valores no mundo social torna inútil toda tentativa de produzir conhecimento objetivo.",
+          "is_true": false,
+          "justification": "O reconhecimento da presença de valores não anula o horizonte de objetividade."
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "I e II"
+        },
+        {
+          "key": "B",
+          "text": "I e III"
+        },
+        {
+          "key": "C",
+          "text": "II e III"
+        },
+        {
+          "key": "D",
+          "text": "I, II e III"
+        },
+        {
+          "key": "E",
+          "text": "Apenas I"
+        },
+        {
+          "key": "F",
+          "text": "Apenas II"
+        },
+        {
+          "key": "G",
+          "text": "Apenas III"
+        },
+        {
+          "key": "H",
+          "text": "Nenhuma"
+        }
+      ],
+      "correct_option": "E",
+      "correct_subset_label": "Apenas I",
+      "vf_sequence": [
+        "V",
+        "F",
+        "F"
+      ],
+      "justification": "Gabarito E (Apenas I) — Sequência V / F / F. I (V): Paugam explicita esse contraste no capítulo. II (F): A equidade pede consideração de conjunto e méritos/limites de posições. III (F): O reconhecimento da presença de valores não anula o horizonte de objetividade. | Fundamentação: Paugam (coord.), cap. 3, seção Neutralidade e equidade. | Transposição: Q4/2023: objetividade versus neutralidade absoluta.",
+      "distractor_note": "A, B, C, D, F, G, H são descartados porque representam conjuntos diferentes de Apenas I.",
+      "source_reference": "Paugam (coord.), cap. 3, seção Neutralidade e equidade.",
+      "transposition_note": "Q4/2023: objetividade versus neutralidade absoluta.",
+      "question_origin": "inedita_autoral",
+      "is_ai_generated": false,
+      "is_annulled": false
+    },
+    {
+      "number": 25,
+      "axis_code": "E6",
+      "axis_name": "Sociologia clássica",
+      "topic_title": "Três unidades de análise",
+      "question_type": "multipla_escolha_16",
+      "difficulty_level": 4,
+      "estimated_difficulty": "Alta",
+      "statement": "A partir de Sociologia clássica de Sell, compare Marx, Durkheim e Weber:",
+      "assertions": [
+        {
+          "label": "I",
+          "text": "Para Marx, as relações sociais de produção são uma categoria auxiliar, explicada integralmente por sentidos subjetivos atribuídos isoladamente pelos agentes.",
+          "is_true": false,
+          "justification": "As relações históricas e materiais de produção são centrais, não redutíveis a significações isoladas."
+        },
+        {
+          "label": "II",
+          "text": "Weber define ação social pela orientação do sentido da ação ao comportamento de outros.",
+          "is_true": true,
+          "justification": "A sociologia compreensiva vincula sentido subjetivo e orientação a outros."
+        },
+        {
+          "label": "III",
+          "text": "Durkheim considera os fatos sociais redutíveis às intenções singulares de cada indivíduo.",
+          "is_true": false,
+          "justification": "Fatos sociais possuem existência e coerção que transcendem manifestações individuais."
+        },
+        {
+          "label": "IV",
+          "text": "A comparação entre os autores autoriza substituir um conceito central por outro, pois os três possuem unidades explicativas idênticas.",
+          "is_true": false,
+          "justification": "A comparação justamente evidencia suas diferenças teórico-metodológicas."
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "I e II"
+        },
+        {
+          "key": "B",
+          "text": "I e III"
+        },
+        {
+          "key": "C",
+          "text": "I e IV"
+        },
+        {
+          "key": "D",
+          "text": "II e III"
+        },
+        {
+          "key": "E",
+          "text": "II e IV"
+        },
+        {
+          "key": "F",
+          "text": "III e IV"
+        },
+        {
+          "key": "G",
+          "text": "I, II e III"
+        },
+        {
+          "key": "H",
+          "text": "I, II e IV"
+        },
+        {
+          "key": "I",
+          "text": "I, III e IV"
+        },
+        {
+          "key": "J",
+          "text": "II, III e IV"
+        },
+        {
+          "key": "K",
+          "text": "I, II, III e IV"
+        },
+        {
+          "key": "L",
+          "text": "Apenas I"
+        },
+        {
+          "key": "M",
+          "text": "Apenas II"
+        },
+        {
+          "key": "N",
+          "text": "Apenas III"
+        },
+        {
+          "key": "O",
+          "text": "Apenas IV"
+        },
+        {
+          "key": "P",
+          "text": "Nenhuma"
+        }
+      ],
+      "correct_option": "M",
+      "correct_subset_label": "Apenas II",
+      "vf_sequence": [
+        "F",
+        "V",
+        "F",
+        "F"
+      ],
+      "justification": "Gabarito M (Apenas II) — Sequência F / V / F / F. I (F): As relações históricas e materiais de produção são centrais, não redutíveis a significações isoladas. II (V): A sociologia compreensiva vincula sentido subjetivo e orientação a outros. III (F): Fatos sociais possuem existência e coerção que transcendem manifestações individuais. IV (F): A comparação justamente evidencia suas diferenças teórico-metodológicas. | Fundamentação: Sell, caps. II, III, IV e V (2010). | Transposição: Q2/Q3/Q4/2023: comparação de teorias.",
+      "distractor_note": "A, B, C, D, E, F, G, H, I, J, K, L, N, O, P são descartados porque representam conjuntos diferentes de Apenas II.",
+      "source_reference": "Sell, caps. II, III, IV e V (2010).",
+      "transposition_note": "Q2/Q3/Q4/2023: comparação de teorias.",
+      "question_origin": "inedita_autoral",
+      "is_ai_generated": false,
+      "is_annulled": false
+    },
+    {
+      "number": 26,
+      "axis_code": "E6",
+      "axis_name": "Sociologia clássica",
+      "topic_title": "Exploração e mercadoria",
+      "question_type": "multipla_escolha_16",
+      "difficulty_level": 4,
+      "estimated_difficulty": "Alta",
+      "statement": "Sobre as relações capitalistas investigadas por Marx na exposição de Sell, julgue:",
+      "assertions": [
+        {
+          "label": "I",
+          "text": "A força de trabalho pode assumir forma de mercadoria sob relações historicamente específicas.",
+          "is_true": true,
+          "justification": "No capitalismo, a capacidade de trabalho é vendida mediante salário."
+        },
+        {
+          "label": "II",
+          "text": "O conceito de mais-valia é simplesmente sinônimo de qualquer aumento de preço, independentemente da produção de valor.",
+          "is_true": false,
+          "justification": "A mais-valia não é mera margem arbitrária de circulação ou preço."
+        },
+        {
+          "label": "III",
+          "text": "O fetichismo da mercadoria torna imediatamente transparentes as relações sociais de produção aos participantes da troca.",
+          "is_true": false,
+          "justification": "O fetichismo faz relações sociais aparecerem como relações entre coisas."
+        },
+        {
+          "label": "IV",
+          "text": "A exploração capitalista envolve a apropriação do excedente produzido pelo trabalho, articulada à relação assalariada.",
+          "is_true": true,
+          "justification": "A mais-valia vincula-se ao excedente de valor produzido em relação ao valor da força de trabalho."
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "I e II"
+        },
+        {
+          "key": "B",
+          "text": "I e III"
+        },
+        {
+          "key": "C",
+          "text": "I e IV"
+        },
+        {
+          "key": "D",
+          "text": "II e III"
+        },
+        {
+          "key": "E",
+          "text": "II e IV"
+        },
+        {
+          "key": "F",
+          "text": "III e IV"
+        },
+        {
+          "key": "G",
+          "text": "I, II e III"
+        },
+        {
+          "key": "H",
+          "text": "I, II e IV"
+        },
+        {
+          "key": "I",
+          "text": "I, III e IV"
+        },
+        {
+          "key": "J",
+          "text": "II, III e IV"
+        },
+        {
+          "key": "K",
+          "text": "I, II, III e IV"
+        },
+        {
+          "key": "L",
+          "text": "Apenas I"
+        },
+        {
+          "key": "M",
+          "text": "Apenas II"
+        },
+        {
+          "key": "N",
+          "text": "Apenas III"
+        },
+        {
+          "key": "O",
+          "text": "Apenas IV"
+        },
+        {
+          "key": "P",
+          "text": "Nenhuma"
+        }
+      ],
+      "correct_option": "C",
+      "correct_subset_label": "I e IV",
+      "vf_sequence": [
+        "V",
+        "F",
+        "F",
+        "V"
+      ],
+      "justification": "Gabarito C (I e IV) — Sequência V / F / F / V. I (V): No capitalismo, a capacidade de trabalho é vendida mediante salário. II (F): A mais-valia não é mera margem arbitrária de circulação ou preço. III (F): O fetichismo faz relações sociais aparecerem como relações entre coisas. IV (V): A mais-valia vincula-se ao excedente de valor produzido em relação ao valor da força de trabalho. | Fundamentação: Sell, cap. II, teoria sociológica e teoria da modernidade, p. 40-65 (2010). | Transposição: Q1/2023: inversão de propriedade e meios.",
+      "distractor_note": "A, B, D, E, F, G, H, I, J, K, L, M, N, O, P são descartados porque representam conjuntos diferentes de I e IV.",
+      "source_reference": "Sell, cap. II, teoria sociológica e teoria da modernidade, p. 40-65 (2010).",
+      "transposition_note": "Q1/2023: inversão de propriedade e meios.",
+      "question_origin": "inedita_autoral",
+      "is_ai_generated": false,
+      "is_annulled": false
+    },
+    {
+      "number": 27,
+      "axis_code": "E6",
+      "axis_name": "Sociologia clássica",
+      "topic_title": "Solidariedade e anomia",
+      "question_type": "multipla_escolha_16",
+      "difficulty_level": 4,
+      "estimated_difficulty": "Alta",
+      "statement": "Sobre Durkheim, no tratamento da modernidade em Sell:",
+      "assertions": [
+        {
+          "label": "I",
+          "text": "A solidariedade mecânica funda-se predominantemente na diferenciação de funções especializadas.",
+          "is_true": false,
+          "justification": "Seu fundamento predominante é a semelhança; diferenciação caracteriza solidariedade orgânica."
+        },
+        {
+          "label": "II",
+          "text": "A anomia representa forma de insuficiência de regulação que pode acompanhar transformações na divisão do trabalho.",
+          "is_true": true,
+          "justification": "Durkheim investiga formas anormais/patológicas e insuficiência de regulação."
+        },
+        {
+          "label": "III",
+          "text": "A divisão social do trabalho pode produzir solidariedade por interdependência de funções diferenciadas.",
+          "is_true": true,
+          "justification": "Esse é o mecanismo da solidariedade orgânica."
+        },
+        {
+          "label": "IV",
+          "text": "A existência de solidariedade orgânica garante logicamente a inexistência de qualquer conflito ou desregulação.",
+          "is_true": false,
+          "justification": "A teoria admite formas anormais, inclusive divisão anômica."
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "I e II"
+        },
+        {
+          "key": "B",
+          "text": "I e III"
+        },
+        {
+          "key": "C",
+          "text": "I e IV"
+        },
+        {
+          "key": "D",
+          "text": "II e III"
+        },
+        {
+          "key": "E",
+          "text": "II e IV"
+        },
+        {
+          "key": "F",
+          "text": "III e IV"
+        },
+        {
+          "key": "G",
+          "text": "I, II e III"
+        },
+        {
+          "key": "H",
+          "text": "I, II e IV"
+        },
+        {
+          "key": "I",
+          "text": "I, III e IV"
+        },
+        {
+          "key": "J",
+          "text": "II, III e IV"
+        },
+        {
+          "key": "K",
+          "text": "I, II, III e IV"
+        },
+        {
+          "key": "L",
+          "text": "Apenas I"
+        },
+        {
+          "key": "M",
+          "text": "Apenas II"
+        },
+        {
+          "key": "N",
+          "text": "Apenas III"
+        },
+        {
+          "key": "O",
+          "text": "Apenas IV"
+        },
+        {
+          "key": "P",
+          "text": "Nenhuma"
+        }
+      ],
+      "correct_option": "D",
+      "correct_subset_label": "II e III",
+      "vf_sequence": [
+        "F",
+        "V",
+        "V",
+        "F"
+      ],
+      "justification": "Gabarito D (II e III) — Sequência F / V / V / F. I (F): Seu fundamento predominante é a semelhança; diferenciação caracteriza solidariedade orgânica. II (V): Durkheim investiga formas anormais/patológicas e insuficiência de regulação. III (V): Esse é o mecanismo da solidariedade orgânica. IV (F): A teoria admite formas anormais, inclusive divisão anômica. | Fundamentação: Sell, cap. III, p. 87-98 (2010); Collins, cap. 3. | Transposição: Q3/2023: conceito e causalidade.",
+      "distractor_note": "A, B, C, E, F, G, H, I, J, K, L, M, N, O, P são descartados porque representam conjuntos diferentes de II e III.",
+      "source_reference": "Sell, cap. III, p. 87-98 (2010); Collins, cap. 3.",
+      "transposition_note": "Q3/2023: conceito e causalidade.",
+      "question_origin": "inedita_autoral",
+      "is_ai_generated": false,
+      "is_annulled": false
+    },
+    {
+      "number": 28,
+      "axis_code": "E6",
+      "axis_name": "Sociologia clássica",
+      "topic_title": "Tipos de ação social",
+      "question_type": "multipla_escolha_16",
+      "difficulty_level": 4,
+      "estimated_difficulty": "Alta",
+      "statement": "No quadro da sociologia compreensiva weberiana, examine:",
+      "assertions": [
+        {
+          "label": "I",
+          "text": "A ação racional referente a valores se orienta por convicção no valor próprio de uma conduta, independentemente de seu êxito.",
+          "is_true": true,
+          "justification": "O valor conscientemente sustentado organiza a ação."
+        },
+        {
+          "label": "II",
+          "text": "A ação afetiva caracteriza-se necessariamente pelo cálculo instrumental sistemático de meios para obter lucro.",
+          "is_true": false,
+          "justification": "A orientação afetiva diz respeito a estados emocionais, não ao tipo instrumental."
+        },
+        {
+          "label": "III",
+          "text": "A ação racional referente a fins envolve avaliação de meios, objetivos e consequências segundo a orientação do agente.",
+          "is_true": true,
+          "justification": "O tipo ideal destaca cálculo de meios e fins."
+        },
+        {
+          "label": "IV",
+          "text": "Os tipos ideais classificatórios exigem que cada ação observada seja uma realização pura de apenas um deles.",
+          "is_true": false,
+          "justification": "A realidade pode combinar orientações; tipos são instrumentos analíticos."
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "I e II"
+        },
+        {
+          "key": "B",
+          "text": "I e III"
+        },
+        {
+          "key": "C",
+          "text": "I e IV"
+        },
+        {
+          "key": "D",
+          "text": "II e III"
+        },
+        {
+          "key": "E",
+          "text": "II e IV"
+        },
+        {
+          "key": "F",
+          "text": "III e IV"
+        },
+        {
+          "key": "G",
+          "text": "I, II e III"
+        },
+        {
+          "key": "H",
+          "text": "I, II e IV"
+        },
+        {
+          "key": "I",
+          "text": "I, III e IV"
+        },
+        {
+          "key": "J",
+          "text": "II, III e IV"
+        },
+        {
+          "key": "K",
+          "text": "I, II, III e IV"
+        },
+        {
+          "key": "L",
+          "text": "Apenas I"
+        },
+        {
+          "key": "M",
+          "text": "Apenas II"
+        },
+        {
+          "key": "N",
+          "text": "Apenas III"
+        },
+        {
+          "key": "O",
+          "text": "Apenas IV"
+        },
+        {
+          "key": "P",
+          "text": "Nenhuma"
+        }
+      ],
+      "correct_option": "B",
+      "correct_subset_label": "I e III",
+      "vf_sequence": [
+        "V",
+        "F",
+        "V",
+        "F"
+      ],
+      "justification": "Gabarito B (I e III) — Sequência V / F / V / F. I (V): O valor conscientemente sustentado organiza a ação. II (F): A orientação afetiva diz respeito a estados emocionais, não ao tipo instrumental. III (V): O tipo ideal destaca cálculo de meios e fins. IV (F): A realidade pode combinar orientações; tipos são instrumentos analíticos. | Fundamentação: Sell, cap. IV, teoria sociológica, p. 107-118 (2010). | Transposição: Q4/2023: tipos ideais e conceitos próximos.",
+      "distractor_note": "A, C, D, E, F, G, H, I, J, K, L, M, N, O, P são descartados porque representam conjuntos diferentes de I e III.",
+      "source_reference": "Sell, cap. IV, teoria sociológica, p. 107-118 (2010).",
+      "transposition_note": "Q4/2023: tipos ideais e conceitos próximos.",
+      "question_origin": "inedita_autoral",
+      "is_ai_generated": false,
+      "is_annulled": false
+    },
+    {
+      "number": 29,
+      "axis_code": "E6",
+      "axis_name": "Sociologia clássica",
+      "topic_title": "Dominação legítima e burocracia",
+      "question_type": "multipla_escolha_16",
+      "difficulty_level": 4,
+      "estimated_difficulty": "Alta",
+      "statement": "Sobre a teoria política weberiana discutida por Sell, julgue:",
+      "assertions": [
+        {
+          "label": "I",
+          "text": "A organização burocrática típica associa especialização, regras impessoais e separação dos funcionários dos meios administrativos.",
+          "is_true": true,
+          "justification": "Esses elementos estruturam o quadro administrativo burocrático."
+        },
+        {
+          "label": "II",
+          "text": "Dominação legal-racional se funda na crença na validade de regras estabelecidas e na competência dos cargos que delas derivam.",
+          "is_true": true,
+          "justification": "A obediência é orientada à ordem impessoal legalmente instituída."
+        },
+        {
+          "label": "III",
+          "text": "Dominação tradicional se funda primariamente na crença na excepcionalidade pessoal de um líder, não na santidade de costumes antigos.",
+          "is_true": false,
+          "justification": "O enunciado descreve carisma, não tradição."
+        },
+        {
+          "label": "IV",
+          "text": "Todo poder é por definição dominação legítima, porque não existe capacidade de impor vontade sem crença na legitimidade.",
+          "is_true": false,
+          "justification": "Poder é categoria mais ampla que dominação legítima."
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "I e II"
+        },
+        {
+          "key": "B",
+          "text": "I e III"
+        },
+        {
+          "key": "C",
+          "text": "I e IV"
+        },
+        {
+          "key": "D",
+          "text": "II e III"
+        },
+        {
+          "key": "E",
+          "text": "II e IV"
+        },
+        {
+          "key": "F",
+          "text": "III e IV"
+        },
+        {
+          "key": "G",
+          "text": "I, II e III"
+        },
+        {
+          "key": "H",
+          "text": "I, II e IV"
+        },
+        {
+          "key": "I",
+          "text": "I, III e IV"
+        },
+        {
+          "key": "J",
+          "text": "II, III e IV"
+        },
+        {
+          "key": "K",
+          "text": "I, II, III e IV"
+        },
+        {
+          "key": "L",
+          "text": "Apenas I"
+        },
+        {
+          "key": "M",
+          "text": "Apenas II"
+        },
+        {
+          "key": "N",
+          "text": "Apenas III"
+        },
+        {
+          "key": "O",
+          "text": "Apenas IV"
+        },
+        {
+          "key": "P",
+          "text": "Nenhuma"
+        }
+      ],
+      "correct_option": "A",
+      "correct_subset_label": "I e II",
+      "vf_sequence": [
+        "V",
+        "V",
+        "F",
+        "F"
+      ],
+      "justification": "Gabarito A (I e II) — Sequência V / V / F / F. I (V): Esses elementos estruturam o quadro administrativo burocrático. II (V): A obediência é orientada à ordem impessoal legalmente instituída. III (F): O enunciado descreve carisma, não tradição. IV (F): Poder é categoria mais ampla que dominação legítima. | Fundamentação: Sell, cap. IV, teoria política, p. 131-144 (2010); Collins, cap. 1, p. 77-86. | Transposição: Q1/2023: propriedades do aparato e legitimidade.",
+      "distractor_note": "B, C, D, E, F, G, H, I, J, K, L, M, N, O, P são descartados porque representam conjuntos diferentes de I e II.",
+      "source_reference": "Sell, cap. IV, teoria política, p. 131-144 (2010); Collins, cap. 1, p. 77-86.",
+      "transposition_note": "Q1/2023: propriedades do aparato e legitimidade.",
+      "question_origin": "inedita_autoral",
+      "is_ai_generated": false,
+      "is_annulled": false
+    },
+    {
+      "number": 30,
+      "axis_code": "E6",
+      "axis_name": "Sociologia clássica",
+      "topic_title": "Modernidade e explicações clássicas",
+      "question_type": "multipla_escolha_16",
+      "difficulty_level": 4,
+      "estimated_difficulty": "Alta",
+      "statement": "Considerando o tratamento comparativo dos clássicos em Sell, examine:",
+      "assertions": [
+        {
+          "label": "I",
+          "text": "Para Durkheim, a diferenciação social moderna se relaciona à transformação das formas de solidariedade.",
+          "is_true": true,
+          "justification": "Divisão do trabalho e integração são problemas estruturantes."
+        },
+        {
+          "label": "II",
+          "text": "A racionalização weberiana corresponde à explicação de todos os fenômenos sociais exclusivamente pela economia.",
+          "is_true": false,
+          "justification": "Racionalização atravessa domínios religiosos, jurídicos, políticos e econômicos; não é monocausal."
+        },
+        {
+          "label": "III",
+          "text": "Marx toma o capitalismo e seus antagonismos históricos como centrais para compreender a modernidade.",
+          "is_true": true,
+          "justification": "Sua crítica investiga as relações sociais de produção capitalistas."
+        },
+        {
+          "label": "IV",
+          "text": "A comparação dos clássicos pressupõe preservar diferenças entre modo de produção, divisão social do trabalho e racionalização.",
+          "is_true": true,
+          "justification": "São chaves explicativas distintas, ainda que possam iluminar um mesmo processo."
+        }
+      ],
+      "options": [
+        {
+          "key": "A",
+          "text": "I e II"
+        },
+        {
+          "key": "B",
+          "text": "I e III"
+        },
+        {
+          "key": "C",
+          "text": "I e IV"
+        },
+        {
+          "key": "D",
+          "text": "II e III"
+        },
+        {
+          "key": "E",
+          "text": "II e IV"
+        },
+        {
+          "key": "F",
+          "text": "III e IV"
+        },
+        {
+          "key": "G",
+          "text": "I, II e III"
+        },
+        {
+          "key": "H",
+          "text": "I, II e IV"
+        },
+        {
+          "key": "I",
+          "text": "I, III e IV"
+        },
+        {
+          "key": "J",
+          "text": "II, III e IV"
+        },
+        {
+          "key": "K",
+          "text": "I, II, III e IV"
+        },
+        {
+          "key": "L",
+          "text": "Apenas I"
+        },
+        {
+          "key": "M",
+          "text": "Apenas II"
+        },
+        {
+          "key": "N",
+          "text": "Apenas III"
+        },
+        {
+          "key": "O",
+          "text": "Apenas IV"
+        },
+        {
+          "key": "P",
+          "text": "Nenhuma"
+        }
+      ],
+      "correct_option": "I",
+      "correct_subset_label": "I, III e IV",
+      "vf_sequence": [
+        "V",
+        "F",
+        "V",
+        "V"
+      ],
+      "justification": "Gabarito I (I, III e IV) — Sequência V / F / V / V. I (V): Divisão do trabalho e integração são problemas estruturantes. II (F): Racionalização atravessa domínios religiosos, jurídicos, políticos e econômicos; não é monocausal. III (V): Sua crítica investiga as relações sociais de produção capitalistas. IV (V): São chaves explicativas distintas, ainda que possam iluminar um mesmo processo. | Fundamentação: Sell, cap. V, p. 145-164 (2010); caps. II-IV. | Transposição: Q2/2023: convergência sem identidade; Q9: redução indevida.",
+      "distractor_note": "A, B, C, D, E, F, G, H, J, K, L, M, N, O, P são descartados porque representam conjuntos diferentes de I, III e IV.",
+      "source_reference": "Sell, cap. V, p. 145-164 (2010); caps. II-IV.",
+      "transposition_note": "Q2/2023: convergência sem identidade; Q9: redução indevida.",
+      "question_origin": "inedita_autoral",
+      "is_ai_generated": false,
+      "is_annulled": false
+    }
+  ],
+  "historical_32": [
+    {
+      "paper_code": "DCS_027_2023",
+      "paper_label": "DCS 027/2023 — Ciências Sociais (UFRN)",
+      "corpus_role": "primario",
+      "question_number": 1,
+      "title": "Weber - burocracia, dominação e capitalismo",
+      "authors": [
+        "Weber"
+      ],
+      "work_cited": "4 assertivas/16 opções; citação de Economia e sociedade, vol",
+      "question_format": "4_assertivas_16_opcoes",
+      "official_key": "J (II, III e IV)",
+      "is_annulled": false,
+      "estimated_difficulty": "alta",
+      "cognitive_reasoning": "discriminar propriedades organizacionais e consequências políticas",
+      "assertions_analysis": "Gabarito: J (II, III e IV). Formato: 4 assertivas/16 opções; citação de Economia e sociedade, vol. 2, p. 529 (edição informada no caderno). Dificuldade: alta. Raciocínio: discriminar propriedades organizacionais e consequências políticas. I falsa: a burocracia moderna separa o funcionário dos meios administrativos; não os confunde com a propriedade capitalista. II verdadeira: previsibilidade e calculabilidade favorecem a organização capitalista. III verdadeira: aparato especializado é difícil de controlar externamente. IV verdadeira no contexto do argumento weberiano cobrado: a expansão do aparelho limita a capacidade de transformação política. Distrator central: trocar posição de funcionário por proprietário e aproximar conceitos de forma indevida. Transposição: E1/E6, Collins cap. 1 e Sell cap. IV; comparar classe, status, partido, meios administrativos e legitimidade.",
+      "central_distractor": "trocar posição de funcionário por proprietário e aproximar conceitos de forma indevida",
+      "transposition_axes": [
+        "E1",
+        "E6"
+      ],
+      "didactic_connections": [],
+      "has_original_booklet_verified": false
+    },
+    {
+      "paper_code": "DCS_027_2023",
+      "paper_label": "DCS 027/2023 — Ciências Sociais (UFRN)",
+      "corpus_role": "primario",
+      "question_number": 2,
+      "title": "Elias, Bourdieu e Giddens - formação do Estado-nação",
+      "authors": [
+        "Elias",
+        "Bourdieu",
+        "Giddens"
+      ],
+      "work_cited": "3 assertivas/8 opções; comparação explícita entre três autores, sem obra nomeada",
+      "question_format": "3_assertivas_8_opcoes",
+      "official_key": "B (I e III)",
+      "is_annulled": false,
+      "estimated_difficulty": "alta",
+      "cognitive_reasoning": "localizar convergência sem apagar diferenças",
+      "assertions_analysis": "Gabarito: B (I e III). Formato: 3 assertivas/8 opções; comparação explícita entre três autores, sem obra nomeada. Dificuldade: alta. Raciocínio: localizar convergência sem apagar diferenças. I verdadeira: os processos de concentração de recursos coercitivos, econômicos e/ou simbólicos organizam as abordagens dos autores. II falsa: privilegiar personalidades extraordinárias troca explicação processual e institucional por voluntarismo. III verdadeira: a pacificação do território é dimensão importante do Estado-nação moderno. Distrator: causa personalista no lugar de mecanismo estrutural. Transposição: E1/E6; D1 (Estado), D3 (agência/estrutura). Esses três autores não são automaticamente matéria escrita isolada em 2026.",
+      "central_distractor": "causa personalista no lugar de mecanismo estrutural",
+      "transposition_axes": [
+        "E1",
+        "E6"
+      ],
+      "didactic_connections": [
+        "D1",
+        "D3"
+      ],
+      "has_original_booklet_verified": false
+    },
+    {
+      "paper_code": "DCS_027_2023",
+      "paper_label": "DCS 027/2023 — Ciências Sociais (UFRN)",
+      "corpus_role": "primario",
+      "question_number": 3,
+      "title": "Durkheim - regras do método sociológico",
+      "authors": [
+        "Durkheim"
+      ],
+      "work_cited": "4/16; obra nomeada As regras do método sociológico",
+      "question_format": "4_assertivas_16_opcoes",
+      "official_key": "I (I, III e IV)",
+      "is_annulled": false,
+      "estimated_difficulty": "média-alta",
+      "cognitive_reasoning": "reconhecimento e distinção epistemológica",
+      "assertions_analysis": "Gabarito: I (I, III e IV). Formato: 4/16; obra nomeada As regras do método sociológico. Dificuldade: média-alta. Raciocínio: reconhecimento e distinção epistemológica. I verdadeira: os fatos devem ser tratados como coisas, isto é, como objetos a investigar, não como conceitos prontos. II falsa: o método não reduz o fato social a suas manifestações individuais. III verdadeira: afastamento crítico de prenoções. IV verdadeira: buscar causas sociais antecedentes. Distrator: reduzir unidade de análise social ao indivíduo. Transposição: E3/E5/E6, Sell cap. III e Paugam caps. 1-2.",
+      "central_distractor": "reduzir unidade de análise social ao indivíduo",
+      "transposition_axes": [
+        "E3",
+        "E5",
+        "E6"
+      ],
+      "didactic_connections": [],
+      "has_original_booklet_verified": false
+    },
+    {
+      "paper_code": "DCS_027_2023",
+      "paper_label": "DCS 027/2023 — Ciências Sociais (UFRN)",
+      "corpus_role": "primario",
+      "question_number": 4,
+      "title": "Weber - objetividade e tipos ideais",
+      "authors": [
+        "Weber"
+      ],
+      "work_cited": "4/16; texto A objetividade do conhecimento na ciência social e na ciência política",
+      "question_format": "4_assertivas_16_opcoes",
+      "official_key": "F (III e IV)",
+      "is_annulled": false,
+      "estimated_difficulty": "alta",
+      "cognitive_reasoning": "distinguir ciência empírica, valores e construção analítica",
+      "assertions_analysis": "Gabarito: F (III e IV). Formato: 4/16; texto A objetividade do conhecimento na ciência social e na ciência política. Dificuldade: alta. Raciocínio: distinguir ciência empírica, valores e construção analítica. I falsa: conhecimento empírico não estabelece cientificamente fins normativos últimos. II falsa: a seleção do objeto envolve relevância cultural; objetividade não significa captar a totalidade sem pressupostos. III verdadeira segundo o recorte do enunciado: os propósitos cognitivos e o papel das leis diferem da busca por leis gerais nas ciências naturais. IV verdadeira: tipo ideal é instrumento cognitivo, não ideal moral. Distrator: confundir objetividade e neutralidade absoluta. Transposição: E5/E6, Sell cap. IV; Paugam cap. 3.",
+      "central_distractor": "confundir objetividade e neutralidade absoluta",
+      "transposition_axes": [
+        "E5",
+        "E6"
+      ],
+      "didactic_connections": [],
+      "has_original_booklet_verified": false
+    },
+    {
+      "paper_code": "DCS_027_2023",
+      "paper_label": "DCS 027/2023 — Ciências Sociais (UFRN)",
+      "corpus_role": "primario",
+      "question_number": 5,
+      "title": "Giddens - estruturação e reflexividade",
+      "authors": [
+        "Giddens"
+      ],
+      "work_cited": "4/16; A constituição da sociedade",
+      "question_format": "4_assertivas_16_opcoes",
+      "official_key": "F (III e IV)",
+      "is_annulled": false,
+      "estimated_difficulty": "alta",
+      "cognitive_reasoning": "distinguir níveis de consciência e superar dualismos",
+      "assertions_analysis": "Gabarito: F (III e IV). Formato: 4/16; A constituição da sociedade. Dificuldade: alta. Raciocínio: distinguir níveis de consciência e superar dualismos. I falsa: a teoria não recoloca o dualismo por meio exclusivo das motivações individuais; estrutura é meio e resultado das práticas. II falsa: há consciência prática não discursiva. III verdadeira: o projeto critica tanto a primazia estrutural quanto o privilégio excessivo do sujeito. IV verdadeira conforme a chave: a reflexividade na modernidade participa da reorganização institucional. Distratores: reduzir reflexividade a discurso e confundir dualidade com dualismo. Transposição: E4/E5 como mecanismos comparativos; D3 de modo direto. Giddens não é listado como autor obrigatório independente.",
+      "central_distractor": "reduzir reflexividade a discurso e confundir dualidade com dualismo",
+      "transposition_axes": [
+        "E4",
+        "E5"
+      ],
+      "didactic_connections": [
+        "D3"
+      ],
+      "has_original_booklet_verified": false
+    },
+    {
+      "paper_code": "DCS_027_2023",
+      "paper_label": "DCS 027/2023 — Ciências Sociais (UFRN)",
+      "corpus_role": "primario",
+      "question_number": 6,
+      "title": "Elias - figuração e interdependência",
+      "authors": [
+        "Elias"
+      ],
+      "work_cited": "4/16; A sociedade de corte",
+      "question_format": "4_assertivas_16_opcoes",
+      "official_key": "A (I e II)",
+      "is_annulled": false,
+      "estimated_difficulty": "média-alta",
+      "cognitive_reasoning": "identificar uma unidade relacional",
+      "assertions_analysis": "Gabarito: A (I e II). Formato: 4/16; A sociedade de corte. Dificuldade: média-alta. Raciocínio: identificar uma unidade relacional. I verdadeira: posições e instituições atravessam indivíduos, transformando-se historicamente. II verdadeira: figuração é configuração de pessoas interdependentes. III falsa: o indivíduo isolado e independente não é a unidade explicativa. IV falsa: figurações são processuais, tensionadas e assimétricas, não necessariamente fechos harmônicos. Distrator: reificação de relações em sistema fechado. Transposição: E1/E4 (poder relacional, interação); D3.",
+      "central_distractor": "reificação de relações em sistema fechado",
+      "transposition_axes": [
+        "E1",
+        "E4"
+      ],
+      "didactic_connections": [
+        "D3"
+      ],
+      "has_original_booklet_verified": false
+    },
+    {
+      "paper_code": "DCS_027_2023",
+      "paper_label": "DCS 027/2023 — Ciências Sociais (UFRN)",
+      "corpus_role": "primario",
+      "question_number": 7,
+      "title": "Hobbes - pacto e origem do Estado",
+      "authors": [
+        "Hobbes"
+      ],
+      "work_cited": "4/16; citação de Leviatã, p",
+      "question_format": "4_assertivas_16_opcoes",
+      "official_key": "M (apenas II)",
+      "is_annulled": false,
+      "estimated_difficulty": "alta",
+      "cognitive_reasoning": "distinguir motivação imediata, condição do conflito e desenho institucional",
+      "assertions_analysis": "Gabarito: M (apenas II). Formato: 4/16; citação de Leviatã, p. 13 da edição indicada. Dificuldade: alta. Raciocínio: distinguir motivação imediata, condição do conflito e desenho institucional. I falsa como causa imediata: exercício ilimitado dos direitos caracteriza a condição de insegurança a superar. II verdadeira no sentido de pactuar renúncia mútua aos direitos transferíveis em busca da paz (o direito à autopreservação não se aliena integralmente). III falsa: justiça civil pressupõe o estabelecimento de pactos e poder comum. IV falsa: soberania não é repartição em poderes independentes. Distrator: proposição parcialmente correta fora do encadeamento causal. Transposição: E2, Collins cap. 2; D1.",
+      "central_distractor": "proposição parcialmente correta fora do encadeamento causal",
+      "transposition_axes": [
+        "E2"
+      ],
+      "didactic_connections": [
+        "D1"
+      ],
+      "has_original_booklet_verified": false
+    },
+    {
+      "paper_code": "DCS_027_2023",
+      "paper_label": "DCS 027/2023 — Ciências Sociais (UFRN)",
+      "corpus_role": "primario",
+      "question_number": 8,
+      "title": "Rousseau - contrato, soberania e governo",
+      "authors": [
+        "Rousseau"
+      ],
+      "work_cited": "4/16; O contrato social",
+      "question_format": "4_assertivas_16_opcoes",
+      "official_key": null,
+      "is_annulled": true,
+      "estimated_difficulty": "alta",
+      "cognitive_reasoning": "separar soberania popular, vontade geral e governo",
+      "assertions_analysis": "Gabarito: ANULADA. Formato: 4/16; O contrato social. Dificuldade estimada: alta. Raciocínio: separar soberania popular, vontade geral e governo. I exige distinção entre liberdade natural e civil; a expressão perda de parte da liberdade individual é imprecisa. II confunde governo com soberano. III confunde indivisibilidade da soberania com organização das funções. IV aproxima a função executiva do corpo intermediário. Não se estabelece resposta correta para pontuação e não se atribui motivo à comissão. Transposição: E2 em comparação com a origem contratual da ordem; D1. Em novas questões, explicitar a espécie de liberdade e distinguir função de titularidade.",
+      "central_distractor": "",
+      "transposition_axes": [
+        "E2"
+      ],
+      "didactic_connections": [
+        "D1"
+      ],
+      "has_original_booklet_verified": false
+    },
+    {
+      "paper_code": "DCS_027_2023",
+      "paper_label": "DCS 027/2023 — Ciências Sociais (UFRN)",
+      "corpus_role": "primario",
+      "question_number": 9,
+      "title": "Nancy Fraser - reconhecimento e redistribuição",
+      "authors": [
+        "Nancy Fraser"
+      ],
+      "work_cited": "4/16; artigo Da redistribuição ao reconhecimento, Cadernos de Campo, 2006",
+      "question_format": "4_assertivas_16_opcoes",
+      "official_key": "D (II e III)",
+      "is_annulled": false,
+      "estimated_difficulty": "média-alta",
+      "cognitive_reasoning": "confrontar falsa oposição entre duas dimensões de justiça",
+      "assertions_analysis": "Gabarito: D (II e III). Formato: 4/16; artigo Da redistribuição ao reconhecimento, Cadernos de Campo, 2006. Dificuldade: média-alta. Raciocínio: confrontar falsa oposição entre duas dimensões de justiça. I falsa no recorte: Fraser não considera suficiente o antigo imaginário centrado apenas na exploração e redistribuição. II e III verdadeiras: a crítica integra igualdade social e diferença cultural e investiga a relação entre ambas. IV falsa: não descarta a estrutura político-econômica. Distrator: excluir uma dimensão que é componente da tese. Transposição: E1 como contraste de mecanismos de desigualdade; D5 diretamente.",
+      "central_distractor": "excluir uma dimensão que é componente da tese",
+      "transposition_axes": [
+        "E1"
+      ],
+      "didactic_connections": [
+        "D5"
+      ],
+      "has_original_booklet_verified": false
+    },
+    {
+      "paper_code": "DCS_027_2023",
+      "paper_label": "DCS 027/2023 — Ciências Sociais (UFRN)",
+      "corpus_role": "primario",
+      "question_number": 10,
+      "title": "Patricia Hill Collins - opressões interligadas",
+      "authors": [
+        "Patricia Hill Collins"
+      ],
+      "work_cited": "4/16; autora indicada, sem título de livro",
+      "question_format": "4_assertivas_16_opcoes",
+      "official_key": "C (I e IV)",
+      "is_annulled": false,
+      "estimated_difficulty": "média-alta",
+      "cognitive_reasoning": "distinção entre constituição mútua, soma e hierarquização",
+      "assertions_analysis": "Gabarito: C (I e IV). Formato: 4/16; autora indicada, sem título de livro. Dificuldade: média-alta. Raciocínio: distinção entre constituição mútua, soma e hierarquização. I verdadeira: sistemas de poder interdependentes. II falsa: modelo meramente aditivo não capta constituição recíproca. III falsa: não há hierarquia universal que torne raça a única contradição fundamental. IV verdadeira na formulação cobrada: dimensão institucional, simbólica e individual. Distrator: substituir interdependência por adição ou primazia fixa. Transposição: E1 enquanto comparação analítica; D5 diretamente. Patricia Hill Collins NÃO é Randall Collins, referência obrigatória de 2026.",
+      "central_distractor": "substituir interdependência por adição ou primazia fixa",
+      "transposition_axes": [
+        "E1"
+      ],
+      "didactic_connections": [
+        "D5"
+      ],
+      "has_original_booklet_verified": false
+    },
+    {
+      "paper_code": "DCS_027_2023",
+      "paper_label": "DCS 027/2023 — Ciências Sociais (UFRN)",
+      "corpus_role": "primario",
+      "question_number": 11,
+      "title": "Durkheim - educação e socialização",
+      "authors": [
+        "Durkheim"
+      ],
+      "work_cited": "4/16; autor indicado, sem título",
+      "question_format": "4_assertivas_16_opcoes",
+      "official_key": "H (I, II e IV)",
+      "is_annulled": false,
+      "estimated_difficulty": "média-alta",
+      "cognitive_reasoning": "identificar a relação geração/sociedade",
+      "assertions_analysis": "Gabarito: H (I, II e IV). Formato: 4/16; autor indicado, sem título. Dificuldade: média-alta. Raciocínio: identificar a relação geração/sociedade. I considerada verdadeira pela comissão (a palavra doutrina é pouco precisa; educação como fato social é o núcleo). II verdadeira: educação apresenta dimensões comuns e diferenciações conforme meios sociais. III falsa: as gerações sobre as quais se exerce a ação ainda não estão maduras para a vida social. IV verdadeira: socialização das gerações jovens. Distrator: uma palavra inverte o sentido da definição. Transposição: E3/E6; Durkheim, A educação moral, e Sell cap. III; D6.",
+      "central_distractor": "uma palavra inverte o sentido da definição",
+      "transposition_axes": [
+        "E3",
+        "E6"
+      ],
+      "didactic_connections": [
+        "D6"
+      ],
+      "has_original_booklet_verified": false
+    },
+    {
+      "paper_code": "DCS_027_2023",
+      "paper_label": "DCS 027/2023 — Ciências Sociais (UFRN)",
+      "corpus_role": "primario",
+      "question_number": 12,
+      "title": "Durkheim - moral e constituição intelectual",
+      "authors": [
+        "Durkheim"
+      ],
+      "work_cited": "3/8; autor indicado, sem obra nomeada",
+      "question_format": "3_assertivas_8_opcoes",
+      "official_key": null,
+      "is_annulled": true,
+      "estimated_difficulty": "alta",
+      "cognitive_reasoning": "integrar moralidade, linguagem e representações coletivas",
+      "assertions_analysis": "Gabarito: ANULADA. Formato: 3/8; autor indicado, sem obra nomeada. Dificuldade estimada: alta. Raciocínio: integrar moralidade, linguagem e representações coletivas. I associa disciplina moral à capacidade de conter desejos; II remete à mediação simbólica da linguagem; III articula gênese social/religiosa de categorias intelectuais e ciência. O gabarito final não valida nenhuma combinação; o enunciado reúne teses de diferentes partes da obra durkheimiana, e a formulação demandaria maior delimitação. Não se presume que essa seja a razão da anulação. Transposição: E3/E6; estudar a moral laica e seus elementos na obra indicada, sem confundir A educação moral com As formas elementares da vida religiosa.",
+      "central_distractor": "",
+      "transposition_axes": [
+        "E3",
+        "E6"
+      ],
+      "didactic_connections": [],
+      "has_original_booklet_verified": false
+    },
+    {
+      "paper_code": "FACISA_020_2019",
+      "paper_label": "FACISA 020/2019 — Antropologia Social (UFRN)",
+      "corpus_role": "complementar",
+      "question_number": 1,
+      "title": "Ciências Sociais e saúde - papel analítico",
+      "authors": [
+        "Ciências Sociais e saúde"
+      ],
+      "work_cited": null,
+      "question_format": "4_alternativas_combinatoria",
+      "official_key": "D (II e IV incorretas)",
+      "is_annulled": false,
+      "estimated_difficulty": "alta",
+      "cognitive_reasoning": "Ciências Sociais e saúde - papel analítico",
+      "assertions_analysis": "D (II e IV incorretas). 4 assertivas; comando negativo; dificuldade alta. I e III expressam ampliação analítica por categorias sociais e relações entre trabalho, cultura, cuidado. II instrumentaliza o papel científico como legitimação de intervenções; IV reduz atribuição à solução de necessidades e controle dos corpos. Distrator: confundir análise com instrumentalização normativa. A, B e C incluem I ou III no conjunto das falsas. E5: diferença entre questão de pesquisa e demanda de intervenção.",
+      "central_distractor": "",
+      "transposition_axes": [
+        "E5"
+      ],
+      "didactic_connections": [],
+      "has_original_booklet_verified": false
+    },
+    {
+      "paper_code": "FACISA_020_2019",
+      "paper_label": "FACISA 020/2019 — Antropologia Social (UFRN)",
+      "corpus_role": "complementar",
+      "question_number": 2,
+      "title": "Laplantine - alteridade e tradições antropológicas",
+      "authors": [
+        "Laplantine"
+      ],
+      "work_cited": null,
+      "question_format": "4_alternativas_combinatoria",
+      "official_key": null,
+      "is_annulled": true,
+      "estimated_difficulty": "alta",
+      "cognitive_reasoning": "Laplantine - alteridade e tradições antropológicas",
+      "assertions_analysis": "ANULADA. 4 assertivas; combinações restritas de pares; dificuldade alta. I-III invertem as tradições nacionais e/ou Etnologia/Antropologia Social; IV opõe Radcliffe-Brown e Evans-Pritchard a partir de modelos natural e simbólico. Sem resposta final válida. E5: distinguir perspectivas epistemológicas; não transplantar a classificação nacional como matéria expressa. Referência: Aprender Antropologia (2003), indicada no caderno.",
+      "central_distractor": "",
+      "transposition_axes": [
+        "E5"
+      ],
+      "didactic_connections": [],
+      "has_original_booklet_verified": false
+    },
+    {
+      "paper_code": "FACISA_020_2019",
+      "paper_label": "FACISA 020/2019 — Antropologia Social (UFRN)",
+      "corpus_role": "complementar",
+      "question_number": 3,
+      "title": "Medicinas indígenas - etiologia cultural",
+      "authors": [
+        "Medicinas indígenas"
+      ],
+      "work_cited": null,
+      "question_format": "4_alternativas_AD",
+      "official_key": "A",
+      "is_annulled": false,
+      "estimated_difficulty": "média",
+      "cognitive_reasoning": "Medicinas indígenas - etiologia cultural",
+      "assertions_analysis": "A. Pergunta direta; média. Adoecimento associado à desarmonia entre elementos da vida. B transpõe exclusivamente o modelo fisiopatológico; C reduz ao xamã; D restringe ao afeto. Não implica uniformidade real entre povos. E5: delimitar o modelo explicativo, não memorizar etnomedicina fora do edital.",
+      "central_distractor": "",
+      "transposition_axes": [
+        "E5"
+      ],
+      "didactic_connections": [],
+      "has_original_booklet_verified": false
+    },
+    {
+      "paper_code": "FACISA_020_2019",
+      "paper_label": "FACISA 020/2019 — Antropologia Social (UFRN)",
+      "corpus_role": "complementar",
+      "question_number": 4,
+      "title": "Pellon - interculturalidade e Guarani Mbya",
+      "authors": [
+        "Pellon"
+      ],
+      "work_cited": null,
+      "question_format": "4_alternativas_AD",
+      "official_key": "B",
+      "is_annulled": false,
+      "estimated_difficulty": "média",
+      "cognitive_reasoning": "Pellon - interculturalidade e Guarani Mbya",
+      "assertions_analysis": "B. Caso e texto adaptado (2010); média. Evitar etnocentrismo, descentrar e comunicar as regras do serviço responde ao caso. A nega o descentramento; C e D deslocam o problema para sublimação; D pressupõe adesão biomédica como centro. E5: ruptura com pressupostos; interpretação de contexto.",
+      "central_distractor": "",
+      "transposition_axes": [
+        "E5"
+      ],
+      "didactic_connections": [],
+      "has_original_booklet_verified": false
+    },
+    {
+      "paper_code": "FACISA_020_2019",
+      "paper_label": "FACISA 020/2019 — Antropologia Social (UFRN)",
+      "corpus_role": "complementar",
+      "question_number": 5,
+      "title": "Cultura - sistemas de atenção",
+      "authors": [
+        "Cultura"
+      ],
+      "work_cited": null,
+      "question_format": "4_alternativas_AD",
+      "official_key": "B",
+      "is_annulled": false,
+      "estimated_difficulty": "média",
+      "cognitive_reasoning": "Cultura - sistemas de atenção",
+      "assertions_analysis": "B. Aplicação de definição; média. A e C restringem a assistência a técnica e hierarquia especializada; D torna o atendimento exclusivo; B preserva a interdisciplinaridade. E5: identificar reducionismo. Sem obra específica nomeada.",
+      "central_distractor": "",
+      "transposition_axes": [
+        "E5"
+      ],
+      "didactic_connections": [],
+      "has_original_booklet_verified": false
+    },
+    {
+      "paper_code": "FACISA_020_2019",
+      "paper_label": "FACISA 020/2019 — Antropologia Social (UFRN)",
+      "corpus_role": "complementar",
+      "question_number": 6,
+      "title": "Malinowski - funcionalismo",
+      "authors": [
+        "Malinowski"
+      ],
+      "work_cited": null,
+      "question_format": "4_alternativas_AD",
+      "official_key": "C",
+      "is_annulled": false,
+      "estimated_difficulty": "alta",
+      "cognitive_reasoning": "Malinowski - funcionalismo",
+      "assertions_analysis": "C. Os argonautas do Pacífico Ocidental; alta. A projeta a sociedade europeia no olhar; B descreve ruptura com evolucionismo e sincronia, mas não é a formulação funcionalista selecionada na chave; D desloca para uma articulação disciplinar e aproximação durkheimiana. C exprime a satisfação cultural de necessidades. E3/E5: distinguir linhagens do funcionalismo e unidade de explicação; não tratar toda descrição de etnografia como falsa.",
+      "central_distractor": "",
+      "transposition_axes": [
+        "E3",
+        "E5"
+      ],
+      "didactic_connections": [],
+      "has_original_booklet_verified": false
+    },
+    {
+      "paper_code": "FACISA_020_2019",
+      "paper_label": "FACISA 020/2019 — Antropologia Social (UFRN)",
+      "corpus_role": "complementar",
+      "question_number": 7,
+      "title": "Paradigma biomédico e produção do cuidado",
+      "authors": [
+        "Paradigma biomédico e produção do cuidado"
+      ],
+      "work_cited": null,
+      "question_format": "4_alternativas_AD",
+      "official_key": "C",
+      "is_annulled": false,
+      "estimated_difficulty": "média",
+      "cognitive_reasoning": "Paradigma biomédico e produção do cuidado",
+      "assertions_analysis": "C. Definição e aplicação; média. A afasta a cultura, B privilegia tecnologia e D apenas informa fisiopatologia; C focaliza conscientização dos usuários. E5: perspectiva teórica e consequências interpretativas. Sem atribuição bibliográfica explícita.",
+      "central_distractor": "",
+      "transposition_axes": [
+        "E5"
+      ],
+      "didactic_connections": [],
+      "has_original_booklet_verified": false
+    },
+    {
+      "paper_code": "FACISA_020_2019",
+      "paper_label": "FACISA 020/2019 — Antropologia Social (UFRN)",
+      "corpus_role": "complementar",
+      "question_number": 8,
+      "title": "Diferença versus desigualdade",
+      "authors": [
+        "Diferença versus desigualdade"
+      ],
+      "work_cited": null,
+      "question_format": "4_alternativas_AD",
+      "official_key": "C",
+      "is_annulled": false,
+      "estimated_difficulty": "alta",
+      "cognitive_reasoning": "Diferença versus desigualdade",
+      "assertions_analysis": "C. Contraste conceitual; média-alta. A troca os conceitos; B naturaliza desigualdades; D altera a consequência hierárquica para compatibilidade com igualdade. C separa distinção de hierarquização social. E1 (estratificação); D5 diretamente.",
+      "central_distractor": "",
+      "transposition_axes": [
+        "E1"
+      ],
+      "didactic_connections": [
+        "D5"
+      ],
+      "has_original_booklet_verified": false
+    },
+    {
+      "paper_code": "FACISA_020_2019",
+      "paper_label": "FACISA 020/2019 — Antropologia Social (UFRN)",
+      "corpus_role": "complementar",
+      "question_number": 9,
+      "title": "Woolf/Bourdieu - binarismo e gênero",
+      "authors": [
+        "Woolf",
+        "Bourdieu"
+      ],
+      "work_cited": null,
+      "question_format": "4_alternativas_combinatoria",
+      "official_key": "C (I e IV)",
+      "is_annulled": false,
+      "estimated_difficulty": "alta",
+      "cognitive_reasoning": "Woolf/Bourdieu - binarismo e gênero",
+      "assertions_analysis": "C (I e IV). Excerto de Woolf citado por Bourdieu, A dominação masculina; 4 assertivas; alta. I e IV realçam construção social e hierarquia; II universaliza separação como intransponível; III naturaliza por determinismo biológico. A, B e D incluem II ou III. E1/E4, comparação de poder e classificações; D5.",
+      "central_distractor": "",
+      "transposition_axes": [
+        "E1",
+        "E4"
+      ],
+      "didactic_connections": [
+        "D5"
+      ],
+      "has_original_booklet_verified": false
+    },
+    {
+      "paper_code": "FACISA_020_2019",
+      "paper_label": "FACISA 020/2019 — Antropologia Social (UFRN)",
+      "corpus_role": "complementar",
+      "question_number": 10,
+      "title": "Roberto DaMatta - hierarquia racial",
+      "authors": [
+        "Roberto DaMatta"
+      ],
+      "work_cited": null,
+      "question_format": "4_alternativas_AD",
+      "official_key": "B",
+      "is_annulled": false,
+      "estimated_difficulty": "alta",
+      "cognitive_reasoning": "Roberto DaMatta - hierarquia racial",
+      "assertions_analysis": "B. Fragmento e aplicação; média-alta. A representa segregação explícita como regra; C absolutiza evidência do critério racial; D interpreta fábula das três raças como ausência de racismo. B enfatiza hierarquias e camuflagem. E1: estratificação multidimensional; D5.",
+      "central_distractor": "",
+      "transposition_axes": [
+        "E1"
+      ],
+      "didactic_connections": [
+        "D5"
+      ],
+      "has_original_booklet_verified": false
+    },
+    {
+      "paper_code": "FACISA_020_2019",
+      "paper_label": "FACISA 020/2019 — Antropologia Social (UFRN)",
+      "corpus_role": "complementar",
+      "question_number": 11,
+      "title": "Esther Jean Langdon - saúde, doença e cultura",
+      "authors": [
+        "Esther Jean Langdon"
+      ],
+      "work_cited": null,
+      "question_format": "4_alternativas_AD",
+      "official_key": "A",
+      "is_annulled": false,
+      "estimated_difficulty": "alta",
+      "cognitive_reasoning": "Esther Jean Langdon - saúde, doença e cultura",
+      "assertions_analysis": "A. Fonte nomeada (2010); alta. B exclui saberes e atores do sistema de saúde; C dissocia artificialmente sistema e cultura; D reifica modelo analítico como realidade direta. A articula universalidade da preocupação e particularidade cultural da resposta. E5: categoria analítica versus fenômeno empírico.",
+      "central_distractor": "",
+      "transposition_axes": [
+        "E5"
+      ],
+      "didactic_connections": [],
+      "has_original_booklet_verified": false
+    },
+    {
+      "paper_code": "FACISA_020_2019",
+      "paper_label": "FACISA 020/2019 — Antropologia Social (UFRN)",
+      "corpus_role": "complementar",
+      "question_number": 12,
+      "title": "Cinthya Sarti - autoridade familiar",
+      "authors": [
+        "Cinthya Sarti"
+      ],
+      "work_cited": null,
+      "question_format": "4_alternativas_AD",
+      "official_key": "A",
+      "is_annulled": false,
+      "estimated_difficulty": "alta",
+      "cognitive_reasoning": "Cinthya Sarti - autoridade familiar",
+      "assertions_analysis": "A. Pesquisa sobre famílias pobres de São Paulo; alta. B troca motivações de políticas internacionais; C generaliza momento e recepção da pílula; D não exprime a transformação específica da relação mulher/maternidade selecionada pela chave. A distingue sexualidade e reprodução. E1/E5: transformação das relações sociais; D5.",
+      "central_distractor": "",
+      "transposition_axes": [
+        "E1",
+        "E5"
+      ],
+      "didactic_connections": [
+        "D5"
+      ],
+      "has_original_booklet_verified": false
+    },
+    {
+      "paper_code": "FACISA_020_2019",
+      "paper_label": "FACISA 020/2019 — Antropologia Social (UFRN)",
+      "corpus_role": "complementar",
+      "question_number": 13,
+      "title": "David Le Breton - imaginário ocidental do corpo",
+      "authors": [
+        "David Le Breton"
+      ],
+      "work_cited": null,
+      "question_format": "4_alternativas_AD",
+      "official_key": "B",
+      "is_annulled": false,
+      "estimated_difficulty": "alta",
+      "cognitive_reasoning": "David Le Breton - imaginário ocidental do corpo",
+      "assertions_analysis": "B. Especificidade bibliográfica e cronológica; alta. A descreve circulação de representações e gênero sem marcar o imaginário buscado; C contém inversões sobre corpo e medicina; D mobiliza formulação coletiva incompatível com o cenário do enunciado. B situa corpo como alter ego, bem-estar e investimento midiático a partir dos anos 1960. E4/E5: relação entre significados, histórico e interpretação; D3.",
+      "central_distractor": "",
+      "transposition_axes": [
+        "E4",
+        "E5"
+      ],
+      "didactic_connections": [
+        "D3"
+      ],
+      "has_original_booklet_verified": false
+    },
+    {
+      "paper_code": "FACISA_020_2019",
+      "paper_label": "FACISA 020/2019 — Antropologia Social (UFRN)",
+      "corpus_role": "complementar",
+      "question_number": 14,
+      "title": "Sarti - estranhamento da família",
+      "authors": [
+        "Sarti"
+      ],
+      "work_cited": null,
+      "question_format": "4_alternativas_AD",
+      "official_key": "C",
+      "is_annulled": false,
+      "estimated_difficulty": "alta",
+      "cognitive_reasoning": "Sarti - estranhamento da família",
+      "assertions_analysis": "C. Comparação de operações metodológicas; média-alta. A naturaliza laços biológicos; B descreve problema da normatividade, mas não responde pelos dois movimentos; D apaga importância da família. C articula tornar familiar o estranho e estranhar o familiar. E5: prenoções, reflexividade.",
+      "central_distractor": "",
+      "transposition_axes": [
+        "E5"
+      ],
+      "didactic_connections": [],
+      "has_original_booklet_verified": false
+    },
+    {
+      "paper_code": "FACISA_020_2019",
+      "paper_label": "FACISA 020/2019 — Antropologia Social (UFRN)",
+      "corpus_role": "complementar",
+      "question_number": 15,
+      "title": "Sarti - individualidade da dor",
+      "authors": [
+        "Sarti"
+      ],
+      "work_cited": null,
+      "question_format": "4_alternativas_AD",
+      "official_key": "D",
+      "is_annulled": false,
+      "estimated_difficulty": "alta",
+      "cognitive_reasoning": "Sarti - individualidade da dor",
+      "assertions_analysis": "D. Texto A dor, o indivíduo e a cultura; alta. A trata marca ritual; B formas coletivas da expressão; C dimensões singular, particular, universal (plausíveis no tema amplo); D é o recorte oficial sobre diferenciações e tolerância segundo posição social. E1/E5: posição social e experiência. Como outros enunciados são pertinentes à obra, o treino deve evitar comandos vagos como o desta questão.",
+      "central_distractor": "",
+      "transposition_axes": [
+        "E1",
+        "E5"
+      ],
+      "didactic_connections": [],
+      "has_original_booklet_verified": false
+    },
+    {
+      "paper_code": "FACISA_020_2019",
+      "paper_label": "FACISA 020/2019 — Antropologia Social (UFRN)",
+      "corpus_role": "complementar",
+      "question_number": 16,
+      "title": "Le Breton - concepções não biomédicas do corpo",
+      "authors": [
+        "Le Breton"
+      ],
+      "work_cited": null,
+      "question_format": "4_alternativas_AD",
+      "official_key": "D",
+      "is_annulled": false,
+      "estimated_difficulty": "média",
+      "cognitive_reasoning": "Le Breton - concepções não biomédicas do corpo",
+      "assertions_analysis": "D. Contraste de perspectivas; média. A, B e C reproduzem individualismo, anatomofisiologia ou olhar médico; D vincula corpo a concepções de pessoa, sem separação natureza/homem em determinados grupos. E4/E5: pressupostos interpretativos e categorias nativas.",
+      "central_distractor": "",
+      "transposition_axes": [
+        "E4",
+        "E5"
+      ],
+      "didactic_connections": [],
+      "has_original_booklet_verified": false
+    },
+    {
+      "paper_code": "FACISA_020_2019",
+      "paper_label": "FACISA 020/2019 — Antropologia Social (UFRN)",
+      "corpus_role": "complementar",
+      "question_number": 17,
+      "title": "Lévi-Strauss e família - desnaturalização",
+      "authors": [
+        "Lévi-Strauss e família"
+      ],
+      "work_cited": null,
+      "question_format": "4_alternativas_AD",
+      "official_key": "C",
+      "is_annulled": false,
+      "estimated_difficulty": "alta",
+      "cognitive_reasoning": "Lévi-Strauss e família - desnaturalização",
+      "assertions_analysis": "C. Teoria e mudança de paradigma; média-alta. A biologiza parentesco; B restringe o argumento à aliança e laços biológicos, sem o alcance do comando; D patologiza desvio ao padrão. C desnaturaliza o modelo universal. E5: construção sociológica do objeto.",
+      "central_distractor": "",
+      "transposition_axes": [
+        "E5"
+      ],
+      "didactic_connections": [],
+      "has_original_booklet_verified": false
+    },
+    {
+      "paper_code": "FACISA_020_2019",
+      "paper_label": "FACISA 020/2019 — Antropologia Social (UFRN)",
+      "corpus_role": "complementar",
+      "question_number": 18,
+      "title": "Langdon - etiologias e pluralismo terapêutico",
+      "authors": [
+        "Langdon"
+      ],
+      "work_cited": null,
+      "question_format": "4_alternativas_AD",
+      "official_key": "B",
+      "is_annulled": false,
+      "estimated_difficulty": "alta",
+      "cognitive_reasoning": "Langdon - etiologias e pluralismo terapêutico",
+      "assertions_analysis": "B. Aplicação da cosmologia; média-alta. A etnocêntrica; C trata conhecimentos locais como charlatanismo; D exclui especialistas não biomédicos. B reconhece pluralidade de tratamentos e causas naturais em etnomedicinas. E5: evitar hierarquia normativa a priori.",
+      "central_distractor": "",
+      "transposition_axes": [
+        "E5"
+      ],
+      "didactic_connections": [],
+      "has_original_booklet_verified": false
+    },
+    {
+      "paper_code": "FACISA_020_2019",
+      "paper_label": "FACISA 020/2019 — Antropologia Social (UFRN)",
+      "corpus_role": "complementar",
+      "question_number": 19,
+      "title": "Autonomia do paciente - cultura",
+      "authors": [
+        "Autonomia do paciente"
+      ],
+      "work_cited": null,
+      "question_format": "4_alternativas_AD",
+      "official_key": "A",
+      "is_annulled": false,
+      "estimated_difficulty": "média",
+      "cognitive_reasoning": "Autonomia do paciente - cultura",
+      "assertions_analysis": "A. Conceito aplicado; média. B atribui autonomia ao profissional; C a reduz à prescrição; D à evolução clínica. A situa autonomia em processo cultural. E4/E5: sentido da ação contextualizada.",
+      "central_distractor": "",
+      "transposition_axes": [
+        "E4",
+        "E5"
+      ],
+      "didactic_connections": [],
+      "has_original_booklet_verified": false
+    },
+    {
+      "paper_code": "FACISA_020_2019",
+      "paper_label": "FACISA 020/2019 — Antropologia Social (UFRN)",
+      "corpus_role": "complementar",
+      "question_number": 20,
+      "title": "SUS - desigualdades e crise da saúde",
+      "authors": [
+        "SUS"
+      ],
+      "work_cited": null,
+      "question_format": "4_alternativas_AD",
+      "official_key": "C",
+      "is_annulled": false,
+      "estimated_difficulty": "média",
+      "cognitive_reasoning": "SUS - desigualdades e crise da saúde",
+      "assertions_analysis": "C. Relação macroestrutural; média. A e D atribuem crise a valores humanos e compromisso público; B a reduz à organização do sistema; C destaca desigualdades sociais no capitalismo. E1: estrutura e distribuição; contexto de saúde não é eixo autônomo.",
+      "central_distractor": "",
+      "transposition_axes": [
+        "E1"
+      ],
+      "didactic_connections": [],
+      "has_original_booklet_verified": false
+    }
+  ],
+  "verification": {
+    "questions_total": 30,
+    "options_16_count": 25,
+    "options_8_count": 5,
+    "keys_verified": [
+      "H",
+      "D",
+      "C",
+      "N",
+      "E",
+      "F",
+      "B",
+      "G",
+      "A",
+      "E",
+      "I",
+      "K",
+      "G",
+      "F",
+      "D",
+      "O",
+      "K",
+      "C",
+      "J",
+      "A",
+      "B",
+      "F",
+      "J",
+      "E",
+      "M",
+      "C",
+      "D",
+      "B",
+      "A",
+      "I"
+    ],
+    "historical_total": 32,
+    "dcs_total": 12,
+    "dcs_annulled": [
+      8,
+      12
+    ],
+    "facisa_total": 20,
+    "facisa_annulled": [
+      2
+    ]
+  }
+}
