@@ -125,3 +125,17 @@ from app.models.admin_audit import AdminAuditLog  # noqa: F401
 from app.models.question import UserQuestionExposure  # noqa: F401
 
 from app.models.security import TrialCpfLedger, SecurityEvent, SecurityRuleConfig  # noqa: F401
+
+from app.models.intelligence_engine import (  # noqa: F401
+    ContestIntelligenceProfile,
+    HistoricalQuestionAnalysis,
+    BibliographySource,
+    TranspositionMatrixEntry,
+    TrapMapEntry,
+    StudyPriorityItem,
+    DidacticTheme,
+    DidacticRehearsal,
+    DocumentaryGap,
+    AdversarialValidationLog,
+    ErrorNotebookEntry,
+)

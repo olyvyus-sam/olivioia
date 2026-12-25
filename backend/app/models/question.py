@@ -11,6 +11,9 @@ from app.models.base import SSOTArtifactMixin, TimestampMixin, UUIDMixin
 class QuestionTypeEnum(str, enum.Enum):
     MULTIPLA_ESCOLHA_4 = "multipla_escolha_4"
     MULTIPLA_ESCOLHA_5 = "multipla_escolha_5"
+    MULTIPLA_ESCOLHA_8 = "multipla_escolha_8"
+    MULTIPLA_ESCOLHA_16 = "multipla_escolha_16"
+    COMBINATORIA = "combinatoria"
     CERTO_ERRADO = "certo_errado"
     DISCURSIVA = "discursiva"
 
@@ -87,6 +90,8 @@ class QuestionAttempt(Base, UUIDMixin, TimestampMixin):
     selected_option: Mapped[str] = mapped_column(String(10), nullable=False)
     is_correct: Mapped[bool] = mapped_column(Boolean, nullable=False, index=True)
     time_spent_seconds: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    assertion_judgments: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True)
+    error_classification: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
 
     question: Mapped["Question"] = relationship("Question", back_populates="attempts")
 
@@ -110,6 +115,9 @@ class SimulatedExam(Base, UUIDMixin, TimestampMixin, SSOTArtifactMixin):
     )
     question_format: Mapped[str] = mapped_column(String(30), default="multipla_escolha_5", nullable=False)
     answers_draft: Mapped[dict] = mapped_column(JSONB, default=dict, nullable=False)
+    assertion_judgments_draft: Mapped[dict] = mapped_column(JSONB, default=dict, nullable=False)
+    status: Mapped[str] = mapped_column(String(30), default="in_progress", nullable=False)
+    elapsed_seconds: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
 
 class SimulatedExamAttempt(Base, UUIDMixin, TimestampMixin):
