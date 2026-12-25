@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Protocol
 
 from app.services.ai_orchestrator import generate_with_fallback
-from app.services.ollama_service import ollama_service
+from app.services.ollama_client import ollama_service
 from app.services.question_generator import QuestionGeneratorService
 
 logger = logging.getLogger(__name__)

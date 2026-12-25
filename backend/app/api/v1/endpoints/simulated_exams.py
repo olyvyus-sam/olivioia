@@ -22,7 +22,7 @@ router = APIRouter()
 
 def _base_simulator_question_query(exam_id, snapshot_id=None, scoped_topic_ids=None):
     """Build a pool that cannot mix contest artifacts into free-study simulations."""
-    stmt = select(Question.id, Question.discipline_id, Question.statement).where(Question.is_annulled == False)  # noqa: E712
+    stmt = select(Question.id, Question.discipline_id, Question.statement).where(Question.is_annulled == False, Question.answer_changed == False)  # noqa: E712
     if exam_id is not None:
         return stmt.where(
             Question.exam_id == exam_id,
@@ -152,6 +152,65 @@ async def create_simulated_exam(
         _seen_c_sigs.add(_sig)
         _filtered_cands.append(_c)
     candidates = _filtered_cands
+
+    if not candidates and exam_in.exam_id is not None and scoped_topic_ids:
+        from app.services.universal_question_engine import UniversalQuestionEngine
+
+        validated_discs = snapshot["official_facts"].get("validated_disciplines") or []
+        first_disc = next(
+            (
+                d for d in validated_discs
+                if (exam_in.discipline_id is None or d["id"] == str(exam_in.discipline_id))
+                and any(t.get("validation_status") == "VALIDATED" for t in d.get("topics") or [])
+            ),
+            None,
+        )
+        first_topic = (
+            next((t for t in first_disc["topics"] if t.get("validation_status") == "VALIDATED"), None)
+            if first_disc else None
+        )
+        evidence_excerpt = " | ".join(
+            f"{d.get('name')}: {', '.join(t.get('name', '') for t in (d.get('topics') or [])[:8])}"
+            for d in validated_discs[:4]
+        )
+        if first_disc and first_topic and len(evidence_excerpt.strip()) >= 25:
+            board_info = (snapshot.get("official_facts") or {}).get("board") or {}
+            pos_info = (snapshot.get("official_facts") or {}).get("position") or {}
+            sel_res = await UniversalQuestionEngine.select_questions(
+                quantity=min(max(int(exam_in.total_questions or 10), 1), 20),
+                modality="auto",
+                internal_pool=[],
+                topic_title=first_topic.get("name") or exam_in.title,
+                discipline_name=first_disc.get("name") or "Conhecimentos Específicos",
+                board_name=board_info.get("name"),
+                position_title=pos_info.get("title"),
+                official_evidence_excerpt=evidence_excerpt,
+            )
+            if sel_res.questions:
+                generated_rows = []
+                for qcand in sel_res.questions:
+                    q_row = Question(
+                        exam_id=exam_in.exam_id,
+                        discipline_id=uuid.UUID(first_disc["id"]),
+                        topic_id=uuid.UUID(first_topic["id"]),
+                        ssot_snapshot_id=snapshot_id,
+                        statement=qcand.statement,
+                        options_json=qcand.options,
+                        correct_option=qcand.correct_option,
+                        justification=qcand.justification or "Fundamentada no conteúdo programático validado.",
+                        source_reference=qcand.source_reference or "MOY UniversalQuestionEngine",
+                        is_ai_generated=True,
+                        review_status="validated",
+                        taxonomic_metadata={
+                            "question_origin": qcand.question_origin,
+                            "ai_provider": sel_res.ai_provider_used,
+                            "engine": "UniversalQuestionEngine",
+                        },
+                    )
+                    db.add(q_row)
+                    generated_rows.append(q_row)
+                await db.flush()
+                candidates = [(q.id, q.discipline_id, q.statement) for q in generated_rows]
 
     if not candidates:
         raise HTTPException(

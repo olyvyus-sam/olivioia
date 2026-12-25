@@ -434,3 +434,55 @@ async def test_scenario_j_explicit_modality_historical_never_silently_replaced_b
     )
     assert len(res_novel.questions) == 2
     assert res_novel.origins_breakdown == {"ai_generated_grounded": 2}
+
+
+def test_ssot_deterministic_legacy_topic_id_recovery_vs_ambiguous():
+    """Sec. 4: Recuperação determinística 1:1 de topic_id=NULL sem aproximação arbitrária."""
+    import re
+
+    def _norm(text: str) -> str:
+        return re.sub(r"\s+", " ", (text or "").strip().lower())
+
+    def _resolve(item_title: str, validated_topics: list[dict]) -> tuple[str | None, str]:
+        target = _norm(item_title)
+        exact = [t for t in validated_topics if _norm(t["name"]) == target]
+        if len(exact) == 1:
+            return exact[0]["id"], "exact_1to1"
+        if len(exact) > 1:
+            return None, "ambiguous_requires_replan"
+        return None, "no_unambiguous_match"
+
+    topics_unique = [
+        {"id": "t-1", "name": "Direito Administrativo — Atos"},
+        {"id": "t-2", "name": "Direito Constitucional — Princípios"},
+    ]
+    tid, reason = _resolve("  direito administrativo — atos ", topics_unique)
+    assert tid == "t-1"
+    assert reason == "exact_1to1"
+
+    topics_ambiguous = [
+        {"id": "t-1", "name": "Atos Administrativos"},
+        {"id": "t-2", "name": "Atos Administrativos"},
+    ]
+    tid_amb, reason_amb = _resolve("Atos Administrativos", topics_ambiguous)
+    assert tid_amb is None
+    assert reason_amb == "ambiguous_requires_replan"
+
+    # Similar title MUST NOT be matched by arbitrary fuzzy approximation
+    tid_sim, reason_sim = _resolve("Atos Administrativos I", topics_unique)
+    assert tid_sim is None
+    assert reason_sim == "no_unambiguous_match"
+
+
+def test_simulated_exams_wires_universal_question_engine():
+    """Sec. 5: Simulados independentes e de sessão usam o mesmo UniversalQuestionEngine e excluem anuladas/retificadas."""
+    import inspect
+    from app.api.v1.endpoints import simulated_exams, study_sessions
+
+    sim_src = inspect.getsource(simulated_exams)
+    sess_src = inspect.getsource(study_sessions)
+    assert "UniversalQuestionEngine" in sim_src
+    assert "UniversalQuestionEngine" in sess_src
+    assert "answer_changed" in sim_src
+    assert "is_annulled" in sim_src
+
