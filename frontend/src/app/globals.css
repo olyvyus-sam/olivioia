@@ -1215,3 +1215,9 @@ input[type="radio"]:not(.form-check-input):not(.d-none):not(.visually-hidden) {
   border-radius: 50%;
   cursor: pointer;
 }
+
+/* MOY Question Gateway — Regras de renderização HTML sanitizado de questões externas */
+.questao p { margin: 0 0 1em; }
+.questao p:last-child { margin-bottom: 0; }
+.questao blockquote { margin: 0 0 1em 1.75em; padding-left: 0.75em; border-left: 3px solid #cbd5e1; }
+.questao img { max-width: 100%; height: auto; border-radius: 0.375rem; }

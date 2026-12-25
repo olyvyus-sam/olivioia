@@ -47,7 +47,7 @@ const ADMIN_NAV = [
   { name: "Inteligência & Storage", href: "/gestao/inteligencia", icon: Cpu },
   { name: "Central de IA", href: "/gestao/ia", icon: Bot },
   { name: "Catálogo & Editais", href: "/gestao/catalogo", icon: BookOpen },
-  { name: "Bancas & BancaDNA", href: "/gestao/bancas", icon: Database },
+  { name: "Bancas & BancaDNA", href: "/gestao/provedores-questoes", label: "Provedores de Questões", icon: Database }, { href: "/gestao/bancas", icon: Database },
   { name: "Feedbacks & Qualidade", href: "/gestao/feedbacks", icon: MessageSquareWarning },
   { name: "Privacidade & LGPD", href: "/gestao/privacidade", icon: ShieldCheck },
   { name: "Saúde & Auditoria", href: "/gestao/auditoria", icon: Activity },

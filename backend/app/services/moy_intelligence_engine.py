@@ -1465,3 +1465,85 @@ async def generate_four_week_study_plan_ufrn(
         "spaced_reviews_hours": [24, 72, 168],
         "items_created": items_created,
     }
+
+
+async def get_external_board_coverage_for_hack_de_banca(
+    db: AsyncSession,
+    *,
+    board_name: Optional[str],
+    discipline_name: Optional[str] = None,
+    institution_name: Optional[str] = None,
+    user_id: Optional[UUID] = None,
+    exam_id: Optional[UUID] = None,
+) -> Dict[str, Any]:
+    """
+    Etapa QG-01: Alimenta o protocolo permanente Hack de Banca com contagem histórica
+    real da API das Questões (/questoes/contagem — 0 questões consumidas da cota!).
+    Preserva rigorosamente a distinção epistemológica (evidencia | inferencia | hipotese | lacuna)
+    e jamais converte frequência observada em probabilidade garantida de cobrança futura.
+    """
+    from app.services.question_gateway.base import CanonicalSearchFilters, ProviderError
+    from app.services.question_gateway.gateway_service import question_gateway_service
+    from app.services.question_gateway.taxonomy_mapper import resolve_taxonomy_entity
+
+    board_match = await resolve_taxonomy_entity(db, "api_das_questoes", "banca", board_name) if board_name else None
+    subj_match = await resolve_taxonomy_entity(db, "api_das_questoes", "materia", discipline_name) if discipline_name else None
+    inst_match = await resolve_taxonomy_entity(db, "api_das_questoes", "instituicao", institution_name) if institution_name else None
+
+    filters = CanonicalSearchFilters(
+        banca_ids=[board_match.provider_entity_id] if (board_match and board_match.provider_entity_id) else None,
+        materia_ids=[subj_match.provider_entity_id] if (subj_match and subj_match.provider_entity_id) else None,
+        instituicao_ids=[inst_match.provider_entity_id] if (inst_match and inst_match.provider_entity_id) else None,
+        anulada=False,
+    )
+
+    if not any([filters.banca_ids, filters.materia_ids, filters.instituicao_ids]):
+        return {
+            "provider": "api_das_questoes",
+            "status": "lacuna",
+            "epistemic_classification": "lacuna",
+            "sample_size": 0,
+            "limitations": "Nenhuma entidade SSOT compatível mapeada no provedor externo.",
+            "taxonomy_resolution": {
+                "board": board_match.__dict__ if board_match else None,
+                "subject": subj_match.__dict__ if subj_match else None,
+                "institution": inst_match.__dict__ if inst_match else None,
+            },
+        }
+
+    try:
+        by_topic = await question_gateway_service.count_questions(
+            db,
+            filters,
+            agrupar_por="topico" if filters.materia_ids else "materia",
+            feature_origin="raiox_banca",
+            user_id=user_id,
+            exam_id=exam_id,
+        )
+        epistemic = "evidencia" if by_topic.total >= 15 else ("hipotese" if by_topic.total > 0 else "lacuna")
+        return {
+            "provider": "api_das_questoes",
+            "status": "ok",
+            "epistemic_classification": epistemic,
+            "sample_size": by_topic.total,
+            "grouped_by": by_topic.agrupado_por,
+            "incidence_groups": [g.__dict__ for g in by_topic.grupos[:20]],
+            "questions_quota_charged": 0,
+            "limitations": (
+                "Frequência histórica observada no acervo comercial externo; não representa probabilidade garantida "
+                "de cobrança futura e não substitui edital nem bibliografia oficial."
+            ),
+            "taxonomy_resolution": {
+                "board": board_match.__dict__ if board_match else None,
+                "subject": subj_match.__dict__ if subj_match else None,
+                "institution": inst_match.__dict__ if inst_match else None,
+            },
+        }
+    except ProviderError as err:
+        return {
+            "provider": "api_das_questoes",
+            "status": f"unavailable:{err.code}",
+            "epistemic_classification": "lacuna",
+            "sample_size": 0,
+            "limitations": err.message,
+        }

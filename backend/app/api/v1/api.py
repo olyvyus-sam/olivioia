@@ -22,6 +22,7 @@ from app.api.v1.endpoints import (
     lei_seca,
     my_usage,
     privacy,
+    question_gateway,
     questions,
     rag,
     simulated_exams,
@@ -74,3 +75,5 @@ api_router.include_router(audio_summary.router, prefix="/audio", tags=["Áudio-R
 api_router.include_router(ssot.router, prefix="/ssot", tags=["SSOT, Investigação Autônoma & Copiloto"])
 
 api_router.include_router(intelligence_engine.router, prefix="/intelligence", tags=["MOY Intelligence Engine — Raio-X da Banca"])
+
+api_router.include_router(question_gateway.router, prefix="/question-gateway", tags=["MOY Question Gateway — Provedores & Acervo Híbrido"])

@@ -61,6 +61,24 @@ class Settings(BaseSettings):
     NVIDIA_LIGHTNING_ENABLE_THINKING: bool = False
     NVIDIA_LIGHTNING_REASONING_BUDGET: int = 0
 
+    # MOY Question Gateway — API das Questões (Plano Pro — R$ 39,90/mês)
+    # Chave exclusivamente no backend. Proibido NEXT_PUBLIC_, logs, respostas HTTP ou commits.
+    API_DAS_QUESTOES_API_KEY: str = ""
+    API_DAS_QUESTOES_BASE_URL: str = "https://api.apidasquestoes.com.br/api/v1"
+    API_DAS_QUESTOES_V2_BASE_URL: str = "https://api.apidasquestoes.com.br/api/v2"
+    API_DAS_QUESTOES_ENABLED: bool = True
+    API_DAS_QUESTOES_TIMEOUT_SECONDS: float = 15.0
+    API_DAS_QUESTOES_PLAN: str = "PRO"
+    API_DAS_QUESTOES_MONTHLY_COST_BRL: float = 39.90
+    API_DAS_QUESTOES_MONTHLY_REQUEST_LIMIT: int = 50000
+    API_DAS_QUESTOES_MONTHLY_QUESTION_LIMIT: int = 20000
+    API_DAS_QUESTOES_RATE_LIMIT_PER_MIN: int = 120
+    API_DAS_QUESTOES_CACHE_TTL_DAYS: int = 30
+    API_DAS_QUESTOES_HOMOLOG_REQUEST_BUDGET: int = 250
+    API_DAS_QUESTOES_HOMOLOG_QUESTION_BUDGET: int = 200
+    API_DAS_QUESTOES_ENFORCE_HOMOLOG_BUDGET: bool = True
+    API_DAS_QUESTOES_ALERT_THRESHOLDS: List[int] = [50, 75, 90, 95]
+
     # MCP Server Dedicado
     CONCURSO_MCP_URL: str = "http://concurso-mcp:8080"
 

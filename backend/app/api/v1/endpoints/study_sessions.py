@@ -46,6 +46,8 @@ from app.models.question import (
 )
 from app.models.user import User
 from app.services.access_control import access_control_service
+from app.services.question_gateway.gateway_service import question_gateway_service
+from app.services.question_gateway.selection_engine import SelectionRequest, select_questions_hybrid
 from app.services.fsrs_engine import FSRSCardState, fsrs_engine
 from app.services.ollama_client import ollama_service
 from app.services.question_generator import QuestionGeneratorService
@@ -924,15 +926,39 @@ async def create_session_simulado(
     q_format = "certo_errado" if payload.question_format == "certo_errado" else "multipla_escolha_5"
     diff_lvl = _difficulty_label_to_level(payload.difficulty)
 
-    ai_questions = await _generate_session_questions(
-        topic_title=topic_name,
-        discipline_name=disc_name,
-        board_name=board_name,
-        position_title=position_title,
-        quantity=payload.quantity,
-        difficulty=payload.difficulty,
-        question_format=q_format,
-        official_evidence_excerpt=official_context["excerpt"],
+    # Etapa QG-01: Seleção Híbrida (acervo interno SSOT -> cache externo 30d -> provedor sob demanda -> IA fundamentada)
+    hybrid_selection = await select_questions_hybrid(
+        db,
+        SelectionRequest(
+            user_id=current_user.id,
+            quantity=payload.quantity,
+            exam_id=plan.exam_id,
+            ssot_snapshot_id=plan.ssot_snapshot_id,
+            discipline_id=item.discipline_id,
+            topic_id=item.topic_id,
+            board_name=board_name,
+            discipline_name=disc_name,
+            topic_name=topic_name,
+            question_format=q_format,
+            allow_external_provider=True,
+            feature_origin="simulado_sessao",
+        ),
+        gateway_service=question_gateway_service,
+    )
+    ai_needed = max(0, hybrid_selection.missing_for_ai_complement)
+    ai_questions = (
+        await _generate_session_questions(
+            topic_title=topic_name,
+            discipline_name=disc_name,
+            board_name=board_name,
+            position_title=position_title,
+            quantity=ai_needed,
+            difficulty=payload.difficulty,
+            question_format=q_format,
+            official_evidence_excerpt=official_context["excerpt"],
+        )
+        if ai_needed > 0
+        else []
     )
 
     created_q_objs: List[Question] = []
@@ -1004,6 +1030,14 @@ async def create_session_simulado(
         "duration_minutes": sim.duration_minutes,
         "question_format": sim.question_format,
         "answers_draft": {},
+        "question_gateway_summary": {
+            "internal_count": hybrid_selection.internal_count,
+            "external_cache_count": hybrid_selection.external_cache_count,
+            "external_live_count": hybrid_selection.external_live_count,
+            "ai_complement_count": len(ai_questions),
+            "provider_status": hybrid_selection.provider_status,
+            "warnings": hybrid_selection.warnings,
+        },
         "questions": [
             {
                 "id": str(q.id),

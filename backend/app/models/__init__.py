@@ -139,3 +139,14 @@ from app.models.intelligence_engine import (  # noqa: F401
     AdversarialValidationLog,
     ErrorNotebookEntry,
 )
+
+from app.models.question_gateway import (
+    QuestionProviderConfig,
+    QuestionProviderQuotaCycle,
+    ExternalQuestionCache,
+    QuestionProviderAuditLog,
+    TaxonomyProviderMapping,
+    QuestionContestation,
+    ExternalQuestionUserHistory,
+    AuthorialQuestionSyncRegistry,
+)
