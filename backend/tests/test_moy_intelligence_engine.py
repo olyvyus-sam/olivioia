@@ -145,7 +145,7 @@ def test_ai_matrix_distinguishes_ollama_runtime_and_both_nvidia_tools():
     assert "qwen2.5:7b-instruct-q4_K_M" in by_id["ollama"]["models"]
     assert by_id["nvidia_lightning"]["models"] == ["nvidia/nemotron-3.5-lightning-30b-a3b"]
     assert by_id["nvidia_parse"]["models"] == ["nvidia/nemotron-3.5-parse"]
-    assert "grok_xai" in by_id
+    assert "grok_xai" not in by_id
 
 
 # --- 2. Testes de integração reais em PostgreSQL (End-to-End via ASGI) ---
