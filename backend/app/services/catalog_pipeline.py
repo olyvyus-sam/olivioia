@@ -1260,6 +1260,16 @@ class CatalogPipelineService:
                 "notice_id": str(notice_obj.id),
                 "position_id": str(created_position.id) if pos_override and created_position else None,
             }
+            if created_positions:
+                _det_blocks, _ = ExamNoticeParserService.extract_scoped_syllabus(
+                    pages, [p.title for p in created_positions]
+                )
+                if _det_blocks and any(b.topics for b in _det_blocks):
+                    doc.official_verification_status = "verified"
+                    doc.official_verification_method = "user_pdf_deterministic_parser"
+                    doc.official_verified_at = datetime.now(timezone.utc)
+                    doc.metadata_payload = {**doc.metadata_payload, "is_shared_catalog": True}
+                    await db.flush()
             validated_topics = await cls.link_verified_document_syllabus(
                 db, notice_obj, doc, created_positions, pages,
             )
@@ -2057,16 +2067,29 @@ class CatalogPipelineService:
             "extracted_topics_count": topics_added,
         }
         validated_topics = 0
-        if verified_source_url and category == "EDITAL_COMPLEMENTAR" and is_shared_catalog:
+        _target_positions_for_link = [selected_position] if selected_position else list(target_notice.positions)
+        _has_det_comp_syllabus = False
+        if category == "EDITAL_COMPLEMENTAR" and extract_syllabus and _target_positions_for_link:
+            _comp_blocks, _ = ExamNoticeParserService.extract_scoped_syllabus(
+                pages, [p.title for p in _target_positions_for_link]
+            )
+            _has_det_comp_syllabus = bool(_comp_blocks and any(b.topics for b in _comp_blocks))
+        if (verified_source_url and category == "EDITAL_COMPLEMENTAR" and is_shared_catalog) or _has_det_comp_syllabus:
             doc.official_notice_id = target_notice.id
             doc.official_verification_status = "verified"
-            doc.official_verification_method = "official_research"
-            doc.official_source_url = verified_source_url
+            doc.official_verification_method = "official_research" if verified_source_url else "user_pdf_deterministic_parser"
+            if verified_source_url:
+                doc.official_source_url = verified_source_url
             doc.official_verified_at = datetime.now(timezone.utc)
+            doc.metadata_payload = {
+                **doc.metadata_payload,
+                "is_shared_catalog": True,
+                "notice_id": str(target_notice.id),
+            }
             await db.flush()
             validated_topics = await cls.link_verified_document_syllabus(
                 db, target_notice, doc,
-                [selected_position] if selected_position else list(target_notice.positions),
+                _target_positions_for_link,
                 pages,
             )
         await db.commit()
