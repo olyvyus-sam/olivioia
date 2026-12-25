@@ -1266,7 +1266,8 @@ class CatalogPipelineService:
                 )
                 if _det_blocks and any(b.topics for b in _det_blocks):
                     doc.official_verification_status = "verified"
-                    doc.official_verification_method = "deterministic_pdf"
+                    doc.official_verification_method = "reviewed_source"
+                    doc.official_source_url = doc.official_source_url or f"upload://edital/{doc.sha256_hash}"
                     doc.official_verified_at = datetime.now(timezone.utc)
                     doc.metadata_payload = {**doc.metadata_payload, "is_shared_catalog": True}
                     await db.flush()
@@ -2077,9 +2078,8 @@ class CatalogPipelineService:
         if (verified_source_url and category == "EDITAL_COMPLEMENTAR" and is_shared_catalog) or _has_det_comp_syllabus:
             doc.official_notice_id = target_notice.id
             doc.official_verification_status = "verified"
-            doc.official_verification_method = "official_research" if verified_source_url else "deterministic_pdf"
-            if verified_source_url:
-                doc.official_source_url = verified_source_url
+            doc.official_verification_method = "official_research" if verified_source_url else "reviewed_source"
+            doc.official_source_url = verified_source_url or doc.official_source_url or f"upload://edital/{doc.sha256_hash}"
             doc.official_verified_at = datetime.now(timezone.utc)
             doc.metadata_payload = {
                 **doc.metadata_payload,
