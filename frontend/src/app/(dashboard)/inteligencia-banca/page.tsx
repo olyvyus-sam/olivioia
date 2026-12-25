@@ -1,5 +1,7 @@
 "use client";
 
+import { MoyRaioXHub } from "@/components/intelligence/moy-raiox-hub";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
@@ -586,6 +588,7 @@ export default function InteligenciaBancaPage() {
 
   return (
     <div className="mx-auto pb-5" style={{ maxWidth: "1180px" }}>
+      <div className="mb-8"><MoyRaioXHub /></div>
       {/* Seletor Unificado: Raio-X da Banca vs Treinar no Padrão da Banca */}
       <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
         <div className="d-inline-flex p-1 rounded-3 bg-white border border-navy shadow-sm">

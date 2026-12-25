@@ -73,6 +73,8 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { name: "Questões", href: "/questoes", icon: CheckCircle2 },
       { name: "Simulados", href: "/simulados", icon: Award },
+      { name: "Simulado Combinatório (8/16)", href: "/simulados/combinatorio", icon: Award },
+      { name: "Prova Didática", href: "/prova-didatica", icon: GraduationCap },
       { name: "Redação e Discursivas", href: "/redacao", icon: PenTool },
     ],
   },

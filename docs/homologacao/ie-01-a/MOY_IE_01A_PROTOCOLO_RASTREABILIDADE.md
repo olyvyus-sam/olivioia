@@ -1,0 +1,11 @@
+# MOY IE-01-A — Matriz de Rastreabilidade do Protocolo Permanente
+
+| Requisito do Protocolo | Implementação | Endpoint / Serviço | Persistência | Teste | Evidência |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Núcleo agnóstico multi-concurso | `moy_intelligence_engine.py`, `autonomous_hack_pipeline.py` | `/api/v1/intelligence/profile`, `/contests`, `/contests/bootstrap` | `moy_contest_intelligence_profiles` | `test_moy_intelligence_engine.py`, execução CPNU 2 | 2 perfis reais isolados (UFRN + CPNU 2 FGV) |
+| Importação idempotente UFRN (44 págs., 15 seções) | `import_ufrn_151_2026`, `ufrn_151_2026_dataset.py` | `POST /api/v1/intelligence/ufrn/import` (ADMIN) | 11 tabelas `moy_*` + `questions` | Execução 2x ao vivo + pytest | 30 questões, 32 históricas, 4 bib, 6 didática, 5 lacunas, 0 duplicatas |
+| Validação matemática $2^n$ + embaralhamento | `validate_combinatorial_question_math`, `recalculate_key_after_shuffle` | `adversarial_validator.py` | `moy_adversarial_validations` | `test_all_30_ufrn_questions_pass_adversarial_math_and_shuffle` | 30/30 aprovadas; chave inválida bloqueada |
+| Validação conceitual independente (5 dimensões) | `generate_new_ai_questions` | `POST /api/v1/intelligence/questions/generate-ai` | `questions`, `moy_adversarial_validations` | Execução real Cenários A e B | 4 questões inéditas aprovadas (Gemini -> Groq) + 4 bloqueadas fail-closed |
+| Proteção de gabarito & erro conceitual vs combinatório | `classify_student_answer`, `_strip_answer_keys_from_question` | `GET/PATCH/POST /api/v1/intelligence/simulations/{id}` | `simulated_exams`, `question_attempts`, `moy_error_notebook_entries` | Pytest + Playwright E2E | Sem gabarito pré-submissão; reload preservado |
+| Guarda determinística de lacunas no Tutor | `detect_documentary_gap_in_query`, `build_tutor_grounding_response` | `POST /api/v1/intelligence/tutor/query` | `moy_documentary_gaps` | Pytest + Playwright E2E | `GAP_PAUGAM_CAPS_4_20` bloqueia fabricação |
+| Prova Didática (6 temas, rubrica 1+6+1+2, 50 min) | `DidacticTheme`, `DidacticRehearsal`, `/prova-didatica` | `GET/POST /api/v1/intelligence/didactic/*` | `moy_didactic_themes`, `moy_didactic_rehearsals` | Pytest + Playwright E2E | Cronômetro persistido após reload + aviso não oficial |

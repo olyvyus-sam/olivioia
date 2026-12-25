@@ -28,6 +28,7 @@ class StudyPlannerService:
         days_per_week: int = 6,
         target_date: Optional[date] = None,
         start_date: Optional[date] = None,
+        experience_level: Optional[str] = None,
     ) -> List[Dict[str, Any]]:
         """Gera a lista ordenada de tarefas diárias de estudo."""
         today = start_date or date.today()
@@ -54,6 +55,18 @@ class StudyPlannerService:
             disciplines = [{"id": "default", "name": "Conhecimentos Gerais", "weight": 1.0, "topics": ["Introdução", "Leis Básicas"]}]
 
         total_weight = sum(d["weight"] for d in disciplines)
+        # Constroi ciclo ponderado quando ha pesos diferenciados comprovados
+        weights_set = {round(float(d["weight"]), 2) for d in disciplines}
+        has_distinct_weights = len(weights_set) > 1 and total_weight > 0
+        weighted_cycle: List[Dict[str, Any]] = []
+        if has_distinct_weights:
+            min_w = min(max(float(d["weight"]), 0.1) for d in disciplines)
+            for d in disciplines:
+                slots = max(1, min(6, int(round(float(d["weight"]) / min_w))))
+                weighted_cycle.extend([d] * slots)
+        else:
+            weighted_cycle = list(disciplines)
+
         schedule_items: List[Dict[str, Any]] = []
 
         # Roda dia a dia
@@ -61,8 +74,15 @@ class StudyPlannerService:
         day_count = 0
         discipline_idx = 0
 
-        # Tamanho típico de bloco: 45 a 60 minutos
-        block_duration = 60 if allocated_minutes_per_day >= 120 else allocated_minutes_per_day
+        # Tamanho de bloco calibrado por experiencia quando informada
+        exp_norm = (experience_level or "").strip().lower()
+        if exp_norm == "iniciante":
+            preferred_block = 45
+        elif exp_norm == "avancado":
+            preferred_block = 75
+        else:
+            preferred_block = 60
+        block_duration = min(allocated_minutes_per_day, preferred_block) if allocated_minutes_per_day >= 60 else allocated_minutes_per_day
 
         while current_day <= end_date:
             # Folga no último dia da semana se days_per_week < 7
@@ -90,7 +110,7 @@ class StudyPlannerService:
 
             # Intercalação de disciplinas no dia
             while remaining_day_minutes > 0:
-                disc = disciplines[discipline_idx % len(disciplines)]
+                disc = weighted_cycle[discipline_idx % len(weighted_cycle)]
                 discipline_idx += 1
 
                 # Determina o tópico a ser estudado

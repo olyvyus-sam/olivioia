@@ -189,26 +189,49 @@ export function MoyDobra1V3Hero({ id = "inicio" }: MoyDobra1V3HeroProps) {
             data-moy-d1v3-header-actions="true"
             className="hidden items-center gap-[clamp(1rem,1.9vw,2.25rem)] lg:flex"
           >
-            <button
-              type="button"
-              data-moy-nav-item={DEMO_HEADER_ACTIONS.entrar.target}
-              data-moy-nav-status="demonstrativo"
-              data-moy-nav-stage={DEMO_HEADER_ACTIONS.entrar.stage}
-              aria-expanded={navNotice?.target === DEMO_HEADER_ACTIONS.entrar.target}
-              aria-controls="moy-d1v3-nav-notice"
-              onClick={(e) => openNotice(DEMO_HEADER_ACTIONS.entrar, e.currentTarget)}
-              className="moy-d1v3-heading inline-flex min-h-[44px] cursor-pointer items-center border-0 bg-transparent px-2 text-[clamp(0.92rem,1.05vw,1.125rem)] font-bold text-[#082446] transition-colors hover:text-[#B54F08]"
-            >
-              Entrar
-            </button>
-            <a
-              href="#planos"
-              data-moy-d1v3-header-cta="true"
-              className="moy-d1v3-btn-dark moy-d1v3-heading inline-flex min-h-[clamp(44px,3.3vw,56px)] cursor-pointer items-center gap-2 rounded-full border-0 bg-[#082446] px-[clamp(1.35rem,2.0vw,2.35rem)] text-[clamp(0.92rem,1.05vw,1.125rem)] font-bold text-white no-underline transition-colors hover:bg-[#0F3460]"
-            >
-              <span>Conhecer os planos</span>
-              <ArrowUpRight className="h-4 w-4 text-[#EA731A]" aria-hidden="true" />
-            </a>
+            {process.env.NEXT_PUBLIC_MOY_INSTITUTIONAL === "false" ? (
+              <>
+                <a
+                  href="/login"
+                  data-testid="header-entrar-btn"
+                  className="moy-d1v3-heading inline-flex min-h-[44px] cursor-pointer items-center rounded-full border border-[#082446]/20 bg-white px-4 text-[clamp(0.92rem,1.05vw,1.05rem)] font-bold text-[#082446] no-underline transition-colors hover:border-[#082446] hover:bg-[#F4F1E8]"
+                >
+                  Entrar
+                </a>
+                <a
+                  href="/register?trial=7d"
+                  data-moy-d1v3-header-cta="true"
+                  data-testid="header-trial-7d-btn"
+                  className="moy-d1v3-heading inline-flex min-h-[clamp(44px,3.3vw,52px)] cursor-pointer items-center gap-2 rounded-full border-0 bg-[#EA731A] px-[clamp(1.25rem,1.8vw,2rem)] text-[clamp(0.92rem,1.05vw,1.05rem)] font-extrabold text-[#082446] no-underline shadow-sm transition-colors hover:bg-[#d86512]"
+                >
+                  <span>Testar grátis por 7 dias</span>
+                  <ArrowUpRight className="h-4 w-4 text-[#082446]" aria-hidden="true" />
+                </a>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  data-moy-nav-item={DEMO_HEADER_ACTIONS.entrar.target}
+                  data-moy-nav-status="demonstrativo"
+                  data-moy-nav-stage={DEMO_HEADER_ACTIONS.entrar.stage}
+                  aria-expanded={navNotice?.target === DEMO_HEADER_ACTIONS.entrar.target}
+                  aria-controls="moy-d1v3-nav-notice"
+                  onClick={(e) => openNotice(DEMO_HEADER_ACTIONS.entrar, e.currentTarget)}
+                  className="moy-d1v3-heading inline-flex min-h-[44px] cursor-pointer items-center border-0 bg-transparent px-2 text-[clamp(0.92rem,1.05vw,1.125rem)] font-bold text-[#082446] transition-colors hover:text-[#B54F08]"
+                >
+                  Entrar
+                </button>
+                <a
+                  href="#planos"
+                  data-moy-d1v3-header-cta="true"
+                  className="moy-d1v3-btn-dark moy-d1v3-heading inline-flex min-h-[clamp(44px,3.3vw,56px)] cursor-pointer items-center gap-2 rounded-full border-0 bg-[#082446] px-[clamp(1.35rem,2.0vw,2.35rem)] text-[clamp(0.92rem,1.05vw,1.125rem)] font-bold text-white no-underline transition-colors hover:bg-[#0F3460]"
+                >
+                  <span>Conhecer os planos</span>
+                  <ArrowUpRight className="h-4 w-4 text-[#EA731A]" aria-hidden="true" />
+                </a>
+              </>
+            )}
           </div>
 
           {/* Botão menu mobile */}

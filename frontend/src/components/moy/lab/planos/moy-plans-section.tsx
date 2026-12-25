@@ -312,19 +312,38 @@ export function MoyPlansSection({ id = "planos" }: { id?: string }) {
               </ul>
 
               <div className="moy-p5-cta-wrap">
-                <a
-                  href="/contato"
-                  className={
-                    plan.isFeatured
-                      ? "moy-p5-cta moy-p5-cta--anual"
-                      : "moy-p5-cta"
-                  }
-                  style={{ textDecoration: "none" }}
-                  data-testid={`p5-cta-${plan.id}`}
-                >
-                  <span>Falar com a MOY</span>
-                  <ArrowRight size={17} aria-hidden="true" />
-                </a>
+                {(() => {
+                  const isCommercialMode = process.env.NEXT_PUBLIC_MOY_INSTITUTIONAL === "false";
+                  const commercialLabel =
+                    plan.id === "trimestral"
+                      ? "Assinar com 5% OFF"
+                      : plan.id === "semestral"
+                      ? "Assinar com 8% OFF"
+                      : "Garantir Anual (10% OFF)";
+                  const hasToken =
+                    typeof window !== "undefined" &&
+                    Boolean(window.localStorage.getItem("concurso_token"));
+                  const targetHref = isCommercialMode
+                    ? hasToken
+                      ? `/assinatura?plan=${plan.id}`
+                      : `/register?plan=${plan.id}`
+                    : "/contato";
+                  return (
+                    <a
+                      href={targetHref}
+                      className={
+                        plan.isFeatured
+                          ? "moy-p5-cta moy-p5-cta--anual"
+                          : "moy-p5-cta"
+                      }
+                      style={{ textDecoration: "none" }}
+                      data-testid={`p5-cta-${plan.id}`}
+                    >
+                      <span>{isCommercialMode ? commercialLabel : "Falar com a MOY"}</span>
+                      <ArrowRight size={17} aria-hidden="true" />
+                    </a>
+                  );
+                })()}
               </div>
             </article>
           ))}

@@ -337,7 +337,7 @@ export default function StudySessionPage() {
   const statusBadge = (() => {
     if (isActive) {
       return (
-        <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-[#D6B46A]/25 text-[#142B45] border border-[#D6B46A]">
+        <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-[#EA731A]/25 text-[#142B45] border border-[#D6B46A]">
           <span className="w-2 h-2 rounded-full bg-[#A9853F] animate-pulse" />
           Em andamento
         </span>
@@ -534,6 +534,66 @@ export default function StudySessionPage() {
               </div>
             )}
 
+            {/* Prática honesta: Questões disponíveis vs Gerar treino com IA */}
+            <div
+              className="rounded-2xl border border-[#082446]/12 bg-[#F4F1E8]/60 p-4 space-y-2.5 max-w-2xl"
+              data-testid="session-practice-card"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-extrabold uppercase tracking-wider text-[#082446]">
+                  Prática desta sessão
+                </span>
+                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white border border-[#082446]/15 text-[#082446]">
+                  {(session.available_questions_count ?? 0) > 0
+                    ? `${session.available_questions_count} questão(ões) no acervo`
+                    : "0 questões no acervo para esta disciplina"}
+                </span>
+              </div>
+
+              {(session.available_questions_count ?? 0) > 0 ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#082446]/80">
+                  <span>Questões verificadas disponíveis para praticar este tópico agora.</span>
+                  <button
+                    type="button"
+                    onClick={() => setSimuladoModalOpen(true)}
+                    className="px-3.5 py-1.5 rounded-xl bg-[#082446] text-white font-bold text-xs"
+                  >
+                    Resolver questões disponíveis
+                  </button>
+                </div>
+              ) : session.can_generate_ai_practice ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#082446]/80">
+                  <span>
+                    Sem questões cadastradas no acervo, mas há fonte substantiva validada para gerar
+                    treino com gabarito e justificativa.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSimuladoModalOpen(true)}
+                    data-testid="gerar-treino-ia-btn"
+                    className="px-3.5 py-1.5 rounded-xl bg-[#EA731A] hover:bg-[#d86512] text-[#082446] font-bold text-xs"
+                  >
+                    Gerar treino com IA
+                  </button>
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#082446]/80">
+                  <span>
+                    Ainda não há acervo ou fonte substantiva suficiente para treino com IA. Use uma
+                    alternativa disponível agora:{" "}
+                    <strong>{session.practice_alternative_label || "Guia de Estudo Estruturado"}</strong>.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => generateGuide(false)}
+                    className="px-3.5 py-1.5 rounded-xl bg-[#082446] text-white font-bold text-xs"
+                  >
+                    Estudar pelo Guia
+                  </button>
+                </div>
+              )}
+            </div>
+
             {/* Display do Cronômetro */}
             <div className="pt-2 space-y-2 max-w-sm">
               <div className="flex items-baseline gap-3">
@@ -558,7 +618,7 @@ export default function StudySessionPage() {
               {(isActive || isPaused) && (
                 <div className="w-full h-1.5 rounded-full bg-[#EAEDE5] overflow-hidden">
                   <div
-                    className="h-1.5 rounded-full bg-[#D6B46A] transition-all duration-500"
+                    className="h-1.5 rounded-full bg-[#EA731A] transition-all duration-500"
                     style={{ width: `${timerProgressPct}%` }}
                   />
                 </div>
@@ -572,7 +632,7 @@ export default function StudySessionPage() {
               <button
                 type="button"
                 onClick={handleStartOrResume}
-                className="px-6 py-3.5 rounded-xl bg-[#D6B46A] hover:bg-[#c5a155] text-[#142B45] font-bold text-sm flex items-center gap-2 shadow-sm transition"
+                className="px-6 py-3.5 rounded-xl bg-[#EA731A] hover:bg-[#d86512] text-[#082446] font-bold text-sm flex items-center gap-2 shadow-sm transition"
               >
                 <Play className="w-4 h-4 fill-current" />
                 Iniciar Sessão
@@ -592,7 +652,7 @@ export default function StudySessionPage() {
                 <button
                   type="button"
                   onClick={handleOpenCompleteModal}
-                  className="px-5 py-2.5 rounded-xl bg-[#D6B46A] hover:bg-[#c5a155] text-[#142B45] font-bold text-sm flex items-center gap-2 shadow-sm transition"
+                  className="px-5 py-2.5 rounded-xl bg-[#EA731A] hover:bg-[#d86512] text-[#082446] font-bold text-sm flex items-center gap-2 shadow-sm transition"
                 >
                   <Check className="w-4 h-4 stroke-[2.5]" />
                   Concluir
@@ -621,7 +681,7 @@ export default function StudySessionPage() {
                 <button
                   type="button"
                   onClick={handleOpenCompleteModal}
-                  className="px-5 py-2.5 rounded-xl bg-[#D6B46A] hover:bg-[#c5a155] text-[#142B45] font-bold text-sm flex items-center gap-2 shadow-sm transition"
+                  className="px-5 py-2.5 rounded-xl bg-[#EA731A] hover:bg-[#d86512] text-[#082446] font-bold text-sm flex items-center gap-2 shadow-sm transition"
                 >
                   <Check className="w-4 h-4 stroke-[2.5]" />
                   Concluir
@@ -648,7 +708,7 @@ export default function StudySessionPage() {
           <div
             className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-extrabold shrink-0 border-2 ${
               session.topic_studied
-                ? "bg-[#D6B46A] border-[#A9853F] text-[#142B45]"
+                ? "bg-[#EA731A] border-[#A9853F] text-[#142B45]"
                 : isPending
                 ? "bg-[#F8F9F7] border-[#D6B46A]/60 text-[#6B7280]"
                 : "bg-[#F4F1E8] border-[#D6B46A] text-[#142B45]"
@@ -783,7 +843,7 @@ export default function StudySessionPage() {
             ) : !guideData ? (
               /* Estado 2: Empty state antes de iniciar/gerar */
               <div className="py-12 text-center space-y-4">
-                <div className="w-12 h-12 rounded-2xl bg-[#D6B46A]/20 text-[#A9853F] flex items-center justify-center mx-auto">
+                <div className="w-12 h-12 rounded-2xl bg-[#EA731A]/20 text-[#A9853F] flex items-center justify-center mx-auto">
                   <Sparkles className="w-6 h-6" />
                 </div>
                 <div className="space-y-1">
@@ -796,7 +856,7 @@ export default function StudySessionPage() {
                 <button
                   type="button"
                   onClick={() => generateGuide(false)}
-                  className="px-5 py-2.5 rounded-xl bg-[#D6B46A] hover:bg-[#c5a155] text-[#142B45] font-bold text-sm inline-flex items-center gap-2 transition"
+                  className="px-5 py-2.5 rounded-xl bg-[#EA731A] hover:bg-[#d86512] text-[#082446] font-bold text-sm inline-flex items-center gap-2 transition"
                 >
                   <Sparkles className="w-4 h-4" />
                   Gerar Guia de Estudo
@@ -847,7 +907,7 @@ export default function StudySessionPage() {
                             <span
                               className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
                                 pt.priority === "essencial"
-                                  ? "bg-[#D6B46A]/30 text-[#142B45]"
+                                  ? "bg-[#EA731A]/30 text-[#142B45]"
                                   : "bg-[#EAEDE5] text-[#174D3A]"
                               }`}
                             >
@@ -1016,7 +1076,7 @@ export default function StudySessionPage() {
                       <ol className="p-4 bg-[#F8F9F7] space-y-2.5 text-sm list-none m-0">
                         {guideData.practical_actions.map((act, idx) => (
                           <li key={idx} className="flex items-start gap-3">
-                            <span className="w-6 h-6 rounded-full bg-[#D6B46A]/30 text-[#A9853F] font-extrabold text-xs flex items-center justify-center shrink-0">
+                            <span className="w-6 h-6 rounded-full bg-[#EA731A]/30 text-[#A9853F] font-extrabold text-xs flex items-center justify-center shrink-0">
                               {idx + 1}
                             </span>
                             <span className="leading-relaxed text-[#292D32]">{act}</span>
@@ -1102,7 +1162,7 @@ export default function StudySessionPage() {
               <div className="w-full h-2 rounded-full bg-[#EAEDE5] overflow-hidden">
                 <div
                   className={`h-2 rounded-full transition-all duration-300 ${
-                    session.topic_studied ? "bg-[#1CA45D] w-full" : "bg-[#D6B46A] w-0"
+                    session.topic_studied ? "bg-[#1CA45D] w-full" : "bg-[#EA731A] w-0"
                   }`}
                 />
               </div>
