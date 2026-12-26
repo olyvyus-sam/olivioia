@@ -78,6 +78,10 @@ export async function adminLogin(email: string, password: string): Promise<strin
 export async function adminLogout(): Promise<void> {
   const token = getAdminToken();
   const headers: Record<string, string> = {};
+  const csrf = getCsrfTokenFromCookie();
+  if (csrf) {
+    headers["X-CSRF-Token"] = csrf;
+  }
   if (token) {
     headers["Authorization"] = `Bearer ${token}`;
   }
@@ -109,6 +113,13 @@ export async function fetchAdminApi<T>(
 
   if (token) {
     headers["Authorization"] = `Bearer ${token}`;
+  }
+  const method = (options.method || "GET").toUpperCase();
+  if (["POST", "PUT", "PATCH", "DELETE"].includes(method) && !headers["X-CSRF-Token"]) {
+    const csrfToken = getCsrfTokenFromCookie();
+    if (csrfToken) {
+      headers["X-CSRF-Token"] = csrfToken;
+    }
   }
   if (!(options.body instanceof FormData) && !headers["Content-Type"]) {
     headers["Content-Type"] = "application/json";
