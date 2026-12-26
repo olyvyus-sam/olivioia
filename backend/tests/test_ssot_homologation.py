@@ -376,8 +376,9 @@ async def test_contextual_generation_rejects_topic_outside_snapshot(monkeypatch,
 
 @pytest.mark.asyncio
 async def test_contextual_simulated_exam_never_uses_the_general_pool(monkeypatch):
+    from app.models.user import UserRoleEnum
     exam_id, position_id, notice_id, discipline_id, topic_id = (uuid4() for _ in range(5))
-    user = SimpleNamespace(id=uuid4())
+    user = SimpleNamespace(id=uuid4(), role=UserRoleEnum.ADMIN)
     db = SimpleNamespace(execute=AsyncMock(return_value=Mock(**{"all.return_value": []})))
     snapshot = {"snapshot_id": str(uuid4()), "official_facts": {"validated_disciplines": [{
         "id": str(discipline_id),
