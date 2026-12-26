@@ -98,7 +98,7 @@ def test_parse_certo_errado():
 # ---------------------------------------------------------------------------
 @pytest.mark.asyncio
 async def test_compute_board_profile_empty():
-    from app.services.board_statistical_engine import BoardStatisticalEngine
+    from app.services.board_statistical_engine import BoardStatisticalEngineService as BoardStatisticalEngine
     engine = BoardStatisticalEngine()
     board_id = uuid.uuid4()
     session = AsyncMock()
@@ -124,7 +124,7 @@ async def test_compute_board_profile_empty():
 # ---------------------------------------------------------------------------
 @pytest.mark.asyncio
 async def test_generate_student_strategy_no_attempts():
-    from app.services.student_strategy_engine import StudentStrategyEngine
+    from app.services.student_strategy_engine import StudentStrategyEngineService as StudentStrategyEngine
     engine = StudentStrategyEngine()
     board_id = uuid.uuid4()
     user_id = uuid.uuid4()
