@@ -63,8 +63,8 @@ export default function LoginPage() {
       });
 
       if (typeof window !== "undefined") {
-        localStorage.setItem("concurso_token", data.access_token);
-        localStorage.setItem("concurso_refresh_token", data.refresh_token);
+        localStorage.removeItem("concurso_token");
+        localStorage.removeItem("concurso_refresh_token");
       }
 
       router.push(getRedirectUrl());

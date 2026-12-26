@@ -322,7 +322,7 @@ export function MoyPlansSection({ id = "planos" }: { id?: string }) {
                       : "Garantir Anual (10% OFF)";
                   const hasToken =
                     typeof window !== "undefined" &&
-                    Boolean(window.localStorage.getItem("concurso_token"));
+                    document.cookie.includes("moy_csrf_token=");
                   const targetHref = isCommercialMode
                     ? hasToken
                       ? `/assinatura?plan=${plan.id}`

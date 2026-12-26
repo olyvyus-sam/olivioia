@@ -200,9 +200,10 @@ export function OnboardingJourneyModal({
     try {
       const formData = new FormData();
       formData.append("file", file);
-      const token = typeof window !== "undefined" ? localStorage.getItem("concurso_token") : null;
+      const token = typeof window !== "undefined" ? null : null;
       const res = await fetch("/api/v1/journey/ingest-pdf", {
         method: "POST",
+        credentials: "include",
         headers: token ? { Authorization: `Bearer ${token}` } : {},
         body: formData,
       });
@@ -231,6 +232,7 @@ export function OnboardingJourneyModal({
     try {
       const data = await fetchApi<IngestResult>("/journey/ingest-url", {
         method: "POST",
+        credentials: "include",
         body: JSON.stringify({ url: noticeUrl.trim() }),
       });
       setSelectedExam(data.exam);
@@ -270,6 +272,7 @@ export function OnboardingJourneyModal({
         "/journey/select-position",
         {
           method: "POST",
+        credentials: "include",
           body: JSON.stringify({
             exam_id: selectedExam.id,
             position_id: selectedPositionId,
@@ -294,6 +297,7 @@ export function OnboardingJourneyModal({
       if (!skip) {
         await fetchApi("/journey/diagnostic", {
           method: "POST",
+        credentials: "include",
           body: JSON.stringify({
             hours_per_day: hoursPerDay,
             available_days: availableDays,

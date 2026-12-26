@@ -113,6 +113,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     setChecking(true);
     try {
       const me = await fetchAdminMe();
+      if (me.mfa_verified === false) {
+        setAdminUser(null);
+        return;
+      }
       setAdminUser(me);
       try {
         const hRes = await fetch("/api/v1/health", { cache: "no-store" });

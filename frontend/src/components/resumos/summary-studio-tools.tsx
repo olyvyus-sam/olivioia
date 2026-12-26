@@ -160,9 +160,10 @@ export function AudioSummaryPlayer({
 
     const promise = (async () => {
       const token =
-        typeof window !== "undefined" ? localStorage.getItem("concurso_token") : null;
+        typeof window !== "undefined" ? null : null;
       const res = await fetch("/api/v1/audio/synthesize", {
         method: "POST",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
           ...(token ? { Authorization: `Bearer ${token}` } : {}),

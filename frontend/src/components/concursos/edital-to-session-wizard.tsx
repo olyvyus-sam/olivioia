@@ -331,7 +331,7 @@ export function EditalToSessionWizard({
     try {
       const token =
         typeof window !== "undefined"
-          ? localStorage.getItem("concurso_token") || localStorage.getItem("olivio_token")
+          ? null
           : null;
       const formData = new FormData();
       formData.append("file", recoveryFile);
@@ -345,6 +345,7 @@ export function EditalToSessionWizard({
 
       const resp = await fetch(`/api/v1/catalog/exams/${examId}/documents`, {
         method: "POST",
+        credentials: "include",
         headers: token ? { Authorization: `Bearer ${token}` } : {},
         body: formData,
       });
@@ -381,6 +382,7 @@ export function EditalToSessionWizard({
         ssot?: { friendly_message?: string };
       }>(`/ssot/exams/${examId}/investigate`, {
         method: "POST",
+        credentials: "include",
         body: JSON.stringify({ position_id: selectedPositionId || null }),
       });
       const resolved = res.dependencies_resolved || 0;
@@ -411,6 +413,7 @@ export function EditalToSessionWizard({
     try {
       await fetchApi("/context/select", {
         method: "POST",
+        credentials: "include",
         body: JSON.stringify({
           exam_id: examId,
           position_id: selectedPositionId,
@@ -433,6 +436,7 @@ export function EditalToSessionWizard({
     try {
       await fetchApi("/journey/diagnostic", {
         method: "POST",
+        credentials: "include",
         body: JSON.stringify({
           hours_per_day: hoursPerDay,
           available_days: availableDays,
@@ -455,6 +459,7 @@ export function EditalToSessionWizard({
     try {
       const plan = await fetchApi<GeneratedPlanResponse>("/study-plans/generate", {
         method: "POST",
+        credentials: "include",
         body: JSON.stringify({
           exam_id: examId,
           position_id: selectedPositionId || null,

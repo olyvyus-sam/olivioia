@@ -99,6 +99,7 @@ export default function BibliotecaPage() {
         positions: Array<{ id: string; title: string; education_level: string; salary_raw: string }>;
       }>("/context/check-edital", {
         method: "POST",
+        credentials: "include",
         body: JSON.stringify({ identifier: title || selectedFile.name }),
       });
 
@@ -122,11 +123,12 @@ export default function BibliotecaPage() {
     formData.append("title", title);
 
     try {
-      const token = typeof window !== "undefined" ? localStorage.getItem("concurso_token") : null;
+      const token = typeof window !== "undefined" ? null : null;
       const response = await fetch(
         `${process.env.NEXT_PUBLIC_API_URL || "/api/v1"}/documents/upload`,
         {
           method: "POST",
+        credentials: "include",
           headers: {
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
           },

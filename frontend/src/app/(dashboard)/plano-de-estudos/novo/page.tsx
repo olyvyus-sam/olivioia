@@ -373,7 +373,7 @@ function NovoPlanoWizardInner() {
 
     try {
       const token =
-        typeof window !== "undefined" ? (window.localStorage.getItem("concurso_token") || window.localStorage.getItem("token")) : null;
+        typeof window !== "undefined" ? null : null;
       const formData = new FormData();
       formData.append("file", selectedFile);
 
@@ -445,6 +445,7 @@ function NovoPlanoWizardInner() {
     try {
       const res = await fetchApi<any>("/journey/ingest-url", {
         method: "POST",
+        credentials: "include",
         body: JSON.stringify({ url: clean }),
       });
       if (res?.exam_id) {
@@ -480,6 +481,7 @@ function NovoPlanoWizardInner() {
     try {
       const res = await fetchApi<any>(`/catalog/jobs/${draft.jobId}/cancel`, {
         method: "POST",
+        credentials: "include",
       });
       setJobData((prev: any) => ({ ...(prev || {}), status: res?.status || "CANCELLED" }));
     } catch (err: any) {
@@ -496,6 +498,7 @@ function NovoPlanoWizardInner() {
     try {
       const res = await fetchApi<any>(`/catalog/jobs/${draft.jobId}/retry`, {
         method: "POST",
+        credentials: "include",
       });
       setJobData(res);
       if (res?.status === "COMPLETED" && res?.exam_id) {
@@ -514,6 +517,7 @@ function NovoPlanoWizardInner() {
     try {
       await fetchApi(`/catalog/exams/${draft.examId}/join`, {
         method: "POST",
+        credentials: "include",
         body: JSON.stringify({
           position_id: pos.id,
           is_primary: true,
@@ -538,7 +542,7 @@ function NovoPlanoWizardInner() {
     setCompFeedback(null);
     try {
       const token =
-        typeof window !== "undefined" ? (window.localStorage.getItem("concurso_token") || window.localStorage.getItem("token")) : null;
+        typeof window !== "undefined" ? null : null;
       const fd = new FormData();
       fd.append("file", compFile);
       fd.append("document_role", compRole);
@@ -546,6 +550,7 @@ function NovoPlanoWizardInner() {
 
       const resp = await fetch(`/api/v1/catalog/exams/${draft.examId}/documents`, {
         method: "POST",
+        credentials: "include",
         headers: token ? { Authorization: `Bearer ${token}` } : {},
         body: fd,
       });
@@ -580,6 +585,7 @@ function NovoPlanoWizardInner() {
 
       const plan = await fetchApi<any>("/study-plans/generate", {
         method: "POST",
+        credentials: "include",
         body: JSON.stringify({
           exam_id: draft.examId,
           position_id: draft.positionId,

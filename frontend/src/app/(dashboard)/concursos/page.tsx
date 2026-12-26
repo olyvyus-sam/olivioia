@@ -323,6 +323,7 @@ export default function ConcursosCatalogPage() {
         `/catalog/exams/${examId}/join`,
         {
           method: "POST",
+        credentials: "include",
           body: JSON.stringify(positionId ? { position_id: positionId } : {}),
         }
       );
@@ -437,7 +438,7 @@ export default function ConcursosCatalogPage() {
     setUploadingExamDoc(true);
     setDocModalFeedback(null);
     try {
-      const token = typeof window !== "undefined" ? (localStorage.getItem("concurso_token") || localStorage.getItem("olivio_token")) : null;
+      const token = typeof window !== "undefined" ? null : null;
       const formData = new FormData();
       formData.append("file", docUploadFile);
       formData.append("doc_category", docsModalTab);
@@ -450,6 +451,7 @@ export default function ConcursosCatalogPage() {
 
       const resp = await fetch(`/api/v1/catalog/exams/${docsModalExam.id}/documents`, {
         method: "POST",
+        credentials: "include",
         headers: token ? { Authorization: `Bearer ${token}` } : {},
         body: formData,
       });
@@ -487,6 +489,7 @@ export default function ConcursosCatalogPage() {
         ssot?: { friendly_title?: string; friendly_message?: string };
       }>(`/ssot/exams/${docsModalExam.id}/investigate`, {
         method: "POST",
+        credentials: "include",
         body: JSON.stringify({
           position_id: docUploadPosId || null,
           official_url: officialResearchUrl.trim() || null,
@@ -562,9 +565,10 @@ export default function ConcursosCatalogPage() {
       formData.append("is_shared_catalog", String(isSharedCatalog));
 
       const token =
-        typeof window !== "undefined" ? localStorage.getItem("concurso_token") : null;
+        typeof window !== "undefined" ? null : null;
       const resp = await fetch("/api/v1/catalog/upload-notice", {
         method: "POST",
+        credentials: "include",
         headers: token ? { Authorization: `Bearer ${token}` } : {},
         body: formData,
       });

@@ -330,10 +330,11 @@ export default function ExamDetailPage() {
       formData.append("is_rectification", String(isRectification));
 
       const token =
-        typeof window !== "undefined" ? localStorage.getItem("concurso_token") : null;
+        typeof window !== "undefined" ? null : null;
       const targetExamId = exam?.id || examId;
       const resp = await fetch(`/api/v1/exams/${targetExamId}/notices/upload`, {
         method: "POST",
+        credentials: "include",
         headers: token ? { Authorization: `Bearer ${token}` } : undefined,
         body: formData,
       });
