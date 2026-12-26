@@ -8,8 +8,8 @@ from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
-revision = "016"
-down_revision = "015"
+revision = "016_cc"
+down_revision = "016"
 branch_labels = None
 depends_on = None
 

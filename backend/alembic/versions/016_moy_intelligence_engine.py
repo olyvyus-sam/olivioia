@@ -9,7 +9,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 revision = "016"
-down_revision = "015"
+down_revision = "015c"
 branch_labels = None
 depends_on = None
 

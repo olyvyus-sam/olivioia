@@ -986,7 +986,6 @@ async def create_session_simulado(
         question_format=q_format,
         official_evidence_excerpt=official_context["excerpt"],
     )
-    )
     ai_questions = [
         {
             "statement": q.statement,

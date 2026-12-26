@@ -72,6 +72,111 @@ class QuestionGatewayPort(Protocol):
         ...
 
 
+class MoyQuestionGatewayPortAdapter:
+    """
+    Adaptador oficial único conectando UniversalQuestionEngine ao MOY Question Gateway (QG-01).
+    Responsabilidade única:
+      - UniversalQuestionEngine coordena política pedagógica, seleção, validação e fallback.
+      - MOY Question Gateway controla exclusivamente acesso externo, normalização, cache 30d, cotas e licença.
+    """
+
+    def __init__(
+        self,
+        db: Any,
+        *,
+        user_id: Optional[Any] = None,
+        exam_id: Optional[Any] = None,
+        ssot_snapshot_id: Optional[Any] = None,
+        feature_origin: str = "universal_question_engine",
+        provider_code: str = "api_das_questoes",
+    ) -> None:
+        self.db = db
+        self.user_id = user_id
+        self.exam_id = exam_id
+        self.ssot_snapshot_id = ssot_snapshot_id
+        self.feature_origin = feature_origin
+        self.provider_code = provider_code
+
+    async def fetch_licensed_questions(self, query: ExternalQuestionQuery) -> ExternalGatewayResponse:
+        from app.services.question_gateway.base import ProviderError
+        from app.services.question_gateway.gateway_service import question_gateway_service
+        from app.services.question_gateway.selection_engine import (
+            SelectionRequest,
+            select_questions_hybrid,
+        )
+
+        # Formatos exclusivos da MOY (8/16/combinatoria, ex: UFRN) jamais são reduzidos ao provedor externo
+        if query.question_format in ("multipla_escolha_8", "multipla_escolha_16", "combinatoria"):
+            return ExternalGatewayResponse(
+                status="no_coverage",
+                questions=[],
+                message=f"Formato exclusivo MOY ({query.question_format}) preservado sem redução à API externa.",
+            )
+
+        try:
+            sel = await select_questions_hybrid(
+                self.db,
+                SelectionRequest(
+                    user_id=self.user_id,
+                    quantity=query.quantity,
+                    exam_id=self.exam_id,
+                    ssot_snapshot_id=self.ssot_snapshot_id,
+                    board_name=query.board_name,
+                    discipline_name=query.discipline,
+                    topic_name=query.topic,
+                    question_format=query.question_format,
+                    allow_external_provider=True,
+                    feature_origin=self.feature_origin,
+                    provider_code=self.provider_code,
+                ),
+                gateway_service=question_gateway_service,
+            )
+        except ProviderError as err:
+            if err.http_status == 429 or "quota" in err.code or "budget" in err.code:
+                return ExternalGatewayResponse(status="quota_exhausted", questions=[], message=err.message)
+            return ExternalGatewayResponse(status="unavailable", questions=[], message=err.message)
+
+        records: List[ExternalQuestionRecord] = []
+        for item in sel.items:
+            if item.source_layer not in ("external_cache", "external_live"):
+                continue
+            exp_dt = None
+            if item.license_expires_at:
+                try:
+                    exp_dt = datetime.fromisoformat(item.license_expires_at)
+                except ValueError:
+                    exp_dt = None
+            board_str = item.board_name or "Banca"
+            year_str = str(item.year or "")
+            records.append(
+                ExternalQuestionRecord(
+                    external_id=str(item.external_id),
+                    statement=item.statement_html or item.statement_plain,
+                    options=[{"key": str(o.get("key", "")), "text": str(o.get("text", ""))} for o in (item.options or [])],
+                    correct_option="",  # Gabarito entregue estritamente sob demanda (Clausula 2 / economia de cotas)
+                    justification="Questão histórica licenciada via API das Questões Pro (gabarito sob demanda).",
+                    source_reference=f"API das Questões Pro (#{item.external_id} — {board_str} {year_str})".strip(),
+                    board_name=item.board_name,
+                    year=item.year,
+                    is_annulled=False,
+                    is_rectified_invalid=False,
+                    license_expires_at=exp_dt,
+                )
+            )
+
+        if records:
+            return ExternalGatewayResponse(status="ok", questions=records)
+        if sel.provider_status.startswith("fallback:"):
+            code = sel.provider_status.split(":", 1)[1]
+            st = "quota_exhausted" if ("quota" in code or "budget" in code) else "unavailable"
+            return ExternalGatewayResponse(status=st, questions=[], message="; ".join(sel.warnings) or code)
+        return ExternalGatewayResponse(
+            status="no_coverage",
+            questions=[],
+            message="; ".join(sel.warnings) or "Sem cobertura externa compatível com o contexto SSOT.",
+        )
+
+
 class UnconfiguredQuestionGateway:
     """Stub honesto enquanto a Etapa MOY-QG-01 não está concluída neste ambiente."""
 

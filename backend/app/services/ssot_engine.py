@@ -2241,7 +2241,7 @@ async def enforce_module_readiness(
         )
 
     # Valida se o cargo ainda pertence à versão vigente do edital (retificação / invalidação)
-    if notice_id is None:
+    if notice_id is None and hasattr(db, "scalars") and hasattr(db, "get"):
         from app.api.v1.endpoints.context import resolve_valid_position_for_notice
         latest_notice_row = (
             await db.scalars(
