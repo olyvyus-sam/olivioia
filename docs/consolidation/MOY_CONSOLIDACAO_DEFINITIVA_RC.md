@@ -67,3 +67,16 @@
 - Imagens construídas diretamente a partir do SHA final consolidado de `integration/moy-consolidated-release-candidate` (digests registrados no resumo de encerramento).
 - **Produção (`olivio.com.br` / `moy.ia.br`):** 100% preservada, sem merge em `main`, sem despesas adicionais (`R$ 0,00`), sem Grok xAI, NVIDIA Parse mantido em quarentena.
 - **Dependência externa documentada:** confirmação natural da transição automática `TESTE → PRO` após os 7 dias do período experimental.
+
+---
+
+## 6. Encerramento Executivo Final (`bc8a2b3` — Build Único, Isolamento `moy-ai-shared-net` e Playwright E2E)
+
+- **SHA do Build Único Consolidado:** `bc8a2b3cc09b6b281e1f9d8ddf902b45f08a745a` (ancestrais verificados: `66f49b28`, `733adf34`, `815450ec`, `14e24e34`, `192a9585`, `6befeeb7`).
+- **Digests SHA256:**
+  - `moy-backend-consolidated-rc:bc8a2b3` → `sha256:1d77286f84040a470fdba321db7b07064c5e3b37f70ab4ee8bbe36d5de4f470b`
+  - `moy-frontend-consolidated-rc:bc8a2b3` → `sha256:6c9a6abe80de8df412a0b052e0a4fc1b1fc2fb549724296cccfe7e9caf68e1ab`
+- **8/8 Regressões Históricas Reconciliadas:** `test_notice_parser.py` + `test_ssot_homologation.py` = **`32 passed, 0 failed`**; `test_board_intelligence.py` + `test_moy_intelligence_engine.py` = **`31 passed, 0 failed, 1 skipped`**.
+- **Frontend & Playwright E2E (`bc8a2b3`):** `tsc --noEmit` (`exit=0`), `next build` (`exit=0`), Playwright Chromium 136 **11/11 rotas `HTTP 200`**, **5/5 viewports `0px` overflow**, **`0` erros JS**.
+- **Isolamento de Rede (`moy-ai-shared-net`):** Implantado sem reinicialização de produção; **ZERO containers de preview em `concurso-network`**; `prod_postgres/redis/qdrant` bloqueados em L3 e `ollama/litellm` acessíveis.
+- **Parecer Final:** **Ciclo de consolidação:** `CICLO ENCERRADO COM DEPENDÊNCIAS EXTERNAS DOCUMENTADAS` | **Aptidão comercial:** `MOY PARCIALMENTE HOMOLOGADA — PUBLICAÇÃO NÃO RECOMENDADA` (pendente homologação de MFA/CSRF/remoção `localStorage` e confirmação de rotação da chave API das Questões).

@@ -125,3 +125,45 @@ Este relatório consolida objetivamente os resultados dos **14 itens ratificados
   **CICLO ENCERRADO COM DEPENDÊNCIAS EXTERNAS DOCUMENTADAS** *(para a frente IE-01-A e os 10 itens técnicos auditados neste worktree; itens 12–14 dependem do merge final de `6befeeb` + `815450e` na branch `integration/moy-consolidated-release-candidate` já ativa em `adc40a4`).*
 - **Aptidão comercial para `https://moy.ia.br`:**  
   **MOY PARCIALMENTE HOMOLOGADA — PUBLICAÇÃO NÃO RECOMENDADA** *(até a execução final do build consolidado único incorporando Etapa 02 `6befeeb` + `815450e` com Playwright E2E único e a janela autorizada de hardening de rede `moy-ai-shared-net`).*
+
+---
+
+## 29. Atualização Executiva Final — Integração, Build Único, Rede `moy-ai-shared-net` e Playwright E2E
+
+**Data:** 2026-12-25 (Encerramento Executivo)  
+**Branch Consolidada:** `integration/moy-consolidated-release-candidate`  
+**SHA do Build Único Homologado:** `bc8a2b3cc09b6b281e1f9d8ddf902b45f08a745a` (seguido de `5d309e2` com alinhamento de `build_document_provenance`)
+
+### Evidências Finais Obrigatórias (Seção 14)
+1. **Commits Incorporados (Ancestralidade 100% Verificada):**
+   - `66f49b28f5441c8da679e606ef52c14c01c3c9bf` (Etapa 5-A.1)
+   - `733adf3437fb9e4680de01449ff81424b031dcc3` (IE-01-A, preservando `815450e`, `30c46be`, `d02e1ed`, `4226ae0`)
+   - `14e24e34717aada34aa3d929f908a4e31b330da1` (QG-01)
+   - `192a9585b86d42f0af4f3cab092d5fdb0b3cfd5a` (Control Center Etapa 01-A)
+   - `6befeeb72baf544df47a1afe77e5c695e1cc5a40` (Control Center Etapa 02 — Gestão Essencial)
+   - `bc8a2b3cc09b6b281e1f9d8ddf902b45f08a745a` (Reconciliação da 8ª regressão histórica `test_notice_parser.py` preservando zero-fabrication SSOT)
+2. **Árvore Alembic Definitiva (Head Único):**
+   - `015 → 015b → 015c → 016 (IE) → 016_cc (CC Etapa 01) → 017 (QG-01) → 017_cc_etapa02 (CC Etapa 02)`
+   - `alembic heads` = `017_cc_etapa02 (head)`; upgrade de banco vazio (`moy_rc_final_test`) `exit=0`.
+3. **Digests SHA256 do Build Único (`bc8a2b3`, OCI-labeled):**
+   - Backend: `moy-backend-consolidated-rc:bc8a2b3` → `sha256:1d77286f84040a470fdba321db7b07064c5e3b37f70ab4ee8bbe36d5de4f470b`
+   - Frontend: `moy-frontend-consolidated-rc:bc8a2b3` → `sha256:6c9a6abe80de8df412a0b052e0a4fc1b1fc2fb549724296cccfe7e9caf68e1ab`
+4. **Build & Testes Consolidados:**
+   - Frontend: `tsc --noEmit` (`exit=0`), `next build` (`exit=0`, fontes locais `@fontsource`).
+   - Backend: `test_notice_parser.py` + `test_ssot_homologation.py` → **`32 passed, 0 failed`** (todas as **8/8 regressões históricas reconciliadas**); `test_board_intelligence.py` + `test_moy_intelligence_engine.py` → **`31 passed, 0 failed, 1 skipped`** (skip justificado quando banco/fixture opcional ausente).
+   - Playwright Chromium 136 (`/ms-playwright/chromium-1169/chrome-linux/chrome`) sobre `moy-frontend-consolidated-rc:bc8a2b3`: **11/11 rotas consolidadas (`HTTP 200`)** incluindo `/`, `/login`, `/inteligencia-banca`, `/simulados/combinatorio`, `/prova-didatica`, `/gestao`, `/gestao/financeiro`, `/gestao/assinaturas`, `/gestao/usuarios`, `/gestao/provedores-questoes`, `/gestao/manutencao`; **5/5 viewports (`1920x1080`, `1366x768`, `1024x768`, `768x1024`, `390x844`) com `0px` overflow**; **`0` erros JS**.
+5. **Isolamento de Rede `moy-ai-shared-net` Implantado (Zero Reinicialização de Produção):**
+   - Rede `moy-ai-shared-net` criada e anexada a `concurso-ollama`, `concurso-litellm`, `moy-backend-journey-preview` e `moy-qg-backend-preview`.
+   - `moy-backend-journey-preview` e `moy-qg-backend-preview` desconectados de `concurso-network` (**ZERO containers de preview restantes em `concurso-network`**).
+   - Prova real de socket em `moy-backend-journey-preview`: `ollama_11434_reachable=true`, `litellm_4000_reachable=true`, `prod_postgres_5432_blocked=true`, `prod_redis_6379_blocked=true`, `prod_qdrant_6333_blocked=true`, `staging_pg_5432_reachable=true`, `staging_redis_6379_reachable=true`.
+   - Produção (`concurso-backend`, `concurso-postgres`, `concurso-ollama`, `concurso-litellm`): `Up 2 weeks (healthy)` sem reinicialização.
+6. **Situação de Credenciais, Draft PRs, Dependências Externas e Impeditivos:**
+   - **Credenciais:** Rotação da chave API das Questões anteriormente exposta depende de confirmação externa do proprietário (nenhum segredo exibido).
+   - **Draft PRs (Dependência Externa Manual — `gh`/token ausentes):**
+     - IE-01-A: `https://github.com/olyvyus-sam/olivioia/pull/new/feat/moy-intelligence-engine-hack-de-banca`
+     - RC Consolidada: `https://github.com/olyvyus-sam/olivioia/pull/new/integration/moy-consolidated-release-candidate`
+   - **Impeditivos de Publicação Comercial:** Conclusão e homologação da frente de segurança administrativa pré-lançamento (MFA administrativo completo, proteção CSRF dedicada, remoção do fallback `localStorage` — já em andamento paralelo na RC), além da confirmação da rotação da chave externa.
+
+### Parecer Conclusivo Final (Seção 15)
+- **Ciclo de consolidação:** **`CICLO ENCERRADO COM DEPENDÊNCIAS EXTERNAS DOCUMENTADAS`**
+- **Aptidão comercial (`https://moy.ia.br`):** **`MOY PARCIALMENTE HOMOLOGADA — PUBLICAÇÃO NÃO RECOMENDADA`** *(até a conclusão e homologação dos controles de segurança administrativa MFA/CSRF/localStorage e confirmação da rotação da chave externa).*
