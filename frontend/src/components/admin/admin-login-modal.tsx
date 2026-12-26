@@ -52,8 +52,8 @@ export function AdminLoginModal({ onSuccess }: AdminLoginModalProps) {
     setLoading(true);
     setError(null);
     try {
-      const data = await fetchAdminApi("/api/v1/auth/admin/mfa/setup", { method: "POST" });
-      setSetupSecret(data.secret || null);
+      const data = await fetchAdminApi<{ secret?: string; manual_entry_key?: string; otpauth_uri?: string }>("/api/v1/auth/admin/mfa/setup", { method: "POST" });
+      setSetupSecret(data.secret || data.manual_entry_key || null);
       setSetupUri(data.otpauth_uri || null);
       setStep("mfa_setup");
     } catch (err: any) {

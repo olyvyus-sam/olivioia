@@ -890,6 +890,7 @@ async def admin_mfa_setup(
     return {
         "mfa_enabled": False,
         "otpauth_uri": build_otpauth_uri(ctx.user.email, secret),
+        "secret": secret,
         "manual_entry_key": secret,
         "issuer": "MOY Gestao",
         "period_seconds": 30,
