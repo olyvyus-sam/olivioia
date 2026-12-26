@@ -654,6 +654,24 @@ async def abacatepay_payment_webhook(
         raise HTTPException(status_code=400, detail="Payload JSON inválido.")
 
     event_name = str(payload.get("event") or "").strip().lower()
+    is_dev_mode = bool(
+        payload.get("devMode")
+        or (payload.get("data") or {}).get("devMode")
+        or ((payload.get("data") or {}).get("transparent") or {}).get("devMode")
+        or ((payload.get("data") or {}).get("billing") or {}).get("devMode")
+        or ((payload.get("data") or {}).get("checkout") or {}).get("devMode")
+    )
+    if is_dev_mode and str(settings.ENVIRONMENT or "").strip().lower() == "production":
+        db.add(SubscriptionEvent(
+            user_id=None,
+            event_type="ABACATEPAY_WEBHOOK_SANDBOX_REJECTED_IN_PROD",
+            event_metadata={"event": event_name, "devMode": True},
+        ))
+        await db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Evento sandbox (devMode=true) rejeitado em ambiente de produção.",
+        )
     data_obj = payload.get("data") or {}
     # AbacatePay pode enviar o objeto direto em data ou aninhado em data.billing / data.transparent / data.checkout
     inner_obj = (

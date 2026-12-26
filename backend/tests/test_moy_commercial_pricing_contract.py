@@ -223,3 +223,31 @@ async def test_active_contract_lookup_is_scoped_to_current_brand(monkeypatch):
 
     assert "JOIN contract_templates" in db.statements[0]
     assert "ct.slug = :brand_slug" in db.statements[0]
+
+
+@pytest.mark.asyncio
+async def test_abacatepay_webhook_rejects_sandbox_devmode_in_production(monkeypatch):
+    """Seção 5: Eventos devMode=true (sandbox) nunca podem ativar assinatura ou gerar receita em produção."""
+    from unittest.mock import AsyncMock, MagicMock
+    import httpx
+    from app.main import app
+    from app.core.config import settings
+    from app.core.database import get_db
+
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    monkeypatch.setattr(settings, "ABACATEPAY_WEBHOOK_SECRET", "test-prod-wh-secret")
+
+    mock_db = MagicMock()
+    mock_db.add = MagicMock()
+    mock_db.commit = AsyncMock()
+    monkeypatch.setitem(app.dependency_overrides, get_db, lambda: mock_db)
+
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        resp = await client.post(
+            "/api/v1/subscriptions/webhooks/abacatepay?webhookSecret=test-prod-wh-secret",
+            json={"event": "billing.paid", "devMode": True, "data": {"id": "pix_char_fake_dev", "amount": 12340}},
+        )
+
+    assert resp.status_code == 400
+    assert "sandbox" in resp.text.lower()
+    mock_db.commit.assert_awaited_once()
