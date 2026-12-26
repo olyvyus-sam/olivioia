@@ -134,7 +134,6 @@ async def _ensure_verified_edital_document(
                 syllabus_validation_status="validated",
                 human_review_status="approved",
                 institutional_fetch_verified=False,
-                filename=filename,
             )["7_official_verification_status"]
         ),
         official_verification_method="reviewed_source",
@@ -153,7 +152,6 @@ async def _ensure_verified_edital_document(
                 syllabus_validation_status="validated",
                 human_review_status="approved",
                 institutional_fetch_verified=False,
-                filename=filename,
             ),
         },
     )

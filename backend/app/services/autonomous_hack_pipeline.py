@@ -280,7 +280,6 @@ async def run_autonomous_contest_pipeline(
         syllabus_validation_status="validated",
         human_review_status="not_reviewed",
         institutional_fetch_verified=False,
-        filename=edital_info["filename"],
     )
     official_verif_status = prov_record["7_official_verification_status"]
     provenance_stage = "officially_verified" if official_verif_status == "verified" else "syllabus_validated"
