@@ -1,25 +1,11 @@
 import type { Metadata } from "next";
-import { Inter, Plus_Jakarta_Sans } from "next/font/google";
+import { inter, plusJakartaSans } from "@/lib/local-fonts";
 import "@/components/moy/lab/moy-dobra-1-v3.css";
 import "@/components/moy/lab/moy-guided-experience-v23.css";
 import "@/components/moy/lab/moy-product-experience-v2.css";
 import { MoyDobra1V3Hero } from "@/components/moy/lab/moy-dobra-1-v3-hero";
 import { MoyGuidedExperienceV23 } from "@/components/moy/lab/moy-guided-experience-v23";
 import { MoyProductExperienceV2 } from "@/components/moy/lab/moy-product-experience-v2";
-
-const plusJakartaSans = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  weight: ["500", "600", "700", "800"],
-  variable: "--font-plus-jakarta",
-  display: "swap",
-});
-
-const inter = Inter({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-inter",
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   title: "MOY — Landing Page Integrada com Plano Diário Refinado (06-C.3.4.3)",

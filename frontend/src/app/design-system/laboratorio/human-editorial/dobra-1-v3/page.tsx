@@ -1,25 +1,11 @@
 import type { Metadata } from "next";
-import { Inter, Plus_Jakarta_Sans } from "next/font/google";
+import { inter, plusJakartaSans } from "@/lib/local-fonts";
 import "@/components/moy/lab/moy-dobra-1-v3.css";
 import "@/components/moy/lab/moy-experience-v2.css";
 import "@/components/moy/lab/moy-product-experience.css";
 import { MoyDobra1V3Hero } from "@/components/moy/lab/moy-dobra-1-v3-hero";
 import { MoySmartFlowV2 } from "@/components/moy/lab/moy-smart-flow-v2";
 import { MoyProductExperienceSection } from "@/components/moy/lab/moy-product-experience-section";
-
-const plusJakartaSans = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  weight: ["500", "600", "700", "800"],
-  variable: "--font-plus-jakarta",
-  display: "swap",
-});
-
-const inter = Inter({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-inter",
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   title: "MOY — Primeira Dobra v3 (Etapa 06-C.3.4.2-R1)",

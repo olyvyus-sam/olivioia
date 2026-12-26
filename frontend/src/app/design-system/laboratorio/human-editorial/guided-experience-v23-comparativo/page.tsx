@@ -1,23 +1,9 @@
 import type { Metadata } from "next";
-import { Inter, Plus_Jakarta_Sans } from "next/font/google";
+import { inter, plusJakartaSans } from "@/lib/local-fonts";
 import "@/components/moy/lab/moy-guided-experience-v22.css";
 import "@/components/moy/lab/moy-guided-experience-v23.css";
 import { MoyGuidedExperienceV22 } from "@/components/moy/lab/moy-guided-experience-v22";
 import { MoyGuidedExperienceV23 } from "@/components/moy/lab/moy-guided-experience-v23";
-
-const plusJakartaSans = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  weight: ["500", "600", "700", "800"],
-  variable: "--font-plus-jakarta",
-  display: "swap",
-});
-
-const inter = Inter({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-inter",
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   title: "MOY — Comparativo Guided Experience 2.2 × 2.3 (06-C.3.4.2-R2.4)",

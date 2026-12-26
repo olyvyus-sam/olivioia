@@ -1215,3 +1215,12 @@ input[type="radio"]:not(.form-check-input):not(.d-none):not(.visually-hidden) {
   border-radius: 50%;
   cursor: pointer;
 }
+
+
+/* Local SIL OFL 1.1 font variables (replaces next/font/google network fetch) */
+:root,
+.moy-font-inter,
+.moy-font-plus-jakarta {
+  --font-inter: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-plus-jakarta: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
