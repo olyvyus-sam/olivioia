@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertCircle, Eye, EyeOff, KeyRound, Lock, Mail, ShieldCheck } from "lucide-react";
 import { adminLogin, fetchAdminApi, fetchAdminMe } from "@/lib/admin-api";
@@ -24,6 +24,25 @@ export function AdminLoginModal({ onSuccess }: AdminLoginModalProps) {
   const [issuedRecoveryCodes, setIssuedRecoveryCodes] = useState<string[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetchAdminMe()
+      .then((me) => {
+        if (!active) return;
+        if (me.mfa_verified) {
+          onSuccess();
+        } else {
+          setStep("mfa_verify");
+        }
+      })
+      .catch(() => {
+        // Not authenticated yet; stay on credentials step
+      });
+    return () => {
+      active = false;
+    };
+  }, [onSuccess]);
 
   const handleCredentialsSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
