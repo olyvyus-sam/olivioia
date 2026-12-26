@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     SECRET_KEY: str = "concurso_dev_insecure_secret_key_change_in_production_min_32_bytes"
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 30  # 30 dias
+    ADMIN_SESSION_TTL_HOURS: int = 8
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
 
     # Banco Relacional PostgreSQL (Assíncrono)
