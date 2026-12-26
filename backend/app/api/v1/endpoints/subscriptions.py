@@ -234,7 +234,7 @@ async def check_pix_payment_status(
 ):
     """Consulta status em tempo real de uma cobrança PIX na AbacatePay e sincroniza estados terminais não pagos."""
     # Garante isolamento entre contas: usuário comum só consulta cobranças próprias
-    if current_user.role not in (UserRoleEnum.ADMIN, UserRoleEnum.SUPERADMIN):
+    if current_user.role != UserRoleEnum.ADMIN:
         owner_row = (
             await db.execute(
                 sa_text(

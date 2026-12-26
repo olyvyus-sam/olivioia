@@ -46,11 +46,16 @@ jobs:
           python-version: "3.11"
           cache: "pip"
 
+      - name: Instalar Dependências de Sistema (OCR/PDF)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-por poppler-utils
+
       - name: Instalar Dependências Backend
         run: |
           cd backend
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install -r requirements.txt pytesseract pdf2image Pillow reportlab
           pip install flake8 mypy aiosqlite
 
       - name: Executar Migrações Oficiais Alembic (PostgreSQL 16)
