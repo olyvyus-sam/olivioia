@@ -113,7 +113,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     setChecking(true);
     try {
       const me = await fetchAdminMe();
-      if (me.mfa_verified === false) {
+      if (!me.mfa_verified) {
         setAdminUser(null);
         return;
       }

@@ -793,6 +793,7 @@ async def admin_me(
         "session_id": str(ctx.session.id) if ctx.session else None,
         "expires_at": ctx.session.expires_at.isoformat() if ctx.session else None,
         "active_sessions_count": int(active_sessions),
+        "mfa_verified": bool(getattr(ctx.session, "mfa_verified", False)) if ctx.session else False,
     }
 
 
