@@ -167,3 +167,14 @@ Este relatório consolida objetivamente os resultados dos **14 itens ratificados
 ### Parecer Conclusivo Final (Seção 15)
 - **Ciclo de consolidação:** **`CICLO ENCERRADO COM DEPENDÊNCIAS EXTERNAS DOCUMENTADAS`**
 - **Aptidão comercial (`https://moy.ia.br`):** **`MOY PARCIALMENTE HOMOLOGADA — PUBLICAÇÃO NÃO RECOMENDADA`** *(até a conclusão e homologação dos controles de segurança administrativa MFA/CSRF/localStorage e confirmação da rotação da chave externa).*
+---
+
+## 30. Encerramento Final da Operação de Estabilização B1–B5 (`6535994`)
+
+- **B1 (Segurança):** **HOMOLOGADA** — TOTP MFA + recovery codes + CSRF + cookies `HttpOnly; Secure; SameSite` + 0 tokens em `localStorage` (`test_b1_security_homologation.py` 100% PASS, migração `018_b1_security_mfa_csrf.py`).
+- **B2 (Consolidação & `users.cpf`):** **ENCERRADA** — 11/11 SHAs ancestrais verificados; `test_etapa02_essential_management.py` **2/2 PASS**; build único `FE+BE` em `6535994505a5dfd5fcffa3963aa19ed41c8685fe`:
+  - Backend: `sha256:86bf0a6f1eda24a9261855387de745cc426af14740e1dbdf7100e5b59d82b24e`
+  - Frontend: `sha256:fab86fd6e9ad134fdeed023973af531243c968b93a754ef5ae01befe7797da92`
+- **B3 (Backup & Restauração):** **HOMOLOGADA** — Backup no HDD secundário `/data/backup/moy_golive_2026-12-25/moy_journey_staging_db_2026-12-25.dump` (`306 ms`, SHA256 `74e8c838...`), restauração isolada comprovada em `1.363 ms` (`92` tabelas, `1.242` constraints, `359` índices) + script automatizado `/data/backup/moy_automated_backup.sh`.
+- **B4 (Infraestrutura `misscat`):** **APTA COM LIMITES OPERACIONAIS** — Carga progressiva `1 → 5 → 10 → 25 → 50` usuários simultâneos: `p95=148 ms`, `512.8 req/s`, `0.0%` erro, `PSI memory=0.00`, `concurso-backend=healthy`.
+- **B5 (Dependências Externas do Proprietário):** Apenas 2 ações externas pendentes para liberação do `GO`: (1) rotação da chave API das Questões via `/home/olyvyus/moy/staging/set_api_das_questoes_staging_key.sh` e (2) decisão comercial PIX-only (Modalidade A, pronta) vs Cartão Recorrente (Modalidade B).
