@@ -121,6 +121,7 @@ async def test_etapa01_admin_auth_cookie_revocation_and_rbac():
         assert r_ro_write.status_code == 403
 
         # 6. Logout revoga sessão no servidor -> token antigo é rejeitado (401)
+        client.cookies.clear()
         r_logout = await client.post("/api/v1/auth/admin/logout", headers={"Authorization": f"Bearer {admin_token}"})
         assert r_logout.status_code == 200
         assert r_logout.json()["status"] == "logged_out"
