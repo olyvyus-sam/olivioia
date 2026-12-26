@@ -73,7 +73,7 @@ export function AdminLoginModal({ onSuccess }: AdminLoginModalProps) {
     setError(null);
     try {
       const endpoint = step === "mfa_setup" ? "/api/v1/auth/admin/mfa/confirm" : "/api/v1/auth/admin/mfa/verify";
-      const data = await fetchAdminApi(endpoint, {
+      const data = await fetchAdminApi<{ recovery_codes?: string[] }>(endpoint, {
         method: "POST",
         body: JSON.stringify({ code: totpCode.trim() }),
       });
