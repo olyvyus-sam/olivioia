@@ -317,6 +317,22 @@ class ExamNoticeParserService:
         # REGRA ZERO FABRICATION (SSOT): jamais preencher disciplinas ou tópicos genéricos
         # sem evidência textual explícita no edital. A extração semântica profunda ocorre via IA + Validação SSOT.
         disciplines: List[NoticeDisciplineItem] = []
+        seen_disc = set()
+        for page_num, page_text in pages:
+            m_cp = re.search(r"(?im)^\s*conte[úu]do\s+program[áa]tico\s*:\s*$", page_text or "")
+            if not m_cp:
+                continue
+            tail = (page_text or "")[m_cp.end():]
+            for raw_line in tail.splitlines():
+                line = raw_line.strip(" \t-•*0123456789.)")
+                if not line or len(line) < 4 or len(line) > 120:
+                    continue
+                if re.match(r"(?i)^(anexo|cap[ií]tulo|se[çc][ãa]o|disposi[çc][õo]es|cronograma|edital|p[áa]gina)\b", line):
+                    break
+                key = ExamNoticeParserService.scope_key(line)
+                if key and key not in seen_disc:
+                    seen_disc.add(key)
+                    disciplines.append(NoticeDisciplineItem(name=line, topics=[], weight=1.0, question_count=0, source_page=page_num))
 
         # 7. Critérios de Aprovação e Eliminação (nunca fabricar regras padrão)
         approval_criteria = "não informado"
