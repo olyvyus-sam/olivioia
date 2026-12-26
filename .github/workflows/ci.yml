@@ -72,6 +72,7 @@ jobs:
         env:
           DATABASE_URL: "postgresql+asyncpg://concurso_user:concurso_dev_password_secret@127.0.0.1:5432/concurso_db"
           REDIS_URL: "redis://127.0.0.1:6379/0"
+          PAYMENTS_ENABLED: false
           ENVIRONMENT: test
           PYTHONPATH: "."
         run: |
