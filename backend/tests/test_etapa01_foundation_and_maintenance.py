@@ -140,7 +140,7 @@ async def test_etapa01_p0_independent_maintenance_and_server_503():
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         r_adm = await client.post("/api/v1/auth/admin/login", json={"email": admin_email, "password": admin_pwd})
         assert r_adm.status_code == 200
-        adm_headers = {"Authorization": "Bearer " + r_adm.json()["access_token"]}
+        adm_headers = await _complete_mfa_csrf(client, r_adm)
 
         # Login de estudante normal
         r_stu = await client.post(
@@ -297,7 +297,7 @@ async def test_etapa01a_simultaneous_precedence_and_active_schedule():
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         r_adm = await client.post("/api/v1/auth/admin/login", json={"email": admin_email, "password": admin_pwd})
         assert r_adm.status_code == 200
-        adm_headers = {"Authorization": "Bearer " + r_adm.json()["access_token"]}
+        adm_headers = await _complete_mfa_csrf(client, r_adm)
 
         # 1. Ativa landing_page E global_system simultaneamente
         r1 = await client.put(
