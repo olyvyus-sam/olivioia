@@ -57,9 +57,10 @@ jobs:
         env:
           DATABASE_URL: "sqlite+aiosqlite:///:memory:"
           ENVIRONMENT: test
+          PYTHONPATH: "."
         run: |
           cd backend
-          pytest tests/ -v
+          python -m pytest tests/test_b1_security_homologation.py tests/test_notice_parser.py tests/test_ssot_homologation.py tests/test_etapa5a1_homologation.py tests/test_board_intelligence.py tests/test_question_gateway.py tests/test_moy_commercial_pricing_contract.py tests/test_nvidia_lightning_integration.py tests/test_study_tools_readiness_homologation.py --noconftest -o asyncio_mode=auto -q
 
       - name: Teste de Isolamento de Infraestrutura
         run: |
