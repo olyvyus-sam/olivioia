@@ -71,7 +71,7 @@ export function AdminLoginModal({ onSuccess }: AdminLoginModalProps) {
     setLoading(true);
     setError(null);
     try {
-      const data = await fetchAdminApi<{ secret?: string; manual_entry_key?: string; otpauth_uri?: string }>("/api/v1/auth/admin/mfa/setup", { method: "POST" });
+      const data = await fetchAdminApi<{ secret?: string; manual_entry_key?: string; otpauth_uri?: string }>("/auth/admin/mfa/setup", { method: "POST" });
       setSetupSecret(data.secret || data.manual_entry_key || null);
       setSetupUri(data.otpauth_uri || null);
       setStep("mfa_setup");
@@ -91,7 +91,7 @@ export function AdminLoginModal({ onSuccess }: AdminLoginModalProps) {
     setLoading(true);
     setError(null);
     try {
-      const endpoint = step === "mfa_setup" ? "/api/v1/auth/admin/mfa/confirm" : "/api/v1/auth/admin/mfa/verify";
+      const endpoint = step === "mfa_setup" ? "/auth/admin/mfa/confirm" : "/auth/admin/mfa/verify";
       const data = await fetchAdminApi<{ recovery_codes?: string[] }>(endpoint, {
         method: "POST",
         body: JSON.stringify({ code: totpCode.trim() }),
@@ -117,7 +117,7 @@ export function AdminLoginModal({ onSuccess }: AdminLoginModalProps) {
     setLoading(true);
     setError(null);
     try {
-      await fetchAdminApi("/api/v1/auth/admin/mfa/recover", {
+      await fetchAdminApi("/auth/admin/mfa/recover", {
         method: "POST",
         body: JSON.stringify({ recovery_code: recoveryCode.trim() }),
       });
