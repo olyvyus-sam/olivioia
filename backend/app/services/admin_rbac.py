@@ -289,6 +289,9 @@ async def get_current_admin_context(
             session_obj.last_seen_at = now
             await db.flush()
 
+    from app.core.csrf_protection import validate_csrf_and_origin
+    validate_csrf_and_origin(request, expected_subject=str(user.id))
+
     rbac_role = await resolve_admin_rbac_role(db, user)
     perms = RBAC_ROLES.get(rbac_role, RBAC_ROLES["readonly"])["permissions"]
     return AdminContext(
@@ -307,6 +310,7 @@ def require_admin_permission(required: str | Sequence[str]):
     async def checker(
         ctx: Annotated[AdminContext, Depends(get_current_admin_context)],
     ) -> AdminContext:
+        enforce_admin_mfa_verified(ctx.session)
         missing = [p for p in required_list if p not in ctx.permissions]
         if missing:
             raise HTTPException(
@@ -317,6 +321,19 @@ def require_admin_permission(required: str | Sequence[str]):
 
     return checker
 
+
+
+
+def enforce_admin_mfa_verified(session_obj: Optional[AdminSession]) -> None:
+    """B1.1: Bloqueia qualquer operação administrativa se o segundo fator (MFA/TOTP) não foi validado na sessão."""
+    if session_obj is None or not bool(getattr(session_obj, "mfa_verified", False)):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "ADMIN_MFA_REQUIRED",
+                "message": "Autenticação de dois fatores (MFA/TOTP) obrigatória para acessar o Console Administrativo.",
+            },
+        )
 
 def is_cookie_secure() -> bool:
     return str(getattr(settings, "ENVIRONMENT", "")).lower() == "production"

@@ -540,6 +540,7 @@ async def _find_user_by_identifier(db: AsyncSession, identifier: str):
 
 @router.post("/login", response_model=Token)
 async def login(
+    response: Response,
     form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
     db: AsyncSession = Depends(get_db),
 ):
@@ -561,6 +562,9 @@ async def login(
     access_token = create_access_token(subject=user.id, expires_delta=long_exp)
     refresh_token = create_refresh_token(subject=user.id)
 
+    from app.core.csrf_protection import set_csrf_cookie, set_student_session_cookie
+    set_student_session_cookie(response, access_token)
+    set_csrf_cookie(response, str(user.id))
     return Token(
         access_token=access_token,
         refresh_token=refresh_token,
@@ -571,6 +575,7 @@ async def login(
 
 @router.post("/login/json", response_model=Token)
 async def login_json(
+    response: Response,
     login_data: LoginRequest,
     db: AsyncSession = Depends(get_db),
 ):
@@ -592,6 +597,9 @@ async def login_json(
     access_token = create_access_token(subject=user.id, expires_delta=long_exp)
     refresh_token = create_refresh_token(subject=user.id)
 
+    from app.core.csrf_protection import set_csrf_cookie, set_student_session_cookie
+    set_student_session_cookie(response, access_token)
+    set_csrf_cookie(response, str(user.id))
     return Token(
         access_token=access_token,
         refresh_token=refresh_token,
@@ -646,7 +654,9 @@ async def admin_login_json(
         )
 
     now = datetime.now(timezone.utc)
-    admin_exp = timedelta(hours=8)
+    admin_ttl_hours = int(getattr(settings, 'ADMIN_SESSION_TTL_HOURS', 8))
+    admin_ttl_seconds = admin_ttl_hours * 3600
+    admin_exp = timedelta(hours=admin_ttl_hours)
     jti = uuid.uuid4().hex
     rbac_role = await resolve_admin_rbac_role(db, user)
 
@@ -679,7 +689,7 @@ async def admin_login_json(
             action="admin_login",
             target_type="session",
             target_id=jti,
-            details_json={"scope": "admin", "rbac_role": rbac_role, "ttl_hours": 8},
+            details_json={"scope": "admin", "rbac_role": rbac_role, "ttl_hours": admin_ttl_hours},
             ip_address=ip_addr,
         )
     )
@@ -688,18 +698,20 @@ async def admin_login_json(
     response.set_cookie(
         key=ADMIN_COOKIE_NAME,
         value=access_token,
-        max_age=8 * 3600,
+        max_age=admin_ttl_seconds,
         httponly=True,
         secure=is_cookie_secure(),
         samesite="lax",
         path="/",
     )
+    from app.core.csrf_protection import set_csrf_cookie
+    set_csrf_cookie(response, str(user.id), max_age=admin_ttl_seconds)
 
     return Token(
         access_token=access_token,
         refresh_token=refresh_token,
         token_type="bearer",
-        expires_in=8 * 3600,
+        expires_in=admin_ttl_seconds,
     )
 
 
@@ -825,3 +837,196 @@ async def get_current_user_profile(
     current_user: Annotated[User, Depends(get_current_user)],
 ):
     return current_user
+
+
+# =============================================================================
+# B1 — LOGOUT ESTUDANTE (COOKIES HTTPONLY) E MFA ADMINISTRATIVO (TOTP + RECOVERY)
+from app.services.admin_rbac import AdminContext, get_current_admin_context
+
+
+# =============================================================================
+
+@router.post("/logout", summary="Encerrar sessão do estudante e limpar cookies HttpOnly/CSRF")
+async def student_logout(response: Response):
+    from app.core.csrf_protection import clear_auth_cookies
+    clear_auth_cookies(response)
+    return {"status": "ok"}
+
+
+@router.post("/admin/mfa/setup", summary="Gerar segredo TOTP criptografado e URI otpauth para o administrador")
+async def admin_mfa_setup(
+    ctx: Annotated["AdminContext", Depends(get_current_admin_context)],
+    db: AsyncSession = Depends(get_db),
+):
+    from app.services.admin_mfa_service import (
+        AdminMfaCredential,
+        build_otpauth_uri,
+        encrypt_totp_secret,
+        generate_totp_secret,
+        get_admin_mfa_credential,
+    )
+    cred = await get_admin_mfa_credential(db, ctx.user.id)
+    if cred and cred.is_enabled:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="MFA já está ativo para esta conta administrativa. Revogue antes de reconfigurar.",
+        )
+    secret = generate_totp_secret()
+    enc = encrypt_totp_secret(secret)
+    if cred:
+        cred.encrypted_secret = enc
+        cred.is_enabled = False
+        cred.failed_attempts = 0
+        cred.locked_until = None
+    else:
+        cred = AdminMfaCredential(
+            id=uuid.uuid4(),
+            user_id=ctx.user.id,
+            encrypted_secret=enc,
+            is_enabled=False,
+        )
+        db.add(cred)
+    await db.commit()
+    return {
+        "mfa_enabled": False,
+        "otpauth_uri": build_otpauth_uri(ctx.user.email, secret),
+        "manual_entry_key": secret,
+        "issuer": "MOY Gestao",
+        "period_seconds": 30,
+        "digits": 6,
+    }
+
+
+@router.post("/admin/mfa/confirm", summary="Confirmar TOTP inicial, ativar MFA e emitir códigos de recuperação")
+async def admin_mfa_confirm(
+    payload: dict,
+    response: Response,
+    ctx: Annotated["AdminContext", Depends(get_current_admin_context)],
+    db: AsyncSession = Depends(get_db),
+):
+    from app.core.csrf_protection import set_csrf_cookie
+    from app.services.admin_mfa_service import (
+        check_mfa_lockout,
+        decrypt_totp_secret,
+        generate_recovery_codes,
+        get_admin_mfa_credential,
+        record_mfa_failure,
+        record_mfa_success,
+        verify_totp_code,
+    )
+    code = str(payload.get("code") or "").strip()
+    cred = await get_admin_mfa_credential(db, ctx.user.id)
+    if not cred:
+        raise HTTPException(status_code=400, detail="Execute /auth/admin/mfa/setup antes de confirmar.")
+    locked, rem = check_mfa_lockout(cred)
+    if locked:
+        raise HTTPException(status_code=429, detail=f"MFA temporariamente bloqueado. Tente em {rem}s.")
+
+    secret = decrypt_totp_secret(cred.encrypted_secret)
+    ok, matched_step, reason = verify_totp_code(secret, code, last_totp_step=cred.last_totp_step)
+    if not ok:
+        record_mfa_failure(cred)
+        await db.commit()
+        raise HTTPException(status_code=401, detail=f"Código TOTP inválido ({reason}).")
+
+    plain_codes, hashed_codes = generate_recovery_codes(8)
+    now = datetime.now(timezone.utc)
+    cred.is_enabled = True
+    cred.confirmed_at = now
+    cred.recovery_codes_hashes = hashed_codes
+    record_mfa_success(cred, matched_step=matched_step)
+    if ctx.session:
+        ctx.session.mfa_verified = True
+        if hasattr(ctx.session, "mfa_verified_at"):
+            ctx.session.mfa_verified_at = now
+    await db.commit()
+    set_csrf_cookie(response, str(ctx.user.id))
+    return {
+        "mfa_enabled": True,
+        "mfa_verified": True,
+        "recovery_codes": plain_codes,
+        "warning": "Guarde os 8 códigos de recuperação em local seguro. Eles não serão exibidos novamente.",
+    }
+
+
+@router.post("/admin/mfa/verify", summary="Validar segundo fator TOTP na sessão administrativa atual")
+async def admin_mfa_verify(
+    payload: dict,
+    response: Response,
+    ctx: Annotated["AdminContext", Depends(get_current_admin_context)],
+    db: AsyncSession = Depends(get_db),
+):
+    from app.core.csrf_protection import set_csrf_cookie
+    from app.services.admin_mfa_service import (
+        check_mfa_lockout,
+        decrypt_totp_secret,
+        get_admin_mfa_credential,
+        record_mfa_failure,
+        record_mfa_success,
+        verify_totp_code,
+    )
+    code = str(payload.get("code") or "").strip()
+    cred = await get_admin_mfa_credential(db, ctx.user.id)
+    if not cred or not cred.is_enabled:
+        raise HTTPException(status_code=400, detail="MFA ainda não configurado para esta conta.")
+    locked, rem = check_mfa_lockout(cred)
+    if locked:
+        raise HTTPException(status_code=429, detail=f"MFA temporariamente bloqueado. Tente em {rem}s.")
+
+    secret = decrypt_totp_secret(cred.encrypted_secret)
+    ok, matched_step, reason = verify_totp_code(secret, code, last_totp_step=cred.last_totp_step)
+    if not ok:
+        record_mfa_failure(cred)
+        await db.commit()
+        raise HTTPException(status_code=401, detail=f"Código TOTP inválido ou reutilizado ({reason}).")
+
+    now = datetime.now(timezone.utc)
+    record_mfa_success(cred, matched_step=matched_step)
+    if ctx.session:
+        ctx.session.mfa_verified = True
+        if hasattr(ctx.session, "mfa_verified_at"):
+            ctx.session.mfa_verified_at = now
+    await db.commit()
+    set_csrf_cookie(response, str(ctx.user.id))
+    return {"mfa_verified": True, "verified_at": now.isoformat()}
+
+
+@router.post("/admin/mfa/recover", summary="Recuperação administrativa auditada com código de uso único")
+async def admin_mfa_recover(
+    payload: dict,
+    response: Response,
+    ctx: Annotated["AdminContext", Depends(get_current_admin_context)],
+    db: AsyncSession = Depends(get_db),
+):
+    from app.core.csrf_protection import set_csrf_cookie
+    from app.services.admin_mfa_service import (
+        check_mfa_lockout,
+        get_admin_mfa_credential,
+        record_mfa_failure,
+        record_mfa_success,
+        verify_and_consume_recovery_code,
+    )
+    code = str(payload.get("recovery_code") or "").strip()
+    cred = await get_admin_mfa_credential(db, ctx.user.id)
+    if not cred or not cred.is_enabled:
+        raise HTTPException(status_code=400, detail="MFA não ativo para esta conta.")
+    locked, rem = check_mfa_lockout(cred)
+    if locked:
+        raise HTTPException(status_code=429, detail=f"MFA temporariamente bloqueado. Tente em {rem}s.")
+
+    ok, remaining = verify_and_consume_recovery_code(code, list(cred.recovery_codes_hashes or []))
+    if not ok:
+        record_mfa_failure(cred)
+        await db.commit()
+        raise HTTPException(status_code=401, detail="Código de recuperação inválido ou já utilizado.")
+
+    now = datetime.now(timezone.utc)
+    cred.recovery_codes_hashes = remaining
+    record_mfa_success(cred)
+    if ctx.session:
+        ctx.session.mfa_verified = True
+        if hasattr(ctx.session, "mfa_verified_at"):
+            ctx.session.mfa_verified_at = now
+    await db.commit()
+    set_csrf_cookie(response, str(ctx.user.id))
+    return {"mfa_verified": True, "remaining_recovery_codes": len(remaining)}

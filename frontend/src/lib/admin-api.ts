@@ -1,4 +1,8 @@
-export const ADMIN_TOKEN_KEY = "olivio_admin_token";
+/**
+ * B1.3 — Autenticação administrativa 100% via cookie HttpOnly (`moy_admin_session`) + CSRF double-submit (`X-CSRF-Token`).
+ * Zero armazenamento de tokens em localStorage ou sessionStorage.
+ */
+export const ADMIN_CSRF_COOKIE = "moy_csrf_token";
 
 export interface AdminMeProfile {
   id: string;
@@ -10,24 +14,35 @@ export interface AdminMeProfile {
   session_id?: string | null;
   expires_at?: string | null;
   active_sessions_count?: number;
+  mfa_verified?: boolean;
+  mfa_enabled?: boolean;
+}
+
+export function getCsrfTokenFromCookie(): string | null {
+  if (typeof document === "undefined") return null;
+  const match = document.cookie.match(/(?:^|;\s*)moy_csrf_token=([^;]+)/);
+  return match ? decodeURIComponent(match[1]) : null;
 }
 
 export function getAdminToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem(ADMIN_TOKEN_KEY);
+  // B1.3: credencial de sessão trafega exclusivamente em cookie HttpOnly.
+  return null;
 }
 
-export function setAdminToken(token: string): void {
+export function setAdminToken(_token: string): void {
   if (typeof window === "undefined") return;
-  localStorage.setItem(ADMIN_TOKEN_KEY, token);
   window.dispatchEvent(new CustomEvent("olivio:admin-session-changed"));
 }
 
 export function clearAdminToken(silent = false): void {
   if (typeof window === "undefined") return;
-  const hadToken = localStorage.getItem(ADMIN_TOKEN_KEY) !== null;
-  localStorage.removeItem(ADMIN_TOKEN_KEY);
-  if (!silent && hadToken) {
+  // Limpa eventuais resíduos legados sem jamais ler ou gravar novos tokens
+  try {
+    window.localStorage.removeItem("olivio_admin_token");
+  } catch {
+    // ignore
+  }
+  if (!silent) {
     window.dispatchEvent(new CustomEvent("olivio:admin-session-changed"));
   }
 }

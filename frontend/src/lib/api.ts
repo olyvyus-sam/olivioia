@@ -13,14 +13,17 @@ export async function fetchApi<T>(
   const authHeaders: Record<string, string> = {};
   if (token) {
     authHeaders["Authorization"] = `Bearer ${token}`;
-  } else if (typeof window !== "undefined") {
-    const storedToken = localStorage.getItem("concurso_token");
-    if (storedToken) {
-      authHeaders["Authorization"] = `Bearer ${storedToken}`;
+  }
+  if (typeof document !== "undefined") {
+    const method = (rest.method || "GET").toUpperCase();
+    if (["POST", "PUT", "PATCH", "DELETE"].includes(method)) {
+      const m = document.cookie.match(/(?:^|;\s*)moy_csrf_token=([^;]+)/);
+      if (m) authHeaders["X-CSRF-Token"] = decodeURIComponent(m[1]);
     }
   }
 
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    credentials: "include",
     headers: {
       "Content-Type": "application/json",
       ...authHeaders,

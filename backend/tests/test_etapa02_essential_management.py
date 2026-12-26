@@ -40,6 +40,30 @@ async def _mk_user(role: UserRoleEnum, prefix: str) -> tuple[str, str, uuid.UUID
         return email, pwd, u.id
 
 
+async def _complete_admin_mfa_and_csrf(client, r_login):
+    from app.services.admin_mfa_service import compute_totp_code
+    csrf = client.cookies.get("moy_csrf_token") or r_login.cookies.get("moy_csrf_token") or ""
+    hdrs = {
+        "Authorization": "Bearer " + r_login.json()["access_token"],
+        "X-CSRF-Token": csrf,
+    }
+    # Prova B1 HTTP real: sem MFA, endpoint operacional bloqueia com 403 ADMIN_MFA_REQUIRED
+    r_pre = await client.get("/api/v1/admin/essential/executive?competence_month=2099-01", headers=hdrs)
+    assert r_pre.status_code == 403
+    r_setup = await client.post("/api/v1/auth/admin/mfa/setup", headers=hdrs)
+    assert r_setup.status_code == 200, r_setup.text
+    secret = r_setup.json()["manual_entry_key"]
+    code, _ = compute_totp_code(secret)
+    r_conf = await client.post("/api/v1/auth/admin/mfa/confirm", headers=hdrs, json={"code": code})
+    assert r_conf.status_code == 200, r_conf.text
+    assert r_conf.json()["mfa_verified"] is True
+    assert len(r_conf.json()["recovery_codes"]) == 8
+    # Atualiza CSRF após rotação da sessão pós-MFA
+    new_csrf = client.cookies.get("moy_csrf_token") or r_conf.cookies.get("moy_csrf_token") or csrf
+    hdrs["X-CSRF-Token"] = new_csrf
+    return hdrs
+
+
 @pytest.mark.asyncio
 async def test_etapa02_executive_precision_and_priority_actions():
     admin_email, admin_pwd, _ = await _mk_user(UserRoleEnum.ADMIN, "e2_exec")
@@ -47,7 +71,7 @@ async def test_etapa02_executive_precision_and_priority_actions():
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         r_login = await client.post("/api/v1/auth/admin/login", json={"email": admin_email, "password": admin_pwd})
         assert r_login.status_code == 200
-        hdrs = {"Authorization": "Bearer " + r_login.json()["access_token"]}
+        hdrs = await _complete_admin_mfa_and_csrf(client, r_login)
 
         # 1. Visão Executiva v2 em mês sem registros (2099-01) -> ticket médio e margem devem ser denominator_zero (NUNCA R$ 0,00!)
         r_empty = await client.get("/api/v1/admin/essential/executive?competence_month=2099-01", headers=hdrs)
@@ -112,7 +136,7 @@ async def test_etapa02_users_8_axes_and_finance_and_commercial():
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         r_login = await client.post("/api/v1/auth/admin/login", json={"email": admin_email, "password": admin_pwd})
         assert r_login.status_code == 200
-        hdrs = {"Authorization": "Bearer " + r_login.json()["access_token"]}
+        hdrs = await _complete_admin_mfa_and_csrf(client, r_login)
 
         # 1. Módulo 03 — Usuários com busca + 8 eixos multidimensionais + ações reais auditadas
         r_users = await client.get(f"/api/v1/admin/essential/users?q={stu_email}", headers=hdrs)

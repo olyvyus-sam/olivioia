@@ -31,7 +31,7 @@ async def get_current_user(
         detail="Credenciais inválidas ou expiradas",
         headers={"WWW-Authenticate": "Bearer"},
     )
-    effective_token = token or request.cookies.get(ADMIN_COOKIE_NAME)
+    effective_token = token or request.cookies.get("moy_student_session") or request.cookies.get(ADMIN_COOKIE_NAME)
     if not effective_token:
         raise credentials_exception
 
@@ -70,6 +70,8 @@ async def get_current_user(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN, detail="Usuário desativado"
         )
+    from app.core.csrf_protection import validate_csrf_and_origin
+    validate_csrf_and_origin(request, expected_subject=str(user.id))
     return user
 
 
