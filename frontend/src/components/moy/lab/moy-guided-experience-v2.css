@@ -1,0 +1,363 @@
+/* ==========================================================================
+   MOY — Etapa 06-C.3.4.2-R2.1 (MOY GUIDED EXPERIENCE 2.0)
+   Composição Tripartida (28% / 44% / 28%), Estabilidade Geométrica (<= 1px),
+   Aproveitamento Horizontal (max-width: 1800px) e Revisão Tipográfica (>= 16px).
+   CSS 100% autossuficiente e isolado (prefixo .moy-ge2-*).
+   ========================================================================== */
+
+.moy-ge2-section {
+  --ge2-max-width: 1800px;
+  --ge2-gutter: clamp(1.25rem, 3.2vw, 4rem);
+  --ge2-bg: #EDF3F9;
+  --ge2-navy: #082446;
+  --ge2-orange: #EA731A;
+  --ge2-orange-text: #B54F08;
+  --ge2-orange-accent: #C24D07;
+  --ge2-surface: #FFFFFF;
+
+  position: relative;
+  width: 100%;
+  background-color: var(--ge2-bg);
+  color: var(--ge2-navy);
+  font-family: var(--font-inter, "Inter", system-ui, -apple-system, sans-serif);
+  padding-block: clamp(3rem, 5vw, 5.25rem);
+  overflow-x: clip;
+}
+
+.moy-ge2-section p,
+.moy-ge2-section h2,
+.moy-ge2-section h3,
+.moy-ge2-section h4,
+.moy-ge2-section li,
+.moy-ge2-section span,
+.moy-ge2-section button {
+  text-align: left;
+  hyphens: none;
+  -webkit-hyphens: none;
+}
+
+.moy-ge2-heading {
+  font-family: var(--font-plus-jakarta, "Plus Jakarta Sans", system-ui, sans-serif);
+}
+
+.moy-ge2-container {
+  width: 100%;
+  max-width: var(--ge2-max-width);
+  margin-inline: auto;
+  padding-inline: var(--ge2-gutter);
+  box-sizing: border-box;
+}
+
+.moy-ge2-h2 {
+  font-family: var(--font-plus-jakarta, "Plus Jakarta Sans", system-ui, sans-serif);
+  font-size: clamp(2.15rem, 3vw, 3.45rem);
+  font-weight: 800;
+  line-height: 1.07;
+  letter-spacing: -0.028em;
+  color: var(--ge2-navy);
+  text-wrap: balance;
+}
+
+.moy-ge2-h2-accent {
+  font-style: italic;
+  color: var(--ge2-orange-accent);
+}
+
+.moy-ge2-lead {
+  font-size: clamp(1.125rem, 1.22vw, 1.3rem);
+  line-height: 1.5;
+  color: #243B55;
+  max-width: 38ch;
+  text-wrap: pretty;
+}
+
+/* Grade responsiva: Mobile (1 col) -> Tablet (2 cols + Evolução abaixo) -> Desktop (28/44/28) */
+.moy-ge2-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.75rem;
+  align-items: start;
+}
+
+@media (min-width: 768px) and (max-width: 1199px) {
+  .moy-ge2-grid {
+    grid-template-columns: minmax(0, 38fr) minmax(0, 62fr);
+    column-gap: 2rem;
+    row-gap: 2rem;
+  }
+
+  .moy-ge2-col-evolution {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 1200px) {
+  .moy-ge2-grid {
+    grid-template-columns: minmax(0, 28fr) minmax(0, 44fr) minmax(0, 28fr);
+    column-gap: clamp(1.5rem, 2.3vw, 3rem);
+    row-gap: 0;
+    align-items: stretch;
+    min-height: 960px;
+  }
+}
+
+@media (min-width: 1600px) {
+  .moy-ge2-grid {
+    min-height: 840px;
+  }
+}
+
+/* Trajetória vertical de 5 etapas (somente >= 768px; mobile usa pill + botões abaixo do carrossel) */
+.moy-ge2-journey {
+  position: relative;
+  display: none;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+@media (min-width: 768px) {
+  .moy-ge2-journey {
+    display: flex;
+  }
+}
+
+.moy-ge2-journey-rail {
+  position: absolute;
+  left: 18px;
+  top: 22px;
+  bottom: 22px;
+  width: 2px;
+  background-color: #CBD9E8;
+  border-radius: 999px;
+  pointer-events: none;
+}
+
+.moy-ge2-journey-rail-fill {
+  width: 100%;
+  background-color: var(--ge2-orange);
+  border-radius: 999px;
+  transition: height 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.moy-ge2-step-btn {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.95rem;
+  padding: 0.55rem 0.5rem 0.55rem 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 0.9rem;
+}
+
+.moy-ge2-step-marker {
+  width: 38px;
+  height: 38px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-family: var(--font-plus-jakarta, "Plus Jakarta Sans", system-ui, sans-serif);
+  font-size: 0.875rem;
+  font-weight: 800;
+  transition: background-color 220ms ease, color 220ms ease, box-shadow 220ms ease;
+}
+
+.moy-ge2-step-marker[data-state="active"] {
+  background-color: var(--ge2-orange);
+  color: #FFFFFF;
+  box-shadow: 0 0 0 5px rgba(234, 115, 26, 0.2);
+}
+
+.moy-ge2-step-marker[data-state="done"] {
+  background-color: var(--ge2-navy);
+  color: #FFFFFF;
+}
+
+.moy-ge2-step-marker[data-state="upcoming"] {
+  background-color: #FFFFFF;
+  color: #4A607A;
+  border: 1.5px solid #C5D4E5;
+}
+
+/* Área estável da descrição ativa (overlay CSS Grid 1/1 -> 0px de salto vertical!) */
+.moy-ge2-desc-stack {
+  display: none;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 768px) {
+  .moy-ge2-desc-stack {
+    display: grid;
+  }
+}
+
+.moy-ge2-desc-item {
+  grid-area: 1 / 1;
+  transition: opacity 220ms ease;
+}
+
+.moy-ge2-desc-item[data-active="true"] {
+  opacity: 1;
+  visibility: visible;
+}
+
+.moy-ge2-desc-item[data-active="false"] {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   COLUNA CENTRAL — CARROSSEL COM ALTURA RIGOROSAMENTE ESTÁVEL (CSS GRID 1/1)
+   ========================================================================== */
+.moy-ge2-stage {
+  background-color: var(--ge2-surface);
+  border-radius: 28px;
+  border: 1px solid rgba(8, 36, 70, 0.08);
+  box-shadow: 0 28px 64px -32px rgba(8, 36, 70, 0.16), 0 4px 16px -6px rgba(8, 36, 70, 0.05);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.moy-ge2-stage-header {
+  padding: 1.25rem clamp(1.35rem, 2.2vw, 2.25rem) 0.75rem;
+  min-height: 64px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+/* Todos os 5 slides ocupam exatamente grid-area: 1 / 1 -> maior slide define altura estável */
+.moy-ge2-slides-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0.5rem clamp(1.35rem, 2.2vw, 2.25rem) 1.35rem;
+  flex: 1 1 auto;
+}
+
+@media (min-width: 1200px) {
+  .moy-ge2-slides-stack {
+    min-height: 640px;
+  }
+}
+
+.moy-ge2-slide-panel {
+  grid-area: 1 / 1;
+  min-width: 0;
+  transition: opacity 260ms ease, transform 260ms ease;
+}
+
+.moy-ge2-slide-panel[data-active="true"] {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0);
+  z-index: 2;
+}
+
+.moy-ge2-slide-panel[data-active="false"] {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(4px);
+  z-index: 1;
+}
+
+.moy-ge2-stage-footer {
+  padding: 1rem clamp(1.35rem, 2.2vw, 2.25rem);
+  border-top: 1px solid #E9EFF6;
+  background-color: #FAFBFD;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+/* Overlay 1/1 nos botões do rodapé -> 0px de salto ao alternar Pausar/Próxima <-> Recomeçar */
+.moy-ge2-footer-actions-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+}
+
+.moy-ge2-footer-actions-layer {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.moy-ge2-footer-actions-layer[data-active="false"] {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   COLUNA DIREITA — EVOLUÇÃO PERMANENTE (SEM COMPETIR COMO 3º CARTÃO PESADO)
+   ========================================================================== */
+.moy-ge2-evolution {
+  background-color: rgba(255, 255, 255, 0.72);
+  border-radius: 26px;
+  border: 1px solid rgba(8, 36, 70, 0.08);
+  padding: clamp(1.35rem, 2vw, 2rem);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 100%;
+}
+
+.moy-ge2-evolution-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+@media (min-width: 1200px) {
+  .moy-ge2-evolution-item {
+    min-height: 140px;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 1199px) {
+  .moy-ge2-evolution-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.25rem;
+  }
+}
+
+/* Foco acessível WCAG 2.2 AA */
+.moy-ge2-section :focus-visible {
+  outline: 3px solid #082446;
+  outline-offset: 2px;
+}
+
+.moy-ge2-btn-dark:focus-visible {
+  outline: 3px solid #EA731A;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .moy-ge2-slide-panel,
+  .moy-ge2-desc-item,
+  .moy-ge2-journey-rail-fill,
+  .moy-ge2-step-marker {
+    transition-duration: 0.01ms !important;
+    transform: none !important;
+  }
+}

@@ -1,4 +1,5 @@
 import re
+import unicodedata
 from dataclasses import asdict, dataclass
 from typing import Any, Dict, List, Optional
 
@@ -13,6 +14,8 @@ class NoticePositionItem:
     vacancies_cr: bool
     stages: List[str]
     source_page: int
+    specialty: str = ""
+    source_excerpt: str = ""
 
 
 @dataclass
@@ -22,6 +25,15 @@ class NoticeDisciplineItem:
     question_count: int
     topics: List[str]
     source_page: int
+
+
+@dataclass
+class ScopedSyllabusBlock:
+    positions: tuple[str, ...]
+    common_all: bool
+    discipline: str
+    discipline_page: int
+    topics: List[tuple[str, int]]
 
 
 @dataclass
@@ -43,6 +55,125 @@ class ParsedNoticeData:
 
 
 class ExamNoticeParserService:
+    @staticmethod
+    def scope_key(value: str) -> str:
+        plain = unicodedata.normalize("NFKD", value.casefold())
+        plain = "".join(char for char in plain if not unicodedata.combining(char))
+        return " ".join(re.findall(r"\w+", plain))
+
+    @classmethod
+    def extract_scoped_syllabus(
+        cls, pages: List[tuple[int, str]], position_names: List[str],
+    ) -> tuple[List[ScopedSyllabusBlock], set[str]]:
+        """Recognize explicit syllabus headings and labelled table rows, preserving page scope."""
+        known: Dict[str, List[str]] = {}
+        for name in position_names:
+            key = cls.scope_key(name)
+            known.setdefault(key, []).append(name)
+        all_positions = tuple(name for names in known.values() if len(names) == 1 for name in names)
+        blocks: List[ScopedSyllabusBlock] = []
+        scope: tuple[str, ...] = ()
+        active = False
+        is_common = False
+        current: Optional[ScopedSyllabusBlock] = None
+        table_header: Optional[List[str]] = None
+        completed: set[str] = set()
+        explicit_scope_positions: set[str] = set()
+        section_specific_topic_positions: set[str] = set()
+        full_name = ""
+
+        def selected(value: str) -> tuple[str, ...]:
+            # A plain title resolves only if it is unambiguous in this version of the notice.
+            names = known.get(cls.scope_key(value), [])
+            return tuple(names) if len(names) == 1 else ()
+
+        def add_topic(value: str, page: int) -> None:
+            if current is not None:
+                topics = [item.strip(" .") for item in value.split(";") if item.strip(" .")]
+                current.topics.extend((item, page) for item in topics)
+                if topics and not current.common_all:
+                    section_specific_topic_positions.update(current.positions)
+
+        for page, content in sorted(pages):
+            for raw in content.splitlines():
+                line = raw.strip()
+                if not line:
+                    continue
+                key = cls.scope_key(line)
+                if key in {"fim do conteudo programatico", "fim do programa de prova"}:
+                    # A common block alone does not prove that each position's
+                    # full content was listed. Only explicitly scoped positions
+                    # with topics in this program section can be marked complete.
+                    if active and not is_common and current is not None and current.topics:
+                        completed.update(scope)
+                    completed.update(section_specific_topic_positions)
+                    section_specific_topic_positions.clear()
+                    active, table_header, current = False, None, None
+                    continue
+
+                if re.match(r"^(?:\d+\s+)?(?:das inscricoes|dos recursos|da classificacao|das disposicoes finais)$", key):
+                    active, scope, current, table_header = False, (), None, None
+                    continue
+                if key in {"conteudo programatico", "programa de prova", "conteudo programatico do edital"}:
+                    active, scope, is_common, current, table_header = True, (), False, None, None
+                    section_specific_topic_positions.clear()
+                    continue
+                if re.fullmatch(r"(?:conteudo programatico |conteudos |conhecimentos )?comuns? a todos os cargos", key):
+                    scope, active, is_common, current, table_header = all_positions, True, True, None, None
+                    continue
+                scoped_header = re.match(r"^(?:conte[uú]do program[aá]tico|programa de prova)\s*[-–—:]\s*(.+)$", line, re.I)
+                if scoped_header:
+                    scope = selected(scoped_header.group(1))
+                    explicit_scope_positions.update(scope)
+                    active, is_common, current, table_header = True, False, None, None
+                    continue
+                cargo = re.match(r"^(?:cargo|fun[çc][ãa]o)\s*:\s*(.+)$", line, re.I)
+                if cargo:
+                    full_name = cargo.group(1)
+                    scope, is_common, current, table_header = selected(full_name), False, None, None
+                    explicit_scope_positions.update(scope)
+                    continue
+                specialty = re.match(r"^especialidade\s*:\s*(.+)$", line, re.I)
+                if specialty:
+                    scope = selected(f"{full_name} {specialty.group(1)}")
+                    explicit_scope_positions.update(scope)
+                    is_common, current, table_header = False, None, None
+                    continue
+
+                if "|" in line:
+                    cells = [cell.strip() for cell in line.strip("|").split("|")]
+                    keys = [cls.scope_key(cell) for cell in cells]
+                    if "cargo" in keys and "disciplina" in keys and any(
+                        column in keys for column in ("topicos", "conteudo programatico")
+                    ):
+                        table_header, active, current = keys, True, None
+                        continue
+                    if table_header is not None and len(cells) == len(table_header):
+                        row = dict(zip(table_header, cells))
+                        title = " ".join(filter(None, (row["cargo"], row.get("especialidade"))))
+                        common = cls.scope_key(title) == "todos os cargos"
+                        targets = all_positions if common else selected(title)
+                        if targets and row["disciplina"]:
+                            scope = targets
+                            if not common:
+                                explicit_scope_positions.update(targets)
+                            current = ScopedSyllabusBlock(targets, common, row["disciplina"], page, [])
+                            blocks.append(current)
+                            add_topic(row.get("topicos") or row.get("conteudo programatico") or "", page)
+                        continue
+
+                if not active or not scope:
+                    continue
+                label = re.match(r"^disciplina\s*:\s*(.+)$", line, re.I)
+                if label:
+                    current = ScopedSyllabusBlock(scope, is_common, label.group(1).strip(" ."), page, [])
+                    blocks.append(current)
+                    continue
+                topic = re.match(r"^(?:t[oó]picos?\s*:\s*|[-•]\s+)(.+)$", line, re.I)
+                if topic:
+                    add_topic(topic.group(1), page)
+        return blocks, completed.intersection(explicit_scope_positions)
+
     @classmethod
     def parse_notice_text(cls, pages: List[tuple[int, str]]) -> ParsedNoticeData:
         """
@@ -53,13 +184,13 @@ class ExamNoticeParserService:
 
         # 1. Identificação do Órgão e Concurso
         org_match = re.search(
-            r"(?i)(TRIBUNAL DE JUSTI[ÇC]A|RECEITA FEDERAL|POL[ÍI]CIA FEDERAL|POL[ÍI]CIA CIVIL|MINIST[ÉE]RIO P[ÚU]BLICO|PREFEITURA MUNICIPAL DE [^\n,]+|SECRETARIA DE [^\n,]+|CONSELHO NACIONAL [^\n,]+|UNIVERSIDADE [^\n,]+)",
+            r"(?i)(TRIBUNAL DE CONTAS DA UNI[ÃA]O|TRIBUNAL DE CONTAS DO ESTADO [^\n,]+|TRIBUNAL DE JUSTI[ÇC]A|RECEITA FEDERAL|POL[ÍI]CIA FEDERAL|POL[ÍI]CIA CIVIL|MINIST[ÉE]RIO P[ÚU]BLICO|PREFEITURA MUNICIPAL DE [^\n,]+|SECRETARIA DE [^\n,]+|CONSELHO NACIONAL [^\n,]+|UNIVERSIDADE [^\n,]+)",
             full_text,
         )
         organization = org_match.group(1).strip() if org_match else "não informado"
 
         # 2. Número e Ano do Edital
-        notice_num_match = re.search(r"(?i)EDITAL\s*(?:DE ABERTURA)?\s*(?:N[º°o.]?\s*)?(\d+[\d/\-A-Z]*\d+)", full_text)
+        notice_num_match = re.search(r"(?i)EDITAL\s*(?:DE ABERTURA)?\s*(?:N[º°o.]?\s*)?(\d+(?:[\d/\-A-Z]*\d+)?)", full_text)
         notice_number = notice_num_match.group(1).strip() if notice_num_match else "não informado"
 
         year_match = re.search(r"\b(202[3-9]|203[0-5])\b", notice_number) or re.search(r"\b(202[3-9]|203[0-5])\b", full_text[:1000])
@@ -101,87 +232,112 @@ class ExamNoticeParserService:
         # 5. Extração de Cargos e Vagas
         positions: List[NoticePositionItem] = []
         pos_regex = re.compile(
-            r"(?i)(?:cargo|fun[çc][ãa]o):\s*([^\n;\-]+)",
+            r"(?im)^\s*(?:cargo|fun[çc][ãa]o):\s*([^\n;]+)",
         )
+        formal_cargo_regex = re.compile(r"(?im)^\s*\d+(?:\.\d+)?\s+DO CARGO DE\s+([^\n;]+)")
 
-        for page_num, text in pages:
-            matches = pos_regex.findall(text)
-            for m in matches:
-                title = m.strip()
-                if len(title) > 3 and not any(p.title.lower() == title.lower() for p in positions):
-                    # Procura salário próximo
-                    sal_match = re.search(r"(?i)(?:remunera[çc][ãa]o|vencimento[s]?)[^\d\n]*?R\$\s*([\d.,]+)", text)
-                    salary = f"R$ {sal_match.group(1)}" if sal_match else "não informado"
-
-                    # Procura vagas
-                    vac_match = re.search(r"(\d+)\s*vaga[s]?", text)
-                    vacancies = int(vac_match.group(1)) if vac_match else 0
-                    has_cr = "cadastro de reserva" in text.lower() or " cr " in text.lower() or " cr" in text.lower()
-
-                    # Escolaridade
-                    esc = "Superior" if "superior" in text.lower() else "Médio" if ("médio" in text.lower() or "medio" in text.lower()) else "não informado"
-
-                    positions.append(
-                        NoticePositionItem(
-                            title=title,
-                            education_level=esc,
-                            requirements="Diploma devidamente registrado ou certificado de conclusão conforme exigência do edital.",
-                            salary=salary,
-                            vacancies_direct=vacancies,
-                            vacancies_cr=has_cr,
-                            stages=["Prova Objetiva", "Prova Discursiva"] if "discursiva" in text.lower() else ["Prova Objetiva"],
-                            source_page=page_num,
-                        )
-                    )
-
-        if not positions:
-            positions.append(
-                NoticePositionItem(
-                    title=f"Cargo Geral — {organization}",
-                    education_level="não informado",
-                    requirements="não informado",
-                    salary="não informado",
-                    vacancies_direct=0,
-                    vacancies_cr=True,
-                    stages=["Prova Objetiva"],
-                    source_page=1,
+        def add_position(title: str, specialty: str, page_num: int) -> None:
+            title = title.strip()
+            specialty = specialty.strip()
+            if not title or cls.scope_key(title) == "todos os cargos":
+                return
+            label = f"{title} — {specialty}" if specialty else title
+            if any(cls.scope_key(p.title) == cls.scope_key(label) for p in positions):
+                return
+            page_text = next((text for number, text in pages if number == page_num), "")
+            lines = page_text.splitlines()
+            title_key = cls.scope_key(title)
+            evidence_lines: List[str] = []
+            for index, line in enumerate(lines):
+                line_key = cls.scope_key(line)
+                cargo_heading = bool(re.match(r"^\s*(?:cargo|fun[çc][ãa]o)\s*:", line, re.I)) or bool(
+                    re.match(r"^\s*\d+(?:\.\d+)?\s+DO CARGO DE\s+", line, re.I)
                 )
-            )
+                table_row = "|" in line and title_key in line_key
+                if title_key and title_key in line_key and (cargo_heading or table_row):
+                    evidence_lines = [line.strip()]
+                    if specialty:
+                        evidence_lines.extend(
+                            following.strip() for following in lines[index + 1:index + 3]
+                            if following.strip()
+                        )
+                    break
+            positions.append(NoticePositionItem(
+                title=label,
+                education_level="não informado",
+                requirements="não informado",
+                salary="não informado",
+                vacancies_direct=0,
+                vacancies_cr=False,
+                stages=[],
+                source_page=page_num,
+                specialty=specialty,
+                source_excerpt="\n".join(evidence_lines)[:1200],
+            ))
+
+        table_columns = None
+        for page_num, text in pages:
+            for match in formal_cargo_regex.finditer(text):
+                header = match.group(1).strip()
+                text_lines = text.splitlines()
+                line_index = next((idx for idx, line in enumerate(text_lines) if line.strip() == match.group(0).strip()), -1)
+                following_line = text_lines[line_index + 1].strip() if line_index >= 0 and line_index + 1 < len(text_lines) else ""
+                if re.match(r"ORIENTA[ÇC][ÃA]O\s*:", following_line, re.I):
+                    header = f"{header} {following_line}"
+                title = re.split(r"\s*[–—-]\s*(?:[ÁA]REA(?:\s+DE)?\s*:?|ESPECIALIDADE\s*:)", header, maxsplit=1, flags=re.I)[0].strip()
+                specialty_match = re.search(r"ESPECIALIDADE\s*:\s*([^–—;]+)", header, re.I)
+                orientation_match = re.search(r"ORIENTA[ÇC][ÃA]O\s*:\s*([^;]+)", header, re.I)
+                area_match = re.search(r"[ÁA]REA(?:\s+DE)?\s*:?\s*([^/–—;]+)", header, re.I)
+                specialty = " — ".join(part.strip(" .") for part in (
+                    specialty_match.group(1) if specialty_match else area_match.group(1) if area_match else "",
+                    orientation_match.group(1) if orientation_match else "",
+                ) if part.strip())
+                add_position(title, specialty, page_num)
+            for match in pos_regex.finditer(text):
+                title = match.group(1).strip()
+                inline = re.split(r"\s*[-–—]\s*especialidade\s*:\s*", title, maxsplit=1, flags=re.I)
+                following = re.match(r"\s*\n\s*especialidade\s*:\s*([^\n;]+)", text[match.end():], re.I)
+                add_position(inline[0], inline[1] if len(inline) == 2 else following.group(1) if following else "", page_num)
+            for raw in text.splitlines():
+                if "|" not in raw:
+                    continue
+                cells = [cell.strip() for cell in raw.strip().strip("|").split("|")]
+                keys = [cls.scope_key(cell) for cell in cells]
+                if "cargo" in keys and ("disciplina" in keys or "especialidade" in keys):
+                    table_columns = keys
+                    continue
+                if table_columns is not None and len(cells) == len(table_columns):
+                    row = dict(zip(table_columns, cells))
+                    if any(char.isalnum() for char in row["cargo"]):
+                        add_position(row["cargo"], row.get("especialidade", ""), page_num)
+
+        # REGRA ZERO FABRICATION: nunca inventar "Cargo Geral" quando nenhum cargo for extraído com evidência.
 
         # 6. Extração de Disciplinas e Conteúdo Programático
+        # REGRA ZERO FABRICATION (SSOT): jamais preencher disciplinas ou tópicos genéricos
+        # sem evidência textual explícita no edital. A extração semântica profunda ocorre via IA + Validação SSOT.
         disciplines: List[NoticeDisciplineItem] = []
-        standard_disciplines = [
-            ("Língua Portuguesa", 2.0, ["Compreensão e interpretação de textos", "Ortografia oficial", "Crase", "Sintaxe da oração e do período", "Pontuação"]),
-            ("Direito Constitucional", 2.0, ["Princípios Fundamentais (Art. 1º a 4º)", "Direitos e Garantias Fundamentais (Art. 5º)", "Administração Pública (Art. 37 a 41)", "Poder Judiciário"]),
-            ("Direito Administrativo", 2.0, ["Regime Jurídico Administrativo", "Atos Administrativos", "Poderes da Administração", "Licitações e Contratos", "Responsabilidade Civil do Estado"]),
-            ("Direito Processual Civil", 1.5, ["Atos Processuais", "Prazos", "Competência", "Recursos em Espécie"]),
-            ("Raciocínio Lógico-Matemático", 1.0, ["Proposições lógicas", "Tabelas-verdade", "Equivalências lógicas", "Diagramas lógicos"]),
-            ("Informática", 1.0, ["Sistemas Operacionais", "Suíte de Escritório", "Navegadores e Correio Eletrônico", "Segurança da Informação"]),
-        ]
-
-        # Verifica menção das disciplinas nas páginas
-        for disc_name, default_weight, default_topics in standard_disciplines:
-            found_page = None
-            for p_num, p_text in pages:
-                if re.search(rf"(?i)\b{re.escape(disc_name)}\b", p_text):
-                    found_page = p_num
+        seen_disc = set()
+        for page_num, page_text in pages:
+            m_cp = re.search(r"(?im)^\s*conte[úu]do\s+program[áa]tico\s*:\s*$", page_text or "")
+            if not m_cp:
+                continue
+            tail = (page_text or "")[m_cp.end():]
+            for raw_line in tail.splitlines():
+                line = raw_line.strip(" \t-•*0123456789.)")
+                if not line or len(line) < 4 or len(line) > 120:
+                    continue
+                if re.match(r"(?i)^(anexo|cap[ií]tulo|se[çc][ãa]o|disposi[çc][õo]es|cronograma|edital|p[áa]gina)\b", line):
                     break
+                key = ExamNoticeParserService.scope_key(line)
+                if key and key not in seen_disc:
+                    seen_disc.add(key)
+                    disciplines.append(NoticeDisciplineItem(name=line, topics=[], weight=1.0, question_count=0, source_page=page_num))
 
-            if found_page is not None or len(disciplines) < 3:
-                disciplines.append(
-                    NoticeDisciplineItem(
-                        name=disc_name,
-                        weight=default_weight,
-                        question_count=15 if "Portuguesa" in disc_name else 10,
-                        topics=default_topics,
-                        source_page=found_page or 1,
-                    )
-                )
-
-        # 7. Critérios de Aprovação e Eliminação
-        approval_criteria = "Mínimo de 50% de acertos no total da prova objetiva e não zerar nenhuma disciplina eliminatória."
-        elimination_criteria = "Pontuação inferior a 50% ou descumprimento das regras do caderno de respostas."
-        discursive_rules = "Prova discursiva de caráter eliminatório e classificatório consistente em redação ou estudo de caso."
+        # 7. Critérios de Aprovação e Eliminação (nunca fabricar regras padrão)
+        approval_criteria = "não informado"
+        elimination_criteria = "não informado"
+        discursive_rules = "não informado"
 
         return ParsedNoticeData(
             exam_name=f"{organization} — Edital {notice_number}",

@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS pix_discount_usages (
     discount_percentage NUMERIC(5,2) NOT NULL,
     original_price_cents INT NOT NULL,
     discounted_price_cents INT NOT NULL,
-    asaas_payment_id VARCHAR(100),
+    provider_payment_id VARCHAR(100),
     status VARCHAR(50) DEFAULT 'PENDING',
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()

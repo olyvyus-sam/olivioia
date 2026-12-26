@@ -14,6 +14,7 @@ import {
   Target,
 } from "lucide-react";
 import { fetchApi } from "@/lib/api";
+import { useStudyContext } from "@/contexts/study-context";
 
 interface TopicRow {
   id: string;
@@ -36,7 +37,11 @@ interface DisciplineGroup {
 }
 
 interface VerticalizedResponse {
-  exam: { id: string; title: string; organization?: string; year?: number } | null;
+  exam: { id: string; title: string; organization?: string; year?: number; board_name?: string } | null;
+  position?: { id: string; title: string; area?: string | null; syllabus_pending?: boolean } | null;
+  position_invalidated?: boolean;
+  has_validated_syllabus?: boolean;
+  syllabus_message?: string | null;
   summary: {
     total_topics: number;
     scheduled_topics: number;
@@ -48,13 +53,21 @@ interface VerticalizedResponse {
 }
 
 export default function EditalVerticalizadoPage() {
+  const { activeContext, loading: contextLoading, openSelectorModal } = useStudyContext();
   const [data, setData] = useState<VerticalizedResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<"all" | "unstudied" | "attention" | "mastered">("all");
   const [openDiscs, setOpenDiscs] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
-    fetchApi<VerticalizedResponse>("/study-plans/verticalized")
+    if (contextLoading) return;
+    if (!activeContext?.has_active_context || !activeContext.exam?.id) {
+      setData(null);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    fetchApi<VerticalizedResponse>(`/study-plans/verticalized?exam_id=${encodeURIComponent(activeContext.exam.id)}`)
       .then((res) => {
         setData(res);
         const init: Record<string, boolean> = {};
@@ -63,9 +76,9 @@ export default function EditalVerticalizadoPage() {
         });
         setOpenDiscs(init);
       })
-      .catch(() => {})
+      .catch(() => setData(null))
       .finally(() => setLoading(false));
-  }, []);
+  }, [contextLoading, activeContext?.has_active_context, activeContext?.exam?.id, activeContext?.position?.id]);
 
   const statusBadge = (st: TopicRow["status"], score: number) => {
     if (st === "mastered")
@@ -73,27 +86,75 @@ export default function EditalVerticalizadoPage() {
     if (st === "attention")
       return <span className="badge bg-danger">Atenção ({score}%)</span>;
     if (st === "in_progress")
-      return <span className="badge bg-navy text-gold">Em andamento ({score}%)</span>;
+      return <span className="badge bg-navy text-navy">Em andamento ({score}%)</span>;
     return <span className="badge bg-secondary bg-opacity-50 text-charcoal">Pendente</span>;
   };
 
+  if (!contextLoading && (!activeContext?.has_active_context || !activeContext.exam?.id)) {
+    return (
+      <div className="card bg-white border rounded-4 p-5 text-center shadow-sm" data-verticalized-state="no_exam">
+        <ListChecks className="w-10 h-10 mx-auto mb-3" style={{ color: "#082446" }} />
+        <h1 className="h5 fw-extrabold mb-2" style={{ color: "#082446" }}>
+          Nenhum concurso ativo selecionado
+        </h1>
+        <p className="small text-secondary mx-auto mb-4" style={{ maxWidth: "52ch" }}>
+          Escolha seu concurso e seu cargo no painel inicial para acompanhar o Edital Verticalizado com os tópicos validados.
+        </p>
+        <div>
+          <Link href="/dashboard" className="btn fw-bold px-4 py-2 rounded-3" style={{ backgroundColor: "#EA731A", color: "#FFFFFF" }}>
+            Escolher meu concurso
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="d-flex flex-column gap-4">
-      <div className="card bg-navy text-cream border border-gold rounded-4 p-4 shadow-sm">
+    <div
+      className="d-flex flex-column gap-4"
+      data-verticalized-state={data?.has_validated_syllabus ? "validated" : "pending"}
+      data-active-exam-id={activeContext?.exam?.id || ""}
+      data-active-position-id={activeContext?.position?.id || ""}
+    >
+      <div className="card bg-navy text-cream border border-navy rounded-4 p-4 shadow-sm">
         <div className="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
           <div>
-            <div className="d-inline-flex align-items-center gap-2 badge rounded-pill bg-forest text-gold border border-gold px-3 py-1 mb-2">
+            <div className="d-inline-flex align-items-center gap-2 badge rounded-pill bg-white bg-opacity-10 text-cream border border-white border-opacity-25 px-3 py-1 mb-2">
               <ListChecks className="w-3.5 h-3.5" />
               <span>EDITAL VERTICALIZADO VIVO</span>
             </div>
             <h1 className="h4 fw-extrabold text-cream mb-1">
-              {data?.exam?.title || "Mapa Item a Item do Seu Edital"}
+              {data?.exam?.title || activeContext?.exam?.title || "Mapa Item a Item do Seu Edital"}
             </h1>
+            {(data?.position?.title || activeContext?.position?.title) && (
+              <div className="small fw-semibold mb-1" style={{ color: "#F4F1E8" }}>
+                Cargo selecionado: {data?.position?.title || activeContext?.position?.title}
+              </div>
+            )}
+            {data && !data.has_validated_syllabus && data.syllabus_message && (
+              <div
+                className="mt-2 rounded-3 p-2.5 small fw-semibold d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2"
+                style={{ backgroundColor: "#FEF2E6", color: "#9A4306", border: "1px solid #F5C69A" }}
+                data-position-invalidated={data.position_invalidated ? "true" : "false"}
+              >
+                <span>{data.syllabus_message}</span>
+                {data.position_invalidated && (
+                  <button
+                    type="button"
+                    onClick={() => openSelectorModal(activeContext?.exam?.id, activeContext?.exam?.title)}
+                    className="btn btn-sm fw-bold rounded-3 px-3 flex-shrink-0"
+                    style={{ backgroundColor: "#EA731A", color: "#FFFFFF", border: "none" }}
+                  >
+                    Selecionar cargo novamente
+                  </button>
+                )}
+              </div>
+            )}
             <p className="small text-cream opacity-75 mb-0">
               Acompanhe a cobertura real de cada tópico do conteúdo programático cruzada com seu domínio em questões e cronograma.
             </p>
           </div>
-          <Link href="/cronograma" className="btn btn-sm btn-gold text-navy fw-extrabold px-3">
+          <Link href="/cronograma" className="btn btn-sm moy-btn-accent fw-extrabold px-3">
             Abrir Meu Cronograma →
           </Link>
         </div>
@@ -102,14 +163,14 @@ export default function EditalVerticalizadoPage() {
         {data?.summary && (
           <div className="mt-3 pt-3 border-top border-secondary border-opacity-25">
             <div className="d-flex justify-content-between small fw-bold mb-1">
-              <span className="text-gold-light">Cobertura no Cronograma</span>
+              <span className="text-cream opacity-85">Cobertura no Cronograma</span>
               <span className="text-cream">
                 {data.summary.scheduled_topics} de {data.summary.total_topics} tópicos ({data.summary.coverage_pct}%)
               </span>
             </div>
             <div className="progress bg-navy-deep" style={{ height: "8px" }}>
               <div
-                className="progress-bar bg-emerald"
+                className="progress-bar moy-btn-accent"
                 style={{ width: `${data.summary.coverage_pct}%` }}
               />
             </div>
@@ -120,27 +181,27 @@ export default function EditalVerticalizadoPage() {
       {/* KPIs */}
       <div className="row g-3">
         <div className="col-6 col-lg-3">
-          <div className="card bg-white border border-gold rounded-4 p-3 shadow-sm h-100">
+          <div className="card bg-white border border-navy rounded-4 p-3 shadow-sm h-100">
             <div className="small text-secondary fw-bold">TOTAL DE TÓPICOS</div>
             <div className="h3 fw-extrabold text-navy mb-0">{data?.summary.total_topics ?? 0}</div>
           </div>
         </div>
         <div className="col-6 col-lg-3">
-          <div className="card bg-white border border-gold rounded-4 p-3 shadow-sm h-100">
+          <div className="card bg-white border border-navy rounded-4 p-3 shadow-sm h-100">
             <div className="small text-secondary fw-bold">NO CRONOGRAMA</div>
             <div className="h3 fw-extrabold text-navy mb-0">{data?.summary.scheduled_topics ?? 0}</div>
           </div>
         </div>
         <div className="col-6 col-lg-3">
-          <div className="card bg-white border border-gold rounded-4 p-3 shadow-sm h-100">
+          <div className="card bg-white border border-navy rounded-4 p-3 shadow-sm h-100">
             <div className="small text-secondary fw-bold">CONCLUÍDOS</div>
             <div className="h3 fw-extrabold text-forest mb-0">{data?.summary.completed_topics ?? 0}</div>
           </div>
         </div>
         <div className="col-6 col-lg-3">
-          <div className="card bg-white border border-gold rounded-4 p-3 shadow-sm h-100">
+          <div className="card bg-white border border-navy rounded-4 p-3 shadow-sm h-100">
             <div className="small text-secondary fw-bold">DOMINADOS (≥80%)</div>
-            <div className="h3 fw-extrabold text-emerald mb-0">{data?.summary.mastered_topics ?? 0}</div>
+            <div className="h3 fw-extrabold text-navy mb-0">{data?.summary.mastered_topics ?? 0}</div>
           </div>
         </div>
       </div>
@@ -158,7 +219,7 @@ export default function EditalVerticalizadoPage() {
             type="button"
             onClick={() => setFilter(f.key as any)}
             className={`btn btn-sm rounded-pill px-3 fw-bold ${
-              filter === f.key ? "btn-navy text-gold" : "btn-outline-secondary"
+              filter === f.key ? "btn-navy text-cream" : "btn-outline-secondary"
             }`}
           >
             {f.label}
@@ -167,18 +228,18 @@ export default function EditalVerticalizadoPage() {
       </div>
 
       {loading ? (
-        <div className="card bg-white border border-gold rounded-4 p-5 text-center text-secondary">
+        <div className="card bg-white border border-navy rounded-4 p-5 text-center text-secondary">
           Carregando edital verticalizado...
         </div>
       ) : !data || data.disciplines.length === 0 ? (
-        <div className="card bg-white border border-gold rounded-4 p-5 text-center shadow-sm">
-          <FileCheck2 className="w-10 h-10 text-gold mx-auto mb-3" />
+        <div className="card bg-white border border-navy rounded-4 p-5 text-center shadow-sm">
+          <FileCheck2 className="w-10 h-10 text-navy mx-auto mb-3" />
           <h2 className="h5 fw-extrabold text-navy mb-2">Nenhum edital ativo encontrado</h2>
           <p className="small text-secondary mb-3">
             Escolha um concurso no catálogo ou envie seu edital em PDF para desbloquear o mapeamento item a item.
           </p>
           <div>
-            <Link href="/concursos" className="btn btn-gold text-navy fw-bold">
+            <Link href="/concursos" className="btn moy-btn-accent fw-bold">
               Explorar Concursos Disponíveis →
             </Link>
           </div>
@@ -192,7 +253,7 @@ export default function EditalVerticalizadoPage() {
             if (visibleTopics.length === 0) return null;
             const isOpen = openDiscs[disc.id] ?? false;
             return (
-              <div key={disc.id} className="card bg-white border border-gold rounded-4 overflow-hidden shadow-sm">
+              <div key={disc.id} className="card bg-white border border-navy rounded-4 overflow-hidden shadow-sm">
                 <button
                   type="button"
                   onClick={() =>
@@ -202,16 +263,16 @@ export default function EditalVerticalizadoPage() {
                 >
                   <div className="d-flex align-items-center gap-2">
                     {isOpen ? (
-                      <ChevronDown className="w-4 h-4 text-gold" />
+                      <ChevronDown className="w-4 h-4 text-navy" />
                     ) : (
-                      <ChevronRight className="w-4 h-4 text-gold" />
+                      <ChevronRight className="w-4 h-4 text-navy" />
                     )}
                     <span className="fw-extrabold">{disc.name}</span>
-                    <span className="badge bg-forest text-gold border border-gold">
+                    <span className="badge bg-white bg-opacity-10 text-cream border border-white border-opacity-25">
                       Peso {disc.weight}
                     </span>
                   </div>
-                  <span className="small text-gold-light fw-bold">
+                  <span className="small text-cream opacity-85 fw-bold">
                     {disc.completed_topics}/{disc.total_topics} concluídos
                   </span>
                 </button>
@@ -225,11 +286,11 @@ export default function EditalVerticalizadoPage() {
                       >
                         <div className="d-flex align-items-start gap-2">
                           {t.is_completed ? (
-                            <CheckCircle2 className="w-4 h-4 text-emerald flex-shrink-0 mt-1" />
+                            <CheckCircle2 className="w-4 h-4 text-navy flex-shrink-0 mt-1" />
                           ) : t.status === "attention" ? (
                             <AlertTriangle className="w-4 h-4 text-danger flex-shrink-0 mt-1" />
                           ) : (
-                            <Target className="w-4 h-4 text-gold flex-shrink-0 mt-1" />
+                            <Target className="w-4 h-4 text-navy flex-shrink-0 mt-1" />
                           )}
                           <div>
                             <div className="small fw-bold text-navy">{t.name}</div>
@@ -249,26 +310,26 @@ export default function EditalVerticalizadoPage() {
                             href={`/tutor?q=${encodeURIComponent(
                               `Explique o tópico "${t.name}" da disciplina ${disc.name} com foco em prova e pegadinhas de banca.`
                             )}`}
-                            className="btn btn-sm btn-navy text-gold fw-bold d-inline-flex align-items-center gap-1"
+                            className="btn btn-sm btn-navy text-cream fw-bold d-inline-flex align-items-center gap-1"
                             style={{ fontSize: "11px" }}
                           >
                             <Bot className="w-3.5 h-3.5" />
-                            <span>Tutor IA</span>
+                            <span>Estudar tópico</span>
                           </Link>
                           <Link
                             href="/questoes"
                             className="btn btn-sm btn-outline-secondary fw-semibold"
                             style={{ fontSize: "11px" }}
                           >
-                            Praticar
+                            Questões
                           </Link>
                           <Link
                             href="/flashcards"
-                            className="btn btn-sm btn-gold text-navy fw-bold d-inline-flex align-items-center gap-1"
+                            className="btn btn-sm btn-outline-secondary fw-semibold d-inline-flex align-items-center gap-1"
                             style={{ fontSize: "11px" }}
                           >
                             <Layers className="w-3.5 h-3.5" />
-                            <span>FSRS</span>
+                            <span>Flashcards</span>
                           </Link>
                         </div>
                       </div>

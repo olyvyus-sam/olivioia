@@ -1,0 +1,972 @@
+/* ==========================================================================
+   MOY — Etapa 06-C.3.4.2-R2.2 (MOY GUIDED EXPERIENCE 2.1)
+   Refinamento Geométrico, Ampliação da Área Útil (max-width: 2400px),
+   Distribuição 30fr / 40fr / 30fr, Harmonização Exata das Alturas Desktop,
+   Dimensionamento Intrínseco (sem alturas artificiais) e 3 Módulos Soltos no Mobile.
+   CSS 100% autossuficiente e isolado (prefixo .moy-ge23-*).
+   ========================================================================== */
+
+.moy-ge23-section {
+  /* Escala consistente de espaçamentos (8/12/16/20/24/32/40/48px) */
+  --ge23-sp-1: 8px;
+  --ge23-sp-2: 12px;
+  --ge23-sp-3: 16px;
+  --ge23-sp-4: 20px;
+  --ge23-sp-5: 24px;
+  --ge23-sp-6: 32px;
+  --ge23-sp-7: 40px;
+  --ge23-sp-8: 48px;
+
+  /* Variáveis estruturais locais reutilizáveis */
+  --ge23-max-width: 2400px;
+  --ge23-gutter: clamp(1.25rem, 3vw, 4.5rem);
+  --ge23-col-gap: clamp(1.5rem, 2vw, 2.75rem);
+  --ge23-pad-x: clamp(1.25rem, 1.8vw, 2rem);
+  --ge23-pad-y: clamp(1.25rem, 1.8vw, 1.75rem);
+  --ge23-radius-lg: 24px;
+  --ge23-radius-md: 18px;
+  --ge23-footer-min-h: 72px;
+  --ge23-ctrl-h: 44px;
+
+  /* Paleta institucional oficial MOY */
+  --ge23-bg: #EDF3F9;
+  --ge23-navy: #082446;
+  --ge23-orange: #EA731A;
+  --ge23-orange-text: #B54F08;
+  --ge23-orange-accent: #C24D07;
+  --ge23-surface: #FFFFFF;
+
+  position: relative;
+  width: 100%;
+  background-color: var(--ge23-bg);
+  color: var(--ge23-navy);
+  font-family: var(--font-inter, "Inter", system-ui, -apple-system, sans-serif);
+  padding-block: clamp(2.5rem, 4vw, 4.25rem);
+  overflow-x: clip;
+}
+
+.moy-ge23-section p,
+.moy-ge23-section h2,
+.moy-ge23-section h3,
+.moy-ge23-section h4,
+.moy-ge23-section li,
+.moy-ge23-section span,
+.moy-ge23-section button {
+  text-align: left;
+  hyphens: none;
+  -webkit-hyphens: none;
+}
+
+.moy-ge23-heading {
+  font-family: var(--font-plus-jakarta, "Plus Jakarta Sans", system-ui, sans-serif);
+}
+
+/* Container fluido com limite ampliado (2400px) -> 88%–94% de área útil inclusive em 2560px / zoom 75% */
+.moy-ge23-container {
+  width: 100%;
+  max-width: var(--ge23-max-width);
+  margin-inline: auto;
+  padding-inline: var(--ge23-gutter);
+  box-sizing: border-box;
+}
+
+/* Tipografia editorial ampliada (48px–64px em desktop) */
+.moy-ge23-h2 {
+  font-family: var(--font-plus-jakarta, "Plus Jakarta Sans", system-ui, sans-serif);
+  font-size: clamp(2.125rem, 2.85vw, 3.85rem);
+  font-weight: 800;
+  line-height: 1.06;
+  letter-spacing: -0.028em;
+  color: var(--ge23-navy);
+  margin: 0;
+}
+
+.moy-ge23-h2-accent {
+  font-style: italic;
+  color: var(--ge23-orange-accent);
+}
+
+@media (min-width: 1200px) {
+  .moy-ge23-h2-line {
+    display: block;
+    white-space: nowrap;
+  }
+}
+
+.moy-ge23-lead {
+  font-size: clamp(1.0625rem, 1.15vw, 1.3125rem);
+  line-height: 1.48;
+  color: #243B55;
+  max-width: 44ch;
+  margin-top: var(--ge23-sp-3);
+}
+
+/* ==========================================================================
+   MOBILE & TABLET VERTICAL (< 1024px):
+   TRÊS MÓDULOS SOLTOS E COMPLETAMENTE INDEPENDENTES NO FLUXO NORMAL
+   (Sem min-height herdado, sem sticky/fixed, sem scroll aninhado!)
+   ========================================================================== */
+.moy-ge23-grid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ge23-sp-6);
+}
+
+.moy-ge23-module {
+  position: static;
+  width: 100%;
+  min-width: 0;
+  overflow: visible;
+}
+
+/* Tablet horizontal (1024px–1199px): 2 colunas (Editorial + Carrossel) e Evolução em faixa inferior */
+@media (min-width: 1024px) and (max-width: 1199px) {
+  .moy-ge23-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 38fr) minmax(0, 62fr);
+    column-gap: var(--ge23-sp-6);
+    row-gap: var(--ge23-sp-6);
+    align-items: stretch;
+  }
+
+  .moy-ge23-col-evolution {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Desktop (>= 1200px): Grade tripartida 30fr / 40fr / 30fr, altura intrínseca harmonizada */
+@media (min-width: 1200px) {
+  .moy-ge23-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 30fr) minmax(0, 40fr) minmax(0, 30fr);
+    column-gap: var(--ge23-col-gap);
+    row-gap: 0;
+    align-items: stretch;
+  }
+}
+
+/* ==========================================================================
+   COLUNA 1 (30fr) — EDITORIAL ABERTA COM ALINHAMENTO SUPERIOR E INFERIOR EXATO
+   ========================================================================== */
+.moy-ge23-col-left {
+  display: flex;
+  flex-direction: column;
+}
+
+@media (min-width: 1024px) {
+  .moy-ge23-col-left {
+    height: 100%;
+  }
+}
+
+/* Trajetória vertical de 5 etapas (>= 1024px; abaixo disso, mobile usa pill + botões de acesso rápido) */
+.moy-ge23-journey {
+  position: relative;
+  display: none;
+  flex-direction: column;
+  gap: var(--ge23-sp-1);
+  padding: 0;
+  margin: var(--ge23-sp-5) 0 var(--ge23-sp-5);
+  list-style: none;
+}
+
+@media (min-width: 1024px) {
+  .moy-ge23-journey {
+    display: flex;
+  }
+}
+
+.moy-ge23-journey-rail {
+  position: absolute;
+  left: 19px;
+  top: 24px;
+  bottom: 24px;
+  width: 2px;
+  background-color: #CBD9E8;
+  border-radius: 999px;
+  pointer-events: none;
+}
+
+.moy-ge23-journey-rail-fill {
+  width: 100%;
+  background-color: var(--ge23-orange);
+  border-radius: 999px;
+  transition: height 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.moy-ge23-step-btn {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--ge23-sp-3);
+  padding: 6px 8px 6px 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 14px;
+}
+
+.moy-ge23-step-marker {
+  width: 40px;
+  height: 40px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-family: var(--font-plus-jakarta, "Plus Jakarta Sans", system-ui, sans-serif);
+  font-size: 0.9375rem;
+  font-weight: 800;
+  transition: background-color 220ms ease, color 220ms ease, box-shadow 220ms ease;
+}
+
+.moy-ge23-step-marker[data-state="active"] {
+  background-color: var(--ge23-orange);
+  color: #FFFFFF;
+  box-shadow: 0 0 0 5px rgba(234, 115, 26, 0.2);
+}
+
+.moy-ge23-step-marker[data-state="done"] {
+  background-color: var(--ge23-navy);
+  color: #FFFFFF;
+}
+
+.moy-ge23-step-marker[data-state="upcoming"] {
+  background-color: #FFFFFF;
+  color: #4A607A;
+  border: 1.5px solid #C5D4E5;
+}
+
+/* Descrição contextual inferior: margin-top: auto alinha a base da Coluna 1 exatamente com Colunas 2 e 3! */
+.moy-ge23-desc-stack {
+  display: none;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  margin-top: auto;
+  min-height: var(--ge23-footer-min-h);
+  align-items: center;
+  background-color: rgba(255, 255, 255, 0.86);
+  border: 1px solid rgba(8, 36, 70, 0.08);
+  border-radius: var(--ge23-radius-md);
+  padding: var(--ge23-sp-3) var(--ge23-sp-4);
+  box-sizing: border-box;
+}
+
+@media (min-width: 1024px) {
+  .moy-ge23-desc-stack {
+    display: grid;
+  }
+}
+
+.moy-ge23-desc-item {
+  grid-area: 1 / 1;
+  margin: 0;
+  transition: opacity 220ms ease;
+}
+
+.moy-ge23-desc-item[data-active="true"] {
+  opacity: 1;
+  visibility: visible;
+}
+
+.moy-ge23-desc-item[data-active="false"] {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   COLUNA 2 (40fr) — CARROSSEL CENTRAL COM ALTURA INTRÍNSECA ESTÁVEL (GRID 1/1)
+   Zero min-height artificial! O maior slide real define a altura natural.
+   ========================================================================== */
+.moy-ge23-stage {
+  background-color: var(--ge23-surface);
+  border-radius: var(--ge23-radius-lg);
+  border: 1px solid rgba(8, 36, 70, 0.08);
+  box-shadow: 0 24px 56px -28px rgba(8, 36, 70, 0.14), 0 4px 14px -6px rgba(8, 36, 70, 0.05);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+@media (min-width: 1024px) {
+  .moy-ge23-stage {
+    height: 100%;
+  }
+}
+
+.moy-ge23-stage-header {
+  padding: var(--ge23-pad-y) var(--ge23-pad-x) var(--ge23-sp-2);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ge23-sp-2);
+}
+
+@media (min-width: 1200px) {
+  .moy-ge23-stage-header {
+    flex-wrap: nowrap;
+  }
+}
+
+.moy-ge23-slides-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: var(--ge23-sp-1) var(--ge23-pad-x) var(--ge23-sp-5);
+  flex: 1 1 auto;
+}
+
+.moy-ge23-slide-panel {
+  grid-area: 1 / 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: opacity 260ms ease, transform 260ms ease;
+}
+
+.moy-ge23-slide-panel[data-active="true"] {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0);
+  z-index: 2;
+}
+
+.moy-ge23-slide-panel[data-active="false"] {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(4px);
+  z-index: 1;
+}
+
+.moy-ge23-stage-footer {
+  min-height: var(--ge23-footer-min-h);
+  padding: var(--ge23-sp-3) var(--ge23-pad-x);
+  border-top: 1px solid #E9EFF6;
+  background-color: #FAFBFD;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ge23-sp-2);
+  box-sizing: border-box;
+}
+
+/* Overlay 1/1 nos botões do rodapé -> 0px de salto ao alternar Pausar/Próxima <-> Recomeçar */
+.moy-ge23-footer-actions-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+}
+
+.moy-ge23-footer-actions-layer {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ge23-sp-1);
+}
+
+.moy-ge23-footer-actions-layer[data-active="false"] {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   COLUNA 3 (30fr) — SUA EVOLUÇÃO PERMANENTE COM RODAPÉ HARMONIZADO
+   ========================================================================== */
+.moy-ge23-evolution {
+  background-color: rgba(255, 255, 255, 0.82);
+  border-radius: var(--ge23-radius-lg);
+  border: 1px solid rgba(8, 36, 70, 0.08);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+}
+
+@media (min-width: 1200px) {
+  .moy-ge23-evolution {
+    height: 100%;
+  }
+}
+
+.moy-ge23-evolution-body {
+  padding: var(--ge23-pad-y) var(--ge23-pad-x) var(--ge23-sp-4);
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.moy-ge23-evolution-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ge23-sp-3);
+  margin: var(--ge23-sp-5) 0 0;
+  padding: 0;
+  list-style: none;
+  flex: 1 1 auto;
+  align-content: space-evenly;
+}
+
+@media (min-width: 640px) and (max-width: 1199px) {
+  .moy-ge23-evolution-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--ge23-sp-4);
+  }
+}
+
+.moy-ge23-evolution-footer {
+  min-height: var(--ge23-footer-min-h);
+  padding: var(--ge23-sp-3) var(--ge23-pad-x);
+  border-top: 1px solid #E4ECF5;
+  background-color: rgba(250, 251, 253, 0.72);
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+}
+
+/* Foco acessível WCAG 2.2 AA */
+.moy-ge23-section :focus-visible {
+  outline: 3px solid #082446;
+  outline-offset: 2px;
+}
+
+.moy-ge23-btn-dark:focus-visible {
+  outline: 3px solid #EA731A;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .moy-ge23-slide-panel,
+  .moy-ge23-desc-item,
+  .moy-ge23-journey-rail-fill,
+  .moy-ge23-step-marker {
+    transition-duration: 0.01ms !important;
+    transform: none !important;
+  }
+}
+
+/* ==========================================================================
+   ETAPA 06-C.3.4.2-R2.4 — REFINAMENTO MOBILE & TABLET (< 1200px)
+   Desktop (>= 1200px) permanece 100% intocado e pixel-a-pixel idêntico à v2.1.
+   ========================================================================== */
+
+.moy-ge23-mobile-nav {
+  display: none;
+}
+
+@media (max-width: 1199px) {
+  /* Nunca truncar disciplinas, assuntos ou atividades em tablet/mobile (< 1200px) */
+  .moy-ge23-section .truncate {
+    overflow: visible !important;
+    text-overflow: clip !important;
+    white-space: normal !important;
+  }
+}
+
+@media (max-width: 899px) {
+  .moy-ge23-evolution-list {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+@media (max-width: 1023px) {
+  .moy-ge23-section {
+    --ge23-gutter: 16px;
+    --ge23-pad-x: 16px;
+    --ge23-pad-y: 16px;
+    padding-block: 2.25rem;
+  }
+
+  .moy-ge23-h2 {
+    font-size: clamp(1.9375rem, 6.5vw, 2.25rem);
+    line-height: 1.08;
+  }
+
+  .moy-ge23-grid {
+    gap: 24px;
+  }
+
+  /* Barra horizontal de 5 marcadores (Opção A) no mobile — sem botão órfão */
+  .moy-ge23-mobile-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 16px;
+  }
+
+  .moy-ge23-mobile-stepper {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .moy-ge23-mobile-step-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    min-width: 44px;
+    border-radius: 12px;
+    font-family: var(--font-plus-jakarta, "Plus Jakarta Sans", system-ui, sans-serif);
+    font-size: 0.9375rem;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  /* Evitar duplicidade de "Etapa 01 de 05" no cabeçalho mobile */
+  [data-moy-ge23-step-badge="true"] {
+    display: none !important;
+  }
+
+  /* Slide 03: empilhamento limpo no mobile para leitura integral */
+  [data-moy-ge23-slide="2"] ul > li {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 14px;
+  }
+
+  /* Slide 04: leitura integral de disciplina, atividade e minutos no mobile */
+  [data-moy-ge23-slide="3"] ul > li {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 6px;
+    padding-top: 10px;
+    border-top: 1px solid #E4ECF5;
+  }
+  [data-moy-ge23-slide="3"] ul > li:first-child {
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  /* Slide 05: hierarquia editorial mobile (nº + disciplina + minutos + descrição integral) */
+  [data-moy-ge23-slide="4"] ol > li {
+    padding: 14px;
+    gap: 8px;
+  }
+  [data-moy-ge23-slide="4"] ol > li > div:first-child {
+    min-width: 175px;
+    align-items: flex-start;
+  }
+
+
+  /* NC-01 (06-C.3.4.2-R2.4): Altura natural por slide no mobile — slides inativos nao reservam espaco */
+  .moy-ge23-slides-stack {
+    display: block;
+    flex: 0 0 auto;
+    padding: var(--ge23-sp-1) var(--ge23-pad-x) 20px;
+  }
+
+  .moy-ge23-slide-panel {
+    grid-area: auto;
+    justify-content: flex-start;
+  }
+
+  .moy-ge23-slide-panel[data-active="false"] {
+    display: none;
+  }
+
+  .moy-ge23-slide-panel[data-active="true"] {
+    display: flex;
+    position: relative;
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: none;
+    animation: moy-ge23-slide-fade-in 200ms ease-out;
+  }
+
+  /* Rodapé mobile: dots centralizados + controles horizontais limpos (>= 44x44px) */
+  .moy-ge23-stage-footer {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 14px 16px;
+  }
+
+  .moy-ge23-footer-actions-stack {
+    width: 100%;
+  }
+
+  .moy-ge23-footer-actions-layer {
+    flex-wrap: nowrap;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .moy-ge23-footer-actions-layer button {
+    padding-inline: 12px;
+    font-size: 0.875rem;
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+@media (max-width: 399px) {
+  [data-moy-ge23-slide="1"] [data-moy-sf-role] {
+    padding: 12px;
+    gap: 10px;
+  }
+  [data-moy-ge23-slide="1"] [data-moy-sf-role] > span:first-child {
+    width: 36px;
+    height: 36px;
+  }
+  [data-moy-ge23-slide="1"] [data-moy-sf-role] span {
+    font-size: 0.9375rem;
+  }
+  [data-moy-ge23-slide="4"] ol > li {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  [data-moy-ge23-slide="4"] ol > li > div:first-child {
+    width: 100%;
+    min-width: 0;
+  }
+  [data-moy-ge23-slide="4"] ol > li h4 {
+    font-size: 1rem;
+  }
+  [data-moy-ge23-slide="4"] ol > li p {
+    font-size: 0.9375rem;
+  }
+}
+
+@media (max-width: 359px) {
+  [data-moy-ge23-slide="1"] [data-moy-sf-role] > span:first-child {
+    display: none;
+  }
+  [data-moy-ge23-slide="4"] ol > li {
+    padding: 12px;
+  }
+  [data-moy-ge23-slide="4"] ol > li > div:first-child {
+    gap: 8px;
+  }
+  [data-moy-ge23-slide="4"] ol > li > div:first-child > span:first-child {
+    width: 28px;
+    height: 28px;
+    font-size: 0.75rem;
+  }
+}
+
+
+
+@media (min-width: 412px) and (max-width: 767px) {
+  .moy-ge23-section {
+    --ge23-gutter: 20px;
+    --ge23-pad-x: 18px;
+  }
+}
+
+@keyframes moy-ge23-slide-fade-in {
+  from {
+    opacity: 0.01;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .moy-ge23-slide-panel[data-active="true"] {
+    animation: none !important;
+  }
+}
+
+
+/* ==========================================================================
+   ETAPA 06-C.3.4.2-R2.5 / R2.5.2 — CONTROLES MOBILE, LINGUAGEM RESPONSIVA E
+   REFLOW INTEGRAL EM 100% / 150% / 200% (DESKTOP >= 1200px CONGELADO PIXEL A PIXEL)
+   ========================================================================== */
+.moy-ge23-next-end {
+  display: none;
+}
+
+.moy-ge23-copy-mobile {
+  display: none;
+}
+
+@media (max-width: 1199px) {
+  .moy-ge23-copy-desktop {
+    display: none;
+  }
+  .moy-ge23-copy-mobile {
+    display: inline;
+  }
+}
+
+/* NC-01, NC-02, NC-03, NC-05: Zerar padding UA de listas e proteger textos/selos no mobile/tablet */
+@media (max-width: 1023px) {
+  .moy-ge23-section ol,
+  .moy-ge23-section ul {
+    padding-left: 0 !important;
+    margin-left: 0;
+    list-style: none;
+  }
+
+  .moy-ge23-stage-header {
+    padding: 14px 16px !important;
+  }
+
+  .moy-ge23-stage-header span,
+  .moy-ge23-section .whitespace-nowrap {
+    white-space: normal !important;
+    max-width: 100%;
+    overflow-wrap: break-word;
+  }
+
+  .moy-ge23-section h2,
+  .moy-ge23-section h3,
+  .moy-ge23-section h4,
+  .moy-ge23-section p,
+  .moy-ge23-section li,
+  .moy-ge23-section span {
+    max-width: 100%;
+    overflow-wrap: break-word;
+  }
+
+  [data-moy-ge23-slide="4"] ol > li {
+    padding: 14px !important;
+    gap: 10px !important;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  [data-moy-ge23-slide="4"] ol > li > div:first-child {
+    min-width: 0 !important;
+    width: 100%;
+    align-items: flex-start;
+  }
+
+  [data-moy-ge23-slide="4"] ol > li > div:first-child > div {
+    min-width: 0;
+    flex: 1 1 0%;
+  }
+
+  /* Evitar cortes em botoes de cargo e duracao em larguras reduzidas */
+  [data-moy-ge23-slide="1"] [data-moy-sf-role],
+  [data-moy-ge23-slide="3"] [data-moy-sf-duration] {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+}
+
+/* NC-04: Controles mobile em escala normal (<= 767px) — 1 unica linha simetrica em TODOS os 5 slides */
+@media (max-width: 767px) {
+  .moy-ge23-footer-actions-layer {
+    display: grid;
+    grid-template-columns: 46px minmax(0, 1fr) 46px;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    max-width: 340px;
+    margin-inline: auto;
+  }
+
+  .moy-ge23-footer-actions-layer [data-moy-sf-prev],
+  .moy-ge23-footer-actions-layer [data-moy-sf-prev-end],
+  .moy-ge23-footer-actions-layer [data-moy-sf-next],
+  .moy-ge23-footer-actions-layer [data-moy-sf-next-end] {
+    width: 46px;
+    height: 46px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+  }
+
+  .moy-ge23-footer-actions-layer [data-moy-sf-prev] span,
+  .moy-ge23-footer-actions-layer [data-moy-sf-prev-end] span,
+  .moy-ge23-footer-actions-layer [data-moy-sf-next] span {
+    display: none;
+  }
+
+  .moy-ge23-footer-actions-layer [data-moy-sf-prev] svg,
+  .moy-ge23-footer-actions-layer [data-moy-sf-prev-end] svg,
+  .moy-ge23-footer-actions-layer [data-moy-sf-next] svg,
+  .moy-ge23-footer-actions-layer [data-moy-sf-next-end] svg {
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+  }
+
+  .moy-ge23-next-end {
+    display: inline-flex !important;
+  }
+
+  .moy-ge23-footer-actions-layer [data-moy-sf-toggle-play],
+  .moy-ge23-footer-actions-layer [data-moy-sf-restart] {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    height: auto;
+    min-height: 46px;
+    padding: 10px 12px !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-size: 0.9375rem;
+    line-height: 1.25;
+    white-space: nowrap;
+    box-sizing: border-box;
+  }
+
+  .moy-ge23-footer-actions-layer [data-moy-sf-toggle-play] svg,
+  .moy-ge23-footer-actions-layer [data-moy-sf-restart] svg {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+  }
+
+  .moy-ge23-restart-suffix {
+    display: none;
+  }
+}
+
+/* ==========================================================================
+   REORGANIZACAO DELIBERADA EM AMPLIACAO TEXTUAL (150% e 200%):
+   19.9rem = 318.4px a 100% (NAO dispara em >= 320px a 100%),
+   mas dispara automaticamente em 320-430px a 150% (477px) e 200% (636px)!
+   ========================================================================== */
+@media (max-width: 767px) {
+  .moy-ge23-section[data-text-zoom="high"] {
+    --ge23-gutter: 12px;
+    --ge23-pad-x: 12px;
+    --ge23-pad-y: 12px;
+  }
+
+  /* NC-04: Controles em 2 linhas simetricas (L1: principal; L2: Anterior + Proxima) */
+  .moy-ge23-section[data-text-zoom="high"] .moy-ge23-footer-actions-layer {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+    max-width: 100% !important;
+  }
+
+  .moy-ge23-section[data-text-zoom="high"] .moy-ge23-footer-actions-layer [data-moy-sf-toggle-play],
+  .moy-ge23-section[data-text-zoom="high"] .moy-ge23-footer-actions-layer [data-moy-sf-restart] {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    padding: 10px 14px !important;
+    white-space: normal !important;
+    overflow-wrap: break-word;
+  }
+
+  .moy-ge23-section[data-text-zoom="high"] .moy-ge23-footer-actions-layer [data-moy-sf-prev],
+  .moy-ge23-section[data-text-zoom="high"] .moy-ge23-footer-actions-layer [data-moy-sf-prev-end] {
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: end;
+  }
+
+  .moy-ge23-section[data-text-zoom="high"] .moy-ge23-footer-actions-layer [data-moy-sf-next],
+  .moy-ge23-section[data-text-zoom="high"] .moy-ge23-footer-actions-layer [data-moy-sf-next-end] {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: start;
+  }
+
+  /* NC-01 & NC-02: Cartoes Slide 05 — numero em linha propria liberando 100% da largura ao texto */
+  .moy-ge23-section[data-text-zoom="high"] [data-moy-ge23-slide="4"] ol > li {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    padding: 12px !important;
+    gap: 10px !important;
+  }
+
+  .moy-ge23-section[data-text-zoom="high"] [data-moy-ge23-slide="4"] ol > li > div:first-child {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 8px !important;
+    width: 100% !important;
+  }
+
+  .moy-ge23-section[data-text-zoom="high"] [data-moy-ge23-slide="4"] ol > li > div:first-child > span:first-child {
+    width: 34px !important;
+    height: 34px !important;
+    font-size: 0.75rem !important;
+  }
+
+  .moy-ge23-section[data-text-zoom="high"] [data-moy-ge23-slide="4"] ol > li h4,
+  .moy-ge23-section[data-text-zoom="high"] [data-moy-ge23-slide="4"] ol > li p {
+    width: 100%;
+    max-width: 100%;
+    overflow-wrap: break-word;
+    white-space: normal !important;
+    box-sizing: border-box;
+  }
+
+  .moy-ge23-section[data-text-zoom="high"] [data-moy-ge23-slide="4"] [data-moy-ge23-plan-minutes] {
+    width: auto;
+    max-width: 100%;
+    white-space: normal !important;
+    padding: 6px 14px !important;
+  }
+
+  /* Slides 01..04 e Bloco A/C sob ampliacao elevada */
+  .moy-ge23-section[data-text-zoom="high"] .moy-ge23-mobile-stepper {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+
+  .moy-ge23-section[data-text-zoom="high"] [data-moy-ge23-slide="2"] ul > li > div:first-child {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 8px !important;
+    width: 100% !important;
+  }
+
+  .moy-ge23-section[data-text-zoom="high"] [data-moy-ge23-slide="2"] ul > li > div:first-child > span:first-child {
+    width: 36px !important;
+    height: 36px !important;
+  }
+
+  .moy-ge23-section[data-text-zoom="high"] [data-moy-ge23-slide="2"] ul > li > div:first-child > div {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .moy-ge23-section[data-text-zoom="high"] [data-moy-ge23-slide="0"] > div,
+  .moy-ge23-section[data-text-zoom="high"] [data-moy-ge23-slide="2"] ul > li,
+  .moy-ge23-section[data-text-zoom="high"] [data-moy-ge23-slide="3"] > div > div {
+    padding: 12px !important;
+  }
+
+  .moy-ge23-section[data-text-zoom="high"] [data-moy-ge23-slide="1"] [data-moy-sf-role] {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    padding: 12px !important;
+    gap: 8px !important;
+  }
+
+  .moy-ge23-section[data-text-zoom="high"] [data-moy-ge23-slide="3"] .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  .moy-ge23-section[data-text-zoom="high"] .moy-ge23-evolution-body,
+  .moy-ge23-section[data-text-zoom="high"] .moy-ge23-evolution-footer {
+    padding-inline: 12px !important;
+  }
+
+  .moy-ge23-section[data-text-zoom="high"] h2,
+  .moy-ge23-section[data-text-zoom="high"] h3,
+  .moy-ge23-section[data-text-zoom="high"] h4,
+  .moy-ge23-section[data-text-zoom="high"] p,
+  .moy-ge23-section[data-text-zoom="high"] span,
+  .moy-ge23-section[data-text-zoom="high"] button {
+    overflow-wrap: break-word;
+  }
+}

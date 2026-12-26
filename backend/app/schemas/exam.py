@@ -72,7 +72,7 @@ class ExamCreate(BaseModel):
     organization: str = Field(..., min_length=2, max_length=200)
     year: int = Field(..., ge=2020, le=2035)
     state: Optional[str] = Field("BR", max_length=2)
-    board_name: Optional[str] = "VUNESP"
+    board_name: Optional[str] = None
 
 
 class ExamRead(BaseModel):

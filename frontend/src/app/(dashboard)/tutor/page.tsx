@@ -22,6 +22,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { fetchApi } from "@/lib/api";
+import { useEntitlements } from "@/contexts/entitlements-context";
+import EstudoGuiadoWorkbench from "@/components/tutor/estudo-guiado-workbench";
 
 interface Citation {
   document_title: string;
@@ -134,7 +136,14 @@ export default function TutorPage() {
     }
   }, []);
 
+  const { hasFeature, openUpgradeModal } = useEntitlements();
+  const canTutorVoice = hasFeature("tutor_voice");
+
   const handleToggleVoice = () => {
+    if (!canTutorVoice) {
+      openUpgradeModal({ feature: "tutor_voice" });
+      return;
+    }
     if (typeof window === "undefined") return;
     const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRec) {
@@ -161,90 +170,119 @@ export default function TutorPage() {
     recognition.start();
   };
 
-  const quickChips = [
-    "Explique este tema com um exemplo prático de prova",
-    "Quais são as principais pegadinhas da banca nesse assunto?",
+  const freeModeChips = [
+    "Como montar uma rotina de revisão espaçada eficiente?",
+    "Explique um conceito passo a passo com exemplo prático",
     "Crie um mnemônico fácil para memorizar os pontos-chave",
-    "Faça um resumo comparativo com os artigos da lei",
+    "Quais técnicas ajudam a revisar erros sem perder tempo?",
+  ];
+  const examModeChips = [
+    "Explique este tema com um exemplo prático de prova",
+    "Quais são os erros mais comuns cobrados nesse assunto?",
+    "Crie um mnemônico fácil para memorizar os pontos-chave",
+    "Faça um resumo objetivo dos pontos centrais deste tópico",
   ];
   const [studyMode, setStudyMode] = useState<"iniciante" | "intermediario" | "avancado" | "revisao">("intermediario");
   const [loading, setLoading] = useState(false);
   const [activeChunk, setActiveChunk] = useState<RetrievedChunk | null>(null);
 
+  const [localOverrideExamId, setLocalOverrideExamId] = useState<string>("");
+
   useEffect(() => {
     async function loadExams() {
       try {
         const data = await fetchApi<ExamSummaryItem[]>("/questions/exams-summary");
-        if (data && data.length > 0) {
-          setExams(data);
-          setSelectedExamId(data[0].id);
-        } else {
-          const fallback: ExamSummaryItem = {
-            id: "41a61fc9-49df-43be-9bd3-8efb0d64cd82",
-            title: "Fundação Liberato — Professor de Sociologia",
-            organization: "Fundação Escola Técnica Liberato Salzano Vieira da Cunha - RS",
-            year: 2026,
-            state: "RS",
-            board_name: "LEGALLE CONCURSOS",
-            disciplines: [],
-          };
-          setExams([fallback]);
-          setSelectedExamId(fallback.id);
-        }
+        setExams(Array.isArray(data) ? data : []);
       } catch {
-        const fallback: ExamSummaryItem = {
-          id: "41a61fc9-49df-43be-9bd3-8efb0d64cd82",
-          title: "Fundação Liberato — Professor de Sociologia",
-          organization: "Fundação Escola Técnica Liberato Salzano Vieira da Cunha - RS",
-          year: 2026,
-          state: "RS",
-          board_name: "LEGALLE CONCURSOS",
-          disciplines: [],
-        };
-        setExams([fallback]);
-        setSelectedExamId(fallback.id);
+        setExams([]);
       }
     }
     loadExams();
   }, []);
 
-  const currentExam = exams.find((e) => e.id === selectedExamId) || exams[0];
-  const currentBoard = currentExam?.board_name || "LEGALLE CONCURSOS";
-
-  // Atualiza mensagem de boas-vindas sincronizada com o certame e banca setados
   useEffect(() => {
-    if (!currentExam) return;
+    if (localOverrideExamId) {
+      setSelectedExamId(localOverrideExamId);
+    } else if (activeContext?.has_active_context && activeContext.exam?.id) {
+      setSelectedExamId(activeContext.exam.id);
+    } else {
+      setSelectedExamId("");
+    }
+  }, [activeContext?.has_active_context, activeContext?.exam?.id, activeContext?.position?.id, localOverrideExamId]);
+
+  const contextMode: "active_exam" | "tutor_local" | "free_mode" = localOverrideExamId
+    ? "tutor_local"
+    : activeContext?.has_active_context && activeContext.exam?.id
+      ? "active_exam"
+      : "free_mode";
+
+  const currentExam: ExamSummaryItem | null =
+    contextMode === "free_mode"
+      ? null
+      : exams.find((e) => e.id === selectedExamId) ||
+        (contextMode === "active_exam" && activeContext?.exam
+          ? {
+              id: activeContext.exam.id,
+              title: activeContext.exam.title,
+              organization: activeContext.exam.organization,
+              year: activeContext.exam.year,
+              state: activeContext.exam.state,
+              board_name: activeContext.exam.board_name || "",
+              disciplines: (activeContext.disciplines || []).map((d) => ({
+                id: d.id,
+                name: d.name,
+                weight: d.weight,
+                topics_count: d.topics_count,
+                topics: d.topics,
+              })),
+            }
+          : null);
+
+  const currentBoard = currentExam?.board_name || "Banca não informada";
+  const activePositionForTutor = contextMode === "active_exam" ? activeContext?.position || null : null;
+
+  // Atualiza mensagem de boas-vindas sincronizada com o modo real de contexto
+  useEffect(() => {
     setMessages((prev) => {
       if (prev.length > 1) return prev;
+      if (contextMode === "free_mode" || !currentExam) {
+        return [
+          {
+            id: "initial",
+            sender: "tutor",
+            text: "Olá! Você está no **Modo livre** do Tutor Virtual da MOY (nenhum concurso ativo selecionado).\n\nVocê pode tirar dúvidas gerais de estudo aqui ou escolher um concurso no painel inicial para ancorar as respostas no seu edital e cargo.",
+          },
+        ];
+      }
+      const cargoLine = activePositionForTutor ? ` • **Cargo:** ${activePositionForTutor.title}` : "";
+      const scopeNote =
+        contextMode === "tutor_local"
+          ? " *(seleção temporária apenas nesta conversa do Tutor)*"
+          : "";
       return [
         {
           id: "initial",
           sender: "tutor",
-          text: `Olá! Sou seu **Tutor Inteligente** calibrado para o certame **${currentExam.title}** (**Banca ${currentBoard}**).\n\nTodas as minhas explicações são fundamentadas nas apostilas, leis e edital cadastrados no seu acervo, com citação de páginas e foco no perfil de cobrança da **${currentBoard}**. Qual tema vamos estudar agora?`,
+          text: `Olá! Sou seu **Tutor Virtual** calibrado para **${currentExam.title}**${cargoLine} (**${currentBoard}**)${scopeNote}.\n\nTodas as minhas explicações usam os documentos e o programa cadastrados para este contexto. Qual tema vamos estudar agora?`,
         },
       ];
     });
-  }, [currentExam?.id, currentBoard]);
+  }, [contextMode, currentExam?.id, currentBoard, activePositionForTutor?.id]);
 
-  // Perguntas sugeridas dinâmicas alinhadas com a banca setada (ex: Legalle Concursos) e o certame
-  const isSociologiaLiberato =
-    !currentExam ||
-    currentExam.title.toLowerCase().includes("liberato") ||
-    currentExam.title.toLowerCase().includes("sociologia");
-
-  const starterQuestions = isSociologiaLiberato
-    ? [
-        `Como a banca ${currentBoard} cobra as diferenças entre Durkheim, Marx e Weber?`,
-        `Quais os pontos essenciais da LDB (Lei 9.394/96) e BNCC para a prova da ${currentBoard}?`,
-        `Explique os conceitos de Capital Cultural e Violência Simbólica em Pierre Bourdieu.`,
-        `Como o Art. 37 da CF/88 e o ECA (Lei 8.069/90) costumam cair nas provas da ${currentBoard}?`,
-      ]
-    : [
-        `Como a banca ${currentBoard} costuma cobrar os tópicos de maior peso de ${currentExam?.title}?`,
-        `Quais são os conceitos e prazos legais mais cobrados pela banca ${currentBoard}?`,
-        `Faça uma síntese comparativa dos pontos críticos do edital para a prova da ${currentBoard}.`,
-        `Quais as principais pegadinhas da banca ${currentBoard} nesta disciplina?`,
-      ];
+  const starterQuestions =
+    contextMode === "free_mode" || !currentExam
+      ? [
+          "Como organizar uma rotina semanal de revisões espaçadas?",
+          "Qual a diferença entre estudo ativo por questões e leitura passiva?",
+          "Como estruturar um plano de estudos quando o edital ainda não foi publicado?",
+          "Como montar flashcards eficientes para memorização de longo prazo?",
+        ]
+      : [
+          `Quais são os tópicos prioritários do programa de ${currentExam.title}?`,
+          `Faça uma síntese dos conceitos essenciais para ${activePositionForTutor?.title || currentExam.title}.`,
+          `Como revisar de forma prática os temas mais cobrados neste concurso?`,
+          `Quais conexões importantes existem entre as referências do programa atual?`,
+        ];
 
   const handleSendMessage = async (textToSend?: string) => {
     const query = textToSend || inputQuery;
@@ -269,7 +307,7 @@ export default function TutorPage() {
       }>("/rag/query", {
         method: "POST",
         body: JSON.stringify({
-          query: `[Certame: ${currentExam?.title || "Concurso Ativo"} | Banca: ${currentBoard}] ${query}`,
+          query: currentExam ? `[Certame: ${currentExam.title} | ${currentExam.board_name ? `Banca: ${currentExam.board_name}` : "Banca não informada"}] ${query}` : query,
           exam_id: currentExam?.id || undefined,
           discipline_id: selectedDisciplineId || undefined,
           study_mode: studyMode,
@@ -299,8 +337,49 @@ export default function TutorPage() {
     }
   };
 
+  const [tutorTab, setTutorTab] = useState<"chat" | "guiado">("chat");
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const qs = new URLSearchParams(window.location.search);
+      if (qs.get("aba") === "guiado") {
+        setTutorTab("guiado");
+      }
+    }
+  }, []);
+
   return (
-    <div className="d-flex flex-column flex-lg-row gap-4 max-w-7xl mx-auto" style={{ minHeight: "calc(100vh - 7.5rem)" }}>
+    <div className="max-w-7xl mx-auto space-y-4">
+      {/* Seletor Unificado: Tirar Dúvidas (Chat) vs Estudo Guiado por Tópico */}
+      <div className="d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div className="d-inline-flex p-1 rounded-3 bg-white border border-gold shadow-sm">
+          <button
+            type="button"
+            onClick={() => setTutorTab("chat")}
+            className={`btn btn-sm fw-bold rounded-3 px-3 py-2 d-inline-flex align-items-center gap-2 ${
+              tutorTab === "chat" ? "btn-navy text-gold" : "btn-link text-navy text-decoration-none"
+            }`}
+          >
+            <Sparkles className="w-4 h-4" />
+            <span>Tirar Dúvidas (Chat)</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setTutorTab("guiado")}
+            className={`btn btn-sm fw-bold rounded-3 px-3 py-2 d-inline-flex align-items-center gap-2 ${
+              tutorTab === "guiado" ? "btn-navy text-gold" : "btn-link text-navy text-decoration-none"
+            }`}
+          >
+            <Bot className="w-4 h-4" />
+            <span>Estudo Guiado por Tópico</span>
+          </button>
+        </div>
+      </div>
+
+      {tutorTab === "guiado" ? (
+        <EstudoGuiadoWorkbench />
+      ) : (
+        <div className="d-flex flex-column flex-lg-row gap-4" style={{ minHeight: "calc(100vh - 10.5rem)" }}>
       {/* Área Principal de Chat */}
       <div className="flex-grow-1 d-flex flex-column bg-white border border-navy rounded-4 overflow-hidden shadow-sm">
         {/* Header Navy & Gold com Seletor de Certame, Banca Setada e Modo Pedagógico */}
@@ -316,11 +395,26 @@ export default function TutorPage() {
               <div>
                 <div className="d-flex flex-wrap align-items-center gap-2">
                   <h1 className="h5 fw-extrabold text-cream mb-0">
-                    Professor Particular & Tira-Dúvidas
+                    Tutor Virtual
                   </h1>
-                  <span className="badge rounded-pill bg-gold text-navy fw-extrabold">
-                    Banca {currentBoard}
+                  <span
+                    className="badge rounded-pill fw-extrabold"
+                    style={{ backgroundColor: "#EA731A", color: "#FFFFFF" }}
+                    data-tutor-context-mode={contextMode}
+                    data-active-exam-id={currentExam?.id || ""}
+                    data-active-position-id={activePositionForTutor?.id || ""}
+                  >
+                    {contextMode === "free_mode"
+                      ? "Modo livre"
+                      : contextMode === "tutor_local"
+                        ? "Seleção apenas nesta conversa do Tutor"
+                        : "Contexto ativo do concurso"}
                   </span>
+                  {currentExam && (
+                    <span className="badge rounded-pill bg-white text-navy fw-bold">
+                      {currentBoard}
+                    </span>
+                  )}
                 </div>
                 <p className="small text-cream opacity-80 mb-0 mt-0.5">
                   Tire qualquer dúvida da matéria com explicações passo a passo baseadas nas suas apostilas e no estilo da banca
@@ -363,19 +457,22 @@ export default function TutorPage() {
               <div className="input-group input-group-sm">
                 <span className="input-group-text bg-forest text-gold border-gold fw-bold">
                   <GraduationCap className="w-4 h-4 me-1.5" />
-                  Escolher Certame:
+                  Concurso:
                 </span>
                 <select
                   value={selectedExamId}
                   onChange={(e) => {
-                    setSelectedExamId(e.target.value);
+                    const val = e.target.value;
+                    setLocalOverrideExamId(val && val !== activeContext?.exam?.id ? val : "");
+                    setSelectedExamId(val);
                     setSelectedDisciplineId("");
                   }}
                   className="form-select bg-white text-navy fw-bold border-gold"
                 >
+                  <option value="">Modo livre (sem concurso selecionado)</option>
                   {exams.map((ex) => (
                     <option key={ex.id} value={ex.id}>
-                      {ex.title} • Banca {ex.board_name || "LEGALLE CONCURSOS"} ({ex.year})
+                      {ex.title} • {ex.board_name && !/^banca\s+n[aã]o\s+informada$/i.test(ex.board_name) ? `Banca ${ex.board_name}` : "Banca não informada"} ({ex.year})
                     </option>
                   ))}
                 </select>
@@ -392,7 +489,7 @@ export default function TutorPage() {
                   onChange={(e) => setSelectedDisciplineId(e.target.value)}
                   className="form-select bg-white text-charcoal border-gold"
                 >
-                  <option value="">Todas as disciplinas do certame</option>
+                  <option value="">Todas as disciplinas do concurso</option>
                   {currentExam?.disciplines?.map((d) => (
                     <option key={d.id} value={d.id}>
                       {d.name} (Peso {d.weight})
@@ -483,9 +580,11 @@ export default function TutorPage() {
                 <Bot className="w-4 h-4" />
               </div>
               <div className="bg-cream border border-gold rounded-4 p-3 text-xs text-navy fw-semibold d-flex align-items-center gap-2">
-                <span className="spinner-border spinner-border-sm text-emerald" />
+                <span className="spinner-border spinner-border-sm text-navy" />
                 <span>
-                  Consultando apostilas de {currentExam?.title} (Banca {currentBoard})...
+                  {contextMode === "free_mode" || !currentExam?.title
+                    ? "Consultando o Tutor em modo livre..."
+                    : `Consultando materiais de ${currentExam.title} (${currentBoard})...`}
                 </span>
               </div>
             </div>
@@ -496,7 +595,11 @@ export default function TutorPage() {
         {messages.length <= 2 && (
           <div className="px-4 pb-3 bg-cream bg-opacity-50 border-top pt-3">
             <p className="text-xs fw-bold text-navy mb-2">
-              Sugestões calibradas para <span className="text-forest">{currentExam?.title}</span> ({currentBoard}):
+              {contextMode === "free_mode" || !currentExam?.title ? (
+                <>Sugestões gerais (Modo livre — sem concurso ativo):</>
+              ) : (
+                <>Sugestões calibradas para <span className="text-navy text-decoration-underline">{currentExam.title}</span> ({currentBoard}):</>
+              )}
             </p>
             <div className="row g-2">
               {starterQuestions.map((q, i) => (
@@ -518,7 +621,7 @@ export default function TutorPage() {
         {/* Input de Envio */}
         <div className="p-3 p-sm-4 border-top bg-white">
           <div className="d-flex flex-wrap gap-1.5 mb-2">
-            {quickChips.map((chip) => (
+            {(contextMode === 'free_mode' ? freeModeChips : examModeChips).map((chip) => (
               <button
                 key={chip}
                 type="button"
@@ -550,7 +653,11 @@ export default function TutorPage() {
             </button>
             <Input
               type="text"
-              placeholder={`Pergunte ao Tutor sobre ${currentExam?.title || "seu concurso"} (Banca ${currentBoard})...`}
+              placeholder={
+                contextMode === "free_mode" || !currentExam?.title
+                  ? "Modo livre: pergunte sobre qualquer tema de concursos..."
+                  : `Pergunte ao Tutor sobre ${currentExam.title} (${currentBoard})...`
+              }
               value={inputQuery}
               onChange={(e) => setInputQuery(e.target.value)}
               disabled={loading}
@@ -600,6 +707,8 @@ export default function TutorPage() {
             <CheckCircle2 className="w-4 h-4 text-emerald" />
             Fonte verificada no seu acervo
           </div>
+        </div>
+      )}
         </div>
       )}
     </div>

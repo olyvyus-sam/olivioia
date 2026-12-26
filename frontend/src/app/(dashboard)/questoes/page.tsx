@@ -9,8 +9,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
-  Database,
-  FileText,
   Flag,
   GraduationCap,
   HelpCircle,
@@ -30,6 +28,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { fetchApi } from "@/lib/api";
+import { useQuestionModal } from "@/contexts/question-modal-context";
+import { useStudyContext } from "@/contexts/study-context";
+import { normalizeQuestion } from "@/types/question-modal";
+import { QuestionBankExplorer } from "@/components/questoes/question-bank-explorer";
 
 interface DisciplineSummary {
   id: string;
@@ -39,6 +41,9 @@ interface DisciplineSummary {
   topics: string[];
   documents_count: number;
   chunks_count: number;
+  question_count?: number;
+  questions_count?: number;
+  total_questions?: number;
 }
 
 interface ExamIngestedSummary {
@@ -47,9 +52,11 @@ interface ExamIngestedSummary {
   organization: string;
   year: number;
   state?: string;
-  board_name: string;
+  board_name?: string | null;
   total_documents: number;
   total_chunks: number;
+  total_questions?: number;
+  questions_count?: number;
   disciplines: DisciplineSummary[];
 }
 
@@ -102,7 +109,7 @@ interface SavedDailySession {
   savedAt: string;
 }
 
-const DAILY_SESSION_STORAGE_KEY = "olivio_daily_simulado_session_v1";
+const DAILY_SESSION_STORAGE_KEY = "olivio_daily_simulado_session_v2";
 
 function getTodayKey(): string {
   const now = new Date();
@@ -112,6 +119,7 @@ function getTodayKey(): string {
 }
 
 export default function QuestoesPage() {
+  const [activeTabMode, setActiveTabMode] = useState<"generator" | "explorer">("generator");
   const [exams, setExams] = useState<ExamIngestedSummary[]>([]);
   const [loadingExams, setLoadingExams] = useState(true);
   const [selectedExamId, setSelectedExamId] = useState<string>("");
@@ -120,8 +128,11 @@ export default function QuestoesPage() {
   // Configuração do Simulado
   const [quantity, setQuantity] = useState<number>(10);
   const [difficultyLevel, setDifficultyLevel] = useState<number>(3);
-  const [boardName, setBoardName] = useState<string>("LEGALLE");
+  const [boardName, setBoardName] = useState<string>("");
+  const [examsLoadError, setExamsLoadError] = useState<string | null>(null);
   const [isGeneratingBatch, setIsGeneratingBatch] = useState(false);
+  const { openQuestionModal } = useQuestionModal();
+  const { activeContext } = useStudyContext();
 
   // Estado do Simulado Ativo
   const [batchInfo, setBatchInfo] = useState<{
@@ -147,16 +158,21 @@ export default function QuestoesPage() {
   const loadExamsSummary = async () => {
     try {
       setLoadingExams(true);
+      setExamsLoadError(null);
       const data = await fetchApi<ExamIngestedSummary[]>("/questions/exams-summary");
       setExams(data);
       if (data.length > 0) {
-        setSelectedExamId(data[0].id);
-        if (data[0].board_name) {
-          setBoardName(data[0].board_name);
-        }
+        const preferred = activeContext?.exam?.id
+          ? data.find((item) => item.id === activeContext.exam?.id) || data[0]
+          : data[0];
+        setSelectedExamId(preferred.id);
+        setBoardName(preferred.board_name || "");
       }
     } catch (err) {
       console.error("Erro ao carregar resumo de concursos:", err);
+      setExamsLoadError(
+        err instanceof Error ? err.message : "Não foi possível carregar o acervo de questões."
+      );
     } finally {
       setLoadingExams(false);
     }
@@ -166,6 +182,7 @@ export default function QuestoesPage() {
   const checkSavedSessionToday = () => {
     if (typeof window === "undefined") return;
     try {
+      localStorage.removeItem("olivio_daily_simulado_session_v1");
       const raw = localStorage.getItem(DAILY_SESSION_STORAGE_KEY);
       if (!raw) {
         setSavedDailySession(null);
@@ -211,10 +228,22 @@ export default function QuestoesPage() {
   const currentExam = exams.find((e) => e.id === selectedExamId) || exams[0];
 
   useEffect(() => {
-    if (currentExam?.board_name) {
-      setBoardName(currentExam.board_name);
-    }
-  }, [selectedExamId]);
+    setBoardName(currentExam?.board_name || "");
+  }, [selectedExamId, currentExam?.board_name]);
+
+  const questoesTool = activeContext?.document_status?.tools?.find(
+    (t) => t.key === "questoes_contextuais"
+  );
+  const questoesToolState =
+    questoesTool?.availability_state ||
+    (questoesTool ? (questoesTool.available ? "available" : "awaiting_evidence") : "available");
+  const isQuestoesBlocked =
+    questoesToolState === "awaiting_evidence" || questoesToolState === "not_applicable";
+  const selectedDiscObj = currentExam?.disciplines?.find((d) => d.id === selectedDisciplineId);
+  const currentExamQuestionCount = selectedDiscObj
+    ? (selectedDiscObj.questions_count ?? selectedDiscObj.question_count ?? selectedDiscObj.total_questions ?? 0)
+    : (currentExam?.total_questions ?? currentExam?.questions_count ?? 0);
+  const hasEmptyQuestionBank = Boolean(currentExam) && currentExamQuestionCount === 0;
 
   // Timer da questão ativa e sessão (respeitando o botão Play/Pause)
   useEffect(() => {
@@ -275,7 +304,7 @@ export default function QuestoesPage() {
       });
 
       if (!res.questions || res.questions.length === 0) {
-        throw new Error("Nenhuma questão retornada para os parâmetros selecionados.");
+        throw new Error("Não encontramos questões com essa combinação. Tente outro filtro.");
       }
 
       setQuestions(res.questions);
@@ -290,6 +319,19 @@ export default function QuestoesPage() {
       setTotalTimerSeconds(0);
       setIsTimerPaused(false);
       setShowCompletionModal(false);
+      openQuestionModal({
+        title: res.exam_title || "Questões Geradas por IA",
+        subtitle: `${res.discipline_name || "Todos os Conteúdos"} • Banca ${res.board_name || boardName}`,
+        mode: "practice",
+        questions: res.questions.map((item: any) =>
+          normalizeQuestion({
+            ...item,
+            discipline_name: res.discipline_name || item.discipline_name,
+            board_name: res.board_name || boardName,
+          })
+        ),
+        initialIndex: 0,
+      });
     } catch (err: any) {
       alert(err.message || "Falha ao iniciar simulado.");
     } finally {
@@ -413,7 +455,7 @@ export default function QuestoesPage() {
     const map: Record<number, { label: string; color: string }> = {
       1: { label: "Nível 1 • Fundamentos", color: "text-emerald-700 bg-emerald-50 border-emerald-300" },
       2: { label: "Nível 2 • Básico Aplicado", color: "text-blue-700 bg-blue-50 border-blue-300" },
-      3: { label: "Nível 3 • Intermediário", color: "text-indigo-700 bg-indigo-50 border-indigo-300" },
+      3: { label: "Nível 3 • Intermediário", color: "text-navy bg-slate-100 border-slate-200" },
       4: { label: "Nível 4 • Avançado", color: "text-amber-700 bg-amber-50 border-amber-300" },
       5: { label: "Nível 5 • Alta Complexidade", color: "text-red-700 bg-red-50 border-red-300" },
     };
@@ -431,13 +473,33 @@ export default function QuestoesPage() {
             </div>
             <div>
               <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-navy">
-                Simulados & Caderno de Questões Comentadas
+                Questões
               </h1>
               <p className="text-sm text-secondary">
-                Abastecimento automático de +50 novas questões inéditas todas as madrugadas via Cron IA, com Play/Pause e retomada diária.
+                Pratique todos os dias com questões comentadas no estilo da banca, correção imediata e retomada de onde parou.
               </p>
             </div>
           </div>
+        </div>
+        <div className="d-flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setActiveTabMode("generator")}
+            className={`btn btn-sm fw-bold rounded-3 px-3 py-2 ${
+              activeTabMode === "generator" ? "btn-navy text-gold border border-gold" : "btn-outline-secondary"
+            }`}
+          >
+            Praticar Agora
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTabMode("explorer")}
+            className={`btn btn-sm fw-bold rounded-3 px-3 py-2 ${
+              activeTabMode === "explorer" ? "btn-navy text-gold border border-gold" : "btn-outline-secondary"
+            }`}
+          >
+            Explorar Banco de Questões
+          </button>
         </div>
 
         {questions.length > 0 && (
@@ -448,23 +510,23 @@ export default function QuestoesPage() {
             </Button>
             <Button variant="outline" size="sm" onClick={handleResetAndClearSession} className="gap-1.5">
               <RotateCcw className="w-4 h-4" />
-              Novo Simulado
+              Nova Bateria
             </Button>
           </div>
         )}
       </div>
 
-      {/* TELA 1: CONFIGURAÇÃO OU RETOMADA DO SIMULADO DO DIA */}
+      {/* TELA 1: CONFIGURAÇÃO OU RETOMADA DA SESSÃO DO DIA */}
       {questions.length === 0 ? (
         <div className="space-y-6">
-          {/* BANNER DE RETOMADA DO SIMULADO DO DIA ("Continuar de onde parou hoje") */}
+          {/* BANNER DE RETOMADA DA SESSÃO DO DIA */}
           {savedDailySession && (
             <div className="card bg-navy text-cream border-2 border-gold rounded-4 p-4 shadow-lg">
               <div className="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
                 <div className="space-y-1">
                   <div className="d-flex align-items-center gap-2">
                     <span className="badge rounded-pill bg-gold text-navy fw-extrabold">
-                      ⚡ SIMULADO DO DIA EM ANDAMENTO
+                      ⚡ SESSÃO DE QUESTÕES EM ANDAMENTO
                     </span>
                     <span className="small text-gold-light">
                       Salvo hoje às {savedDailySession.savedAt}
@@ -521,7 +583,7 @@ export default function QuestoesPage() {
             <Card className="p-8 text-center space-y-4">
               <BookOpen className="w-12 h-12 text-slate-400 mx-auto" />
               <h3 className="text-lg font-semibold text-navy">
-                Nenhum concurso com conteúdo ingerido encontrado
+                Nenhum concurso com conteúdo disponível encontrado
               </h3>
               <p className="text-sm text-secondary max-w-md mx-auto">
                 Suba o edital e os materiais de estudo na Biblioteca Digital para habilitar os simulados.
@@ -543,7 +605,7 @@ export default function QuestoesPage() {
                       1. Selecione o Concurso Disponível
                     </CardTitle>
                     <CardDescription>
-                      Concursos com editais cadastrados e geração diária automática de questões na madrugada.
+                      Concursos com editais cadastrados e novas questões inéditas todos os dias.
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-3">
@@ -569,23 +631,12 @@ export default function QuestoesPage() {
                                   {ex.title}
                                 </span>
                                 <Badge variant="gold" className="text-[10px] uppercase font-bold">
-                                  {ex.board_name || "LEGALLE"}
+                                  {ex.board_name || "Banca não confirmada"}
                                 </Badge>
                               </div>
                               <p className={`text-xs ${isSelected ? "text-cream opacity-75" : "text-secondary"}`}>
                                 {ex.organization} • Ano {ex.year} {ex.state ? `• ${ex.state}` : ""}
                               </p>
-                            </div>
-
-                            <div className="flex items-center gap-2 text-xs font-medium shrink-0">
-                              <Badge variant="outline" className={`gap-1 font-mono text-[11px] ${isSelected ? "text-gold border-gold" : ""}`}>
-                                <FileText className="w-3 h-3" />
-                                {ex.total_documents} docs
-                              </Badge>
-                              <Badge variant="outline" className={`gap-1 font-mono text-[11px] ${isSelected ? "text-emerald border-emerald" : ""}`}>
-                                <Database className="w-3 h-3" />
-                                {ex.total_chunks} chunks RAG
-                              </Badge>
                             </div>
                           </div>
                         );
@@ -601,14 +652,14 @@ export default function QuestoesPage() {
                       <div className="flex items-center justify-between">
                         <CardTitle className="text-base font-semibold flex items-center gap-2">
                           <Layers className="w-5 h-5 text-forest" />
-                          2. Conteúdo do Simulado
+                          2. Conteúdo para Praticar
                         </CardTitle>
                         <Badge variant="secondary" className="text-xs">
                           {currentExam.disciplines.length} disciplinas mapeadas
                         </Badge>
                       </div>
                       <CardDescription>
-                        Escolha se deseja realizar um Simulado Geral ou focar em uma disciplina específica.
+                        Escolha se deseja praticar todas as matérias ou focar em uma disciplina específica.
                       </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-3">
@@ -626,7 +677,7 @@ export default function QuestoesPage() {
                           </div>
                           <div className="flex-1">
                             <p className={`text-sm font-bold ${selectedDisciplineId === null ? "text-cream" : "text-navy"}`}>
-                              Todos os Conteúdos (Simulado Geral)
+                              Todas as Matérias (Prática Geral)
                             </p>
                             <p className={`text-xs mt-0.5 ${selectedDisciplineId === null ? "text-cream opacity-75" : "text-secondary"}`}>
                               Intercala questões de todas as disciplinas do edital
@@ -672,7 +723,7 @@ export default function QuestoesPage() {
                   <CardHeader className="pb-3">
                     <CardTitle className="text-base font-semibold flex items-center gap-2">
                       <Sparkles className="w-5 h-5 text-gold-deep" />
-                      3. Parâmetros do Simulado
+                      3. Personalizar estudo
                     </CardTitle>
                     <CardDescription>
                       Personalize a quantidade de questões e o rigor da banca.
@@ -716,6 +767,7 @@ export default function QuestoesPage() {
                         onChange={(e) => setBoardName(e.target.value)}
                         className="form-select text-sm font-medium"
                       >
+                        <option value="">Banca não confirmada no edital (treino geral)</option>
                         <option value="LEGALLE">LEGALLE CONCURSOS (Assertivas I-III / Literalidade & Autores)</option>
                         <option value="VUNESP">VUNESP (Literalidade da Lei e Situações Práticas)</option>
                         <option value="CEBRASPE">CEBRASPE / CESPE (Conceitual & Pegadinhas)</option>
@@ -741,23 +793,92 @@ export default function QuestoesPage() {
                       </select>
                     </div>
 
-                    {/* Botão "Iniciar Simulado" */}
+                    {examsLoadError && (
+                      <div
+                        data-testid="questoes-load-error"
+                        className="p-3 rounded-lg border border-red-300 bg-red-50 text-xs text-red-800 space-y-2"
+                      >
+                        <p className="font-bold">Falha ao carregar o acervo: {examsLoadError}</p>
+                        <button
+                          type="button"
+                          onClick={loadExamsSummary}
+                          className="underline font-bold"
+                        >
+                          Tentar novamente
+                        </button>
+                      </div>
+                    )}
+
+                    {questoesTool && questoesToolState !== "available" && (
+                      <div
+                        data-testid="questoes-readiness-notice"
+                        data-tool-state={questoesToolState}
+                        className="p-3 rounded-lg border text-xs space-y-1"
+                        style={{
+                          backgroundColor: isQuestoesBlocked ? "rgba(234, 115, 26, 0.10)" : "rgba(8, 36, 70, 0.06)",
+                          borderColor: isQuestoesBlocked ? "rgba(234, 115, 26, 0.35)" : "rgba(8, 36, 70, 0.18)",
+                        }}
+                      >
+                        <p className="font-bold text-navy">
+                          {questoesToolState === "not_applicable"
+                            ? "Questões objetivas não aplicáveis a este certame"
+                            : questoesToolState === "limited"
+                              ? "Modo treino pedagógico aplicável"
+                              : "Bloqueio documental — aguardando evidência"}
+                        </p>
+                        <p className="text-secondary">{questoesTool.reason}</p>
+                      </div>
+                    )}
+
+                    {!isQuestoesBlocked && hasEmptyQuestionBank && (
+                      <div
+                        data-testid="questoes-empty-bank-notice"
+                        className="p-3 rounded-lg border border-amber-300 bg-amber-50/80 text-xs text-slate-800 space-y-2"
+                      >
+                        <p className="font-bold text-navy">
+                          Acervo vazio: 0 questões disponíveis para {selectedDiscObj?.name || currentExam?.title}
+                        </p>
+                        <p>
+                          Ainda não há questões cadastradas no banco para iniciar esta bateria. Você pode estudar o tópico agora com as ferramentas disponíveis:
+                        </p>
+                        <div className="flex flex-wrap gap-2 pt-1">
+                          <Link href="/resumos" className="underline font-bold text-navy">
+                            Abrir Resumos e Mapas
+                          </Link>
+                          <Link href="/flashcards" className="underline font-bold text-navy">
+                            Abrir Flashcards
+                          </Link>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Botão "Iniciar Bateria" — desabilitado quando bloqueado ou acervo vazio */}
                     <div className="pt-2">
                       <Button
                         variant="gold"
                         onClick={handleStartBatch}
-                        disabled={isGeneratingBatch || !currentExam}
+                        disabled={isGeneratingBatch || !currentExam || isQuestoesBlocked || hasEmptyQuestionBank}
                         className="w-full py-3.5 text-sm font-extrabold gap-2 shadow"
                       >
                         {isGeneratingBatch ? (
                           <>
                             <RefreshCw className="w-5 h-5 animate-spin" />
-                            Preparando Simulado ({quantity} Questões)...
+                            Preparando {quantity} Questões...
+                          </>
+                        ) : isQuestoesBlocked ? (
+                          <>
+                            <HelpCircle className="w-5 h-5" />
+                            Indisponível até validação documental
+                          </>
+                        ) : hasEmptyQuestionBank ? (
+                          <>
+                            <HelpCircle className="w-5 h-5" />
+                            Sem questões no acervo para iniciar
                           </>
                         ) : (
                           <>
                             <Zap className="w-5 h-5" />
-                            Iniciar Simulado
+                            Iniciar Bateria de Questões
                           </>
                         )}
                       </Button>
@@ -765,7 +886,7 @@ export default function QuestoesPage() {
 
                     <div className="p-3 rounded-lg bg-cream border border-gold text-[11px] text-charcoal space-y-1">
                       <p className="font-bold text-navy">
-                        ✓ Cron IA Diário Ativo (+50 questões/madrugada)
+                        ✓ Atualização diária automática com novas questões inéditas
                       </p>
                       <p>✓ Cronômetro com botão Play/Pause e retomada diária</p>
                       <p>✓ Opção de finalizar o teste do dia a qualquer momento</p>
@@ -777,454 +898,48 @@ export default function QuestoesPage() {
           )}
         </div>
       ) : (
-        /* TELA 2: RESOLUÇÃO DO SIMULADO COM CRONÔMETRO + PLAY/PAUSE + FINALIZAR TESTE DO DIA */
-        <div className="space-y-6">
-          <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <span className="font-bold text-base text-navy">
-                  {batchInfo?.examTitle}
-                </span>
-                <Badge variant="gold" className="text-xs uppercase font-bold">
-                  {batchInfo?.boardName}
-                </Badge>
-              </div>
-              <p className="text-xs text-secondary">
-                Conteúdo: <span className="font-semibold text-navy">{batchInfo?.disciplineTitle}</span> • {questions.length} questões
-              </p>
-            </div>
-
-            {/* Cronômetros + Play/Pause + Finalizar Teste do Dia */}
-            <div className="flex flex-wrap items-center gap-2">
-              <div
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold border ${
-                  isTimerPaused
-                    ? "bg-amber-50 text-amber-800 border-amber-300"
-                    : "bg-cream text-navy border-navy"
-                }`}
-              >
-                <Timer className="w-4 h-4 text-forest" />
-                <span>
-                  Questão: {Math.floor(questionTimerSeconds / 60)}:
-                  {(questionTimerSeconds % 60).toString().padStart(2, "0")}
-                </span>
-              </div>
-
-              <div
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold border ${
-                  isTimerPaused
-                    ? "bg-amber-50 text-amber-800 border-amber-300"
-                    : "bg-cream text-navy border-navy"
-                }`}
-              >
-                <Clock className="w-4 h-4 text-navy" />
-                <span>
-                  Total: {Math.floor(totalTimerSeconds / 60)}:
-                  {(totalTimerSeconds % 60).toString().padStart(2, "0")}
-                </span>
-              </div>
-
-              {/* Botão Play / Pause */}
-              <button
-                type="button"
-                onClick={() => setIsTimerPaused((prev) => !prev)}
-                className={`btn btn-sm d-inline-flex align-items-center gap-1.5 px-3 py-1.5 rounded-3 fw-bold ${
-                  isTimerPaused ? "btn-emerald" : "btn-navy"
-                }`}
-                title={isTimerPaused ? "Retomar contagem de tempo" : "Pausar contagem de tempo"}
-              >
-                {isTimerPaused ? (
-                  <>
-                    <Play className="w-3.5 h-3.5" />
-                    <span>Continuar Tempo</span>
-                  </>
-                ) : (
-                  <>
-                    <Pause className="w-3.5 h-3.5 text-gold" />
-                    <span>Pausar Tempo</span>
-                  </>
-                )}
-              </button>
-
-              {/* Botão Finalizar Teste do Dia */}
-              <button
-                type="button"
-                onClick={() => {
-                  setIsTimerPaused(true);
-                  setShowCompletionModal(true);
-                }}
-                className="btn btn-sm btn-gold d-inline-flex align-items-center gap-1.5 px-3 py-1.5 rounded-3 fw-extrabold shadow-sm"
-                title="Finalizar o teste do dia agora mesmo sem precisar fazer todas as questões"
-              >
-                <Flag className="w-3.5 h-3.5" />
-                <span>Finalizar Teste do Dia</span>
-              </button>
-
-              {answeredCount > 0 && (
-                <div className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold">
-                  <Award className="w-4 h-4" />
-                  <span>
-                    {correctCount}/{answeredCount} ({accuracyPct}%)
-                  </span>
-                </div>
-              )}
-            </div>
+        /* LOTE ATIVO — RESOLUÇÃO EXCLUSIVA NO MODAL FLUTUANTE */
+        <div className="card bg-navy text-cream border-2 border-gold rounded-4 p-4 p-md-5 shadow-lg text-center">
+          <div className="d-inline-flex align-items-center gap-2 badge rounded-pill bg-forest text-gold border border-gold px-3 py-1.5 mx-auto mb-3">
+            <Sparkles className="w-4 h-4" />
+            <span>LOTE DE QUESTÕES PRONTO NO MODAL FLUTUANTE</span>
           </div>
-
-          {isTimerPaused && (
-            <div className="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-2 py-2.5 px-4 rounded-3 small mb-0">
-              <span>
-                ⏸️ <strong>Cronômetro pausado.</strong> Seu progresso de hoje já está salvo automaticamente neste dispositivo.
-              </span>
-              <div className="d-flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsTimerPaused(false)}
-                  className="btn btn-sm btn-navy d-inline-flex align-items-center gap-1"
-                >
-                  <Play className="w-3.5 h-3.5 text-gold" /> Retomar Agora
-                </button>
-                <button
-                  type="button"
-                  onClick={handlePauseAndSaveForLater}
-                  className="btn btn-sm btn-outline-secondary bg-white text-navy fw-bold"
-                >
-                  Sair e Continuar Mais Tarde
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Navegador de Questões */}
-          <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm flex items-center gap-2 overflow-x-auto">
-            <span className="text-xs font-bold text-secondary uppercase tracking-wider px-2 shrink-0">
-              Questões:
-            </span>
-            <div className="flex items-center gap-1.5">
-              {questions.map((_, idx) => {
-                const ans = answers[idx];
-                const isCurrent = idx === currentIndex;
-                const isAnswered = Boolean(ans?.result);
-                const isCorrect = ans?.result?.is_correct;
-
-                let btnClass = "border-slate-200 text-charcoal hover:bg-cream";
-                if (isAnswered) {
-                  btnClass = isCorrect
-                    ? "bg-emerald text-white border-emerald shadow-sm"
-                    : "bg-red-600 text-white border-red-600 shadow-sm";
-                } else if (isCurrent) {
-                  btnClass = "border-gold bg-navy text-gold font-extrabold";
-                }
-
-                return (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => handleGoToQuestion(idx)}
-                    className={`w-9 h-9 rounded-lg border text-xs font-bold shrink-0 transition-all flex items-center justify-center ${btnClass}`}
-                  >
-                    {idx + 1}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="ml-auto flex items-center gap-1 shrink-0 pl-2">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={handlePrev}
-                disabled={currentIndex === 0}
-                className="h-8 w-8 p-0"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={handleNext}
-                disabled={currentIndex === questions.length - 1}
-                className="h-8 w-8 p-0"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </Button>
-            </div>
+          <h2 className="h4 fw-extrabold text-cream mb-2">
+            {batchInfo?.examTitle || currentExam?.title || "Lote de Questões"} • {questions.length} questões
+          </h2>
+          <p className="small text-cream opacity-80 mb-4">
+            {batchInfo?.disciplineTitle || "Todos os Conteúdos"} • {batchInfo?.boardName || boardName ? `Banca ${batchInfo?.boardName || boardName}` : "Banca não confirmada"}
+          </p>
+          <div className="d-flex flex-wrap justify-content-center gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                openQuestionModal({
+                  title: batchInfo?.examTitle || currentExam?.title || "Questões Geradas por IA",
+                  subtitle: `${batchInfo?.disciplineTitle || "Todos os Conteúdos"} • Banca ${batchInfo?.boardName || boardName}`,
+                  mode: "practice",
+                  questions: questions.map((item: any) =>
+                    normalizeQuestion({
+                      ...item,
+                      discipline_name: batchInfo?.disciplineTitle || item.discipline_name,
+                      board_name: batchInfo?.boardName || boardName,
+                    })
+                  ),
+                  initialIndex: currentIndex,
+                })
+              }
+              className="btn btn-gold btn-lg text-navy fw-extrabold px-4 shadow-sm"
+            >
+              Abrir / Continuar no Modal Flutuante
+            </button>
+            <button
+              type="button"
+              onClick={handleResetAndClearSession}
+              className="btn btn-outline-light border-gold text-cream px-4 fw-semibold"
+            >
+              Configurar Novo Lote
+            </button>
           </div>
-
-          {/* Card Principal da Questão */}
-          {currentQuestion && (
-            <Card className="shadow-md">
-              <CardHeader className="space-y-3 pb-4">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                  <div className="flex items-center gap-2">
-                    <Badge variant="outline" className={getDifficultyBadge(currentQuestion.difficulty_level).color}>
-                      {getDifficultyBadge(currentQuestion.difficulty_level).label}
-                    </Badge>
-                    <Badge variant="secondary" className="text-[10px] gap-1 font-semibold">
-                      <Sparkles className="w-3 h-3 text-gold" />
-                      {currentQuestion.official_exam_name || `Inédita (${batchInfo?.boardName})`}
-                    </Badge>
-                  </div>
-
-                  <div className="text-xs text-secondary font-medium">
-                    Questão {currentIndex + 1} de {questions.length} • Habilidade: {currentQuestion.cognitive_skill}
-                  </div>
-                </div>
-
-                <div className="text-base font-medium text-charcoal leading-relaxed pt-2 whitespace-pre-line">
-                  {currentQuestion.statement}
-                </div>
-              </CardHeader>
-
-              <CardContent className="space-y-4 pt-2">
-                <div className="space-y-2.5">
-                  {currentQuestion.options.map((opt) => {
-                    const isSelected = currentAnswer?.selectedOption === opt.letter;
-                    const isCorrect = attemptResult?.correct_option === opt.letter;
-                    const isWrongSelection = attemptResult && isSelected && !attemptResult.is_correct;
-
-                    let borderClass = "border-slate-200 hover:border-navy";
-                    let bgClass = "bg-white";
-
-                    if (attemptResult) {
-                      if (isCorrect) {
-                        borderClass = "border-emerald-500";
-                        bgClass = "bg-emerald-50/60";
-                      } else if (isWrongSelection) {
-                        borderClass = "border-red-500";
-                        bgClass = "bg-red-50/60";
-                      }
-                    } else if (isSelected) {
-                      borderClass = "border-gold ring-2 ring-navy";
-                      bgClass = "bg-cream";
-                    }
-
-                    return (
-                      <div
-                        key={opt.letter}
-                        onClick={() => handleSelectOption(opt.letter)}
-                        className={`p-4 rounded-xl border ${borderClass} ${bgClass} cursor-pointer transition-all flex items-start gap-3 select-none`}
-                      >
-                        <div
-                          className={`w-7 h-7 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 mt-0.5 ${
-                            isSelected ? "bg-navy text-gold" : "bg-slate-100 text-charcoal"
-                          }`}
-                        >
-                          {opt.letter}
-                        </div>
-
-                        <div className="flex-1 text-sm text-charcoal leading-relaxed">
-                          {opt.text}
-                        </div>
-
-                        {attemptResult && isCorrect && (
-                          <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
-                        )}
-                        {attemptResult && isWrongSelection && (
-                          <XCircle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {/* Barra de Ações */}
-                <div className="pt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100">
-                  <span className="text-xs text-secondary">
-                    {currentAnswer?.selectedOption
-                      ? `Alternativa ${currentAnswer.selectedOption} selecionada`
-                      : "Selecione uma alternativa"}
-                  </span>
-
-                  <div className="flex items-center gap-2">
-                    {!attemptResult ? (
-                      <Button
-                        onClick={handleSubmitAnswer}
-                        disabled={!currentAnswer?.selectedOption || evaluating}
-                        className="gap-2 px-6"
-                      >
-                        {evaluating ? (
-                          <>
-                            <RefreshCw className="w-4 h-4 animate-spin" />
-                            Corrigindo...
-                          </>
-                        ) : (
-                          "Responder Questão"
-                        )}
-                      </Button>
-                    ) : (
-                      <>
-                        {currentIndex + 1 < questions.length ? (
-                          <Button onClick={handleNext} className="gap-2 px-6">
-                            Próxima Questão
-                            <ChevronRight className="w-4 h-4" />
-                          </Button>
-                        ) : (
-                          <Button
-                            variant="accent"
-                            onClick={() => {
-                              setIsTimerPaused(true);
-                              setShowCompletionModal(true);
-                            }}
-                            className="gap-2 px-6"
-                          >
-                            <Award className="w-4 h-4" />
-                            Ver Resultado do Simulado
-                          </Button>
-                        )}
-                      </>
-                    )}
-                  </div>
-                </div>
-
-                {/* GABARITO COMENTADO & DISTRATORES */}
-                {attemptResult && (
-                  <div className="mt-6 pt-6 border-t border-slate-200 space-y-4">
-                    <div
-                      className={`p-4 rounded-xl border flex items-center gap-3 ${
-                        attemptResult.is_correct
-                          ? "bg-emerald-50 text-emerald-900 border-emerald-200"
-                          : "bg-red-50 text-red-900 border-red-200"
-                      }`}
-                    >
-                      {attemptResult.is_correct ? (
-                        <CheckCircle2 className="w-6 h-6 text-emerald-600 shrink-0" />
-                      ) : (
-                        <XCircle className="w-6 h-6 text-red-600 shrink-0" />
-                      )}
-                      <div>
-                        <p className="font-bold text-sm">
-                          {attemptResult.is_correct ? "Parabéns, você acertou!" : "Você errou esta questão."}
-                        </p>
-                        <p className="text-xs mt-0.5">
-                          Gabarito Oficial: Alternativa{" "}
-                          <span className="font-bold">{attemptResult.correct_option}</span> • Tempo despendido:{" "}
-                          {attemptResult.time_spent_seconds}s
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="p-4 rounded-xl bg-cream border border-gold space-y-2">
-                      <span className="text-xs font-bold text-navy uppercase flex items-center gap-1.5">
-                        <BookOpen className="w-4 h-4 text-forest" />
-                        Fundamentação do Gabarito:
-                      </span>
-                      <p className="text-sm text-charcoal leading-relaxed">
-                        {attemptResult.justification}
-                      </p>
-                      {attemptResult.source_reference && (
-                        <p className="text-xs text-secondary font-medium pt-1">
-                          Fonte Legal / Doutrinária:{" "}
-                          <span className="font-semibold text-navy">{attemptResult.source_reference}</span>
-                        </p>
-                      )}
-                    </div>
-
-                    {attemptResult.distractor_explanations &&
-                      Object.keys(attemptResult.distractor_explanations).length > 0 && (
-                        <div className="space-y-2 pt-2">
-                          <span className="text-xs font-bold text-secondary uppercase flex items-center gap-1.5">
-                            <HelpCircle className="w-4 h-4 text-gold-deep" />
-                            Análise Detalhada dos Distratores:
-                          </span>
-                          <div className="space-y-1.5">
-                            {Object.entries(attemptResult.distractor_explanations).map(([letter, exp]) => (
-                              <div
-                                key={letter}
-                                className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs text-charcoal"
-                              >
-                                <span className="font-bold text-navy mr-1.5">
-                                  Alternativa {letter}:
-                                </span>
-                                {exp}
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          )}
-
-          {/* Modal de Resultado / Finalização do Teste do Dia */}
-          {showCompletionModal && (
-            <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-              <Card className="w-full max-w-lg shadow-2xl">
-                <CardHeader className="text-center pb-2">
-                  <div className="w-16 h-16 rounded-full bg-navy text-gold flex items-center justify-center mx-auto mb-2">
-                    <Award className="w-8 h-8" />
-                  </div>
-                  <CardTitle className="text-xl font-bold">
-                    {answeredCount < questions.length
-                      ? "Resumo Parcial / Teste do Dia Finalizado"
-                      : "Desempenho Completo do Simulado"}
-                  </CardTitle>
-                  <CardDescription>
-                    {batchInfo?.examTitle} • {batchInfo?.disciplineTitle}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-5">
-                  <div className="grid grid-cols-3 gap-3 text-center">
-                    <div className="p-3 rounded-xl bg-cream border border-gold">
-                      <p className="text-2xl font-bold text-navy">{accuracyPct}%</p>
-                      <p className="text-[11px] text-secondary uppercase mt-0.5">Aproveitamento</p>
-                    </div>
-                    <div className="p-3 rounded-xl bg-cream border border-gold">
-                      <p className="text-2xl font-bold text-emerald">
-                        {correctCount}/{answeredCount || questions.length}
-                      </p>
-                      <p className="text-[11px] text-secondary uppercase mt-0.5">
-                        Acertos ({answeredCount} de {questions.length} feitas)
-                      </p>
-                    </div>
-                    <div className="p-3 rounded-xl bg-cream border border-gold">
-                      <p className="text-2xl font-bold text-charcoal">
-                        {Math.floor(totalTimerSeconds / 60)}m {totalTimerSeconds % 60}s
-                      </p>
-                      <p className="text-[11px] text-secondary uppercase mt-0.5">Tempo Total</p>
-                    </div>
-                  </div>
-
-                  {answeredCount < questions.length && (
-                    <div className="p-3 rounded-lg bg-cream border border-navy text-xs text-navy">
-                      Você respondeu <strong>{answeredCount}</strong> de <strong>{questions.length}</strong> questões.
-                      Você pode <strong>continuar de onde parou ainda hoje</strong> ou encerrar em definitivo.
-                    </div>
-                  )}
-
-                  <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
-                    <Button
-                      variant="outline"
-                      className="flex-1"
-                      onClick={() => {
-                        setShowCompletionModal(false);
-                        setIsTimerPaused(false);
-                      }}
-                    >
-                      Continuar Respondendo
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      className="flex-1"
-                      onClick={handlePauseAndSaveForLater}
-                    >
-                      Retomar Mais Tarde Hoje
-                    </Button>
-                    <Button
-                      variant="gold"
-                      className="flex-1 gap-1.5"
-                      onClick={handleResetAndClearSession}
-                    >
-                      <RotateCcw className="w-4 h-4" />
-                      Zerar / Novo
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-          )}
         </div>
       )}
     </div>

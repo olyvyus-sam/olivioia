@@ -1,4 +1,5 @@
 "use client";
+import { AlignmentBadge } from "@/components/ui/alignment-badge";
 
 import { useStudyContext } from "@/contexts/study-context";
 
@@ -98,6 +99,7 @@ export default function BibliotecaPage() {
         positions: Array<{ id: string; title: string; education_level: string; salary_raw: string }>;
       }>("/context/check-edital", {
         method: "POST",
+        credentials: "include",
         body: JSON.stringify({ identifier: title || selectedFile.name }),
       });
 
@@ -121,11 +123,12 @@ export default function BibliotecaPage() {
     formData.append("title", title);
 
     try {
-      const token = typeof window !== "undefined" ? localStorage.getItem("concurso_token") : null;
+      const token = typeof window !== "undefined" ? null : null;
       const response = await fetch(
         `${process.env.NEXT_PUBLIC_API_URL || "/api/v1"}/documents/upload`,
         {
           method: "POST",
+        credentials: "include",
           headers: {
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
           },
@@ -145,7 +148,7 @@ export default function BibliotecaPage() {
         throw new Error(detail);
       }
 
-      setSuccessMessage("Material enviado com sucesso! O processamento semântico e indexação vetorial no Qdrant estão em andamento em segundo plano.");
+      setSuccessMessage("Material enviado! Estamos preparando seu arquivo para uso nos estudos.");
       setTitle("");
       setSelectedFile(null);
       if (fileInputRef.current) {
@@ -153,7 +156,7 @@ export default function BibliotecaPage() {
       }
       loadDocuments();
     } catch (err: any) {
-      setErrorMessage(err.message || "Erro no processamento do documento.");
+      setErrorMessage(err.message || "Não foi possível enviar o arquivo. Tente novamente.");
     } finally {
       setUploading(false);
     }
@@ -175,18 +178,27 @@ export default function BibliotecaPage() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100 flex items-center gap-3">
-            <BookOpen className="w-8 h-8 text-blue-600" />
-            Biblioteca & Ingestão de Editais
+            <BookOpen className="w-8 h-8 text-[#082446] dark:text-[#EA731A]" />
+            Meus Materiais
           </h1>
+            <div className="mt-1"><AlignmentBadge variant="complementary" /></div>
           <p className="text-slate-600 dark:text-slate-400 mt-1">
-            Faça upload de editais, leis secas e doutrinas para indexação no banco vetorial Qdrant e RAG.
+            Envie apostilas, PDFs de estudo e legislações de apoio para usar com o Tutor Virtual e os resumos.
           </p>
         </div>
 
-        <Button onClick={loadDocuments} variant="outline" size="sm" className="gap-2">
-          <RefreshCw className="w-4 h-4" />
-          Atualizar
-        </Button>
+        <div className="flex items-center gap-2">
+          <a
+            href="/concursos/disponiveis?importar=1"
+            className="btn btn-sm btn-gold text-navy fw-bold rounded-3 px-3 py-2"
+          >
+            Enviar Edital de Concurso →
+          </a>
+          <Button onClick={loadDocuments} variant="outline" size="sm" className="gap-2">
+            <RefreshCw className="w-4 h-4" />
+            Atualizar
+          </Button>
+        </div>
       </div>
 
       {/* Formulário de Upload */}
@@ -194,7 +206,7 @@ export default function BibliotecaPage() {
         <CardHeader>
           <CardTitle className="text-lg flex items-center gap-2">
             <UploadCloud className="w-5 h-5 text-blue-600" />
-            Ingerir Novo Material de Concurso
+            Enviar Novo Material de Concurso
           </CardTitle>
           <CardDescription>
             Formatos suportados: PDF, TXT, Markdown (.md) ou DOCX (até 50 MB)
@@ -243,12 +255,12 @@ export default function BibliotecaPage() {
               {uploading ? (
                 <>
                   <RefreshCw className="w-4 h-4 animate-spin" />
-                  Indexando Chunks Semânticos no Qdrant...
+                  Processando material...
                 </>
               ) : (
                 <>
                   <Plus className="w-4 h-4" />
-                  Iniciar Ingestão e Vetorização
+                  Enviar Material
                 </>
               )}
             </Button>
@@ -256,15 +268,15 @@ export default function BibliotecaPage() {
         </CardContent>
       </Card>
 
-      {/* Lista de Documentos Ingeridos */}
+      {/* Lista de Documentos */}
       <Card>
         <CardHeader>
           <CardTitle className="text-lg flex items-center gap-2">
-            <FileText className="w-5 h-5 text-indigo-600" />
+            <FileText className="w-5 h-5 text-navy" />
             Materiais Cadastrados no seu Acervo
           </CardTitle>
           <CardDescription>
-            Documentos fragmentados com preservação de páginas e artigos
+            Documentos organizados com preservação de páginas e artigos
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -277,7 +289,7 @@ export default function BibliotecaPage() {
                 Nenhum material adicionado ainda.
               </p>
               <p className="text-xs text-slate-500">
-                Envie a Constituição, um edital ou uma lei seca acima para iniciar as consultas ao Tutor IA.
+                Envie a Constituição, um edital ou legislação para o Vade Mecum acima para iniciar seus estudos.
               </p>
             </div>
           ) : (
@@ -291,8 +303,6 @@ export default function BibliotecaPage() {
                       <span>•</span>
                       <span>{doc.total_pages} Páginas</span>
                       <span>•</span>
-                      <span>{doc.total_chunks} Chunks Vetorizados</span>
-                      <span>•</span>
                       <span>{(doc.file_size_bytes / 1024).toFixed(1)} KB</span>
                     </div>
                   </div>
@@ -301,7 +311,7 @@ export default function BibliotecaPage() {
                     {doc.status === "completed" && (
                       <Badge variant="success" className="gap-1">
                         <CheckCircle2 className="w-3.5 h-3.5" />
-                        Pronto para RAG
+                        Pronto para Estudo
                       </Badge>
                     )}
                     {doc.status === "processing" && (

@@ -8,6 +8,7 @@ from app.models.adaptive import (
     StudentTopicMastery,
     StudyPlan,
     StudyPlanItem,
+    StudySessionGuide,
 )
 from app.models.catalog import (
     Notification,
@@ -20,7 +21,7 @@ from app.models.catalog import (
     UserExam,
 )
 from app.models.document import Document, DocumentChunk, DocumentStatusEnum, RAGQueryLog
-from app.models.exam import Discipline, Exam, ExamBoard, ExamNotice, ExamPosition, Topic
+from app.models.exam import Discipline, Exam, ExamBoard, ExamNotice, ExamPosition, PositionDiscipline, Topic
 from app.models.question import (
     Question,
     QuestionAttempt,
@@ -68,6 +69,7 @@ __all__ = [
     "ExamBoard",
     "ExamNotice",
     "ExamPosition",
+    "PositionDiscipline",
     "Discipline",
     "Topic",
     "Document",
@@ -118,3 +120,39 @@ __all__ = [
 ]
 from app.models.essay import Essay  # noqa: F401
 from app.models.lei_seca import LegalNorm, LegalArticle, UserArticleProgress, UserFeedback  # noqa: F401
+from app.models.admin_audit import AdminAuditLog  # noqa: F401
+
+from app.models.question import UserQuestionExposure  # noqa: F401
+
+from app.models.security import TrialCpfLedger, SecurityEvent, SecurityRuleConfig  # noqa: F401
+
+from app.models.intelligence_engine import (  # noqa: F401
+    ContestIntelligenceProfile,
+    HistoricalQuestionAnalysis,
+    BibliographySource,
+    TranspositionMatrixEntry,
+    TrapMapEntry,
+    StudyPriorityItem,
+    DidacticTheme,
+    DidacticRehearsal,
+    DocumentaryGap,
+    AdversarialValidationLog,
+    ErrorNotebookEntry,
+)
+
+from app.models.question_gateway import (
+    QuestionProviderConfig,
+    QuestionProviderQuotaCycle,
+    ExternalQuestionCache,
+    QuestionProviderAuditLog,
+    TaxonomyProviderMapping,
+    QuestionContestation,
+    ExternalQuestionUserHistory,
+    AuthorialQuestionSyncRegistry,
+)
+
+from app.models.control_center import AdminSession, AdminRoleAssignment, MaintenanceScopeState, MaintenanceHistory  # noqa: F401
+
+
+from app.models.essential_ops import PriorityAction, FinancialVendor, FinancialExpense, FinancialRevenue, WebhookEventLog, CommercialCoupon  # noqa: F401
+

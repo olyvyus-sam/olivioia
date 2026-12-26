@@ -1,0 +1,1044 @@
+/* ==========================================================================
+   MOY — Etapa 06-C.4 v2: Central de Estudos (Redesign Editorial)
+   Referências homologadas:
+   - Hierarquia do Plano Diário MOY v2 (06-C.3.4.3.1)
+   - Acabamento da Personalização Inteligente (06-C.3.5.2)
+   Paleta institucional estrita:
+   - Azul-marinho: #082446
+   - Laranja:      #EA731A (#C2550A apenas sobre #FFFFFF para texto pequeno)
+   - Marfim:       #F4F1E8
+   - Branco:       #FFFFFF
+   PROIBIDO: azul-claro (#EDF3F9), verde, roxo, cinza frio, gradientes.
+   ========================================================================== */
+
+.moy-sub2-page {
+  --sub2-navy: #082446;
+  --sub2-navy-soft: rgba(8, 36, 70, 0.84);
+  --sub2-navy-muted: rgba(8, 36, 70, 0.68);
+  --sub2-navy-line: rgba(8, 36, 70, 0.11);
+  --sub2-navy-bar-alt: rgba(8, 36, 70, 0.44);
+  --sub2-orange: #ea731a;
+  --sub2-orange-text: #c2550a;
+  --sub2-ivory: #f4f1e8;
+  --sub2-white: #ffffff;
+  --sub2-font-display: var(--font-plus-jakarta), Plus Jakarta Sans, system-ui, sans-serif;
+  --sub2-font-body: var(--font-inter), Inter, system-ui, sans-serif;
+
+  min-height: 100vh;
+  width: 100%;
+  background-color: var(--sub2-white);
+  color: var(--sub2-navy);
+  font-family: var(--sub2-font-body);
+  overflow-x: clip;
+  hyphens: auto;
+  -webkit-hyphens: auto;
+  text-align: left;
+}
+
+.moy-sub2-page p,
+main .moy-sub2-page p:not(.text-center):not(.text-end) {
+  text-align: left !important;
+  text-justify: auto !important;
+}
+
+.moy-sub2-page *,
+.moy-sub2-page *::before,
+.moy-sub2-page *::after {
+  box-sizing: border-box;
+}
+
+/* ---------- APP BAR INSTITUCIONAL LIMPA ---------- */
+.moy-sub2-header {
+  width: 100%;
+  background-color: var(--sub2-white);
+  border-bottom: 1px solid var(--sub2-navy-line);
+}
+
+.moy-sub2-header-inner {
+  width: 100%;
+  max-width: min(1680px, 94vw);
+  margin-inline: auto;
+  padding-inline: clamp(16px, 4vw, 64px);
+  padding-block: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 24px;
+}
+
+.moy-sub2-brand-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  min-width: 0;
+}
+
+.moy-sub2-brand-sep {
+  width: 1px;
+  height: 20px;
+  background-color: var(--sub2-navy-line);
+  flex-shrink: 0;
+}
+
+.moy-sub2-brand-context {
+  font-family: var(--sub2-font-display);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--sub2-navy);
+  line-height: 1.25;
+}
+
+.moy-sub2-demo-note {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--sub2-navy-muted);
+  line-height: 1.25;
+}
+
+/* Navegação segmentada limpa (DNA seletor Fold 4) */
+.moy-sub2-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  background-color: var(--sub2-ivory);
+  padding: 4px;
+  border-radius: 12px;
+  max-width: 100%;
+}
+
+.moy-sub2-nav-btn {
+  appearance: none;
+  border: none;
+  background-color: transparent;
+  color: var(--sub2-navy);
+  font-family: var(--sub2-font-display);
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.25;
+  padding: 9px 14px;
+  min-height: 44px;
+  border-radius: 9px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.moy-sub2-nav-btn:hover {
+  background-color: rgba(8, 36, 70, 0.06);
+}
+
+.moy-sub2-nav-btn[aria-current=step] {
+  background-color: var(--sub2-navy);
+  color: var(--sub2-white);
+}
+
+.moy-sub2-nav-num {
+  font-size: 0.75rem;
+  font-weight: 800;
+  opacity: 0.72;
+}
+
+.moy-sub2-nav-btn[aria-current=step] .moy-sub2-nav-num {
+  color: var(--sub2-orange);
+  opacity: 1;
+}
+
+.moy-sub2-nav-btn:focus-visible {
+  outline: 3px solid var(--sub2-orange);
+  outline-offset: 2px;
+}
+
+/* ---------- CONTAINER PRINCIPAL (GRADE EDITORIAL COMUM MOY) ---------- */
+.moy-sub2-main {
+  width: 100%;
+  max-width: min(1680px, 94vw);
+  margin-inline: auto;
+  padding-inline: clamp(16px, 4vw, 64px);
+  padding-block: clamp(24px, 3vw, 44px) clamp(48px, 6vw, 80px);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(22px, 2.6vw, 34px);
+}
+
+/* ---------- CABEÇALHO CONTEXTUAL DE TELA ---------- */
+.moy-sub2-top-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+@media (min-width: 1024px) {
+  .moy-sub2-top-bar {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+  }
+
+  .moy-sub2-page[data-text-zoom=high] .moy-sub2-top-bar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+.moy-sub2-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--sub2-font-display);
+  font-size: 0.8125rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sub2-orange-text);
+  margin: 0 0 8px 0;
+}
+
+.moy-sub2-eyebrow-bar {
+  width: 28px;
+  height: 2.5px;
+  border-radius: 999px;
+  background-color: var(--sub2-orange);
+  flex-shrink: 0;
+}
+
+.moy-sub2-h1 {
+  font-family: var(--sub2-font-display);
+  font-size: clamp(1.75rem, 2.9vw, 2.75rem);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.028em;
+  color: var(--sub2-navy);
+  margin: 0;
+  overflow-wrap: break-word;
+  border-radius: 6px;
+}
+
+.moy-sub2-h1:focus-visible {
+  outline: 3px solid var(--sub2-orange);
+  outline-offset: 4px;
+}
+.moy-sub2-h1:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.moy-sub2-h1-accent {
+  color: var(--sub2-orange);
+  font-style: italic;
+  margin-left: 0.14em;
+  padding-right: 0.06em;
+}
+
+.moy-sub2-subtitle {
+  font-size: clamp(0.9375rem, 1.1vw, 1.0625rem);
+  line-height: 1.48;
+  color: var(--sub2-navy-muted);
+  margin: 6px 0 0 0;
+  max-width: 60ch;
+}
+
+/* ---------- SELETOR DE TEMPO COMPACTO (DNA FOLD 3 & FOLD 4) ---------- */
+.moy-sub2-time-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.moy-sub2-time-label {
+  font-family: var(--sub2-font-display);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--sub2-navy-muted);
+  margin: 0;
+}
+
+.moy-sub2-time-seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  background-color: var(--sub2-ivory);
+  padding: 4px;
+  border-radius: 12px;
+  max-width: 100%;
+}
+
+.moy-sub2-time-btn {
+  appearance: none;
+  border: none;
+  background-color: transparent;
+  color: var(--sub2-navy);
+  font-family: var(--sub2-font-display);
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.2;
+  padding: 10px 13px;
+  min-height: 44px;
+  border-radius: 9px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.moy-sub2-time-btn:hover {
+  background-color: rgba(8, 36, 70, 0.06);
+}
+
+.moy-sub2-time-btn[aria-pressed=true] {
+  background-color: var(--sub2-orange);
+  color: var(--sub2-navy);
+  font-weight: 800;
+}
+
+.moy-sub2-time-btn:focus-visible {
+  outline: 3px solid var(--sub2-navy);
+  outline-offset: 2px;
+}
+
+/* ---------- GRADE ASSIMÉTRICA DE 2 COLUNAS (INDEPENDENTE NO MOBILE) ---------- */
+.moy-sub2-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  width: 100%;
+}
+
+@media (min-width: 1024px) {
+  .moy-sub2-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 62fr) minmax(0, 38fr);
+    column-gap: clamp(28px, 3.6vw, 56px);
+    row-gap: 0;
+    align-items: start;
+  }
+
+  .moy-sub2-grid--onboarding {
+    grid-template-columns: minmax(0, 52fr) minmax(0, 48fr);
+  }
+
+  .moy-sub2-grid--session {
+    grid-template-columns: minmax(0, 56fr) minmax(0, 44fr);
+  }
+
+  .moy-sub2-page[data-text-zoom=high] .moy-sub2-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+}
+
+.moy-sub2-col {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(22px, 2.5vw, 32px);
+  min-width: 0;
+}
+
+/* ---------- PROTAGONISTA AZUL-MARINHO (PLANO DE HOJE — DNA FOLD 3) ---------- */
+.moy-sub2-hero-navy {
+  position: relative;
+  background-color: var(--sub2-navy);
+  color: var(--sub2-white);
+  border-radius: 24px;
+  padding: clamp(24px, 3.2vw, 40px);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.moy-sub2-hero-arcs {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.moy-sub2-hero-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.moy-sub2-hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.moy-sub2-hero-kicker {
+  font-family: var(--sub2-font-display);
+  font-size: 0.8125rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sub2-orange);
+  margin: 0;
+}
+
+.moy-sub2-hero-duration {
+  font-family: var(--sub2-font-display);
+  font-size: clamp(1rem, 1.3vw, 1.1875rem);
+  font-weight: 800;
+  color: var(--sub2-white);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+}
+
+.moy-sub2-hero-subject {
+  font-family: var(--sub2-font-display);
+  font-size: clamp(0.9375rem, 1.15vw, 1.0625rem);
+  font-weight: 700;
+  color: var(--sub2-orange);
+  margin: 0 0 4px 0;
+}
+
+.moy-sub2-hero-topic {
+  font-family: var(--sub2-font-display);
+  font-size: clamp(1.625rem, 2.6vw, 2.375rem);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  color: var(--sub2-white);
+  margin: 0;
+  overflow-wrap: break-word;
+}
+
+.moy-sub2-hero-desc {
+  font-size: clamp(0.9375rem, 1.1vw, 1.0625rem);
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.86);
+  margin: 8px 0 0 0;
+  max-width: 56ch;
+}
+
+.moy-sub2-hero-divider {
+  width: 100%;
+  height: 1px;
+  background-color: rgba(255, 255, 255, 0.14);
+}
+
+.moy-sub2-hero-reason {
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: rgba(255, 255, 255, 0.88);
+  margin: 0;
+  max-width: 60ch;
+}
+
+.moy-sub2-hero-reason strong {
+  color: var(--sub2-white);
+  font-weight: 700;
+}
+
+.moy-sub2-resume-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.moy-sub2-resume-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+}
+
+.moy-sub2-resume-fill {
+  height: 100%;
+  border-radius: 999px;
+  background-color: var(--sub2-orange);
+}
+
+.moy-sub2-resume-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.moy-sub2-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  padding-top: 4px;
+}
+
+/* ---------- BOTÕES EDITORIAIS MOY ---------- */
+.moy-sub2-cta-orange {
+  appearance: none;
+  border: none;
+  background-color: var(--sub2-orange);
+  color: var(--sub2-navy);
+  font-family: var(--sub2-font-display);
+  font-size: clamp(0.9375rem, 1.1vw, 1.0625rem);
+  font-weight: 800;
+  line-height: 1.25;
+  padding: 15px 28px;
+  min-height: 50px;
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+  transition: opacity 140ms ease, transform 140ms ease;
+}
+
+.moy-sub2-cta-orange:hover {
+  opacity: 0.93;
+}
+
+.moy-sub2-cta-orange:focus-visible {
+  outline: 3px solid var(--sub2-white);
+  outline-offset: 3px;
+}
+
+.moy-sub2-cta-navy {
+  appearance: none;
+  border: none;
+  background-color: var(--sub2-navy);
+  color: var(--sub2-white);
+  font-family: var(--sub2-font-display);
+  font-size: clamp(0.9375rem, 1.1vw, 1.0625rem);
+  font-weight: 700;
+  line-height: 1.25;
+  padding: 15px 26px;
+  min-height: 50px;
+  border-radius: 14px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  transition: opacity 140ms ease;
+}
+
+.moy-sub2-cta-navy:hover {
+  opacity: 0.92;
+}
+
+.moy-sub2-cta-navy:focus-visible {
+  outline: 3px solid var(--sub2-orange);
+  outline-offset: 2px;
+}
+
+.moy-sub2-btn-ivory {
+  appearance: none;
+  border: none;
+  background-color: var(--sub2-ivory);
+  color: var(--sub2-navy);
+  font-family: var(--sub2-font-display);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.25;
+  padding: 13px 20px;
+  min-height: 46px;
+  border-radius: 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  transition: background-color 140ms ease;
+}
+
+.moy-sub2-btn-ivory:hover {
+  background-color: rgba(8, 36, 70, 0.08);
+}
+
+.moy-sub2-btn-ivory:focus-visible {
+  outline: 3px solid var(--sub2-orange);
+  outline-offset: 2px;
+}
+
+.moy-sub2-link-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--sub2-navy);
+  font-family: var(--sub2-font-display);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.3;
+  padding: 10px 4px;
+  min-height: 44px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: rgba(8, 36, 70, 0.35);
+}
+
+.moy-sub2-link-btn:hover {
+  text-decoration-color: var(--sub2-orange);
+}
+
+.moy-sub2-link-btn:focus-visible {
+  outline: 3px solid var(--sub2-orange);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.moy-sub2-link-btn--on-navy {
+  color: var(--sub2-white);
+  text-decoration-color: rgba(255, 255, 255, 0.45);
+}
+
+.moy-sub2-link-btn--on-navy:focus-visible {
+  outline-color: var(--sub2-white);
+}
+
+/* ---------- LISTA EDITORIAL LIMPA (DNA COLUNA ESQUERDA FOLD 4) ---------- */
+.moy-sub2-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+}
+
+.moy-sub2-h2 {
+  font-family: var(--sub2-font-display);
+  font-size: clamp(1.125rem, 1.5vw, 1.375rem);
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  color: var(--sub2-navy);
+  margin: 0;
+}
+
+.moy-sub2-meta-text {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--sub2-navy-muted);
+  margin: 0;
+}
+
+/* Barra segmentada de distribuição (Assinatura Fold 3 + Fold 4, paleta estrita) */
+.moy-sub2-dist-bar {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+  height: 7px;
+  margin-bottom: 14px;
+}
+
+.moy-sub2-dist-seg {
+  height: 100%;
+  border-radius: 999px;
+}
+
+.moy-sub2-dist-seg--0 {
+  background-color: var(--sub2-navy);
+}
+
+.moy-sub2-dist-seg--1 {
+  background-color: var(--sub2-orange);
+}
+
+.moy-sub2-dist-seg--2 {
+  background-color: var(--sub2-navy-bar-alt);
+}
+
+.moy-sub2-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--sub2-navy-line);
+}
+
+.moy-sub2-list-item {
+  border-bottom: 1px solid var(--sub2-navy-line);
+}
+
+.moy-sub2-row-btn {
+  appearance: none;
+  border: none;
+  width: 100%;
+  background-color: transparent;
+  color: var(--sub2-navy);
+  padding: 15px 14px;
+  min-height: 56px;
+  cursor: pointer;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px 16px;
+  text-align: left;
+  border-radius: 10px;
+  transition: background-color 140ms ease;
+}
+
+.moy-sub2-row-btn:hover {
+  background-color: rgba(244, 241, 232, 0.55);
+}
+
+.moy-sub2-row-btn[aria-current=true],
+.moy-sub2-row-btn[aria-pressed=true] {
+  background-color: var(--sub2-ivory);
+  box-shadow: inset 4px 0 0 0 var(--sub2-orange);
+}
+
+.moy-sub2-row-btn:focus-visible {
+  outline: 3px solid var(--sub2-orange);
+  outline-offset: 2px;
+}
+
+.moy-sub2-row-num {
+  font-family: var(--sub2-font-display);
+  font-size: 0.875rem;
+  font-weight: 800;
+  color: var(--sub2-navy-muted);
+  min-width: 24px;
+}
+
+.moy-sub2-row-btn[aria-current=true] .moy-sub2-row-num,
+.moy-sub2-row-btn[aria-pressed=true] .moy-sub2-row-num {
+  color: var(--sub2-navy);
+}
+
+.moy-sub2-row-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.moy-sub2-row-subject {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--sub2-navy-muted);
+  line-height: 1.3;
+}
+
+.moy-sub2-row-title {
+  font-family: var(--sub2-font-display);
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--sub2-navy);
+  line-height: 1.3;
+  overflow-wrap: break-word;
+}
+
+.moy-sub2-row-sub {
+  font-size: 0.875rem;
+  color: var(--sub2-navy-muted);
+  line-height: 1.4;
+}
+
+.moy-sub2-row-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--sub2-font-display);
+  font-size: 0.9375rem;
+  font-weight: 800;
+  color: var(--sub2-navy);
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .moy-sub2-row-btn {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .moy-sub2-row-end {
+    justify-content: flex-start;
+  }
+}
+
+.moy-sub2-page[data-text-zoom=high] .moy-sub2-row-btn {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+/* ---------- PALCO MARFIM COM ARCOS + PAINEL BRANCO (DNA FOLD 4) ---------- */
+.moy-sub2-ivory-stage {
+  position: relative;
+  background-color: var(--sub2-ivory);
+  border-radius: 26px;
+  padding: clamp(18px, 2.4vw, 30px);
+  overflow: hidden;
+  min-width: 0;
+}
+
+.moy-sub2-stage-arcs {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  overflow: hidden;
+}
+
+.moy-sub2-white-panel {
+  position: relative;
+  z-index: 1;
+  background-color: var(--sub2-white);
+  border-radius: 20px;
+  padding: clamp(20px, 2.4vw, 30px);
+  box-shadow: 0 18px 42px rgba(8, 36, 70, 0.07);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+/* ---------- EVOLUÇÃO COMPACTA E ELEGANTE (PLANO DE HOJE — SECUNDÁRIA) ---------- */
+.moy-sub2-evo-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--sub2-navy-line);
+}
+
+.moy-sub2-evo-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  padding-block: 14px;
+  border-bottom: 1px solid var(--sub2-navy-line);
+}
+
+.moy-sub2-evo-ring {
+  flex-shrink: 0;
+}
+
+.moy-sub2-evo-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 150px;
+}
+
+/* ---------- PRIMEIRO ACESSO (ESCOLHAS LIMPAS) ---------- */
+.moy-sub2-step-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.moy-sub2-step-label {
+  font-family: var(--sub2-font-display);
+  font-size: 0.9375rem;
+  font-weight: 800;
+  color: var(--sub2-navy);
+  margin: 0;
+}
+
+.moy-sub2-role-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+@media (min-width: 640px) {
+  .moy-sub2-role-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.moy-sub2-page[data-text-zoom=high] .moy-sub2-role-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.moy-sub2-role-btn {
+  appearance: none;
+  border: 1px solid var(--sub2-navy-line);
+  background-color: var(--sub2-white);
+  color: var(--sub2-navy);
+  border-radius: 12px;
+  padding: 14px 16px;
+  min-height: 54px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.moy-sub2-role-btn:hover {
+  background-color: rgba(244, 241, 232, 0.55);
+}
+
+.moy-sub2-role-btn[aria-pressed=true] {
+  background-color: var(--sub2-ivory);
+  border-color: var(--sub2-orange);
+  box-shadow: inset 4px 0 0 0 var(--sub2-orange);
+}
+
+.moy-sub2-role-btn:focus-visible {
+  outline: 3px solid var(--sub2-orange);
+  outline-offset: 2px;
+}
+
+/* ---------- SESSÃO EM ANDAMENTO (CHECKLIST + CRONÔMETRO FOLD 4) ---------- */
+.moy-sub2-orientation {
+  border-left: 3px solid var(--sub2-orange);
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.moy-sub2-check-box {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  border: 2px solid var(--sub2-navy);
+  background-color: var(--sub2-white);
+  color: var(--sub2-white);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.moy-sub2-row-btn[aria-pressed=true] .moy-sub2-check-box {
+  background-color: var(--sub2-navy);
+  border-color: var(--sub2-navy);
+}
+
+.moy-sub2-timer-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding-block: 6px;
+}
+
+.moy-sub2-timer-ring {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.moy-sub2-timer-readout {
+  position: absolute;
+  font-family: var(--sub2-font-display);
+  font-size: clamp(1.75rem, 2.4vw, 2.25rem);
+  font-weight: 800;
+  color: var(--sub2-navy);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.moy-sub2-timer-status {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--sub2-navy-soft);
+  text-align: center;
+  margin: 0;
+}
+
+.moy-sub2-timer-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+
+.moy-sub2-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.moy-sub2-evo-ring {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.moy-sub2-ring-pct {
+  position: absolute;
+  font-family: var(--sub2-font-display);
+  font-size: 0.875rem;
+  font-weight: 800;
+  color: var(--sub2-navy);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 767px) {
+  .moy-sub2-header-inner {
+    padding-block: 10px;
+    gap: 8px 12px;
+  }
+  .moy-sub2-main {
+    padding-top: 16px;
+    gap: 16px;
+  }
+  .moy-sub2-top-bar {
+    gap: 10px;
+  }
+  .moy-sub2-h1 {
+    font-size: 1.55rem;
+  }
+  .moy-sub2-subtitle {
+    font-size: 0.875rem;
+    margin-top: 4px;
+  }
+  .moy-sub2-time-btn {
+    padding: 8px 9px;
+    font-size: 0.8125rem;
+  }
+  .moy-sub2-hero-navy {
+    padding: 20px;
+    gap: 12px;
+  }
+  .moy-sub2-hero-content {
+    gap: 12px;
+  }
+  .moy-sub2-hero-topic {
+    font-size: 1.5rem;
+  }
+  .moy-sub2-hero-desc {
+    margin-top: 4px;
+    font-size: 0.875rem;
+  }
+  .moy-sub2-hero-reason {
+    font-size: 0.875rem;
+    line-height: 1.45;
+  }
+}

@@ -93,7 +93,7 @@ async def get_my_ai_usage(
         "role": current_user.role.value if hasattr(current_user.role, "value") else str(current_user.role),
         "quotas": [
             {"key": "questions", "label": "Questões & Simulados", "used": int(q_count), "limit": int(q_limit), "unit": "mês"},
-            {"key": "flashcards", "label": "Cartões FSRS Criados", "used": int(fc_count), "limit": int(fc_limit), "unit": "mês"},
+            {"key": "flashcards", "label": "Cartões de Revisão Criados", "used": int(fc_count), "limit": int(fc_limit), "unit": "mês"},
             {"key": "summaries", "label": "Resumos Inteligentes", "used": int(sum_count), "limit": int(sum_limit), "unit": "mês"},
             {"key": "tutor", "label": "Consultas ao Tutor IA", "used": int(rag_count), "limit": int(rag_limit), "unit": "mês"},
             {"key": "essays", "label": "Redações & Discursivas", "used": int(essay_count), "limit": int(essay_limit), "unit": "mês"},

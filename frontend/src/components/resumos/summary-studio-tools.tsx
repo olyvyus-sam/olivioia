@@ -6,12 +6,17 @@ import {
   ChevronRight,
   FileText,
   Headphones,
+  Loader2,
   Network,
   Pause,
   Play,
-  Square,
+  RotateCcw,
+  RotateCw,
+  SkipBack,
+  SkipForward,
   Volume2,
 } from "lucide-react";
+import { fetchApi } from "@/lib/api";
 
 interface MindMapBranch {
   id: string;
@@ -19,24 +24,15 @@ interface MindMapBranch {
   items: string[];
 }
 
-function cleanMarkdownForSpeech(md: string): string {
-  return (md || "")
-    .replace(/#{1,6}\s*/g, "")
-    .replace(/\*\*([^*]+)\*\*/g, "$1")
-    .replace(/\*([^*]+)\*/g, "$1")
-    .replace(/`([^`]+)`/g, "$1")
-    .replace(/\|/g, ", ")
-    .replace(/\n{2,}/g, ". ")
-    .replace(/\n/g, " ")
-    .trim();
-}
-
 function parseMarkdownToMindMap(title: string, markdown: string): MindMapBranch[] {
   const normalized = (markdown || "")
     .replace(/\s+(#{1,3}\s)/g, "\n\n$1")
     .replace(/\s+(-\s+\*\*)/g, "\n$1");
 
-  const lines = normalized.split("\n").map((l) => l.trim()).filter(Boolean);
+  const lines = normalized
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
   const branches: MindMapBranch[] = [];
   let current: MindMapBranch | null = null;
 
@@ -64,6 +60,51 @@ function parseMarkdownToMindMap(title: string, markdown: string): MindMapBranch[
   return branches.filter((b) => b.title || b.items.length > 0);
 }
 
+function splitSummaryIntoAudioBlocks(title: string, markdown: string, maxChars = 680): string[] {
+  const full = `${title}.\n\n${markdown || ""}`
+    .replace(/\r/g, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  const paragraphs = full
+    .split(/\n+/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  const blocks: string[] = [];
+  let acc = "";
+  for (const p of paragraphs) {
+    if ((acc + "\n" + p).length <= maxChars) {
+      acc = acc ? `${acc}\n${p}` : p;
+    } else {
+      if (acc) blocks.push(acc);
+      if (p.length > maxChars) {
+        const sentences = p.split(/(?<=[.!?])\s+/);
+        let sub = "";
+        for (const s of sentences) {
+          if ((sub + " " + s).length <= maxChars) {
+            sub = sub ? `${sub} ${s}` : s;
+          } else {
+            if (sub) blocks.push(sub);
+            sub = s;
+          }
+        }
+        acc = sub;
+      } else {
+        acc = p;
+      }
+    }
+  }
+  if (acc) blocks.push(acc);
+  return blocks.length > 0 ? blocks : [full || "Resumo vazio."];
+}
+
+function formatClock(sec: number): string {
+  if (!Number.isFinite(sec) || sec < 0) return "00:00";
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
 export function AudioSummaryPlayer({
   title,
   markdown,
@@ -71,161 +112,266 @@ export function AudioSummaryPlayer({
   title: string;
   markdown: string;
 }) {
+  const blocks = useMemo(() => splitSummaryIntoAudioBlocks(title, markdown, 680), [title, markdown]);
+  const [voice, setVoice] = useState<"thalita" | "antonio">("thalita");
+  const [blockIndex, setBlockIndex] = useState(0);
+  const [audioUrl, setAudioUrl] = useState<string | null>(null);
+  const [loadingAudio, setLoadingAudio] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [isPaused, setIsPaused] = useState(false);
   const [rate, setRate] = useState(1.25);
-  const [currentChunk, setCurrentChunk] = useState(0);
-  const stoppedRef = useRef(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
 
-  const chunks = useMemo(() => {
-    const plain = cleanMarkdownForSpeech(`${title}. ${markdown}`);
-    const sentences = plain.split(/(?<=[.!?])\s+/).filter((s) => s.trim().length > 2);
-    const grouped: string[] = [];
-    let acc = "";
-    for (const s of sentences) {
-      if ((acc + " " + s).length > 260) {
-        if (acc) grouped.push(acc.trim());
-        acc = s;
-      } else {
-        acc = acc ? `${acc} ${s}` : s;
-      }
-    }
-    if (acc.trim()) grouped.push(acc.trim());
-    return grouped.length > 0 ? grouped : [plain || "Resumo vazio."];
-  }, [title, markdown]);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const cacheRef = useRef<Record<string, string>>({});
+  const inflightRef = useRef<Record<string, Promise<string> | undefined>>({});
 
+  // Detecta voz padrão personalizada do usuário (Homem -> Thalita, Mulher -> Antônio)
+  useEffect(() => {
+    fetchApi<{ voice: "thalita" | "antonio" }>("/audio/default-voice")
+      .then((res) => {
+        if (res?.voice === "thalita" || res?.voice === "antonio") {
+          setVoice(res.voice);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  // Limpa Blob URLs ao desmontar
   useEffect(() => {
     return () => {
-      stoppedRef.current = true;
-      if (typeof window !== "undefined" && "speechSynthesis" in window) {
-        window.speechSynthesis.cancel();
-      }
+      Object.values(cacheRef.current).forEach((u) => URL.revokeObjectURL(u));
+      cacheRef.current = {};
     };
   }, []);
 
-  const speakFrom = (index: number, playbackRate = rate) => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-      alert("Seu navegador não suporta síntese de voz (TTS).");
-      return;
+  useEffect(() => {
+    if (audioRef.current) {
+      audioRef.current.playbackRate = rate;
+      (audioRef.current as any).preservesPitch = true;
     }
-    if (index >= chunks.length) {
-      setIsPlaying(false);
-      setIsPaused(false);
-      setCurrentChunk(0);
-      return;
-    }
+  }, [rate, audioUrl]);
 
-    stoppedRef.current = false;
-    setCurrentChunk(index);
-    setIsPlaying(true);
-    setIsPaused(false);
+  const fetchBlockAudio = async (idx: number, targetVoice: "thalita" | "antonio"): Promise<string> => {
+    const key = `${targetVoice}::${idx}`;
+    if (cacheRef.current[key]) return cacheRef.current[key];
+    if (inflightRef.current[key]) return inflightRef.current[key];
 
-    const utter = new SpeechSynthesisUtterance(chunks[index]);
-    utter.lang = "pt-BR";
-    utter.rate = playbackRate;
-    const voices = window.speechSynthesis.getVoices();
-    const ptVoice = voices.find((v) => v.lang.toLowerCase().startsWith("pt-br")) || voices.find((v) => v.lang.toLowerCase().startsWith("pt"));
-    if (ptVoice) utter.voice = ptVoice;
-
-    utter.onend = () => {
-      if (!stoppedRef.current) {
-        speakFrom(index + 1, playbackRate);
+    const promise = (async () => {
+      const token =
+        typeof window !== "undefined" ? null : null;
+      const res = await fetch("/api/v1/audio/synthesize", {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          title: "",
+          markdown: blocks[idx] || "",
+          voice: targetVoice,
+        }),
+      });
+      if (!res.ok) {
+        throw new Error("Não foi possível preparar o áudio agora.");
       }
-    };
-    utter.onerror = () => {
-      setIsPlaying(false);
-      setIsPaused(false);
-    };
-    window.speechSynthesis.speak(utter);
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      cacheRef.current[key] = url;
+      return url;
+    })();
+
+    inflightRef.current[key] = promise;
+    try {
+      return await promise;
+    } finally {
+      delete inflightRef.current[key];
+    }
   };
 
-  const handlePlayPause = () => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-    if (!isPlaying) {
-      window.speechSynthesis.cancel();
-      speakFrom(currentChunk, rate);
-    } else if (isPaused) {
-      window.speechSynthesis.resume();
-      setIsPaused(false);
+  const prefetchNext = (currentIdx: number, targetVoice: "thalita" | "antonio") => {
+    if (currentIdx + 1 < blocks.length) {
+      fetchBlockAudio(currentIdx + 1, targetVoice).catch(() => {});
+    }
+  };
+
+  const playBlock = async (idx: number, targetVoice: "thalita" | "antonio") => {
+    if (idx < 0 || idx >= blocks.length) return;
+    setErrorMsg(null);
+    setBlockIndex(idx);
+    const key = `${targetVoice}::${idx}`;
+    const alreadyCached = Boolean(cacheRef.current[key]);
+    if (!alreadyCached) setLoadingAudio(true);
+
+    try {
+      const url = await fetchBlockAudio(idx, targetVoice);
+      setAudioUrl(url);
+      setCurrentTime(0);
+      prefetchNext(idx, targetVoice);
+      setTimeout(() => {
+        if (audioRef.current) {
+          audioRef.current.playbackRate = rate;
+          audioRef.current.play().catch(() => {});
+        }
+      }, 40);
+    } catch (err: any) {
+      setErrorMsg(err?.message || "Erro ao gerar áudio.");
+    } finally {
+      setLoadingAudio(false);
+    }
+  };
+
+  const handlePlayPause = async () => {
+    if (loadingAudio) return;
+    if (!audioUrl) {
+      await playBlock(blockIndex, voice);
+      return;
+    }
+    if (!audioRef.current) return;
+    if (isPlaying) {
+      audioRef.current.pause();
     } else {
-      window.speechSynthesis.pause();
-      setIsPaused(true);
+      audioRef.current.playbackRate = rate;
+      audioRef.current.play().catch(() => {});
     }
   };
 
-  const handleStop = () => {
-    stoppedRef.current = true;
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
-    }
-    setIsPlaying(false);
-    setIsPaused(false);
-    setCurrentChunk(0);
-  };
-
-  const handleRateChange = (newRate: number) => {
-    setRate(newRate);
-    if (isPlaying && !isPaused && typeof window !== "undefined" && "speechSynthesis" in window) {
-      stoppedRef.current = true;
-      window.speechSynthesis.cancel();
-      setTimeout(() => speakFrom(currentChunk, newRate), 60);
+  const handleVoiceChange = async (nextVoice: "thalita" | "antonio") => {
+    setVoice(nextVoice);
+    if (isPlaying || audioUrl) {
+      if (audioRef.current) audioRef.current.pause();
+      await playBlock(blockIndex, nextVoice);
     }
   };
 
-  const progressPct = Math.round(((currentChunk + (isPlaying ? 1 : 0)) / Math.max(1, chunks.length)) * 100);
+  const handleBlockEnded = () => {
+    if (blockIndex + 1 < blocks.length) {
+      playBlock(blockIndex + 1, voice);
+    } else {
+      setIsPlaying(false);
+    }
+  };
+
+  const seekBy = (delta: number) => {
+    if (!audioRef.current) return;
+    const next = Math.max(0, Math.min(duration || 0, audioRef.current.currentTime + delta));
+    audioRef.current.currentTime = next;
+    setCurrentTime(next);
+  };
 
   return (
     <div className="card bg-navy text-cream border border-gold rounded-4 p-3 shadow-sm">
-      <div className="d-flex flex-wrap align-items-center justify-content-between gap-3">
-        <div className="d-flex align-items-center gap-2">
+      <div className="d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div className="d-flex align-items-center gap-2 min-w-0">
           <div
-            className="rounded-3 bg-forest border border-gold text-gold d-flex align-items-center justify-content-center"
+            className="rounded-3 bg-forest border border-gold text-gold d-flex align-items-center justify-content-center flex-shrink-0"
             style={{ width: "38px", height: "38px" }}
           >
             <Headphones className="w-5 h-5" />
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="small fw-extrabold text-gold d-flex align-items-center gap-1.5">
-              <Volume2 className="w-3.5 h-3.5" />
-              Áudio-Resumo Inteligente (TTS pt-BR)
+              <Volume2 className="w-3.5 h-3.5 flex-shrink-0" />
+              <span>Resumo em Áudio</span>
             </div>
-            <div className="text-cream opacity-75" style={{ fontSize: "11px" }}>
-              {isPlaying
-                ? isPaused
-                  ? `Pausado — bloco ${currentChunk + 1} de ${chunks.length}`
-                  : `Reproduzindo bloco ${currentChunk + 1} de ${chunks.length}...`
-                : `Ouça este resumo no trânsito ou na academia (${chunks.length} blocos)`}
+            <div className="text-cream opacity-75 text-truncate" style={{ fontSize: "11px" }}>
+              {loadingAudio
+                ? `Preparando parte ${blockIndex + 1} de ${blocks.length} (${voice === "thalita" ? "Thalita" : "Antônio"})...`
+                : `Voz ${voice === "thalita" ? "Thalita" : "Antônio"} • Parte ${blockIndex + 1} de ${blocks.length}`}
             </div>
           </div>
         </div>
 
-        <div className="d-flex align-items-center gap-2">
-          <button
-            type="button"
-            onClick={handlePlayPause}
-            className="btn btn-sm btn-gold text-navy fw-extrabold d-inline-flex align-items-center gap-1 px-3"
-          >
-            {isPlaying && !isPaused ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-            <span>{isPlaying && !isPaused ? "Pausar" : isPaused ? "Retomar" : "Ouvir Resumo"}</span>
-          </button>
-
-          {isPlaying && (
+        <div className="d-flex flex-wrap align-items-center gap-1.5">
+          {/* Seletor de Voz */}
+          <div className="btn-group btn-group-sm" role="group" aria-label="Escolher voz">
             <button
               type="button"
-              onClick={handleStop}
-              className="btn btn-sm btn-outline-light border-gold text-cream d-inline-flex align-items-center gap-1"
-              title="Parar reprodução"
+              disabled={loadingAudio}
+              onClick={() => handleVoiceChange("thalita")}
+              className={`btn fw-bold ${
+                voice === "thalita" ? "btn-gold text-navy" : "btn-outline-light border-gold text-cream"
+              }`}
+              style={{ fontSize: "11px" }}
             >
-              <Square className="w-3.5 h-3.5" />
+              Thalita
             </button>
+            <button
+              type="button"
+              disabled={loadingAudio}
+              onClick={() => handleVoiceChange("antonio")}
+              className={`btn fw-bold ${
+                voice === "antonio" ? "btn-gold text-navy" : "btn-outline-light border-gold text-cream"
+              }`}
+              style={{ fontSize: "11px" }}
+            >
+              Antônio
+            </button>
+          </div>
+
+          <button
+            type="button"
+            disabled={loadingAudio}
+            onClick={handlePlayPause}
+            className="btn btn-sm btn-emerald fw-extrabold d-inline-flex align-items-center gap-1 px-3"
+          >
+            {loadingAudio ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : isPlaying ? (
+              <Pause className="w-3.5 h-3.5" />
+            ) : (
+              <Play className="w-3.5 h-3.5" />
+            )}
+            <span>{loadingAudio ? "Carregando..." : isPlaying ? "Pausar" : "Ouvir Resumo"}</span>
+          </button>
+
+          {audioUrl && (
+            <>
+              <button
+                type="button"
+                disabled={blockIndex <= 0 || loadingAudio}
+                onClick={() => playBlock(blockIndex - 1, voice)}
+                title="Parte anterior"
+                className="btn btn-sm btn-outline-light border-secondary text-cream px-2"
+              >
+                <SkipBack className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => seekBy(-15)}
+                title="Voltar 15 segundos"
+                className="btn btn-sm btn-outline-light border-secondary text-cream px-2"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => seekBy(15)}
+                title="Avançar 15 segundos"
+                className="btn btn-sm btn-outline-light border-secondary text-cream px-2"
+              >
+                <RotateCw className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                disabled={blockIndex >= blocks.length - 1 || loadingAudio}
+                onClick={() => playBlock(blockIndex + 1, voice)}
+                title="Próxima parte"
+                className="btn btn-sm btn-outline-light border-secondary text-cream px-2"
+              >
+                <SkipForward className="w-3.5 h-3.5" />
+              </button>
+            </>
           )}
 
           <select
             value={rate}
-            onChange={(e) => handleRateChange(Number(e.target.value))}
+            onChange={(e) => setRate(Number(e.target.value))}
             aria-label="Velocidade do áudio"
             className="form-select form-select-sm bg-navy-deep text-gold border-gold fw-bold"
-            style={{ width: "84px" }}
+            style={{ width: "78px" }}
           >
             <option value={1}>1.0x</option>
             <option value={1.25}>1.25x</option>
@@ -236,11 +382,44 @@ export function AudioSummaryPlayer({
         </div>
       </div>
 
-      {isPlaying && (
-        <div className="progress bg-navy-deep mt-2" style={{ height: "5px" }}>
-          <div className="progress-bar bg-emerald" style={{ width: `${progressPct}%` }} />
+      {errorMsg && (
+        <div className="mt-2 small text-warning fw-semibold">{errorMsg}</div>
+      )}
+
+      {audioUrl && (
+        <div className="mt-2.5 d-flex align-items-center gap-2">
+          <span className="font-monospace text-gold-light" style={{ fontSize: "11px", minWidth: "38px" }}>
+            {formatClock(currentTime)}
+          </span>
+          <input
+            type="range"
+            min={0}
+            max={duration || 100}
+            step={0.5}
+            value={currentTime}
+            onChange={(e) => {
+              const val = Number(e.target.value);
+              if (audioRef.current) audioRef.current.currentTime = val;
+              setCurrentTime(val);
+            }}
+            className="form-range flex-grow-1 mb-0"
+          />
+          <span className="font-monospace text-cream opacity-75" style={{ fontSize: "11px", minWidth: "38px" }}>
+            {formatClock(duration)}
+          </span>
         </div>
       )}
+
+      <audio
+        ref={audioRef}
+        src={audioUrl || undefined}
+        onPlay={() => setIsPlaying(true)}
+        onPause={() => setIsPlaying(false)}
+        onEnded={handleBlockEnded}
+        onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
+        onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
+        className="d-none"
+      />
     </div>
   );
 }
@@ -279,7 +458,6 @@ export function InteractiveMindMap({
 
   return (
     <div className="d-flex flex-column gap-4">
-      {/* Nó Central */}
       <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 pb-2 border-bottom">
         <div className="d-inline-flex align-items-center gap-2 px-4 py-2 rounded-pill bg-navy text-gold border-2 border-gold fw-extrabold shadow-sm">
           <Network className="w-4 h-4" />
@@ -303,7 +481,6 @@ export function InteractiveMindMap({
         </div>
       </div>
 
-      {/* Ramos Interativos */}
       <div className="row g-3">
         {branches.map((branch, idx) => {
           const isOpen = expanded[branch.id] ?? true;
@@ -338,8 +515,8 @@ export function InteractiveMindMap({
                         {branch.items.slice(0, 12).map((item, i) => (
                           <li
                             key={i}
-                            className="p-2 px-2.5 rounded-3 bg-white border border-secondary border-opacity-25 small text-charcoal d-flex align-items-start gap-2"
-                            style={{ lineHeight: 1.45 }}
+                            className="p-2 px-2.5 rounded-3 bg-white border border-secondary border-opacity-25 small text-charcoal d-flex align-items-start gap-2 olivio-reading-text"
+                            style={{ lineHeight: 1.5 }}
                           >
                             <span
                               className="rounded-circle bg-emerald flex-shrink-0 mt-1.5"

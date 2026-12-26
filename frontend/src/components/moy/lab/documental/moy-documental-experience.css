@@ -1,0 +1,678 @@
+/* ==========================================================================
+   MOY — Etapa 06-C.6: Experiência Documental Inteligente
+   Rota: /design-system/laboratorio/documental/experiencia-documental
+   Referências: Central B (f22dd972/d56f92d), 06-C.5 (4fd102a8), Biblioteca Visual (d8ac1bdd)
+   Paleta institucional estrita: #082446, #EA731A, #F4F1E8, #FFFFFF
+   ========================================================================== */
+
+.moy-d6-root {
+  --d6-navy: #082446;
+  --d6-navy-86: rgba(8, 36, 70, 0.86);
+  --d6-navy-70: rgba(8, 36, 70, 0.72);
+  --d6-navy-16: rgba(8, 36, 70, 0.16);
+  --d6-navy-08: rgba(8, 36, 70, 0.08);
+  --d6-ivory: #f4f1e8;
+  --d6-ivory-18: rgba(244, 241, 232, 0.18);
+  --d6-ivory-88: rgba(244, 241, 232, 0.88);
+  --d6-white: #ffffff;
+  --d6-orange: #ea731a;
+  --d6-orange-ink: #9a3f04;
+  --d6-display: var(--font-plus-jakarta), "Plus Jakarta Sans", system-ui, sans-serif;
+  --d6-body: var(--font-inter), "Inter", system-ui, sans-serif;
+
+  min-height: 100vh;
+  background-color: var(--d6-white);
+  color: var(--d6-navy);
+  font-family: var(--d6-body);
+  overflow-x: clip;
+}
+
+.moy-d6-root *,
+.moy-d6-root *::before,
+.moy-d6-root *::after {
+  box-sizing: border-box;
+}
+
+.moy-d6-root p,
+.moy-d6-root li {
+  text-align: left !important;
+  text-justify: auto !important;
+  hyphens: none !important;
+}
+
+.moy-d6-wrap {
+  width: 100%;
+  max-width: 1240px;
+  margin-inline: auto;
+  padding-inline: clamp(16px, 3.2vw, 48px);
+}
+
+/* Cabeçalho institucional MOY (padrão Central B + 06-C.5) */
+.moy-d6-header {
+  background-color: var(--d6-ivory);
+  border-bottom: 1px solid var(--d6-navy-16);
+  padding-block: 14px;
+}
+
+.moy-d6-header-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.moy-d6-brand {
+  display: block;
+  width: clamp(124px, 12vw, 164px);
+  height: auto;
+}
+
+.moy-d6-demo-tag {
+  font-family: var(--d6-display);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--d6-navy);
+  background-color: var(--d6-white);
+  border: 1px solid var(--d6-navy-16);
+  border-radius: 999px;
+  padding: 8px 14px;
+}
+
+/* Corpo principal */
+.moy-d6-main {
+  padding-block: clamp(24px, 3.2vw, 36px) clamp(48px, 5vw, 72px);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(20px, 2.8vw, 28px);
+}
+
+.moy-d6-intro {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.moy-d6-eyebrow {
+  font-family: var(--d6-display);
+  font-size: 0.8125rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--d6-navy);
+  margin: 0;
+}
+
+.moy-d6-h1 {
+  font-family: var(--d6-display);
+  font-size: clamp(1.5rem, 2.8vw, 2.125rem);
+  font-weight: 800;
+  line-height: 1.18;
+  color: var(--d6-navy);
+  margin: 0;
+  overflow-wrap: break-word;
+}
+
+.moy-d6-lead {
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--d6-navy-86);
+  max-width: 68ch;
+  margin: 0;
+}
+
+/* Seletor de cargos / 3 casos ilustrativos */
+.moy-d6-cargo-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+@media (min-width: 900px) {
+  .moy-d6-root:not([data-text-zoom="high"]) .moy-d6-cargo-bar {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.moy-d6-cargo-btn {
+  appearance: none;
+  text-align: left;
+  background-color: var(--d6-ivory);
+  color: var(--d6-navy);
+  border: 2px solid var(--d6-navy-16);
+  border-radius: 18px;
+  padding: 16px 18px;
+  min-height: 44px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.moy-d6-cargo-btn[aria-pressed="true"] {
+  background-color: var(--d6-navy);
+  color: var(--d6-white);
+  border-color: var(--d6-navy);
+  box-shadow: inset 6px 0 0 var(--d6-orange);
+}
+
+.moy-d6-cargo-btn:focus-visible {
+  outline: 3px solid var(--d6-orange) !important;
+  outline-offset: 2px !important;
+}
+
+.moy-d6-cargo-case {
+  font-family: var(--d6-display);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--d6-orange-ink);
+}
+
+.moy-d6-cargo-btn[aria-pressed="true"] .moy-d6-cargo-case {
+  color: var(--d6-ivory);
+}
+
+.moy-d6-cargo-title {
+  font-family: var(--d6-display);
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.25;
+  overflow-wrap: break-word;
+}
+
+.moy-d6-cargo-sub {
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--d6-navy-70);
+  overflow-wrap: break-word;
+}
+
+.moy-d6-cargo-btn[aria-pressed="true"] .moy-d6-cargo-sub {
+  color: var(--d6-ivory-88);
+}
+
+/* Faixa de resumo documental do cargo selecionado (Ato 1 — padrão Proposta B) */
+.moy-d6-summary {
+  background-color: var(--d6-navy);
+  color: var(--d6-white);
+  border-radius: 24px;
+  padding: clamp(20px, 3vw, 32px);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.moy-d6-summary-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px 24px;
+}
+
+.moy-d6-summary-title-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 320px;
+}
+
+.moy-d6-summary-eyebrow {
+  font-family: var(--d6-display);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--d6-ivory);
+  margin: 0;
+}
+
+.moy-d6-summary-h2 {
+  font-family: var(--d6-display);
+  font-size: clamp(1.25rem, 2.2vw, 1.75rem);
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--d6-white);
+  margin: 0;
+  overflow-wrap: break-word;
+}
+
+.moy-d6-summary-h2:focus-visible {
+  outline: 3px solid var(--d6-orange) !important;
+  outline-offset: 4px !important;
+  border-radius: 6px;
+}
+
+.moy-d6-summary-desc {
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--d6-ivory-88);
+  margin: 0;
+  max-width: 66ch;
+}
+
+.moy-d6-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background-color: var(--d6-ivory);
+  color: var(--d6-navy);
+  font-family: var(--d6-display);
+  font-size: 0.8125rem;
+  font-weight: 800;
+  padding: 8px 14px;
+  border-radius: 999px;
+  max-width: 100%;
+  overflow-wrap: break-word;
+}
+
+/* Lista de documentos vinculados dentro do bloco do cargo */
+.moy-d6-docs-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+@media (min-width: 768px) {
+  .moy-d6-root:not([data-text-zoom="high"]) .moy-d6-docs-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.moy-d6-doc-item {
+  background-color: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--d6-ivory-18);
+  border-radius: 16px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.moy-d6-doc-item[data-doc-state="missing"] {
+  background-color: var(--d6-ivory);
+  color: var(--d6-navy);
+  border: 2px solid var(--d6-orange);
+}
+
+.moy-d6-doc-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.moy-d6-doc-name {
+  font-family: var(--d6-display);
+  font-size: 0.9375rem;
+  font-weight: 800;
+  margin: 0;
+  overflow-wrap: break-word;
+}
+
+.moy-d6-doc-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--d6-display);
+  font-size: 0.75rem;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background-color: var(--d6-ivory);
+  color: var(--d6-navy);
+}
+
+.moy-d6-doc-item[data-doc-state="missing"] .moy-d6-doc-state {
+  background-color: var(--d6-navy);
+  color: var(--d6-white);
+}
+
+.moy-d6-doc-meta {
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--d6-ivory-88);
+  margin: 0;
+}
+
+.moy-d6-doc-item[data-doc-state="missing"] .moy-d6-doc-meta {
+  color: var(--d6-navy-86);
+}
+
+/* Alerta estrutural (anexo ausente ou retificação) */
+.moy-d6-banner {
+  background-color: var(--d6-ivory);
+  border: 1px solid var(--d6-navy-16);
+  border-left: 6px solid var(--d6-orange);
+  border-radius: 18px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.moy-d6-banner-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--d6-display);
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--d6-navy);
+  margin: 0;
+}
+
+.moy-d6-banner-text {
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--d6-navy-86);
+  margin: 0;
+  max-width: 70ch;
+}
+
+.moy-d6-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+/* Layout de conteúdo programático + painel de fonte documental */
+.moy-d6-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .moy-d6-root:not([data-text-zoom="high"]) .moy-d6-workspace[data-has-source="true"] {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  }
+}
+
+.moy-d6-syllabus {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.moy-d6-section-heading {
+  font-family: var(--d6-display);
+  font-size: 1.1875rem;
+  font-weight: 800;
+  color: var(--d6-navy);
+  margin: 0;
+}
+
+.moy-d6-topic-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.moy-d6-topic-card {
+  background-color: var(--d6-white);
+  border: 1px solid var(--d6-navy-16);
+  border-radius: 18px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.moy-d6-topic-card[data-active-source="true"] {
+  background-color: var(--d6-ivory);
+  border-color: var(--d6-navy);
+  box-shadow: inset 5px 0 0 var(--d6-orange);
+}
+
+.moy-d6-topic-card[data-topic-state="unavailable"] {
+  background-color: var(--d6-ivory);
+  border-style: dashed;
+}
+
+.moy-d6-topic-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.moy-d6-topic-disc {
+  font-family: var(--d6-display);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--d6-orange-ink);
+}
+
+.moy-d6-topic-badge {
+  font-family: var(--d6-display);
+  font-size: 0.75rem;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background-color: var(--d6-ivory);
+  color: var(--d6-navy);
+  border: 1px solid var(--d6-navy-16);
+}
+
+.moy-d6-topic-badge[data-badge="rectified"] {
+  background-color: var(--d6-navy);
+  color: var(--d6-white);
+  border-color: var(--d6-navy);
+}
+
+.moy-d6-topic-title {
+  font-family: var(--d6-display);
+  font-size: 1.0625rem;
+  font-weight: 800;
+  line-height: 1.3;
+  color: var(--d6-navy);
+  margin: 0;
+  overflow-wrap: break-word;
+}
+
+.moy-d6-topic-desc {
+  font-size: 0.9375rem;
+  line-height: 1.65;
+  color: var(--d6-navy-86);
+  margin: 0;
+}
+
+.moy-d6-topic-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  padding-top: 4px;
+}
+
+/* Botões MOY (WCAG 2.2 AA — min-height 44px, contraste >= 4.5:1) */
+.moy-d6-btn-primary {
+  appearance: none;
+  border: none;
+  background-color: var(--d6-orange);
+  color: var(--d6-navy);
+  font-family: var(--d6-display);
+  font-size: 0.875rem;
+  font-weight: 800;
+  padding: 10px 16px;
+  min-height: 44px;
+  border-radius: 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.moy-d6-btn-primary:focus-visible {
+  outline: 3px solid var(--d6-navy) !important;
+  outline-offset: 2px !important;
+}
+
+.moy-d6-btn-secondary {
+  appearance: none;
+  border: 1px solid var(--d6-navy);
+  background-color: var(--d6-white);
+  color: var(--d6-navy);
+  font-family: var(--d6-display);
+  font-size: 0.875rem;
+  font-weight: 700;
+  padding: 10px 16px;
+  min-height: 44px;
+  border-radius: 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.moy-d6-btn-secondary:focus-visible {
+  outline: 3px solid var(--d6-orange) !important;
+  outline-offset: 2px !important;
+}
+
+.moy-d6-btn-blocked {
+  appearance: none;
+  border: 1px dashed var(--d6-navy-70);
+  background-color: var(--d6-white);
+  color: var(--d6-navy-70);
+  font-family: var(--d6-display);
+  font-size: 0.875rem;
+  font-weight: 700;
+  padding: 10px 16px;
+  min-height: 44px;
+  border-radius: 12px;
+  cursor: not-allowed;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Painel da Fonte Documental (padrão folha de leitura 06-C.5) */
+.moy-d6-source-panel {
+  background-color: var(--d6-ivory);
+  border: 2px solid var(--d6-navy);
+  border-radius: 22px;
+  padding: clamp(18px, 2.6vw, 26px);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.moy-d6-source-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.moy-d6-source-h3 {
+  font-family: var(--d6-display);
+  font-size: 1.125rem;
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--d6-navy);
+  margin: 0;
+}
+
+.moy-d6-source-h3:focus-visible {
+  outline: 3px solid var(--d6-orange) !important;
+  outline-offset: 3px !important;
+  border-radius: 6px;
+}
+
+.moy-d6-source-sheet {
+  background-color: var(--d6-white);
+  border: 1px solid var(--d6-navy-16);
+  border-radius: 16px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.moy-d6-source-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--d6-navy);
+  border-bottom: 1px solid var(--d6-navy-16);
+  padding-bottom: 10px;
+}
+
+.moy-d6-source-excerpt {
+  font-size: 1rem;
+  line-height: 1.72;
+  color: var(--d6-navy-86);
+  margin: 0;
+  padding-left: 14px;
+  border-left: 4px solid var(--d6-orange);
+  max-width: 62ch;
+  overflow-wrap: break-word;
+}
+
+.moy-d6-source-version-note {
+  background-color: var(--d6-ivory);
+  border: 1px solid var(--d6-navy-16);
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--d6-navy);
+  margin: 0;
+}
+
+.moy-d6-source-version-note[data-version-status="superseded"] {
+  border-left: 5px solid var(--d6-navy);
+}
+
+.moy-d6-source-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* Rodapé do laboratório */
+.moy-d6-footer {
+  border-top: 1px solid var(--d6-navy-16);
+  padding-block: 18px 28px;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--d6-navy-70);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 20px;
+}
+
+/* Movimento reduzido */
+@media (prefers-reduced-motion: reduce) {
+  .moy-d6-root * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

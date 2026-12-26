@@ -16,6 +16,8 @@ class QuestionGenerateRequest(BaseModel):
     difficulty_level: int = Field(3, ge=1, le=5)
     question_type: QuestionTypeEnum = QuestionTypeEnum.MULTIPLA_ESCOLHA_5
     exam_id: Optional[uuid.UUID] = None
+    position_id: Optional[uuid.UUID] = None
+    notice_id: Optional[uuid.UUID] = None
     discipline_id: Optional[uuid.UUID] = None
 
 
@@ -28,6 +30,7 @@ class QuestionRead(BaseModel):
     cognitive_skill: str
     is_ai_generated: bool
     official_exam_name: Optional[str] = None
+    discipline_name: Optional[str] = None
     created_at: datetime
 
     class Config:
@@ -59,6 +62,11 @@ class QuestionAttemptResult(BaseModel):
 class SimulatedExamCreate(BaseModel):
     title: str = Field(..., min_length=3, max_length=255)
     exam_id: Optional[uuid.UUID] = None
+    position_id: Optional[uuid.UUID] = None
+    notice_id: Optional[uuid.UUID] = None
+    discipline_id: Optional[uuid.UUID] = None
+    difficulty_level: Optional[int] = Field(default=None, ge=1, le=5)
+    mode: str = Field(default="adaptive", max_length=30)
     total_questions: int = Field(20, ge=5, le=120)
     duration_minutes: int = Field(60, ge=10, le=300)
 
@@ -70,6 +78,7 @@ class SimulatedExamRead(BaseModel):
     duration_minutes: int
     questions: List[QuestionRead] = []
     created_at: datetime
+    context_status: str = "historical"
 
     class Config:
         from_attributes = True
@@ -81,6 +90,7 @@ class SimulatedExamSubmit(BaseModel):
 
 
 class SimulatedExamResult(BaseModel):
+    attempt_id: Optional[uuid.UUID] = None
     total_score: float
     total_questions: int
     correct_count: int
@@ -88,10 +98,13 @@ class SimulatedExamResult(BaseModel):
     time_spent_seconds: int
     breakdown_by_discipline: Dict[str, Any]
     pedagogical_feedback: str
+    review_items: List[Dict[str, Any]] = []
 
 
 class QuestionBatchGenerateRequest(BaseModel):
     exam_id: uuid.UUID
+    position_id: Optional[uuid.UUID] = None
+    notice_id: Optional[uuid.UUID] = None
     discipline_id: Optional[uuid.UUID] = None
     board_name: Optional[str] = "LEGALLE"
     difficulty_level: int = Field(3, ge=1, le=5)
@@ -105,6 +118,8 @@ class QuestionBatchGenerateResponse(BaseModel):
     discipline_name: Optional[str] = None
     board_name: str
     total_questions: int
+    requested_quantity: int = 0
+    shortfall: int = 0
     reused_questions_count: int = 0
     newly_generated_count: int = 0
     questions: List[QuestionDetailRead]

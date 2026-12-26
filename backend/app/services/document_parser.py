@@ -1,8 +1,13 @@
 import hashlib
+import logging
 import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Optional
+
+from app.services.document_security import sanitize_untrusted_text
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -15,6 +20,20 @@ class ExtractedChunk:
 
 
 class DocumentParserService:
+    @staticmethod
+    def _sanitize_pages(pages: List[tuple[int, str]]) -> List[tuple[int, str]]:
+        """Neutralize embedded control instructions before extracted text is reused."""
+        sanitized_pages: List[tuple[int, str]] = []
+        for page_number, page_text in pages:
+            safe_text, suspicious = sanitize_untrusted_text(page_text)
+            if suspicious:
+                logger.warning(
+                    "Instrução embutida neutralizada na página %s do documento processado",
+                    page_number,
+                )
+            sanitized_pages.append((page_number, safe_text))
+        return sanitized_pages
+
     @staticmethod
     def calculate_sha256(file_bytes: bytes) -> str:
         """Calcula o hash SHA-256 do arquivo para deduplicação."""
@@ -29,6 +48,40 @@ class DocumentParserService:
         Retorna uma lista de tuplas (número_da_página, texto_da_página).
         """
         pages: List[tuple[int, str]] = []
+
+        if file_path.suffix.lower() in [".png", ".jpg", ".jpeg", ".webp"] or (file_type or "").lower().startswith("image/"):
+            try:
+                import pytesseract
+                from PIL import Image
+                img = Image.open(file_path)
+                txt = (pytesseract.image_to_string(img, lang="por", timeout=8) or "").strip()
+                return DocumentParserService._sanitize_pages([(1, txt)])
+            except Exception as ocr_exc:
+                logger.warning(f"[DocumentParser] Falha OCR em imagem {file_path.name}: {ocr_exc}")
+                return [(1, "")]
+
+        if file_path.suffix.lower() == ".docx" or "wordprocessingml" in (file_type or "").lower():
+            import zipfile
+            import xml.etree.ElementTree as ET
+            paragraphs: List[str] = []
+            with zipfile.ZipFile(file_path, "r") as zf:
+                if "word/document.xml" in zf.namelist():
+                    root = ET.fromstring(zf.read("word/document.xml"))
+                    for p_el in root.iter():
+                        if p_el.tag.endswith("}p"):
+                            texts = [t_el.text for t_el in p_el.iter() if t_el.tag.endswith("}t") and t_el.text]
+                            line = "".join(texts).strip()
+                            if line:
+                                paragraphs.append(line)
+            full_docx = "\n".join(paragraphs)
+            if not full_docx.strip():
+                return []
+            # Segmenta em páginas virtuais de ~3800 chars preservando ordem
+            chunk_size = 3800
+            return DocumentParserService._sanitize_pages([
+                (idx + 1, full_docx[i : i + chunk_size])
+                for idx, i in enumerate(range(0, len(full_docx), chunk_size))
+            ])
 
         if file_type in ["text/plain", "text/markdown"] or file_path.suffix in [".txt", ".md"]:
             content = file_path.read_text(encoding="utf-8", errors="ignore")
@@ -46,10 +99,34 @@ class DocumentParserService:
             try:
                 import pypdf
                 reader = pypdf.PdfReader(str(file_path))
+                ocr_attempts = 0
                 for page_num, page in enumerate(reader.pages, start=1):
                     extracted = page.extract_text() or ""
-                    if extracted.strip():
-                        pages.append((page_num, extracted.strip()))
+                    extracted = extracted.strip()
+                    if len(extracted) < 24 and ocr_attempts < 12:
+                        ocr_attempts += 1
+                        try:
+                            from pdf2image import convert_from_path
+                            import pytesseract
+
+                            images = convert_from_path(
+                                str(file_path), dpi=144, first_page=page_num, last_page=page_num,
+                                fmt="png", thread_count=1, timeout=8,
+                            )
+                            if images:
+                                ocr_text = (pytesseract.image_to_string(
+                                    images[0], lang="por", config="--psm 6", timeout=8,
+                                ) or "").strip()
+                                if len(ocr_text) > len(extracted):
+                                    extracted = ocr_text
+                        except Exception as ocr_exc:
+                            # Preserve the page boundary even if optional OCR
+                            # utilities are absent, fail or exceed the timeout.
+                            logger.info(
+                                "OCR indisponível para página %s (%s)",
+                                page_num, type(ocr_exc).__name__,
+                            )
+                    pages.append((page_num, extracted))
             except Exception:
                 # Fallback seguro para leitura básica
                 content = file_path.read_bytes().decode("latin1", errors="ignore")
@@ -59,13 +136,15 @@ class DocumentParserService:
                 if extracted_text:
                     pages.append((1, extracted_text))
                 else:
-                    pages.append((1, "Documento PDF indexado para processamento."))
+                    # An unreadable/truncated PDF is represented as an empty
+                    # page; placeholder prose must never resemble extracted evidence.
+                    pages.append((1, ""))
         else:
             # Fallback para outros tipos de texto (ex: docx, html)
             content = file_path.read_text(encoding="utf-8", errors="ignore")
             pages.append((1, content.strip()))
 
-        return pages
+        return DocumentParserService._sanitize_pages(pages)
 
     @classmethod
     def semantic_chunking(

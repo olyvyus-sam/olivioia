@@ -21,6 +21,7 @@ class ProcessingJobStatusEnum(str, enum.Enum):
     FAILED = "FAILED"
     RETRYING = "RETRYING"
     NEEDS_REVIEW = "NEEDS_REVIEW"
+    CANCELLED = "CANCELLED"
 
 
 class QuestionOriginEnum(str, enum.Enum):

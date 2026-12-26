@@ -1,0 +1,182 @@
+/* ==========================================================================
+   MOY — MIND OVER YESTERDAY
+   Design Tokens Oficiais (Etapa 06-C)
+   Paleta institucional imutável:
+     - Laranja MOY:       #EA731A
+     - Azul-marinho MOY:  #082446
+     - Marfim MOY:        #F4F1E8
+   Referência de acessibilidade: WCAG 2.2 AA
+   ========================================================================== */
+
+:root {
+  /* --- 1. Cores Institucionais Imutáveis (Marca MOY) --- */
+  --moy-orange: #EA731A;
+  --moy-navy: #082446;
+  --moy-ivory: #F4F1E8;
+
+  /* --- 2. Escalas Tonais Derivadas (Acessibilidade e Estados) --- */
+  /* Azul-marinho MOY */
+  --moy-navy-50: #EEF3F8;
+  --moy-navy-100: #D8E2EE;
+  --moy-navy-200: #B2C6DE;
+  --moy-navy-300: #7E9EC3;
+  --moy-navy-400: #4A73A3;
+  --moy-navy-500: #254F80;
+  --moy-navy-600: #163A63;
+  --moy-navy-700: #0E2C4F;
+  --moy-navy-800: #082446;
+  --moy-navy-900: #051830;
+  --moy-navy-950: #030F20;
+
+  /* Laranja MOY */
+  --moy-orange-50: #FFF5EC;
+  --moy-orange-100: #FFE6D0;
+  --moy-orange-200: #FFC99E;
+  --moy-orange-300: #FFA463;
+  --moy-orange-400: #F48533;
+  --moy-orange-500: #EA731A;
+  --moy-orange-600: #D15E0C;
+  --moy-orange-700: #B44D00; /* 4.98:1 sobre #F4F1E8 — AA texto normal */
+  --moy-orange-800: #8C3B00; /* 7.36:1 sobre #F4F1E8 — AAA texto normal */
+  --moy-orange-900: #662B00;
+
+  /* Marfim MOY e Neutros Quentes */
+  --moy-ivory-50: #FDFCF9;
+  --moy-ivory-100: #F8F6F0;
+  --moy-ivory-200: #F4F1E8;
+  --moy-ivory-300: #E8E2D2;
+  --moy-ivory-400: #D6CEBA;
+  --moy-ivory-500: #B8AE97;
+
+  /* --- 3. Tokens Semânticos de Superfície, Texto e Ação --- */
+  --color-brand-primary: var(--moy-navy);
+  --color-brand-accent: var(--moy-orange);
+  --color-background: var(--moy-ivory);
+  --color-surface: #FFFFFF;
+  --color-surface-subtle: var(--moy-ivory-100);
+  --color-surface-elevated: #FFFFFF;
+
+  --color-text-primary: var(--moy-navy);
+  --color-text-secondary: #2B425E; /* 9.65:1 sobre #F4F1E8 */
+  --color-text-muted: #4A5F78;     /* 5.88:1 sobre #F4F1E8 */
+  --color-text-inverse: var(--moy-ivory);
+  --color-text-accent-accessible: var(--moy-orange-700);
+
+  --color-border: #D6CEBA;
+  --color-border-strong: #9DA9B8;
+  /* Tokens de foco acessíveis em duas camadas por superfície (NC-03) */
+  --color-focus: #082446;
+  --color-focus-on-light: #082446;
+  --color-focus-on-dark: #F4F1E8;
+  --color-focus-on-orange: #082446;
+  --color-focus-ring-outer: #EA731A;
+  --color-focus-ring-light-outer: #F4F1E8;
+  --color-focus-ring: rgba(8, 36, 70, 0.32);
+
+  --color-action-primary: var(--moy-navy);
+  --color-action-primary-hover: var(--moy-navy-700);
+  --color-action-primary-text: var(--moy-ivory);
+  --color-action-accent: var(--moy-orange);
+  --color-action-accent-hover: var(--moy-orange-600);
+  --color-action-accent-text: var(--moy-navy); /* 5.16:1 — AA */
+  --color-action-secondary: #FFFFFF;
+  --color-action-secondary-hover: var(--moy-navy-50);
+  --color-action-secondary-text: var(--moy-navy);
+
+  /* --- 4. Cores Semânticas Auxiliares (Não Institucionais) --- */
+  --color-success: #166534;
+  --color-success-bg: #E8F6EE;
+  --color-success-border: #8CD3A7;
+  --color-warning: #8A4B08;
+  --color-warning-bg: #FEF4E4;
+  --color-warning-border: #E8B872;
+  --color-danger: #B42318;
+  --color-danger-bg: #FDECEB;
+  --color-danger-border: #F3A29B;
+  --color-information: #1849A9;
+  --color-information-bg: #EBF2FE;
+  --color-information-border: #99B8F5;
+
+  /* --- 5. Tipografia (Fontes Locais WOFF2) --- */
+  --font-moy-display: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+  --font-moy-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-moy-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --text-display-1: clamp(2.125rem, 4vw, 3.25rem);
+  --text-display-2: clamp(1.75rem, 3vw, 2.5rem);
+  --text-h1: clamp(1.5rem, 2.4vw, 2rem);
+  --text-h2: clamp(1.25rem, 1.8vw, 1.5rem);
+  --text-h3: 1.25rem;
+  --text-h4: 1.125rem;
+  --text-h5: 1rem;
+  --text-h6: 0.875rem;
+  --text-body: 1rem;
+  --text-body-sm: 0.875rem;
+  --text-reading: 1.0625rem;
+  --text-caption: 0.75rem;
+  --measure-reading: 66ch;
+
+  /* --- 6. Sistema Espacial (Múltiplos de 4px e 8px) --- */
+  --space-1: 0.25rem;   /* 4px */
+  --space-2: 0.5rem;    /* 8px */
+  --space-3: 0.75rem;   /* 12px */
+  --space-4: 1rem;      /* 16px */
+  --space-5: 1.25rem;   /* 20px */
+  --space-6: 1.5rem;    /* 24px */
+  --space-8: 2rem;      /* 32px */
+  --space-10: 2.5rem;   /* 40px */
+  --space-12: 3rem;     /* 48px */
+  --space-16: 4rem;     /* 64px */
+  --space-20: 5rem;     /* 80px */
+  --space-24: 6rem;     /* 96px */
+  --space-30: 7.5rem;   /* 120px */
+  --space-36: 9rem;     /* 144px */
+
+  --container-reading: 46rem;  /* 736px */
+  --container-app: 78rem;      /* 1248px */
+  --container-wide: 84rem;     /* 1344px */
+  --touch-target-min: 2.75rem; /* 44px */
+
+  /* --- 7. Formas, Bordas, Elevações e Z-Index --- */
+  --radius-xs: 0.375rem; /* 6px */
+  --radius-sm: 0.5rem;   /* 8px */
+  --radius-md: 0.75rem;  /* 12px */
+  --radius-lg: 1rem;     /* 16px */
+  --radius-xl: 1.25rem;  /* 20px */
+  --radius-pill: 9999px;
+
+  --shadow-none: none;
+  --shadow-sm: 0 1px 2px rgba(8, 36, 70, 0.06);
+  --shadow-md: 0 4px 12px rgba(8, 36, 70, 0.08);
+  --shadow-lg: 0 12px 28px rgba(8, 36, 70, 0.12);
+  --shadow-overlay: 0 20px 44px rgba(8, 36, 70, 0.18);
+
+  --z-base: 1;
+  --z-sticky: 20;
+  --z-dropdown: 40;
+  --z-drawer: 60;
+  --z-modal: 80;
+  --z-tooltip: 90;
+  --z-toast: 100;
+
+  /* --- 8. Motion Branding (Transformação Progressiva) --- */
+  --motion-micro: 140ms;
+  --motion-base: 220ms;
+  --motion-context: 320ms;
+  --motion-brand: 600ms;
+  --ease-progressive: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --motion-shift-sm: 6px;
+  --motion-shift-md: 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-micro: 0.01ms;
+    --motion-base: 0.01ms;
+    --motion-context: 0.01ms;
+    --motion-brand: 0.01ms;
+    --motion-shift-sm: 0px;
+    --motion-shift-md: 0px;
+  }
+}

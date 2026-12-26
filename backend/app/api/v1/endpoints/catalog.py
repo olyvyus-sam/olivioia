@@ -9,7 +9,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from pydantic import BaseModel
-from sqlalchemy import delete, func, or_, select, update
+from sqlalchemy import delete, func, or_, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -24,11 +24,12 @@ from app.models.catalog import (
     StudyPlanTemplate,
     UserExam,
 )
-from app.models.document import Document
+from app.models.document import Document, DocumentChunk
 from app.models.exam import Discipline, Exam, ExamBoard, ExamNotice, ExamPosition, Topic
 from app.models.question import Question, QuestionAttempt
 from app.models.user import User, UserRoleEnum
 from app.services.access_control import access_control_service
+from app.services.entitlement_service import entitlement_service
 from app.services.catalog_pipeline import catalog_pipeline_service
 
 router = APIRouter()
@@ -43,9 +44,13 @@ class MergeExamsRequest(BaseModel):
     target_exam_id: uuid.UUID
 
 
+class ReviewDocumentOriginRequest(BaseModel):
+    source_url: str
+
+
 def _is_admin_user(user: User) -> bool:
     role_str = user.role.value if hasattr(user.role, "value") else str(user.role)
-    return role_str == "admin" or user.role == UserRoleEnum.ADMIN or user.email.lower() == "olyvyus@gmail.com"
+    return role_str == "admin" or user.role == UserRoleEnum.ADMIN
 
 
 def _require_admin_user(user: User) -> None:
@@ -207,72 +212,87 @@ async def list_catalog_exams(
         if d.exam_id:
             docs_by_exam.setdefault(d.exam_id, []).append(d)
 
+    # Snapshots SSOT mais recentes por concurso, edital e cargo. Só esta
+    # projeção autoriza conteúdo programático no catálogo contextualizado.
+    ssot_by_scope: Dict[tuple, Dict[str, Any]] = {}
+    try:
+        from sqlalchemy import text as _sa_text
+        _ssot_rows = (
+            await db.execute(
+                _sa_text(
+                    """
+                    SELECT DISTINCT ON (exam_id, notice_id, position_id)
+                        exam_id, notice_id, position_id, state, has_validated_syllabus,
+                        official_facts_json
+                    FROM exam_ssot_snapshots
+                    WHERE position_id IS NOT NULL
+                    ORDER BY exam_id, notice_id, position_id, ssot_version DESC, created_at DESC
+                    """
+                )
+            )
+        ).mappings().all()
+        for _sr in _ssot_rows:
+            ssot_by_scope[(_sr["exam_id"], _sr["notice_id"], _sr["position_id"])] = {
+                "state": _sr["state"],
+                "has_validated_syllabus": bool(_sr["has_validated_syllabus"]),
+                "official_facts": _sr["official_facts_json"] or {},
+            }
+    except Exception:
+        ssot_by_scope = {}
+
     result: List[Dict[str, Any]] = []
     for ex in exams:
         ex_docs = docs_by_exam.get(ex.id, [])
         if not _is_exam_visible_to_user(ex, ex_docs, current_user):
             continue
 
-        b_name = ex.board.name if ex.board else "LEGALLE"
+        b_name = "Não informado"
         latest_notice = (
             sorted(ex.notices, key=lambda n: n.version_sequence, reverse=True)[0]
             if ex.notices
             else None
         )
-        notice_number = latest_notice.notice_number if latest_notice else "001/2026"
+        notice_number = latest_notice.notice_number if latest_notice else "Não informado"
         version_seq = latest_notice.version_sequence if latest_notice else 1
 
         positions_list: List[Dict[str, Any]] = []
         disciplines_list: List[Dict[str, Any]] = []
-        education_levels = set()
 
-        for n in ex.notices:
-            for p in n.positions:
-                positions_list.append(
-                    {
-                        "id": str(p.id),
-                        "title": p.title,
-                        "education_level": p.education_level,
-                        "vacancies_direct": p.vacancies_direct,
-                        "salary_raw": p.salary_raw,
-                    }
-                )
-                if p.education_level:
-                    education_levels.add(p.education_level)
+        from app.api.v1.endpoints.context import _is_selectable_position, _position_context_fields
+        for p in (latest_notice.positions if latest_notice else []):
+            if _is_selectable_position(p):
+                positions_list.append(_position_context_fields(p))
 
-            for d in n.disciplines:
-                t_names = [t.title for t in d.topics] if d.topics else []
-                disciplines_list.append(
-                    {
-                        "id": str(d.id),
-                        "name": d.name,
-                        "weight": float(d.weight or 1.0),
-                        "topics_count": len(t_names),
-                        "topics": t_names[:15],
-                    }
-                )
-
-        if not positions_list:
-            positions_list.append(
-                {
-                    "id": None,
-                    "title": ex.title.split("—")[-1].strip() if "—" in ex.title else "Cargo do Edital",
-                    "education_level": "Superior",
-                    "vacancies_direct": 1,
-                    "salary_raw": "Conforme edital",
-                }
-            )
-            education_levels.add("Superior")
-
-        edu_label = " / ".join(sorted(education_levels)) if education_levels else "Superior"
+        edu_label = "Não informado"
         job_info = latest_job_by_exam.get(ex.id)
         proc_status = job_info.status if job_info else ProcessingJobStatusEnum.COMPLETED.value
 
-        has_plan = (
-            tpl_counts.get(ex.id, 0) > 0
-            or sp_counts.get(ex.id, 0) > 0
-            or len(disciplines_list) > 0
+        _user_pos_id = user_exam_map[ex.id].position_id if ex.id in user_exam_map else None
+        _scoped_snap = (
+            ssot_by_scope.get((ex.id, latest_notice.id, _user_pos_id))
+            if latest_notice and _user_pos_id else None
         )
+        _validated_syllabus = bool(_scoped_snap and _scoped_snap["has_validated_syllabus"])
+        if _scoped_snap:
+            b_name = (_scoped_snap.get("official_facts") or {}).get("board_name") or b_name
+        if _validated_syllabus:
+            disciplines_list = [
+                {
+                    "id": discipline["id"],
+                    "name": discipline["name"],
+                    "weight": discipline.get("weight", 1.0),
+                    "topics_count": len(discipline.get("topics") or []),
+                    "topics": [topic["title"] for topic in discipline.get("topics") or []][:15],
+                }
+                for discipline in (_scoped_snap.get("official_facts") or {}).get("validated_disciplines", [])
+                if discipline.get("topics")
+            ]
+        _ssot_state = (
+            _scoped_snap["state"]
+            if _scoped_snap
+            else ("AWAITING_COMPLEMENTATION" if _user_pos_id else "PENDING_POSITION_SELECTION")
+        )
+        has_plan = _validated_syllabus
 
         # Aplicação dos filtros de busca
         if search:
@@ -285,7 +305,7 @@ async def list_catalog_exams(
                 continue
 
         if board:
-            if catalog_pipeline_service.normalize_text(board) not in catalog_pipeline_service.normalize_text(b_name):
+            if catalog_pipeline_service.normalize_text(board) not in catalog_pipeline_service.normalize_text(b_name or ""):
                 continue
 
         if organization:
@@ -314,19 +334,44 @@ async def list_catalog_exams(
                 "organization": ex.organization,
                 "board_name": b_name,
                 "notice_number": notice_number,
+                "notice_id": str(latest_notice.id) if latest_notice else None,
                 "notice_version": version_seq,
                 "year": ex.year,
                 "state": ex.state or "BR",
                 "positions": positions_list,
-                "primary_position": positions_list[0]["title"] if positions_list else "Geral",
+                "primary_position": next(
+                    (p["title"] for p in positions_list if p["id"] == str(_user_pos_id)),
+                    "Selecione o cargo" if len(positions_list) > 1 else (
+                        positions_list[0]["title"] if positions_list else "Não informado"
+                    ),
+                ),
                 "education_level": edu_label,
                 "processing_status": proc_status,
                 "questions_count": q_counts.get(ex.id, 0),
                 "disciplines_count": len(disciplines_list),
                 "topics_count": sum(d["topics_count"] for d in disciplines_list),
                 "has_study_plan": has_plan,
+                "has_validated_syllabus": _validated_syllabus,
+                "ssot_state": _ssot_state,
                 "updated_at": ex.updated_at.isoformat() if ex.updated_at else datetime.now(timezone.utc).isoformat(),
                 "is_in_user_exams": ex.id in user_exam_map,
+                "user_position_id": (
+                    str(user_exam_map[ex.id].position_id)
+                    if (ex.id in user_exam_map and user_exam_map[ex.id].position_id)
+                    else None
+                ),
+                "user_position_title": (
+                    next(
+                        (
+                            p["title"]
+                            for p in positions_list
+                            if p["id"] and user_exam_map.get(ex.id) and str(user_exam_map[ex.id].position_id) == p["id"]
+                        ),
+                        None,
+                    )
+                    if ex.id in user_exam_map
+                    else None
+                ),
                 "disciplines": disciplines_list,
             }
         )
@@ -360,6 +405,14 @@ async def join_catalog_exam(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Acesso negado: este documento é privado e pertence a outro usuário.",
         )
+
+    existing_ue = (
+        await db.execute(
+            select(UserExam).where(UserExam.user_id == current_user.id, UserExam.exam_id == exam_id)
+        )
+    ).scalar_one_or_none()
+    if not existing_ue:
+        await entitlement_service.enforce_quota(db, current_user, "max_active_exams")
 
     pos_id = payload.position_id if payload else None
     ue = await catalog_pipeline_service.link_exam_to_user(db, current_user.id, exam_id, position_id=pos_id)
@@ -450,9 +503,9 @@ async def list_my_exams(
                 "exam_id": str(ue.exam.id),
                 "title": ue.exam.title,
                 "organization": ue.exam.organization,
-                "board_name": ue.exam.board.name if ue.exam.board else "LEGALLE",
+                "board_name": ue.exam.board.name if ue.exam.board else "Banca Própria",
                 "year": ue.exam.year,
-                "position_title": ue.position.title if ue.position else "Cargo Geral",
+                "position_title": ue.position.title if ue.position else "Selecione seu cargo",
                 "study_plan_id": str(plan.id) if plan else None,
                 "questions_answered_by_user": len(ex_attempts),
                 "questions_correct_by_user": correct,
@@ -460,6 +513,172 @@ async def list_my_exams(
             }
         )
     return out
+
+
+
+
+
+
+@router.get("/exams/{exam_id}/documents")
+async def list_exam_documents(
+    exam_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+):
+    """Lista documentos do edital, complementares (programas/retificações) e livros/materiais de estudo ingeridos."""
+    await access_control_service.enforce_active_access(db, current_user)
+    docs = list(
+        (
+            await db.execute(
+                select(Document)
+                .where(Document.exam_id == exam_id)
+                .order_by(Document.created_at.desc())
+            )
+        ).scalars().all()
+    )
+    out = []
+    for d in docs:
+        meta = d.metadata_payload or {}
+        category = meta.get("doc_category") or "EDITAL_PRINCIPAL"
+        is_shared = bool(
+            meta.get("is_shared_catalog") is True
+            and category in {"EDITAL_PRINCIPAL", "EDITAL_COMPLEMENTAR"}
+            and d.official_verification_status == "verified"
+            and d.official_notice_id is not None
+        )
+        if not is_shared and d.user_id != current_user.id and not _is_admin_user(current_user):
+            continue
+        out.append(
+            {
+                "id": str(d.id),
+                "title": d.title,
+                "original_filename": d.original_filename,
+                "doc_category": category,
+                "doc_subtype": meta.get("doc_subtype") or ("EDITAL" if category == "EDITAL_PRINCIPAL" else "ANEXO"),
+                "position_id": meta.get("position_id"),
+                "position_title": meta.get("position_title"),
+                "total_pages": d.total_pages or 0,
+                "total_chunks": d.total_chunks or 0,
+                "file_size_bytes": d.file_size_bytes or 0,
+                "status": d.status.value if hasattr(d.status, "value") else str(d.status),
+                "is_shared_catalog": is_shared,
+                "official_verification_status": d.official_verification_status,
+                "notice_id": str(d.official_notice_id) if d.official_notice_id else meta.get("notice_id"),
+                "can_delete": (d.user_id == current_user.id or _is_admin_user(current_user)) and category != "EDITAL_PRINCIPAL",
+                "extracted_disciplines_count": meta.get("extracted_disciplines_count", 0),
+                "extracted_topics_count": meta.get("extracted_topics_count", 0),
+                "created_at": d.created_at.isoformat() if d.created_at else None,
+            }
+        )
+    return out
+
+
+@router.post("/exams/{exam_id}/documents", status_code=status.HTTP_201_CREATED)
+async def upload_exam_document(
+    exam_id: uuid.UUID,
+    file: Annotated[UploadFile, File(...)],
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+    doc_category: Annotated[str, Form()] = "EDITAL_COMPLEMENTAR",
+    doc_subtype: Annotated[str, Form()] = "PROGRAMA_PROVA",
+    title: Annotated[Optional[str], Form()] = None,
+    position_id: Annotated[Optional[uuid.UUID], Form()] = None,
+    notice_id: Annotated[Optional[uuid.UUID], Form()] = None,
+    extract_syllabus: Annotated[bool, Form()] = True,
+    is_shared_catalog: Annotated[bool, Form()] = True,
+):
+    """
+    Recebe um novo documento vinculado ao concurso:
+    - doc_category='EDITAL_COMPLEMENTAR': programa da prova, retificação, anexo, bibliografia.
+    - doc_category='MATERIAL_ESTUDO': livro em PDF, apostila, resumo, legislação para ingestão RAG.
+    """
+    await access_control_service.enforce_active_access(db, current_user)
+    file_bytes = await file.read()
+    try:
+        return await catalog_pipeline_service.ingest_exam_document(
+            db,
+            user_id=current_user.id,
+            exam_id=exam_id,
+            filename=file.filename or "documento.pdf",
+            file_bytes=file_bytes,
+            content_type=file.content_type or "application/pdf",
+            doc_category=doc_category,
+            doc_subtype=doc_subtype,
+            title=title,
+            position_id=position_id,
+            notice_id=notice_id,
+            extract_syllabus=extract_syllabus,
+            is_shared_catalog=is_shared_catalog,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
+
+
+@router.post("/exams/{exam_id}/documents/{document_id}/verify-origin")
+async def verify_exam_document_origin(
+    exam_id: uuid.UUID,
+    document_id: uuid.UUID,
+    payload: ReviewDocumentOriginRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+):
+    _require_admin_user(current_user)
+    try:
+        return await catalog_pipeline_service.review_document_origin(
+            db, exam_id=exam_id, document_id=document_id,
+            reviewer_id=current_user.id, source_url=payload.source_url,
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@router.delete("/exams/{exam_id}/documents/{document_id}")
+async def delete_exam_document(
+    exam_id: uuid.UUID,
+    document_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+):
+    """Remove um documento complementar ou material de estudo enviado pelo próprio usuário (ou admin)."""
+    await access_control_service.enforce_active_access(db, current_user)
+    doc = (
+        await db.execute(
+            select(Document).where(Document.id == document_id, Document.exam_id == exam_id)
+        )
+    ).scalar_one_or_none()
+    if not doc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Documento não encontrado.")
+    if doc.user_id != current_user.id and not _is_admin_user(current_user):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Sem permissão para remover este documento.")
+    if doc.official_verification_status == "verified":
+        raise HTTPException(status_code=409, detail="O documento é evidência oficial e deve ser preservado no histórico.")
+    await db.execute(delete(DocumentChunk).where(DocumentChunk.document_id == doc.id))
+    await db.execute(delete(Document).where(Document.id == doc.id))
+    await db.commit()
+    return {"status": "deleted", "document_id": str(document_id)}
+
+
+@router.post("/exams/{exam_id}/reanalyze")
+async def reanalyze_catalog_exam(
+    exam_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+    notice_id: Optional[uuid.UUID] = None,
+):
+    """
+    Reexecuta a leitura profunda por IA no PDF original do edital para extrair todos
+    os cargos e disciplinas reais sem apagar o concurso nem as questões já criadas.
+    """
+    await access_control_service.enforce_active_access(db, current_user)
+    try:
+        result = await catalog_pipeline_service.reanalyze_exam_notice_with_ai(db, exam_id, notice_id=notice_id)
+        return {
+            "status": "reanalyzed",
+            **result,
+            "message": f"Conteúdo oficial reanalisado para {result['positions_total']} cargo(s).",
+        }
+    except ValueError as ve:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
 
 
 @router.delete("/my-exams/{exam_id}")
@@ -484,6 +703,14 @@ async def remove_exam_from_my_studies(
             StudyPlan.exam_id == exam_id,
         )
     )
+    try:
+        from sqlalchemy import text as _sa_text
+        await db.execute(
+            _sa_text("DELETE FROM user_onboarding_journeys WHERE user_id = :uid AND exam_id = :eid"),
+            {"uid": current_user.id, "eid": exam_id},
+        )
+    except Exception:
+        pass
     await db.commit()
 
     remaining_questions = (
@@ -513,6 +740,8 @@ async def upload_catalog_notice(
     e inicia o processamento autônomo em segundo plano retornando imediatamente o card de status.
     """
     await access_control_service.enforce_active_access(db, current_user)
+    if not exam_id:
+        await entitlement_service.enforce_quota(db, current_user, "max_active_exams")
 
     file_bytes = await file.read()
     if not file_bytes:
@@ -640,6 +869,54 @@ async def get_processing_job(
             }
             for ev in sorted(j.events, key=lambda e: e.created_at or datetime.min.replace(tzinfo=timezone.utc))
         ],
+    }
+
+
+@router.post("/jobs/{job_id}/cancel")
+async def cancel_processing_job(
+    job_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+):
+    """Cancela uma tarefa de ingestão que ainda não atingiu estado terminal."""
+    from app.models.catalog import ProcessingJobEvent
+
+    j = (await db.execute(select(ProcessingJob).where(ProcessingJob.id == job_id))).scalar_one_or_none()
+    if not j:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tarefa não encontrada.")
+    if j.user_id != current_user.id and not _is_admin_user(current_user):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Acesso negado.")
+
+    terminal = {
+        ProcessingJobStatusEnum.COMPLETED.value,
+        ProcessingJobStatusEnum.FAILED.value,
+        ProcessingJobStatusEnum.CANCELLED.value,
+    }
+    if j.status in terminal:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "JOB_ALREADY_TERMINAL",
+                "status": j.status,
+                "message": "Este processamento já foi encerrado e não pode ser cancelado.",
+            },
+        )
+
+    j.status = ProcessingJobStatusEnum.CANCELLED.value
+    j.current_stage_message = "Processamento cancelado pelo aluno."
+    j.completed_at = datetime.now(timezone.utc)
+    db.add(
+        ProcessingJobEvent(
+            job_id=j.id,
+            stage=ProcessingJobStatusEnum.CANCELLED.value,
+            message="Cancelamento solicitado pelo aluno.",
+        )
+    )
+    await db.commit()
+    return {
+        "job_id": str(j.id),
+        "status": j.status,
+        "message": "Processamento cancelado com sucesso.",
     }
 
 
@@ -1298,6 +1575,21 @@ async def list_public_catalog_exams(
         )
     ).all()
     q_counts = {row[0]: int(row[1]) for row in q_counts_rows if row[0]}
+    public_ssot_by_scope: Dict[tuple, Dict[str, Any]] = {}
+    public_snapshot_rows = (await db.execute(text(
+        """
+        SELECT DISTINCT ON (exam_id, notice_id, position_id)
+               exam_id, notice_id, position_id, has_validated_syllabus, official_facts_json
+        FROM exam_ssot_snapshots
+        WHERE position_id IS NOT NULL
+        ORDER BY exam_id, notice_id, position_id, ssot_version DESC, created_at DESC
+        """
+    ))).mappings().all()
+    for row in public_snapshot_rows:
+        public_ssot_by_scope[(row["exam_id"], row["notice_id"], row["position_id"])] = {
+            "has_validated_syllabus": bool(row["has_validated_syllabus"]),
+            "official_facts": row["official_facts_json"] or {},
+        }
 
     all_docs = list((await db.execute(select(Document))).scalars().all())
     docs_by_exam: Dict[uuid.UUID, List[Document]] = {}
@@ -1311,52 +1603,66 @@ async def list_public_catalog_exams(
         if ex_docs and not any((d.metadata_payload or {}).get("is_shared_catalog", True) for d in ex_docs):
             continue
 
-        b_name = ex.board.name if ex.board else "LEGALLE"
+        b_name = "Não informado"
         latest_n = (
             sorted(ex.notices, key=lambda n: n.version_sequence, reverse=True)[0]
             if ex.notices
             else None
         )
-        notice_num = latest_n.notice_number if latest_n else "001/2026"
-        n_meta = (latest_n.parsed_metadata or {}) if latest_n else {}
-        test_date_disp = n_meta.get("test_date") if n_meta.get("test_date") != "não informado" else None
+        notice_num = latest_n.notice_number if latest_n else "Não informado"
+        test_date_disp = None
 
+        validated_positions = [
+            p for p in (latest_n.positions if latest_n else [])
+            if p.validation_status == "VALIDATED"
+        ]
         positions = []
         disciplines = []
-        for n in ex.notices:
-            for p in n.positions:
-                positions.append(
+        for p in validated_positions:
+            positions.append(
+                {
+                    "title": p.title,
+                    "education_level": "Não informado",
+                    "salary_raw": None,
+                    "vacancies_direct": None,
+                }
+            )
+
+        # Public catalog has no selected student cargo. Only expose a syllabus
+        # when the current notice has exactly one validated position and its
+        # own scoped snapshot is sufficiently validated; never merge cargos.
+        if latest_n and len(validated_positions) == 1:
+            matching_position = validated_positions[0]
+            snapshot = public_ssot_by_scope.get((ex.id, latest_n.id, matching_position.id))
+            if snapshot:
+                verified_facts = snapshot.get("official_facts") or {}
+                b_name = verified_facts.get("board_name") or b_name
+                test_date_disp = (verified_facts.get("test_date_evidence") or {}).get("value")
+            if snapshot and snapshot["has_validated_syllabus"]:
+                disciplines = [
                     {
-                        "title": p.title,
-                        "education_level": p.education_level,
-                        "salary_raw": p.salary_raw,
-                        "vacancies_direct": p.vacancies_direct,
+                        "name": discipline["name"],
+                        "weight": discipline.get("weight", 1.0),
+                        "topics_count": len(discipline.get("topics") or []),
                     }
-                )
-            for d in n.disciplines:
-                disciplines.append(
-                    {
-                        "name": d.name,
-                        "weight": float(d.weight or 1.0),
-                        "topics_count": len(d.topics) if d.topics else 0,
-                    }
-                )
+                    for discipline in (verified_facts.get("validated_disciplines") or [])
+                    if discipline.get("topics")
+                ]
 
         primary_pos = (
-            positions[0]["title"]
-            if positions
-            else (ex.title.split("—")[-1].strip() if "—" in ex.title else "Cargo Oficial")
+            positions[0]["title"] if len(positions) == 1
+            else ("Selecione o cargo" if len(positions) > 1 else "Não informado")
         )
         salary_disp = (
             positions[0]["salary_raw"]
-            if positions and positions[0].get("salary_raw")
-            else n_meta.get("remuneracao")
+            if positions and positions[0].get("salary_raw") not in (None, "", "não informado")
+            else None
         )
 
         if search:
             q_norm = catalog_pipeline_service.normalize_text(search)
             haystack = catalog_pipeline_service.normalize_text(
-                f"{ex.title} {ex.organization} {b_name} {notice_num} {primary_pos}"
+                f"{ex.title} {ex.organization} {b_name or ''} {notice_num or ''} {primary_pos or ''}"
             )
             if q_norm not in haystack:
                 continue
@@ -1377,7 +1683,7 @@ async def list_public_catalog_exams(
                 "disciplines_count": len(disciplines),
                 "topics_count": sum(d["topics_count"] for d in disciplines),
                 "disciplines": disciplines,
-                "has_study_plan": len(disciplines) > 0,
+                "has_study_plan": bool(disciplines),
             }
         )
 

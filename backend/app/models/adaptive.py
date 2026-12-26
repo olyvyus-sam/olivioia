@@ -5,7 +5,7 @@ from sqlalchemy import Boolean, Date, DateTime, Enum, Float, ForeignKey, Integer
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.database import Base
-from app.models.base import TimestampMixin, UUIDMixin
+from app.models.base import SSOTArtifactMixin, TimestampMixin, UUIDMixin
 
 
 class FlashcardStateEnum(str, enum.Enum):
@@ -22,7 +22,7 @@ class FlashcardRatingEnum(str, enum.Enum):
     EASY = "easy"    # 4 - Fácil
 
 
-class Flashcard(Base, UUIDMixin, TimestampMixin):
+class Flashcard(Base, UUIDMixin, TimestampMixin, SSOTArtifactMixin):
     __tablename__ = "flashcards"
 
     user_id: Mapped[UUID] = mapped_column(
@@ -41,6 +41,7 @@ class Flashcard(Base, UUIDMixin, TimestampMixin):
     front: Mapped[str] = mapped_column(Text, nullable=False)
     back: Mapped[str] = mapped_column(Text, nullable=False)
     source_reference: Mapped[str] = mapped_column(String(255), default="Material do Aluno", nullable=False)
+    artifact_origin: Mapped[str] = mapped_column(String(20), default="legacy", server_default="legacy", nullable=False)
 
     # Parâmetros FSRS (Free Spaced Repetition Scheduler)
     difficulty: Mapped[float] = mapped_column(Float, default=5.0, nullable=False) # Escala 1.0 a 10.0
@@ -77,7 +78,7 @@ class FlashcardReview(Base, UUIDMixin, TimestampMixin):
     flashcard: Mapped["Flashcard"] = relationship("Flashcard", back_populates="reviews")
 
 
-class StudyPlan(Base, UUIDMixin, TimestampMixin):
+class StudyPlan(Base, UUIDMixin, TimestampMixin, SSOTArtifactMixin):
     __tablename__ = "study_plans"
 
     user_id: Mapped[UUID] = mapped_column(
@@ -85,6 +86,12 @@ class StudyPlan(Base, UUIDMixin, TimestampMixin):
     )
     exam_id: Mapped[UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("exams.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    position_id: Mapped[Optional[UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("exam_positions.id", ondelete="SET NULL"), nullable=True
+    )
+    notice_id: Mapped[Optional[UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("exam_notices.id", ondelete="SET NULL"), nullable=True
     )
 
     title: Mapped[str] = mapped_column(Text, nullable=False)
@@ -118,7 +125,42 @@ class StudyPlanItem(Base, UUIDMixin, TimestampMixin):
     is_completed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, index=True)
     completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
 
+    # Ciclo de vida da Sessão de Estudo + Revisões Espaçadas (1, 3, 7, 14, 21 dias)
+    status: Mapped[str] = mapped_column(String(20), default="pending", nullable=False, index=True)
+    study_seconds: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    started_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    topic_studied: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    revision_index: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    source_item_id: Mapped[Optional[UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("study_plan_items.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    topic_title: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    discipline_name: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
+
     plan: Mapped["StudyPlan"] = relationship("StudyPlan", back_populates="items")
+
+
+class StudySessionGuide(Base, UUIDMixin, TimestampMixin, SSOTArtifactMixin):
+    __tablename__ = "study_session_guides"
+
+    user_id: Mapped[UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    exam_id: Mapped[Optional[UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("exams.id", ondelete="SET NULL"), nullable=True
+    )
+    discipline_id: Mapped[Optional[UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("disciplines.id", ondelete="SET NULL"), nullable=True
+    )
+    topic_id: Mapped[Optional[UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("topics.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    topic_key: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    topic_title: Mapped[str] = mapped_column(Text, nullable=False)
+    discipline_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    board_name: Mapped[str] = mapped_column(String(150), default="Geral", nullable=False)
+    guide_json: Mapped[dict] = mapped_column(JSONB, default=dict, nullable=False)
 
 
 class StudentTopicMastery(Base, UUIDMixin, TimestampMixin):

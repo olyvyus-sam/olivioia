@@ -32,7 +32,7 @@ const LESSONS: TutorialLesson[] = [
     title: "Escolha seu concurso ou envie seu edital em PDF",
     duration: "2 min",
     description:
-      "Selecione um concurso já processado no catálogo ou suba seu PDF. A OLIVIO AI extrai disciplinas, pesos e monta seu cronograma automaticamente.",
+      "Selecione um concurso já processado no catálogo ou suba seu PDF. A MOY extrai disciplinas, pesos e monta seu cronograma automaticamente.",
     href: "/concursos",
     actionLabel: "Ir para Concursos",
     icon: BookOpen,
@@ -43,7 +43,7 @@ const LESSONS: TutorialLesson[] = [
     title: "Domine o Edital Verticalizado Vivo",
     duration: "2 min",
     description:
-      "Acompanhe tópico por tópico o que já está no cronograma, quais assuntos estão abaixo de 60% de acerto e dispare o Tutor IA em 1 clique.",
+      "Acompanhe tópico por tópico o que já está no cronograma, quais assuntos estão abaixo de 60% de acerto e acione o Tutor Virtual em 1 clique.",
     href: "/edital-verticalizado",
     actionLabel: "Abrir Edital Verticalizado",
     icon: CheckCircle2,
@@ -51,10 +51,10 @@ const LESSONS: TutorialLesson[] = [
   {
     id: "m2-vademecum",
     module: "Módulo 2 • Legislação & Memorização",
-    title: "Estude leis no Vade Mecum e crie Flashcards FSRS",
+    title: "Estude leis no Vade Mecum e crie Flashcards",
     duration: "3 min",
     description:
-      "Leia CF/88, 8.112, 14.133, LGPD ou importe qualquer lei municipal/estadual. Marque artigos lidos, anote pegadinhas e transforme qualquer artigo em cartão FSRS.",
+      "Leia CF/88, 8.112, 14.133, LGPD ou importe qualquer lei municipal/estadual. Marque artigos lidos, anote pegadinhas e transforme qualquer artigo em flashcard.",
     href: "/vade-mecum",
     actionLabel: "Abrir Vade Mecum",
     icon: Scale,
@@ -62,12 +62,12 @@ const LESSONS: TutorialLesson[] = [
   {
     id: "m2-fsrs",
     module: "Módulo 2 • Legislação & Memorização",
-    title: "Revisão Espaçada FSRS com atalhos de teclado",
+    title: "Flashcards com atalhos de teclado",
     duration: "3 min",
     description:
-      "Use Espaço para virar o cartão e as teclas 1, 2, 3 ou 4 para avaliar. O algoritmo FSRS (S/R/D) agenda cada revisão no momento exato antes de você esquecer.",
+      "Use Espaço para virar o cartão e as teclas 1, 2, 3 ou 4 para avaliar. A revisão inteligente agenda cada flashcard no momento certo para você lembrar por mais tempo.",
     href: "/flashcards",
-    actionLabel: "Revisar Cartões FSRS",
+    actionLabel: "Abrir Flashcards",
     icon: Layers,
   },
   {
@@ -76,18 +76,18 @@ const LESSONS: TutorialLesson[] = [
     title: "Caderno de Erros Automático + Padrão da Banca",
     duration: "3 min",
     description:
-      "Toda questão errada entra no Caderno de Erros. Refaça até dominar ou converta todos os erros em Flashcards FSRS com 1 clique.",
+      "Toda questão errada entra no Caderno de Erros. Refaça até dominar ou converta todos os erros em Flashcards com 1 clique.",
     href: "/caderno-erros",
     actionLabel: "Abrir Caderno de Erros",
     icon: RotateCcw,
   },
   {
     id: "m4-audio",
-    module: "Módulo 4 • IA Multimodal",
-    title: "Áudio-Resumos (TTS), Mapas Mentais e Tutor IA por Voz",
+    module: "Módulo 4 • Estudo em Áudio e Voz",
+    title: "Resumos em Áudio, Mapas Mentais e Tutor Virtual por Voz",
     duration: "3 min",
     description:
-      "Ouça seus resumos em até 2.0x no trânsito, visualize-os como Mapa Mental Interativo e tire dúvidas falando no microfone com o Professor Particular IA.",
+      "Ouça seus resumos em até 2.0x no trânsito, visualize-os como Mapa Mental Interativo e tire dúvidas falando no microfone com o Tutor Virtual.",
     href: "/resumos",
     actionLabel: "Explorar Resumos",
     icon: Headphones,
@@ -128,7 +128,7 @@ export default function TutoriaisPage() {
           <span>CENTRAL DE TUTORIAIS • GUIA RÁPIDO</span>
         </div>
         <h1 className="h4 fw-extrabold text-cream mb-1">
-          Domine todas as ferramentas da <span className="text-gold">OLIVIO AI</span> em 15 minutos
+          Tutoriais
         </h1>
         <p className="small text-cream opacity-75 mb-3">
           Siga o roteiro abaixo e marque cada etapa concluída para extrair o máximo da sua preparação.
@@ -208,12 +208,12 @@ export default function TutoriaisPage() {
           <div>
             <div className="fw-extrabold">Dica Pro: use Ctrl+K em qualquer tela</div>
             <div className="small text-cream opacity-80">
-              Abra a busca rápida global para saltar instantaneamente entre Vade Mecum, Caderno de Erros, Tutor IA e Simulados.
+              Abra a busca rápida global para saltar instantaneamente entre Vade Mecum, Caderno de Erros, Tutor Virtual e Simulados Inteligentes.
             </div>
           </div>
         </div>
         <Link href="/tutor" className="btn btn-gold text-navy fw-extrabold flex-shrink-0">
-          Falar com o Tutor IA →
+          Falar com o Tutor Virtual →
         </Link>
       </div>
     </div>

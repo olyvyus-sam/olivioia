@@ -12,6 +12,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { fetchApi } from "@/lib/api";
+import { AiDisclaimerBanner } from "@/components/legal/ai-disclaimer-banner";
 
 interface EssayTopicSuggestion {
   title: string;
@@ -131,12 +132,14 @@ export default function RedacaoPage() {
           <span className="badge bg-navy text-gold border border-gold px-3 py-2 mb-2">
             <PenTool className="w-3.5 h-3.5 me-1 d-inline" /> PROVAS DISCURSIVAS &amp; REDAÇÃO IA
           </span>
-          <h1 className="h3 fw-extrabold text-navy mb-1">Laboratório de Redação por Banca</h1>
+          <h1 className="h3 fw-extrabold text-navy mb-1">Redação e Discursivas</h1>
           <p className="text-secondary small mb-0">
             Pratique discursivas no padrão da sua banca e receba correção detalhada em 4 critérios oficiais (0 a 100 pts).
           </p>
         </div>
       </div>
+
+      <AiDisclaimerBanner />
 
       {errorMsg && (
         <div className="alert alert-danger d-flex align-items-center gap-2 rounded-3 mb-4">

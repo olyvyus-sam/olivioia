@@ -1,0 +1,470 @@
+/* ==========================================================================
+   MOY — Clean Slate Proposta C: Mesa de Imersão Split-Screen Editorial
+   Estrutura distinta de A e B:
+   - Fundo geral branco #FFFFFF + cabeçalho oficial Marfim #F4F1E8
+   - Split editorial 42% (narrativa viva & rotina) / 58% (bandeja Marfim #F4F1E8
+     com instrumento vivo em Branco #FFFFFF — continuidade orgânica com a Dobra 4)
+   ========================================================================== */
+
+.moy-csc-root {
+  --cs-navy: #082446;
+  --cs-navy-82: rgba(8, 36, 70, 0.82);
+  --cs-navy-68: rgba(8, 36, 70, 0.68);
+  --cs-navy-12: rgba(8, 36, 70, 0.12);
+  --cs-ivory: #f4f1e8;
+  --cs-white: #ffffff;
+  --cs-orange: #ea731a;
+  --cs-orange-ink: #b84f08;
+  --cs-display: var(--font-plus-jakarta), "Plus Jakarta Sans", system-ui, sans-serif;
+  --cs-body: var(--font-inter), "Inter", system-ui, sans-serif;
+
+  min-height: 100vh;
+  background-color: var(--cs-white);
+  color: var(--cs-navy);
+  font-family: var(--cs-body);
+  overflow-x: clip;
+}
+
+.moy-csc-root *,
+.moy-csc-root *::before,
+.moy-csc-root *::after {
+  box-sizing: border-box;
+}
+
+.moy-csc-root p {
+  text-align: left !important;
+  text-justify: auto !important;
+  hyphens: none !important;
+}
+
+.moy-csc-wrap {
+  width: 100%;
+  max-width: 1320px;
+  margin-inline: auto;
+  padding-inline: clamp(16px, 3.2vw, 48px);
+}
+
+/* Cabeçalho oficial em Marfim #F4F1E8 */
+.moy-csc-header {
+  background-color: var(--cs-ivory);
+  border-bottom: 1px solid var(--cs-navy-12);
+  padding-block: 16px;
+}
+
+.moy-csc-header-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.moy-csc-brand-img {
+  display: block;
+  width: clamp(128px, 12vw, 168px);
+  height: auto;
+}
+
+.moy-csc-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.moy-csc-nav-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--cs-navy-82);
+  font-family: var(--cs-display);
+  font-size: 0.875rem;
+  font-weight: 700;
+  padding: 10px 16px;
+  min-height: 44px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.moy-csc-nav-btn[aria-current="page"] {
+  background-color: var(--cs-navy);
+  color: var(--cs-white);
+}
+
+.moy-csc-nav-btn:focus-visible {
+  outline: 3px solid var(--cs-orange);
+  outline-offset: 2px;
+}
+
+/* Split Editorial 42% / 58% */
+.moy-csc-main {
+  padding-block: clamp(24px, 4vw, 48px) clamp(40px, 5vw, 68px);
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.moy-csc-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(24px, 3.5vw, 48px);
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .moy-csc-split {
+    grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
+    gap: clamp(32px, 4.5vw, 64px);
+    align-items: center;
+  }
+}
+
+.moy-csc-left {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.moy-csc-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--cs-display);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--cs-orange-ink);
+  margin: 0;
+}
+
+.moy-csc-eyebrow::before {
+  content: "";
+  width: 24px;
+  height: 2px;
+  background-color: var(--cs-orange);
+}
+
+.moy-csc-h1 {
+  font-family: var(--cs-display);
+  font-size: clamp(2rem, 3.8vw, 3.125rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.06;
+  color: var(--cs-navy);
+  margin: 0;
+}
+
+.moy-csc-h1 em {
+  font-style: italic;
+  color: var(--cs-orange-ink);
+}
+
+.moy-csc-lead {
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--cs-navy-82);
+  margin: 0;
+  max-width: 48ch;
+}
+
+.moy-csc-exam-card {
+  background-color: var(--cs-ivory);
+  border-radius: 18px;
+  padding: 16px 18px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+}
+
+.moy-csc-exam-name {
+  font-family: var(--cs-display);
+  font-size: 0.9375rem;
+  font-weight: 800;
+  color: var(--cs-navy);
+  margin: 0;
+}
+
+.moy-csc-exam-role {
+  font-size: 0.8125rem;
+  color: var(--cs-navy-68);
+  margin: 2px 0 0 0;
+}
+
+.moy-csc-link-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--cs-navy);
+  font-family: var(--cs-display);
+  font-size: 0.875rem;
+  font-weight: 800;
+  padding: 10px 6px;
+  min-height: 44px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: var(--cs-orange);
+}
+
+.moy-csc-time-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.moy-csc-time-btn {
+  appearance: none;
+  border: 1px solid var(--cs-navy-12);
+  background-color: var(--cs-white);
+  color: var(--cs-navy);
+  font-family: var(--cs-display);
+  font-size: 0.875rem;
+  font-weight: 700;
+  padding: 10px 15px;
+  min-height: 44px;
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.moy-csc-time-btn[aria-pressed="true"] {
+  background-color: var(--cs-orange);
+  border-color: var(--cs-orange);
+  color: var(--cs-navy);
+  font-weight: 800;
+}
+
+/* Lado Direito: Bandeja Editorial Marfim #F4F1E8 + Instrumento Vivo Branco #FFFFFF */
+.moy-csc-tray {
+  background-color: var(--cs-ivory);
+  border-radius: 28px;
+  padding: clamp(16px, 2.5vw, 28px);
+  min-width: 0;
+}
+
+.moy-csc-instrument {
+  background-color: var(--cs-white);
+  border: 1px solid var(--cs-navy-12);
+  border-radius: 22px;
+  padding: clamp(20px, 2.8vw, 30px);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.moy-csc-inst-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.moy-csc-inst-title {
+  font-family: var(--cs-display);
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--cs-navy);
+  margin: 0;
+}
+
+.moy-csc-badge {
+  background-color: var(--cs-ivory);
+  color: var(--cs-navy);
+  font-family: var(--cs-display);
+  font-size: 0.8125rem;
+  font-weight: 800;
+  padding: 6px 12px;
+  border-radius: 999px;
+}
+
+.moy-csc-bar {
+  display: flex;
+  gap: 4px;
+}
+
+.moy-csc-bar-seg {
+  height: 7px;
+  border-radius: 999px;
+  background-color: var(--cs-navy);
+}
+
+.moy-csc-bar-seg[data-active="true"] {
+  background-color: var(--cs-orange);
+}
+
+/* Destaque da Atividade Atual dentro do Instrumento */
+.moy-csc-now-box {
+  background-color: var(--cs-ivory);
+  border-left: 4px solid var(--cs-orange);
+  border-radius: 16px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.moy-csc-now-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.8125rem;
+  font-weight: 800;
+  color: var(--cs-orange-ink);
+}
+
+.moy-csc-now-topic {
+  font-family: var(--cs-display);
+  font-size: 1.375rem;
+  font-weight: 800;
+  color: var(--cs-navy);
+  margin: 0;
+}
+
+.moy-csc-now-sub {
+  font-size: 0.875rem;
+  color: var(--cs-navy-82);
+  margin: 0;
+}
+
+/* Linhas seguintes compactas (sem repetir a atividade atual) */
+.moy-csc-queue {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.moy-csc-queue-btn {
+  appearance: none;
+  border: 1px solid var(--cs-navy-12);
+  background-color: var(--cs-white);
+  color: var(--cs-navy);
+  border-radius: 14px;
+  padding: 13px 16px;
+  min-height: 54px;
+  width: 100%;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+}
+
+.moy-csc-queue-btn:hover {
+  border-color: var(--cs-orange);
+}
+
+.moy-csc-cta {
+  appearance: none;
+  border: none;
+  background-color: var(--cs-orange);
+  color: var(--cs-navy);
+  font-family: var(--cs-display);
+  font-size: 1rem;
+  font-weight: 800;
+  padding: 15px 28px;
+  min-height: 52px;
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.moy-csc-cta:focus-visible {
+  outline: 3px solid var(--cs-navy);
+  outline-offset: 3px;
+}
+
+.moy-csc-secondary {
+  appearance: none;
+  border: 1px solid var(--cs-navy-12);
+  background-color: var(--cs-ivory);
+  color: var(--cs-navy);
+  font-family: var(--cs-display);
+  font-size: 0.875rem;
+  font-weight: 700;
+  padding: 12px 20px;
+  min-height: 46px;
+  border-radius: 999px;
+  cursor: pointer;
+  width: 100%;
+}
+
+.moy-csc-clock {
+  font-family: var(--cs-display);
+  font-size: clamp(2.25rem, 4vw, 3rem);
+  font-weight: 800;
+  color: var(--cs-navy);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.moy-csc-checklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.moy-csc-check-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 13px 15px;
+  border-radius: 14px;
+  background-color: var(--cs-ivory);
+  cursor: pointer;
+}
+
+.moy-csc-check-row input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--cs-navy);
+  margin-top: 2px;
+}
+
+.moy-csc-footer {
+  padding-top: 16px;
+  border-top: 1px solid var(--cs-navy-12);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+  font-size: 0.8125rem;
+  color: var(--cs-navy-68);
+}
+
+.moy-csc-chip {
+  appearance: none;
+  border: 1px solid var(--cs-navy-12);
+  background-color: var(--cs-ivory);
+  color: var(--cs-navy);
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 8px 12px;
+  min-height: 44px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.moy-csc-chip[aria-pressed="true"] {
+  background-color: var(--cs-navy);
+  color: var(--cs-white);
+}

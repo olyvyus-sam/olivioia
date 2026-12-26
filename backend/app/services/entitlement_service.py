@@ -1,0 +1,362 @@
+import logging
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, List, Optional, Tuple
+from fastapi import HTTPException, status
+from sqlalchemy import desc, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from app.models.catalog import UserExam
+from app.models.essay import Essay
+from app.models.question import Question
+from app.models.subscription import (
+    AccessEntitlement,
+    AccessStateEnum,
+    Subscription,
+    SubscriptionPlan,
+)
+from app.models.user import User, UserRoleEnum
+from app.services.access_control import access_control_service
+
+logger = logging.getLogger("entitlement_service")
+
+# Matriz Oficial da Escada de Valor (-1 = ilimitado para o aluno, com teto silencioso de Fair Use)
+PLAN_TIERS: Dict[str, Dict[str, Any]] = {
+    "TRIAL": {
+        "label": "Período Gratuito (7 dias)",
+        "rank": 0,
+        "features": {
+            "adaptive_simulated_exams": True,
+            "banca_dna_full": False,
+            "vade_mecum_to_flashcard": True,
+            "mind_maps": True,
+            "audio_summaries": False,
+            "tutor_voice": False,
+            "score_prediction_pdf": False,
+            "subscription_pause_30d": False,
+        },
+        "quotas": {
+            "max_active_exams": 1,
+            "essays_per_month": 2,
+            "banca_dna_generations_per_month": 3,
+        },
+        "fair_use": {
+            "essays_per_month": 2,
+            "banca_dna_generations_per_month": 3,
+        },
+    },
+    "TRIMESTRAL": {
+        "label": "Plano Trimestral (Reta Final)",
+        "rank": 1,
+        "features": {
+            "adaptive_simulated_exams": False,
+            "banca_dna_full": False,
+            "vade_mecum_to_flashcard": False,
+            "mind_maps": False,
+            "audio_summaries": False,
+            "tutor_voice": False,
+            "score_prediction_pdf": False,
+            "subscription_pause_30d": False,
+        },
+        "quotas": {
+            "max_active_exams": 1,
+            "essays_per_month": 2,
+            "banca_dna_generations_per_month": 0,
+        },
+        "fair_use": {
+            "essays_per_month": 2,
+            "banca_dna_generations_per_month": 0,
+        },
+    },
+    "SEMESTRAL": {
+        "label": "Plano Semestral (Mais Escolhido)",
+        "rank": 2,
+        "features": {
+            "adaptive_simulated_exams": True,
+            "banca_dna_full": True,
+            "vade_mecum_to_flashcard": True,
+            "mind_maps": True,
+            "audio_summaries": False,
+            "tutor_voice": True,
+            "score_prediction_pdf": False,
+            "subscription_pause_30d": False,
+        },
+        "quotas": {
+            "max_active_exams": 3,
+            "essays_per_month": 8,
+            "banca_dna_generations_per_month": 30,
+        },
+        "fair_use": {
+            "essays_per_month": 8,
+            "banca_dna_generations_per_month": 30,
+        },
+    },
+    "ANUAL": {
+        "label": "Plano Anual (Aprovação Total)",
+        "rank": 3,
+        "features": {
+            "adaptive_simulated_exams": True,
+            "banca_dna_full": True,
+            "vade_mecum_to_flashcard": True,
+            "mind_maps": True,
+            "audio_summaries": True,
+            "tutor_voice": True,
+            "score_prediction_pdf": True,
+            "subscription_pause_30d": True,
+        },
+        "quotas": {
+            "max_active_exams": -1,
+            "essays_per_month": -1,
+            "banca_dna_generations_per_month": -1,
+        },
+        "fair_use": {
+            "essays_per_month": 60,
+            "banca_dna_generations_per_month": 150,
+        },
+    },
+    "ADMIN": {
+        "label": "Acesso Administrativo Total",
+        "rank": 99,
+        "features": {
+            "adaptive_simulated_exams": True,
+            "banca_dna_full": True,
+            "vade_mecum_to_flashcard": True,
+            "mind_maps": True,
+            "audio_summaries": True,
+            "tutor_voice": True,
+            "score_prediction_pdf": True,
+            "subscription_pause_30d": True,
+        },
+        "quotas": {
+            "max_active_exams": -1,
+            "essays_per_month": -1,
+            "banca_dna_generations_per_month": -1,
+        },
+        "fair_use": {
+            "essays_per_month": 9999,
+            "banca_dna_generations_per_month": 9999,
+        },
+    },
+}
+
+FEATURE_REQUIREMENTS: Dict[str, Tuple[str, str]] = {
+    "adaptive_simulated_exams": ("SEMESTRAL", "Simulados Adaptativos IA focados em lacunas estão disponíveis a partir do Plano Semestral."),
+    "banca_dna_full": ("SEMESTRAL", "O Gerador de Questões Inéditas BancaDNA está disponível a partir do Plano Semestral."),
+    "vade_mecum_to_flashcard": ("SEMESTRAL", "A conversão de artigos do Vade Mecum em Flashcards FSRS está disponível a partir do Plano Semestral."),
+    "mind_maps": ("SEMESTRAL", "Mapas Mentais Interativos estão disponíveis a partir do Plano Semestral."),
+    "tutor_voice": ("SEMESTRAL", "Entrada e leitura por Voz no Tutor IA estão disponíveis a partir do Plano Semestral."),
+    "audio_summaries": ("ANUAL", "Áudio-Resumos em Português (PT-BR) são exclusivos do Plano Anual (Aprovação Total)."),
+    "score_prediction_pdf": ("ANUAL", "Previsão Estatística de Nota (IC 95%) e Relatório de Evolução PDF são exclusivos do Plano Anual."),
+    "subscription_pause_30d": ("ANUAL", "O direito a 1 pausa de 30 dias pós-prova é exclusivo do Plano Anual."),
+}
+
+
+class EntitlementService:
+    """Fonte única da verdade para resolução de plano, permissões e cotas por ciclo de 30 dias."""
+
+    @classmethod
+    async def get_latest_entitlement(cls, db: AsyncSession, user_id) -> Optional[AccessEntitlement]:
+        # Prioriza o vínculo pago/concedido ATIVO com plan_code (um trial criado depois não pode rebaixar o plano)
+        now = datetime.now(timezone.utc)
+        paid_stmt = (
+            select(AccessEntitlement)
+            .where(
+                AccessEntitlement.user_id == user_id,
+                AccessEntitlement.plan_code.isnot(None),
+                AccessEntitlement.expires_at > now,
+                AccessEntitlement.access_type != "blocked",
+            )
+            .order_by(desc(AccessEntitlement.created_at))
+            .limit(1)
+        )
+        paid = (await db.execute(paid_stmt)).scalar_one_or_none()
+        if paid:
+            return paid
+        stmt = (
+            select(AccessEntitlement)
+            .where(AccessEntitlement.user_id == user_id)
+            .order_by(desc(AccessEntitlement.created_at))
+            .limit(1)
+        )
+        return (await db.execute(stmt)).scalar_one_or_none()
+
+    @classmethod
+    async def resolve_plan_code(cls, db: AsyncSession, user: User) -> Tuple[str, Optional[AccessEntitlement], Dict[str, Any]]:
+        role_str = user.role.value if hasattr(user.role, "value") else str(user.role)
+        access_info = await access_control_service.evaluate_user_access(db, user)
+        if role_str == UserRoleEnum.ADMIN.value or user.role == UserRoleEnum.ADMIN:
+            return "ADMIN", None, access_info
+
+        ent = await cls.get_latest_entitlement(db, user.id)
+        if ent and ent.plan_code and ent.plan_code.upper() in PLAN_TIERS:
+            return ent.plan_code.upper(), ent, access_info
+
+        # Fallback: busca Subscription ativa mais recente
+        sub_stmt = (
+            select(SubscriptionPlan.code)
+            .join(Subscription, Subscription.plan_id == SubscriptionPlan.id)
+            .where(Subscription.user_id == user.id, Subscription.status == "active")
+            .order_by(desc(Subscription.created_at))
+            .limit(1)
+        )
+        sub_plan_code = (await db.execute(sub_stmt)).scalar_one_or_none()
+        if sub_plan_code and sub_plan_code.upper() in PLAN_TIERS:
+            return sub_plan_code.upper(), ent, access_info
+
+        state = access_info.get("state")
+        if state == AccessStateEnum.ACCESS_GRANTED_ADMIN.value:
+            return "ANUAL", ent, access_info
+        return "TRIAL", ent, access_info
+
+    @classmethod
+    def compute_anniversary_cycle(cls, starts_at: Optional[datetime], now: Optional[datetime] = None) -> Tuple[datetime, datetime]:
+        now = now or datetime.now(timezone.utc)
+        if not starts_at:
+            return now - timedelta(days=30), now + timedelta(days=30)
+        if starts_at.tzinfo is None:
+            starts_at = starts_at.replace(tzinfo=timezone.utc)
+        elapsed_days = max(0, (now - starts_at).days)
+        cycle_index = elapsed_days // 30
+        cycle_start = starts_at + timedelta(days=cycle_index * 30)
+        cycle_end = cycle_start + timedelta(days=30)
+        return cycle_start, cycle_end
+
+    @classmethod
+    async def get_usage_in_cycle(cls, db: AsyncSession, user: User, cycle_start: datetime) -> Dict[str, int]:
+        active_exams = (
+            await db.execute(select(func.count(UserExam.id)).where(UserExam.user_id == user.id))
+        ).scalar() or 0
+        essays_count = (
+            await db.execute(
+                select(func.count(Essay.id)).where(
+                    Essay.user_id == user.id,
+                    Essay.created_at >= cycle_start,
+                )
+            )
+        ).scalar() or 0
+        # Questões inéditas geradas pelo usuário via BancaDNA no ciclo (estimativa via source/created_at ou metadata)
+        banca_gen_count = (
+            await db.execute(
+                select(func.count(Question.id)).where(
+                    Question.is_ai_generated == True,
+                    Question.created_at >= cycle_start,
+                    Question.taxonomic_metadata["generated_by_user_id"].astext == str(user.id),
+                )
+            )
+        ).scalar() or 0
+        return {
+            "active_exams": int(active_exams),
+            "essays_per_month": int(essays_count),
+            "banca_dna_generations_per_month": int(banca_gen_count),
+        }
+
+    @classmethod
+    async def get_entitlements_summary(cls, db: AsyncSession, user: User) -> Dict[str, Any]:
+        plan_code, ent, access_info = await cls.resolve_plan_code(db, user)
+        tier = PLAN_TIERS.get(plan_code, PLAN_TIERS["TRIAL"])
+        now = datetime.now(timezone.utc)
+        starts_at = ent.starts_at if ent else user.created_at
+        cycle_start, cycle_end = cls.compute_anniversary_cycle(starts_at, now)
+        usage = await cls.get_usage_in_cycle(db, user, cycle_start)
+
+        alerts: List[str] = []
+        days_rem = access_info.get("days_remaining")
+        if days_rem is not None and 0 < days_rem <= 3:
+            alerts.append(f"Seu acesso vence em {days_rem} dia(s). Renove para manter sua rotina sem interrupções.")
+
+        for q_key, q_label in [
+            ("essays_per_month", "Redações IA"),
+            ("banca_dna_generations_per_month", "Questões BancaDNA"),
+        ]:
+            lim = tier["quotas"][q_key]
+            used = usage.get(q_key, 0)
+            if lim > 0 and used >= int(lim * 0.8):
+                alerts.append(f"Você utilizou {used} de {lim} {q_label} neste ciclo.")
+
+        return {
+            "plan_code": plan_code,
+            "plan_label": tier["label"],
+            "plan_rank": tier["rank"],
+            "access_state": access_info.get("state"),
+            "has_access": bool(access_info.get("has_access")),
+            "is_paused": bool(ent and ent.paused_at is not None),
+            "paused_at": ent.paused_at.isoformat() if (ent and ent.paused_at) else None,
+            "pause_used_count": ent.pause_used_count if ent else 0,
+            "expires_at": access_info.get("expires_at"),
+            "days_remaining": days_rem,
+            "cycle_start": cycle_start.isoformat(),
+            "cycle_resets_at": cycle_end.isoformat(),
+            "features": tier["features"],
+            "quotas": tier["quotas"],
+            "usage": usage,
+            "alerts": alerts,
+        }
+
+    @classmethod
+    async def enforce_feature(cls, db: AsyncSession, user: User, feature_key: str) -> None:
+        plan_code, ent, _ = await cls.resolve_plan_code(db, user)
+        if ent and ent.paused_at is not None:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={
+                    "code": "SUBSCRIPTION_PAUSED",
+                    "message": "Sua assinatura está pausada. Retome os estudos na página Assinatura para utilizar este recurso.",
+                },
+            )
+        tier = PLAN_TIERS.get(plan_code, PLAN_TIERS["TRIAL"])
+        if not tier["features"].get(feature_key, False):
+            req_plan, msg = FEATURE_REQUIREMENTS.get(
+                feature_key, ("ANUAL", "Este recurso exclusivo exige upgrade de plano.")
+            )
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={
+                    "code": "PLAN_UPGRADE_REQUIRED",
+                    "feature": feature_key,
+                    "current_plan": plan_code,
+                    "required_plan": req_plan,
+                    "message": msg,
+                },
+            )
+
+    @classmethod
+    async def enforce_quota(cls, db: AsyncSession, user: User, quota_key: str, increment: int = 1) -> None:
+        plan_code, ent, _ = await cls.resolve_plan_code(db, user)
+        if ent and ent.paused_at is not None:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={
+                    "code": "SUBSCRIPTION_PAUSED",
+                    "message": "Sua assinatura está pausada. Retome os estudos na página Assinatura.",
+                },
+            )
+        tier = PLAN_TIERS.get(plan_code, PLAN_TIERS["TRIAL"])
+        limit = tier["quotas"].get(quota_key, -1)
+        fair_use_limit = tier["fair_use"].get(quota_key, 9999)
+        effective_limit = fair_use_limit if limit == -1 else limit
+
+        starts_at = ent.starts_at if ent else user.created_at
+        cycle_start, _ = cls.compute_anniversary_cycle(starts_at)
+        usage = await cls.get_usage_in_cycle(db, user, cycle_start)
+        usage_key = "active_exams" if quota_key == "max_active_exams" else quota_key
+        used = usage.get(usage_key, 0)
+
+        if effective_limit == 0 or (used + increment) > effective_limit:
+            next_plan = "SEMESTRAL" if plan_code in ("TRIAL", "TRIMESTRAL") else "ANUAL"
+            if effective_limit == 0:
+                msg = f"Este recurso não está incluído no {tier['label']}. Faça upgrade para o Plano {next_plan}."
+            else:
+                msg = f"Você atingiu o limite de {effective_limit} usos neste ciclo no {tier['label']}. Faça upgrade para o Plano {next_plan}."
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={
+                    "code": "PLAN_QUOTA_EXCEEDED" if effective_limit > 0 else "PLAN_UPGRADE_REQUIRED",
+                    "quota": quota_key,
+                    "used": used,
+                    "limit": effective_limit,
+                    "current_plan": plan_code,
+                    "required_plan": next_plan,
+                    "message": msg,
+                },
+            )
+
+
+entitlement_service = EntitlementService()

@@ -2,14 +2,15 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { BrandLogo } from "@/components/ui/brand-logo";
 import { useRouter } from "next/navigation";
+import { normalizeAllowedPlan, readPendingPlan, savePendingPlan } from "@/lib/pending-plan";
 import {
   ArrowLeft,
   CheckCircle2,
   CreditCard,
   Eye,
   EyeOff,
-  GraduationCap,
   KeyRound,
   Lock,
   Mail,
@@ -34,7 +35,20 @@ export default function LoginPage() {
   const getRedirectUrl = () => {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
-      return params.get("redirect") || "/dashboard";
+      const explicitRedirect = params.get("redirect");
+      if (explicitRedirect && explicitRedirect.startsWith("/") && !explicitRedirect.startsWith("//")) {
+        return explicitRedirect;
+      }
+      const queryPlan = normalizeAllowedPlan(params.get("plan") || params.get("plano"));
+      if (queryPlan) {
+        savePendingPlan(queryPlan);
+        return `/assinatura?plan=${queryPlan}`;
+      }
+      const pendingPlan = readPendingPlan();
+      if (pendingPlan) {
+        return `/assinatura?plan=${pendingPlan}`;
+      }
+      return "/dashboard";
     }
     return "/dashboard";
   };
@@ -49,6 +63,7 @@ export default function LoginPage() {
   const [recoveryLoading, setRecoveryLoading] = useState(false);
   const [recoveryError, setRecoveryError] = useState<string | null>(null);
   const [maskedEmailResult, setMaskedEmailResult] = useState<string | null>(null);
+  const [recoverySuccessMessage, setRecoverySuccessMessage] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -62,8 +77,8 @@ export default function LoginPage() {
       });
 
       if (typeof window !== "undefined") {
-        localStorage.setItem("concurso_token", data.access_token);
-        localStorage.setItem("concurso_refresh_token", data.refresh_token);
+        localStorage.removeItem("concurso_token");
+        localStorage.removeItem("concurso_refresh_token");
       }
 
       router.push(getRedirectUrl());
@@ -79,6 +94,7 @@ export default function LoginPage() {
     setRecoveryLoading(true);
     setRecoveryError(null);
     setMaskedEmailResult(null);
+                      setRecoverySuccessMessage(null);
 
     try {
       const res = await fetchApi<{ masked_email: string; message: string }>(
@@ -88,7 +104,8 @@ export default function LoginPage() {
           body: JSON.stringify({ cpf: recoveryCpf }),
         }
       );
-      setMaskedEmailResult(res.masked_email);
+      setMaskedEmailResult(res.masked_email || null);
+      setRecoverySuccessMessage(res.message || "Se o CPF informado estiver cadastrado, enviaremos as instruções de recuperação para o e-mail vinculado.");
     } catch (err: any) {
       setRecoveryError(
         err.message || "Não foi possível localizar o CPF informado."
@@ -99,16 +116,22 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-vh-100 d-flex align-items-center justify-content-center p-3 p-sm-4 bg-navy">
+    <div className="min-vh-100 d-flex align-items-start align-items-md-center justify-content-center px-3 pt-4 px-sm-4 pt-sm-4 pb-md-4 bg-navy moy-login-shell">
+      <style>{`
+        .moy-login-shell {
+          padding-bottom: 15rem !important;
+        }
+        @media (max-width: 767.98px) {
+          .moy-login-shell {
+            padding-bottom: 26rem !important;
+          }
+        }
+      `}</style>
       <div className="card bg-cream text-charcoal border border-gold rounded-4 shadow-lg w-100" style={{ maxWidth: "440px" }}>
         <div className="card-header bg-transparent border-0 text-center pt-4 px-4 pb-2">
           <div className="d-flex justify-content-center mb-3">
-            <Link
-              href="/"
-              className="rounded-3 bg-navy border border-gold d-flex align-items-center justify-content-center text-gold shadow-sm"
-              style={{ width: "48px", height: "48px" }}
-            >
-              <GraduationCap className="w-7 h-7" />
+            <Link href="/" className="text-decoration-none d-inline-flex">
+              <BrandLogo variant="vertical" theme="light" size={56} showTagline />
             </Link>
           </div>
           <h1 className="h4 fw-extrabold text-navy mb-1">
@@ -150,7 +173,7 @@ export default function LoginPage() {
               </div>
 
               <div className="mb-4">
-                <label className="form-label small fw-bold text-navy mb-1">
+                <label htmlFor="login-password" className="form-label small fw-bold text-navy mb-1">
                   Senha
                 </label>
                 <div className="input-group">
@@ -160,7 +183,9 @@ export default function LoginPage() {
                   <input
                     type={showPassword ? "text" : "password"}
                     required
-                    placeholder="••••••••"
+                    id="login-password"
+                  autoComplete="current-password"
+                  placeholder="••••••••"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     className="form-control bg-white text-charcoal"
@@ -203,6 +228,7 @@ export default function LoginPage() {
                       setRecoveryMode(true);
                       setRecoveryError(null);
                       setMaskedEmailResult(null);
+                      setRecoverySuccessMessage(null);
                     }}
                     className="btn btn-link btn-sm text-navy fw-semibold text-decoration-underline p-0"
                   >
@@ -219,17 +245,21 @@ export default function LoginPage() {
                 </div>
               )}
 
-              {maskedEmailResult ? (
+              {recoverySuccessMessage ? (
                 <div className="alert alert-success text-center p-3 mb-3">
                   <CheckCircle2 className="w-6 h-6 text-emerald mx-auto mb-2" />
                   <div className="fw-bold text-navy small mb-1">
-                    Recuperação de senha iniciada!
+                    Solicitação processada!
                   </div>
                   <div className="small text-charcoal">
-                    O link de recuperação foi enviado para o e-mail do cadastro:{" "}
-                    <strong className="font-monospace bg-white px-2 py-0.5 rounded border border-gold d-inline-block mt-1">
-                      {maskedEmailResult}
-                    </strong>
+                    {recoverySuccessMessage}
+                    {maskedEmailResult && (
+                      <div className="mt-2">
+                        <strong className="font-monospace bg-white px-2 py-0.5 rounded border border-gold d-inline-block">
+                          {maskedEmailResult}
+                        </strong>
+                      </div>
+                    )}
                   </div>
                 </div>
               ) : (
@@ -258,7 +288,7 @@ export default function LoginPage() {
                 </div>
               )}
 
-              {!maskedEmailResult && (
+              {!recoverySuccessMessage && (
                 <button
                   type="submit"
                   className="btn btn-gold w-100 py-2.5 rounded-3 mb-3 d-flex align-items-center justify-content-center gap-2"
@@ -277,6 +307,7 @@ export default function LoginPage() {
                     setRecoveryCpf("");
                     setRecoveryError(null);
                     setMaskedEmailResult(null);
+                      setRecoverySuccessMessage(null);
                   }}
                   className="btn btn-link btn-sm text-navy fw-semibold d-inline-flex align-items-center gap-1 text-decoration-none"
                 >

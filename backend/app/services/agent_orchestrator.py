@@ -283,6 +283,12 @@ class AgentOrchestratorService:
         discipline_id: Optional[uuid.UUID] = None,
         topic_id: Optional[uuid.UUID] = None,
         action_mode: Optional[str] = None,
+        exam_id: Optional[uuid.UUID] = None,
+        official_topic: Optional[Dict[str, Any]] = None,
+        position_id: Optional[uuid.UUID] = None,
+        notice_id: Optional[uuid.UUID] = None,
+        ssot_snapshot_id: Optional[uuid.UUID] = None,
+        ssot_snapshot: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         agent = self._select_agent(query, preferred_agent, action_mode)
         tool_calls_executed: List[Dict[str, Any]] = []
@@ -305,8 +311,10 @@ class AgentOrchestratorService:
         active_exam: Optional[Exam] = None
 
         if db:
-            exam_res = await db.execute(select(Exam).options(selectinload(Exam.board)).where(Exam.is_active == True).limit(1))
-            active_exam = exam_res.scalar_one_or_none()
+            if exam_id is not None:
+                exam_query = select(Exam).options(selectinload(Exam.board)).where(Exam.id == exam_id)
+                exam_res = await db.execute(exam_query)
+                active_exam = exam_res.scalar_one_or_none()
             if discipline_id:
                 disc_obj = (
                     await db.execute(select(Discipline).where(Discipline.id == discipline_id))
@@ -320,13 +328,22 @@ class AgentOrchestratorService:
         effective_disc_name = disc_obj.name if disc_obj else "Conhecimentos Específicos: Professor de Sociologia"
 
         # 1. Busca Híbrida nas Apostilas Reais (Embeddings BGE-M3 Local + PostgreSQL)
-        chunks = await self._retrieve_chunks_from_db(
-            db=db,
-            user_uuid=user_uuid,
-            query=effective_topic_title,
-            discipline_name=effective_disc_name,
-            limit=10,
-        )
+        if official_topic is not None:
+            from app.services.document_security import wrap_untrusted_document_block
+
+            chunks = [{
+                "title": official_topic["evidence_document_title"],
+                "page": official_topic["evidence_page"],
+                "text": wrap_untrusted_document_block(official_topic["evidence_excerpt"]),
+            }]
+        else:
+            chunks = await self._retrieve_chunks_from_db(
+                db=db,
+                user_uuid=user_uuid,
+                query=effective_topic_title,
+                discipline_name=effective_disc_name,
+                limit=10,
+            )
         tool_calls_executed.append(
             {
                 "tool": "retrieve_user_materials",
@@ -356,9 +373,13 @@ class AgentOrchestratorService:
         if db and user_uuid:
             # MODO A: GERAR 10 QUESTÕES INÉDITAS INTERATIVAS E SALVAR NO BANCO
             if resolved_mode == "generate_questions":
+                from app.services.question_generator import QuestionGenerationInvalid
+                official_mode = active_exam is not None or ssot_snapshot_id is not None
+                if official_mode and (official_topic is None or ssot_snapshot is None):
+                    raise QuestionGenerationInvalid("A geração oficial exige tópico e snapshot SSOT validados.")
                 # Constrói contexto a partir dos chunks reais encontrados
                 chunk_texts = [c.get("text", "") for c in chunks if c.get("text")]
-                board_to_use = "LEGALLE CONCURSOS"
+                board_to_use = "Não informada" if official_topic is not None else "LEGALLE CONCURSOS"
                 if active_exam and active_exam.board_id:
                     b_row = (await db.execute(select(ExamBoard.name).where(ExamBoard.id == active_exam.board_id))).scalar_one_or_none()
                     if b_row:
@@ -372,11 +393,36 @@ class AgentOrchestratorService:
                     chunks_context=chunk_texts,
                     quantity=10,
                     difficulty_level=3,
+                    official_context=official_mode,
                 )
 
+                validated_candidates = []
+                if official_mode:
+                    from app.services.evidence_validation import (
+                        OfficialQuestionValidationStatus,
+                        raise_for_question_validation_result,
+                        validate_official_generated_question,
+                    )
+                    for candidate in raw_calibrated_questions:
+                        if not isinstance(candidate, dict):
+                            continue
+                        validation = await validate_official_generated_question(
+                            db, ssot_snapshot, official_topic, candidate,
+                        )
+                        if validation.status == OfficialQuestionValidationStatus.VALIDATED:
+                            validated_candidates.append(candidate)
+                        else:
+                            raise_for_question_validation_result(validation)
+                else:
+                    validated_candidates = [candidate for candidate in raw_calibrated_questions if isinstance(candidate, dict)]
+                if official_topic is not None and not validated_candidates:
+                    raise QuestionGenerationInvalid("Nenhuma questão do lote passou pela validação oficial.")
+
                 generated_questions_list = []
-                for idx, q_data in enumerate(raw_calibrated_questions):
+                new_question_entities = []
+                for idx, q_data in enumerate(validated_candidates):
                     q_entity = Question(
+                        ssot_snapshot_id=ssot_snapshot_id,
                         exam_id=active_exam.id if active_exam else None,
                         discipline_id=disc_obj.id if disc_obj else None,
                         topic_id=topic_obj.id if topic_obj else None,
@@ -392,20 +438,23 @@ class AgentOrchestratorService:
                         cognitive_skill=q_data.get("cognitive_skill", "Interpretação e Rigor Conceitual"),
                         is_ai_generated=True,
                         official_exam_name=f"Inédita ({board_to_use})",
+                        review_status="validated" if official_mode else "approved",
                     )
-                    db.add(q_entity)
-                    await db.flush()
-                    generated_questions_list.append(
-                        {
-                            "id": str(q_entity.id),
-                            "statement": q_entity.statement,
-                            "options": q_entity.options_json,
-                            "correct_option": q_entity.correct_option,
-                            "justification": q_entity.justification,
-                            "source_reference": q_entity.source_reference,
-                            "difficulty_level": q_entity.difficulty_level,
-                        }
-                    )
+                    new_question_entities.append(q_entity)
+                db.add_all(new_question_entities)
+                await db.flush()
+                generated_questions_list = [
+                    {
+                        "id": str(q_entity.id),
+                        "statement": q_entity.statement,
+                        "options": q_entity.options_json,
+                        "correct_option": q_entity.correct_option,
+                        "justification": q_entity.justification,
+                        "source_reference": q_entity.source_reference,
+                        "difficulty_level": q_entity.difficulty_level,
+                    }
+                    for q_entity in new_question_entities
+                ]
                 await db.commit()
                 created_artifacts["questions"] = generated_questions_list
                 tool_calls_executed.append(
@@ -462,6 +511,8 @@ class AgentOrchestratorService:
                         for c_item in json.loads(m_fc.group(0)).get("flashcards", []):
                             ft = str(c_item.get("front", "")).strip()
                             bt = str(c_item.get("back", "")).strip()
+                            ft = re.sub(r"^\s*\[[^\]]+\]\s*", "", ft).strip()
+                            bt = re.sub(r"^\s*\[[^\]]+\]\s*", "", bt).strip()
                             sr = str(c_item.get("source_reference", "")).strip() or f"{effective_disc_name} — {effective_topic_title[:60]}"
                             if len(ft) >= 10 and len(bt) >= 12:
                                 ai_cards_list.append({"front": ft, "back": bt, "source_reference": sr[:180]})
@@ -478,13 +529,15 @@ class AgentOrchestratorService:
                             if len(block) > 40:
                                 short_t = re.sub(r"^[a-z]\.\s*", "", effective_topic_title).split(":")[0][:60]
                                 ai_cards_list.append({
-                                    "front": f"[{ch['title']} - Pág. {ch['page']}] Em relação a \"{short_t}\", qual a diretriz conceitual correta?",
+                                    "front": f"Em relação a \"{short_t}\", qual a diretriz conceitual correta?",
                                     "back": block,
-                                    "source_reference": f"{ch['title']} (Pág. {ch['page']})",
+                                    "source_reference": f"{ch['title']}",
                                 })
 
                 for item in ai_cards_list[:10]:
                     new_fc = Flashcard(
+                        ssot_snapshot_id=ssot_snapshot_id,
+                        artifact_origin="official" if ssot_snapshot_id else "free_generated",
                         user_id=user_uuid,
                         exam_id=active_exam.id if active_exam else None,
                         discipline_id=disc_obj.id if disc_obj else None,
@@ -530,12 +583,19 @@ class AgentOrchestratorService:
                     .order_by(StudyPlan.created_at.desc())
                     .limit(1)
                 )
+                if exam_id is not None:
+                    plan_stmt = plan_stmt.where(
+                        StudyPlan.exam_id == exam_id,
+                        StudyPlan.position_id == position_id,
+                        StudyPlan.notice_id == notice_id,
+                        StudyPlan.ssot_snapshot_id == ssot_snapshot_id,
+                    )
                 active_plan = (await db.execute(plan_stmt)).scalar_one_or_none()
                 if active_plan:
                     short_topic = re.sub(r"^[a-z]\.\s*", "", effective_topic_title).split(":")[0][:65]
                     cycle_specs = [
                         ("theory", f"Teoria Fundamentada: {short_topic}", date.today(), 60),
-                        ("questions", f"Bateria Legalle: {short_topic}", date.today() + timedelta(days=1), 45),
+                        ("questions", f"Bateria de questões: {short_topic}", date.today() + timedelta(days=1), 45),
                         ("revision", f"Revisão Ativa FSRS: {short_topic}", date.today() + timedelta(days=3), 30),
                     ]
                     scheduled_out = []
@@ -587,8 +647,10 @@ class AgentOrchestratorService:
                     summary_type=SummaryTypeEnum.TOPICOS,
                     exam_id=active_exam.id if active_exam else None,
                     discipline_id=disc_obj.id if disc_obj else None,
+                    official_topic=official_topic,
                 )
                 new_sum = StudySummary(
+                    ssot_snapshot_id=ssot_snapshot_id,
                     user_id=user_uuid,
                     exam_id=active_exam.id if active_exam else None,
                     discipline_id=disc_obj.id if disc_obj else None,

@@ -1,5 +1,7 @@
 "use client";
 
+import { captureAttribution } from "@/lib/tracking";
+
 export type ConversionEventName =
   | "homepage_view"
   | "hero_cta_click"
@@ -19,10 +21,7 @@ export interface ConversionEventPayload {
 }
 
 /**
- * Instrumentação de eventos de conversão first-party (Seção 7),
- * respeitando privacidade e sem scripts externos não autorizados.
- * Prepara a camada de dados (`window.dataLayer` / CustomEvent `olivio:conversion`)
- * para integração futura com ferramentas de analytics.
+ * Instrumentação de eventos de conversão unificada com UTMs e referrers de IA, sem PII.
  */
 export function trackConversionEvent(
   event: ConversionEventName,
@@ -30,6 +29,7 @@ export function trackConversionEvent(
 ): void {
   if (typeof window === "undefined") return;
 
+  const attribution = captureAttribution();
   const payload: ConversionEventPayload = {
     event,
     timestamp: new Date().toISOString(),
@@ -39,18 +39,21 @@ export function trackConversionEvent(
 
   try {
     const w = window as unknown as {
-      dataLayer?: ConversionEventPayload[];
+      dataLayer?: Array<Record<string, unknown>>;
       __olivioEvents?: ConversionEventPayload[];
     };
     w.dataLayer = w.dataLayer || [];
-    w.dataLayer.push(payload);
+    w.dataLayer.push({
+      event,
+      page_path: window.location.pathname,
+      ...attribution,
+      ...(metadata || {}),
+    });
 
     w.__olivioEvents = w.__olivioEvents || [];
     w.__olivioEvents.push(payload);
 
-    window.dispatchEvent(
-      new CustomEvent("olivio:conversion", { detail: payload })
-    );
+    window.dispatchEvent(new CustomEvent("olivio:conversion", { detail: payload }));
   } catch {
     // Falha silenciosa para nunca bloquear a experiência do usuário
   }

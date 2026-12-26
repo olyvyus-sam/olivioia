@@ -4,7 +4,7 @@ from sqlalchemy import Boolean, Enum, ForeignKey, String, Text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.database import Base
-from app.models.base import TimestampMixin, UUIDMixin
+from app.models.base import SSOTArtifactMixin, TimestampMixin, UUIDMixin
 
 
 class SummaryTypeEnum(str, enum.Enum):
@@ -17,7 +17,7 @@ class SummaryTypeEnum(str, enum.Enum):
     REVISAO_ULTIMA_HORA = "revisao_ultima_hora"
 
 
-class StudySummary(Base, UUIDMixin, TimestampMixin):
+class StudySummary(Base, UUIDMixin, TimestampMixin, SSOTArtifactMixin):
     __tablename__ = "study_summaries"
 
     user_id: Mapped[UUID] = mapped_column(
@@ -43,4 +43,5 @@ class StudySummary(Base, UUIDMixin, TimestampMixin):
     content_markdown: Mapped[str] = mapped_column(Text, nullable=False)
     sources_cited_json: Mapped[dict] = mapped_column(JSONB, default=dict, nullable=False)
     tags: Mapped[list] = mapped_column(JSONB, default=list, nullable=False)
+    artifact_origin: Mapped[str] = mapped_column(String(20), default="legacy", nullable=False)
     is_favorite: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)

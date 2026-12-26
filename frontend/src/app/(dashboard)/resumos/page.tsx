@@ -1,4 +1,5 @@
 "use client";
+import { AlignmentBadge } from "@/components/ui/alignment-badge";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -24,6 +25,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { fetchApi } from "@/lib/api";
+import { useStudyContext } from "@/contexts/study-context";
 
 interface SummaryItem {
   id: string;
@@ -33,6 +35,7 @@ interface SummaryItem {
   tags: string[];
   is_favorite: boolean;
   created_at: string;
+  context_status?: "current" | "historical" | "personal_current" | "free_study";
 }
 
 export default function ResumosPage() {
@@ -44,7 +47,9 @@ export default function ResumosPage() {
   // Form states
   const [topicTitle, setTopicTitle] = useState("");
   const [summaryType, setSummaryType] = useState<string>("topicos");
+  const { activeContext } = useStudyContext();
   const [generating, setGenerating] = useState(false);
+  const [generateError, setGenerateError] = useState<string | null>(null);
 
   const loadSummaries = async () => {
     try {
@@ -52,27 +57,7 @@ export default function ResumosPage() {
       const data = await fetchApi<SummaryItem[]>("/summaries");
       setSummaries(data);
     } catch {
-      // Mock didático offline caso sem conexão
-      setSummaries([
-        {
-          id: "sum-1",
-          title: "Resumo (Quadro Comparativo): Ato Nulo vs Ato Anulável",
-          summary_type: "quadro_comparativo",
-          content_markdown: `| Critério | Ato Nulo | Ato Anulável |\n| :--- | :--- | :--- |\n| **Vício** | Insanável (objeto, motivo) | Sanável (forma, competência) |\n| **Efeito** | Ex Tunc (retroativo) | Ex Nunc ou Convalidação |`,
-          tags: ["Direito Administrativo", "Atos", "Vunesp"],
-          is_favorite: true,
-          created_at: new Date().toISOString(),
-        },
-        {
-          id: "sum-2",
-          title: "Resumo (Topicos): Princípios Expressos do Art. 37 da CF/88 (LIMPE)",
-          summary_type: "topicos",
-          content_markdown: `- **L**egalidade: Administração só faz o que a lei permite.\n- **I**mpessoalidade: Finalidade pública, sem promoção pessoal.\n- **M**oralidade: Probidade e lealdade institucional.\n- **P**ublicidade: Transparência como regra geral.\n- **E**ficiência: Rendimento funcional e desburocratização.`,
-          tags: ["Direito Constitucional", "CF/88"],
-          is_favorite: false,
-          created_at: new Date().toISOString(),
-        },
-      ]);
+      setSummaries([]);
     } finally {
       setLoading(false);
     }
@@ -82,27 +67,41 @@ export default function ResumosPage() {
     loadSummaries();
   }, []);
 
-  const handleGenerateSummary = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!topicTitle.trim()) return;
-
+  const submitGenerateSummary = async () => {
+    if (!topicTitle.trim() || generating) return;
     setGenerating(true);
+    setGenerateError(null);
     try {
+      const payload: Record<string, any> = {
+        topic_title: topicTitle.trim(),
+        summary_type: summaryType,
+      };
+      if (activeContext?.has_active_context && activeContext.exam?.id && activeContext.position?.id) {
+        payload.exam_id = activeContext.exam.id;
+        payload.position_id = activeContext.position.id;
+      }
       await fetchApi("/summaries/generate", {
         method: "POST",
-        body: JSON.stringify({
-          topic_title: topicTitle,
-          summary_type: summaryType,
-        }),
+        body: JSON.stringify(payload),
       });
       setShowGenerateModal(false);
       setTopicTitle("");
-      loadSummaries();
+      setGenerateError(null);
+      await loadSummaries();
     } catch (err: any) {
-      alert(err.message || "Erro ao gerar resumo.");
+      const msg =
+        err?.detail?.message ||
+        err?.message ||
+        "Não foi possível gerar o resumo agora. Tente novamente em instantes.";
+      setGenerateError(msg);
     } finally {
       setGenerating(false);
     }
+  };
+
+  const handleGenerateSummary = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await submitGenerateSummary();
   };
 
   const handleDelete = async (id: string) => {
@@ -138,8 +137,9 @@ export default function ResumosPage() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100 flex items-center gap-3">
             <FileText className="w-8 h-8 text-blue-600" />
-            Resumos Pedagógicos & Quadros Comparativos
+            Resumos Práticos
           </h1>
+            <div className="mt-1"><AlignmentBadge variant="official" /></div>
           <p className="text-slate-600 dark:text-slate-400 mt-1">
             Gere resumos em tópicos, tabelas comparativas e mapas conceituais baseados no seu acervo de estudos.
           </p>
@@ -201,6 +201,13 @@ export default function ResumosPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredSummaries.map((sum) => {
             const badgeInfo = getBadgeType(sum.summary_type);
+            const contextLabel = sum.context_status === "historical"
+              ? "Histórico · outro cargo/versão"
+              : sum.context_status === "personal_current"
+                ? "Material pessoal · contexto atual"
+                : sum.context_status === "free_study"
+                  ? "Estudo livre"
+                  : "Conteúdo oficial atual";
             return (
               <Card key={sum.id} className="flex flex-col justify-between hover:shadow-md transition-shadow">
                 <CardHeader className="space-y-2">
@@ -208,6 +215,9 @@ export default function ResumosPage() {
                     <Badge variant={badgeInfo.variant} className="text-[10px]">
                       {badgeInfo.label}
                     </Badge>
+                    <span className={`text-[10px] font-semibold ${sum.context_status === "historical" ? "text-amber-800" : "text-slate-500"}`}>
+                      {contextLabel}
+                    </span>
                   </div>
                   <CardTitle className="text-base font-bold leading-tight line-clamp-2">
                     {sum.title}
@@ -232,7 +242,7 @@ export default function ResumosPage() {
                         target="_blank"
                         rel="noreferrer"
                       >
-                        <Button variant="ghost" size="icon" aria-label="Exportar PDF">
+                        <Button variant="ghost" size="icon" aria-label="Baixar resumo em PDF">
                           <Printer className="w-4 h-4 text-slate-500" />
                         </Button>
                       </a>
@@ -270,6 +280,24 @@ export default function ResumosPage() {
             </CardHeader>
             <CardContent>
               <form onSubmit={handleGenerateSummary} className="space-y-4">
+                {generateError && (
+                  <div
+                    className="rounded-xl p-3 text-sm border"
+                    style={{ backgroundColor: "#FEF2E6", borderColor: "#F5C69A", color: "#9A4306" }}
+                    data-testid="summary-generate-error"
+                  >
+                    <p className="font-semibold mb-2">{generateError}</p>
+                    <button
+                      type="button"
+                      onClick={() => void submitGenerateSummary()}
+                      disabled={generating}
+                      className="px-3 py-1.5 rounded-lg text-xs font-bold text-white"
+                      style={{ backgroundColor: "#EA731A" }}
+                    >
+                      Tentar novamente
+                    </button>
+                  </div>
+                )}
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold">Tema ou Assunto do Resumo</label>
                   <Input
@@ -288,9 +316,9 @@ export default function ResumosPage() {
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
                     <option value="topicos">Resumo em Tópicos (Bullet Points com Palavras-Chave)</option>
-                    <option value="quadro_comparativo">Quadro Comparativo (Tabela Markdown Lado a Lado)</option>
+                    <option value="quadro_comparativo">Quadro Comparativo (Tabela lado a lado)</option>
                     <option value="objetivo">Resumo Objetivo (Regra Geral e Aplicação)</option>
-                    <option value="completo">Resumo Completo e Aprofundado (Doutrina + Lei Seca)</option>
+                    <option value="completo">Resumo Completo e Aprofundado (Doutrina + Vade Mecum)</option>
                     <option value="mapa_conceitual">Mapa Conceitual Estruturado</option>
                     <option value="revisao_ultima_hora">Revisão de Véspera (Mnemônicos e Prazos Fatais)</option>
                   </select>

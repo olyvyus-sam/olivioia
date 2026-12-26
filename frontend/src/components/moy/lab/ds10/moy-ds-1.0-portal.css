@@ -1,0 +1,305 @@
+/* ==========================================================================
+   MOY — Etapa 06-C.8: Portal Consolidado Design System MOY 1.0
+   Rota: /design-system/laboratorio/ds-1-0
+   Paleta institucional estrita: #082446, #EA731A, #F4F1E8, #FFFFFF
+   ========================================================================== */
+
+.moy-ds10-root {
+  --ds-navy: #082446;
+  --ds-navy-86: rgba(8, 36, 70, 0.86);
+  --ds-navy-72: rgba(8, 36, 70, 0.72);
+  --ds-navy-16: rgba(8, 36, 70, 0.16);
+  --ds-ivory: #f4f1e8;
+  --ds-ivory-88: rgba(244, 241, 232, 0.88);
+  --ds-white: #ffffff;
+  --ds-orange: #ea731a;
+  --ds-orange-ink: #9a3f04;
+  --ds-display: var(--font-plus-jakarta), "Plus Jakarta Sans", system-ui, sans-serif;
+  --ds-body: var(--font-inter), "Inter", system-ui, sans-serif;
+
+  min-height: 100vh;
+  background-color: var(--ds-white);
+  color: var(--ds-navy);
+  font-family: var(--ds-body);
+  overflow-x: clip;
+}
+
+.moy-ds10-root *,
+.moy-ds10-root *::before,
+.moy-ds10-root *::after {
+  box-sizing: border-box;
+}
+
+.moy-ds10-root p,
+.moy-ds10-root li {
+  text-align: left !important;
+  text-justify: auto !important;
+  hyphens: none !important;
+}
+
+.moy-ds10-wrap {
+  width: 100%;
+  max-width: 1240px;
+  margin-inline: auto;
+  padding-inline: clamp(16px, 3.2vw, 48px);
+}
+
+.moy-ds10-header {
+  background-color: var(--ds-ivory);
+  border-bottom: 1px solid var(--ds-navy-16);
+  padding-block: 14px;
+}
+
+.moy-ds10-header-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.moy-ds10-brand {
+  display: block;
+  width: clamp(124px, 12vw, 164px);
+  height: auto;
+}
+
+.moy-ds10-version-pill {
+  font-family: var(--ds-display);
+  font-size: 0.8125rem;
+  font-weight: 800;
+  color: var(--ds-navy);
+  background-color: var(--ds-white);
+  border: 1px solid var(--ds-navy-16);
+  border-radius: 999px;
+  padding: 8px 14px;
+}
+
+.moy-ds10-main {
+  padding-block: clamp(24px, 3.2vw, 38px) clamp(48px, 5vw, 72px);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(24px, 3vw, 36px);
+}
+
+.moy-ds10-hero {
+  background-color: var(--ds-navy);
+  color: var(--ds-white);
+  border-radius: 24px;
+  padding: clamp(22px, 3.2vw, 36px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.moy-ds10-eyebrow {
+  font-family: var(--ds-display);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ds-orange-ink);
+  margin: 0;
+}
+
+.moy-ds10-hero .moy-ds10-eyebrow {
+  color: var(--ds-ivory);
+}
+
+.moy-ds10-h1 {
+  font-family: var(--ds-display);
+  font-size: clamp(1.5rem, 2.8vw, 2.25rem);
+  font-weight: 800;
+  line-height: 1.18;
+  color: var(--ds-white);
+  margin: 0;
+  overflow-wrap: break-word;
+}
+
+.moy-ds10-hero-desc {
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--ds-ivory-88);
+  max-width: 68ch;
+  margin: 0;
+}
+
+.moy-ds10-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.moy-ds10-h2 {
+  font-family: var(--ds-display);
+  font-size: clamp(1.25rem, 2vw, 1.5rem);
+  font-weight: 800;
+  color: var(--ds-navy);
+  margin: 0;
+}
+
+.moy-ds10-grid-4 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+@media (min-width: 720px) {
+  .moy-ds10-root:not([data-text-zoom="high"]) .moy-ds10-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1080px) {
+  .moy-ds10-root:not([data-text-zoom="high"]) .moy-ds10-grid-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.moy-ds10-grid-2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+@media (min-width: 860px) {
+  .moy-ds10-root:not([data-text-zoom="high"]) .moy-ds10-grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.moy-ds10-card {
+  background-color: var(--ds-white);
+  border: 1px solid var(--ds-navy-16);
+  border-radius: 18px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.moy-ds10-card--ivory {
+  background-color: var(--ds-ivory);
+}
+
+.moy-ds10-card--pnd {
+  background-color: var(--ds-ivory);
+  border: 2px solid var(--ds-orange);
+}
+
+.moy-ds10-swatch {
+  width: 100%;
+  height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--ds-navy-16);
+}
+
+.moy-ds10-card-title {
+  font-family: var(--ds-display);
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--ds-navy);
+  margin: 0;
+  overflow-wrap: break-word;
+}
+
+.moy-ds10-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--ds-navy);
+  background-color: var(--ds-ivory);
+  padding: 3px 8px;
+  border-radius: 6px;
+  width: fit-content;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.moy-ds10-prose {
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  color: var(--ds-navy-86);
+  margin: 0;
+  overflow-wrap: break-word;
+}
+
+.moy-ds10-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.moy-ds10-filter-btn {
+  appearance: none;
+  border: 1px solid var(--ds-navy);
+  background-color: var(--ds-white);
+  color: var(--ds-navy);
+  font-family: var(--ds-display);
+  font-size: 0.875rem;
+  font-weight: 700;
+  padding: 10px 16px;
+  min-height: 44px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.moy-ds10-filter-btn[aria-pressed="true"] {
+  background-color: var(--ds-navy);
+  color: var(--ds-white);
+}
+
+.moy-ds10-filter-btn:focus-visible {
+  outline: 3px solid var(--ds-orange) !important;
+  outline-offset: 2px !important;
+}
+
+.moy-ds10-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: 100%;
+  background-color: var(--ds-orange);
+  color: var(--ds-navy);
+  font-family: var(--ds-display);
+  font-size: 0.875rem;
+  font-weight: 800;
+  text-decoration: none;
+  padding: 10px 16px;
+  min-height: 44px;
+  border-radius: 12px;
+}
+
+.moy-ds10-link-btn:focus-visible {
+  outline: 3px solid var(--ds-navy) !important;
+  outline-offset: 2px !important;
+}
+
+.moy-ds10-list {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.moy-ds10-footer {
+  border-top: 1px solid var(--ds-navy-16);
+  padding-block: 18px 28px;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--ds-navy-72);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 20px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .moy-ds10-root * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

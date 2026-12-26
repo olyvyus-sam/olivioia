@@ -7,12 +7,22 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = "development"
     SQL_ECHO: bool = False
     PROJECT_NAME: str = "Plataforma Concursos IA"
+
+    # Parametrização Multi-Marca (padrão preserva Moy IA integralmente)
+    BRAND_NAME: str = "Moy IA"
+    BRAND_LEGAL_NAME: str = "Olivio Pereira Ferreira"
+    BRAND_CNPJ: str = "39.936.344/0001-42"
+    SUPPORT_EMAIL: str = "suporte@olivio.com.br"
+    CONTACT_EMAIL: str = "contato@olivio.com.br"
+    ADMIN_LOGIN_DOMAIN: str = "olivio.com.br"
+    MOY_CONTRACT_ACTIVE: bool = False
     API_V1_STR: str = "/api/v1"
 
     # Segurança & JWT
     SECRET_KEY: str = "concurso_dev_insecure_secret_key_change_in_production_min_32_bytes"
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 30  # 30 dias
+    ADMIN_SESSION_TTL_HOURS: int = 8
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
 
     # Banco Relacional PostgreSQL (Assíncrono)
@@ -41,19 +51,58 @@ class Settings(BaseSettings):
     CONCURSO_OLLAMA_CHAT_MODEL: str = "qwen2.5:7b-instruct-q4_K_M"
     CONCURSO_OLLAMA_EMBED_MODEL: str = "bge-m3"
 
+    # Piloto Experimental NVIDIA Nemotron 3.5 Lightning (exclusivo homologação, desativado por padrão)
+    NVIDIA_LIGHTNING_STAGING_ENABLED: bool = False
+    NVIDIA_LIGHTNING_BASE_URL: str = "https://integrate.api.nvidia.com/v1"
+    NVIDIA_LIGHTNING_MODEL: str = "nvidia/nemotron-3.5-lightning-30b-a3b"
+    NVIDIA_LIGHTNING_TIMEOUT_SECONDS: float = 30.0
+    NVIDIA_LIGHTNING_TEMPERATURE: float = 0.35
+    NVIDIA_LIGHTNING_TOP_P: float = 0.95
+    NVIDIA_LIGHTNING_MAX_TOKENS: int = 2048
+    NVIDIA_LIGHTNING_ENABLE_THINKING: bool = False
+    NVIDIA_LIGHTNING_REASONING_BUDGET: int = 0
+
+    # MOY Question Gateway — API das Questões (Plano Pro — R$ 39,90/mês)
+    # Chave exclusivamente no backend. Proibido NEXT_PUBLIC_, logs, respostas HTTP ou commits.
+    API_DAS_QUESTOES_API_KEY: str = ""
+    API_DAS_QUESTOES_BASE_URL: str = "https://api.apidasquestoes.com.br/api/v1"
+    API_DAS_QUESTOES_V2_BASE_URL: str = "https://api.apidasquestoes.com.br/api/v2"
+    API_DAS_QUESTOES_ENABLED: bool = True
+    API_DAS_QUESTOES_TIMEOUT_SECONDS: float = 15.0
+    API_DAS_QUESTOES_PLAN: str = "PRO"
+    API_DAS_QUESTOES_MONTHLY_COST_BRL: float = 39.90
+    API_DAS_QUESTOES_MONTHLY_REQUEST_LIMIT: int = 50000
+    API_DAS_QUESTOES_MONTHLY_QUESTION_LIMIT: int = 20000
+    API_DAS_QUESTOES_RATE_LIMIT_PER_MIN: int = 120
+    API_DAS_QUESTOES_CACHE_TTL_DAYS: int = 30
+    API_DAS_QUESTOES_HOMOLOG_REQUEST_BUDGET: int = 250
+    API_DAS_QUESTOES_HOMOLOG_QUESTION_BUDGET: int = 200
+    API_DAS_QUESTOES_ENFORCE_HOMOLOG_BUDGET: bool = True
+    API_DAS_QUESTOES_ALERT_THRESHOLDS: List[int] = [50, 75, 90, 95]
+
     # MCP Server Dedicado
     CONCURSO_MCP_URL: str = "http://concurso-mcp:8080"
 
-    # Gateway de Pagamento — Ativado com Asaas (Produção)
+    # Gateway de Pagamento — AbacatePay (API v2 — PIX e Checkout)
     PAYMENTS_ENABLED: bool = True
-    PAYMENT_PROVIDER: str = "asaas"
+    PAYMENT_PROVIDER: str = "abacatepay"
     CHECKOUT_ENABLED: bool = True
     RECURRING_BILLING_ENABLED: bool = False
     PUBLIC_PRICING_ENABLED: bool = True
     TRIAL_DURATION_HOURS: int = 168  # Exatamente 7 dias (168 horas)
-    ASAAS_API_KEY: str = ""
-    ASAAS_API_URL: str = "https://api.asaas.com/v3"
-    ASAAS_WEBHOOK_TOKEN: str = "" 
+    ABACATEPAY_API_KEY: str = ""
+    ABACATEPAY_API_URL: str = "https://api.abacatepay.com/v2"
+    ABACATEPAY_WEBHOOK_SECRET: str = ""
+    ABACATEPAY_PUBLIC_KEY: str = (
+        "t9dXRhHHo3yDEj5pVDYz0frf7q6bMKyMRmxxCPIPp3RCplBfXRxqlC6ZpiWmOqj4"
+        "L63qEaeUOtrCI8P0VMUgo6iIga2ri9ogaHFs0WIIywSMg0q7RmBfybe1E5XJcfC4"
+        "IW3alNqym0tXoAKkzvfEjZxV6bE0oG2zJrNNYmUCKZyV0KZ3JS8Votf9EAWWYdiD"
+        "kMkpbMdPggfh1EqHlVkMiTady6jOR3hyzGEHrIz2Ret0xHKMbiqkr9HS1JhNHDX9"
+    )
+    ABACATEPAY_PRODUCT_TRIMESTRAL: str = ""
+    ABACATEPAY_PRODUCT_SEMESTRAL: str = ""
+    ABACATEPAY_PRODUCT_ANUAL: str = ""
+    FRONTEND_BASE_URL: str = "https://olivio.com.br"
 
     # Storage Local e Ingestão
     STORAGE_DIR: str = "/app/storage"

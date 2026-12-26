@@ -2,17 +2,20 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 export interface BadgeProps extends React.HTMLAttributes<HTMLDivElement> {
-  variant?: "default" | "secondary" | "success" | "outline" | "accent" | "gold";
+  variant?: "default" | "secondary" | "success" | "warning" | "error" | "info" | "outline" | "accent" | "gold";
 }
 
 export function Badge({ className, variant = "default", ...props }: BadgeProps) {
   const variants: Record<string, string> = {
     default: "badge rounded-pill bg-navy text-cream",
     secondary: "badge rounded-pill bg-forest text-cream",
-    accent: "badge rounded-pill bg-emerald text-white",
-    gold: "badge rounded-pill bg-gold text-navy",
-    success: "badge rounded-pill text-bg-success",
-    outline: "badge rounded-pill border border-secondary text-charcoal bg-transparent",
+    accent: "badge rounded-pill moy-btn-accent",
+    gold: "badge rounded-pill moy-btn-accent",
+    success: "badge rounded-pill bg-emerald text-white",
+    warning: "badge rounded-pill moy-surface-subtle",
+    error: "badge rounded-pill text-bg-danger",
+    info: "badge rounded-pill text-bg-primary",
+    outline: "badge rounded-pill border border-navy text-charcoal bg-transparent",
   };
 
   return (

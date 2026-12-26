@@ -1,15 +1,20 @@
 "use client";
 
+import { useState } from "react";
+
 import Link from "next/link";
+import { BrandLogo } from "@/components/ui/brand-logo";
 import { usePathname } from "next/navigation";
 import {
+  Award,
   BookOpen,
   Bot,
   Calendar,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   Compass,
   CreditCard,
-  Database,
   FileText,
   GraduationCap,
   Home,
@@ -19,10 +24,10 @@ import {
   PenTool,
   RotateCcw,
   Scale,
-  ShieldCheck,
   Sparkles,
   Target,
   TrendingUp,
+  UserCog,
   X,
 } from "lucide-react";
 
@@ -40,43 +45,58 @@ interface NavGroup {
 
 const NAV_GROUPS: NavGroup[] = [
   {
-    label: "Estudo",
+    label: "Início",
     items: [
       { name: "Painel Geral", href: "/dashboard", icon: Home },
-      { name: "Concursos Disponíveis", href: "/concursos", icon: GraduationCap },
-      { name: "Meu Cronograma", href: "/cronograma", icon: Calendar },
+    ],
+  },
+  {
+    label: "Meu Concurso",
+    items: [
+      { name: "Concursos Disponíveis", href: "/concursos/disponiveis", icon: GraduationCap },
       { name: "Edital Verticalizado", href: "/edital-verticalizado", icon: ListChecks },
-      { name: "Biblioteca & Editais", href: "/biblioteca", icon: BookOpen },
+      { name: "Raio-X da Banca", href: "/inteligencia-banca", icon: Compass },
     ],
   },
   {
-    label: "Ferramentas",
+    label: "Estudar",
     items: [
-      { name: "Vade Mecum", href: "/vade-mecum", icon: Scale },
-      { name: "Simulados & Questões", href: "/questoes", icon: CheckCircle2 },
-      { name: "Caderno de Erros", href: "/caderno-erros", icon: RotateCcw },
-      { name: "Cartões FSRS", href: "/flashcards", icon: Layers },
+      { name: "Plano de Estudos", href: "/cronograma", icon: Calendar },
+      { name: "Tutor Virtual", href: "/tutor", icon: Sparkles },
       { name: "Resumos Práticos", href: "/resumos", icon: FileText },
-      { name: "Redação & Discursivas", href: "/redacao", icon: PenTool },
+      { name: "Meus Materiais", href: "/biblioteca", icon: BookOpen },
+      { name: "Vade Mecum", href: "/vade-mecum", icon: Scale },
     ],
   },
   {
-    label: "Inteligência",
+    label: "Praticar",
     items: [
-      { name: "Professor Particular", href: "/tutor", icon: Sparkles },
-      { name: "Inteligência da Banca", href: "/inteligencia-banca", icon: Compass },
-      { name: "Padrão da Banca", href: "/estudar-banca", icon: Target },
-      { name: "Central de Estudos", href: "/agentes", icon: Bot },
+      { name: "Questões", href: "/questoes", icon: CheckCircle2 },
+      { name: "Simulados", href: "/simulados", icon: Award },
+      { name: "Simulado Combinatório (8/16)", href: "/simulados/combinatorio", icon: Award },
+      { name: "Prova Didática", href: "/prova-didatica", icon: GraduationCap },
+      { name: "Redação e Discursivas", href: "/redacao", icon: PenTool },
     ],
   },
   {
-    label: "Conta",
+    label: "Revisar",
+    items: [
+      { name: "Flashcards", href: "/flashcards", icon: Layers },
+      { name: "Caderno de Erros", href: "/caderno-erros", icon: RotateCcw },
+    ],
+  },
+  {
+    label: "Minha Evolução",
     items: [
       { name: "Meu Desempenho", href: "/desempenho", icon: TrendingUp },
-      { name: "Assinatura & Cotas", href: "/assinatura", icon: CreditCard },
-      { name: "Central de Tutoriais", href: "/tutoriais", icon: PlayCircle },
-      { name: "Painel Admin", href: "/admin", icon: ShieldCheck, adminOnly: true },
-      { name: "Gestão de Bancas", href: "/admin/bancas", icon: Database, adminOnly: true },
+      { name: "Perfil e Metas", href: "/perfil", icon: UserCog },
+    ],
+  },
+  {
+    label: "Conta e Ajuda",
+    items: [
+      { name: "Minha Assinatura", href: "/assinatura", icon: CreditCard },
+      { name: "Tutoriais", href: "/tutoriais", icon: PlayCircle },
     ],
   },
 ];
@@ -95,6 +115,18 @@ export function Sidebar({
   userRole,
 }: SidebarProps) {
   const pathname = usePathname();
+  const isCollapsedDesktop = collapsed && !isOpen;
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
+    "Início": true,
+    "Meu Concurso": true,
+    "Estudar": true,
+    "Praticar": true,
+    "Revisar": false,
+    "Minha Evolução": false,
+    "Conta e Ajuda": false,
+  });
+  const toggleGroup = (label: string) =>
+    setOpenGroups((prev) => ({ ...prev, [label]: !prev[label] }));
 
   return (
     <>
@@ -111,11 +143,12 @@ export function Sidebar({
       )}
 
       <aside
-        className={`bg-navy text-cream border-end border-forest d-flex flex-column position-fixed top-0 start-0 vh-100 shadow-lg ${
+        aria-label="Menu principal"
+        className={`bg-navy text-cream border-end border-white border-opacity-10 d-flex flex-column position-fixed top-0 start-0 vh-100 shadow-lg ${
           isOpen ? "d-flex" : "d-none d-lg-flex"
         }`}
         style={{
-          width: collapsed && !isOpen ? "var(--sidebar-collapsed-width)" : "var(--sidebar-width)",
+          width: isCollapsedDesktop ? "var(--sidebar-collapsed-width)" : "var(--sidebar-width)",
           zIndex: 1045,
           transition: "width 0.24s cubic-bezier(0.22, 1, 0.36, 1)",
         }}
@@ -123,26 +156,20 @@ export function Sidebar({
         {/* Header da Sidebar */}
         <div
           className={`d-flex align-items-center ${
-            collapsed && !isOpen ? "justify-content-center px-2" : "justify-content-between px-4"
-          } border-bottom border-forest bg-navy-deep flex-shrink-0`}
+            isCollapsedDesktop ? "justify-content-center px-2" : "justify-content-between px-3"
+          } border-bottom border-white border-opacity-10  flex-shrink-0`}
           style={{ height: "var(--navbar-height)" }}
         >
           <Link
             href="/dashboard"
             onClick={onClose}
-            className="d-flex align-items-center gap-2 text-decoration-none"
-            title="OLIVIO AI — Painel Geral"
+            className="d-flex align-items-center text-decoration-none"
+            title="MOY — Mind Over Yesterday."
           >
-            <div
-              className="rounded-3 bg-forest border border-gold d-flex align-items-center justify-content-center shadow-sm flex-shrink-0"
-              style={{ width: "36px", height: "36px" }}
-            >
-              <GraduationCap className="w-5 h-5 text-gold" />
-            </div>
-            {(!collapsed || isOpen) && (
-              <span className="fw-extrabold fs-5 text-cream tracking-tight text-nowrap">
-                OLIVIO <span className="text-gold">AI</span>
-              </span>
+            {isCollapsedDesktop ? (
+              <BrandLogo variant="compact" size={38} theme="dark" />
+            ) : (
+              <BrandLogo variant="horizontal" size={34} theme="dark" showTagline />
             )}
           </Link>
 
@@ -152,12 +179,12 @@ export function Sidebar({
             className="btn btn-sm btn-link text-cream d-lg-none p-1"
             aria-label="Fechar menu"
           >
-            <X className="w-5 h-5" />
+            <X size={20} strokeWidth={1.8} />
           </button>
         </div>
 
         {/* Navegação Agrupada */}
-        <div className="flex-grow-1 overflow-auto px-2 py-3 d-flex flex-column gap-3">
+        <div className="flex-grow-1 overflow-auto px-2 py-3 pb-5 d-flex flex-column gap-3">
           {NAV_GROUPS.map((group) => {
             const visibleItems = group.items.filter(
               (item) => !item.adminOnly || userRole === "admin"
@@ -166,14 +193,23 @@ export function Sidebar({
 
             return (
               <div key={group.label}>
-                {(!collapsed || isOpen) && (
-                  <div
-                    className="px-3 mb-1 text-uppercase fw-bold text-gold-light opacity-75"
-                    style={{ fontSize: "10px", letterSpacing: "0.1em" }}
+                {!isCollapsedDesktop && (
+                  <button
+                    type="button"
+                    aria-expanded={openGroups[group.label] || visibleItems.some((it) => pathname === it.href || pathname?.startsWith(`${it.href}/`))}
+                    onClick={() => toggleGroup(group.label)}
+                    className="btn btn-link text-decoration-none w-100 d-flex align-items-center justify-content-between px-3 py-1 mb-1 text-uppercase fw-semibold"
+                    style={{ fontSize: "10.5px", letterSpacing: "0.1em", color: "rgba(244, 241, 232, 0.62)" }}
                   >
-                    {group.label}
-                  </div>
+                    <span>{group.label}</span>
+                    {(openGroups[group.label] || visibleItems.some((it) => pathname === it.href || pathname?.startsWith(`${it.href}/`))) ? (
+                      <ChevronDown size={13} />
+                    ) : (
+                      <ChevronRight size={13} />
+                    )}
+                  </button>
                 )}
+                {(isCollapsedDesktop || openGroups[group.label] || visibleItems.some((it) => pathname === it.href || pathname?.startsWith(`${it.href}/`))) && (
                 <ul className="nav nav-pills flex-column gap-1">
                   {visibleItems.map((item) => {
                     const isActive =
@@ -185,20 +221,23 @@ export function Sidebar({
                           href={item.href}
                           onClick={onClose}
                           title={item.name}
+                          aria-current={isActive ? "page" : undefined}
+                          style={isActive ? { backgroundColor: "rgba(255,255,255,0.10)", borderLeft: "3px solid #EA731A", color: "#FFFFFF" } : { borderLeft: "3px solid transparent", color: "rgba(244,241,232,0.82)" }}
                           className={`nav-link d-flex align-items-center ${
-                            collapsed && !isOpen ? "justify-content-center px-2" : "gap-3 px-3"
+                            isCollapsedDesktop ? "justify-content-center px-2" : "gap-3 px-3"
                           } py-2 rounded-3 small fw-semibold ${
                             isActive
-                              ? "bg-forest text-gold border-start border-4 border-gold shadow-sm"
+                              ? "text-white fw-bold"
                               : "text-cream opacity-80 hover:opacity-100"
                           }`}
                         >
                           <Icon
-                            className={`w-4 h-4 flex-shrink-0 ${
-                              isActive ? "text-gold" : "text-cream"
-                            }`}
+                            size={17}
+                            strokeWidth={1.85}
+                            className="flex-shrink-0"
+                            style={{ color: isActive ? "#EA731A" : "rgba(244, 241, 232, 0.78)" }}
                           />
-                          {(!collapsed || isOpen) && (
+                          {!isCollapsedDesktop && (
                             <span className="text-truncate">{item.name}</span>
                           )}
                         </Link>
@@ -206,32 +245,33 @@ export function Sidebar({
                     );
                   })}
                 </ul>
+                )}
               </div>
             );
           })}
         </div>
 
         {/* Rodapé da Sidebar */}
-        <div className="p-3 border-top border-forest bg-navy-deep small flex-shrink-0">
+        <div className="p-3 border-top border-white border-opacity-10 small flex-shrink-0">
           <div
             className={`d-flex align-items-center ${
-              collapsed && !isOpen ? "justify-content-center" : "gap-2"
-            } text-gold fw-bold`}
-            title="Ambiente de Estudos Ativo"
+              isCollapsedDesktop ? "justify-content-center" : "gap-2"
+            } text-cream fw-semibold`}
+            title="MOY — Ambiente Ativo"
           >
             <span
-              className="rounded-circle bg-emerald d-inline-block flex-shrink-0"
-              style={{ width: "8px", height: "8px" }}
+              className="rounded-circle  d-inline-block flex-shrink-0"
+              style={{ width: "8px", height: "8px", backgroundColor: "#EA731A" }}
             />
-            {(!collapsed || isOpen) && (
+            {!isCollapsedDesktop && (
               <span className="text-truncate" style={{ fontSize: "12px" }}>
                 Ambiente Ativo
               </span>
             )}
           </div>
-          {(!collapsed || isOpen) && (
+          {!isCollapsedDesktop && (
             <div className="text-cream opacity-75 mt-1" style={{ fontSize: "11px" }}>
-              Preparação Focada na Aprovação
+              Mind Over Yesterday.
             </div>
           )}
         </div>

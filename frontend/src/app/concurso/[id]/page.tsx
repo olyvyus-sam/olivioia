@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, BookOpen, CheckCircle2, GraduationCap, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowRight, BookOpen, CheckCircle2, ShieldCheck, Sparkles } from "lucide-react";
+import { BrandLogo } from "@/components/ui/brand-logo";
 
 interface PublicExam {
   id: string;
@@ -40,20 +41,24 @@ export async function generateMetadata({
   const exam = exams.find((e) => e.id === params.id);
   if (!exam) {
     return {
-      title: "Concurso não encontrado | OLIVIO AI",
+      title: "Concurso não encontrado",
+      robots: { index: false, follow: true },
     };
   }
   const board = exam.board_name ? ` — Banca ${exam.board_name}` : "";
-  const title = `${exam.title}${board} | Plano de Estudos com IA — OLIVIO AI`;
-  const description = `Prepare-se para ${exam.title} (${exam.organization || "Concurso Público"}) com cronograma automático, questões no estilo ${exam.board_name || "da banca"}, Flashcards FSRS e Vade Mecum Interativo. Teste 7 dias grátis sem cartão.`;
+  const title = `${exam.title}${board} — Plano de Estudos com IA`;
+  const description = `Prepare-se para ${exam.title} (${exam.organization || "Concurso Público"}) com cronograma automático, questões no estilo ${exam.board_name || "da banca"}, Flashcards e Vade Mecum Interativo. Teste 7 dias grátis sem cartão.`;
   return {
     title,
     description,
+    alternates: {
+      canonical: `https://olivio.com.br/concurso/${exam.id}`,
+    },
     openGraph: {
       title,
       description,
       url: `https://olivio.com.br/concurso/${exam.id}`,
-      siteName: "OLIVIO AI",
+      siteName: "Moy IA",
       locale: "pt_BR",
       type: "website",
     },
@@ -75,10 +80,10 @@ export default async function PublicConcursoPage({
     "@context": "https://schema.org",
     "@type": "Course",
     name: `Preparatório com IA — ${exam.title}`,
-    description: `Plano de estudos inteligente, questões comentadas e revisão espaçada FSRS para ${exam.title}.`,
+    description: `Plano de estudos inteligente, questões comentadas e Flashcards com revisão inteligente para ${exam.title}.`,
     provider: {
       "@type": "Organization",
-      name: "OLIVIO AI",
+      name: "Moy IA",
       sameAs: "https://olivio.com.br",
     },
   };
@@ -93,15 +98,7 @@ export default async function PublicConcursoPage({
       <nav className="navbar navbar-dark bg-navy border-bottom border-gold py-3">
         <div className="container d-flex align-items-center justify-content-between">
           <Link href="/" className="navbar-brand d-flex align-items-center gap-2 text-decoration-none">
-            <div
-              className="rounded-3 bg-forest border border-gold d-flex align-items-center justify-content-center"
-              style={{ width: "36px", height: "36px" }}
-            >
-              <GraduationCap className="w-5 h-5 text-gold" />
-            </div>
-            <span className="fw-extrabold fs-5 text-cream">
-              OLIVIO <span className="text-gold">AI</span>
-            </span>
+            <BrandLogo variant="horizontal" theme="dark" size={36} showTagline />
           </Link>
           <div className="d-flex gap-2">
             <Link href="/login" className="btn btn-sm btn-outline-light border-gold text-cream">
@@ -170,7 +167,7 @@ export default async function PublicConcursoPage({
 
             <div className="card bg-forest border border-gold rounded-4 p-4">
               <h2 className="h5 fw-extrabold text-cream mb-3">
-                O que você desbloqueia ao estudar este edital na OLIVIO AI
+                O que você desbloqueia ao estudar este edital na Moy IA
               </h2>
               <ul className="list-unstyled d-flex flex-column gap-2 small mb-0">
                 <li className="d-flex align-items-center gap-2">
@@ -183,7 +180,7 @@ export default async function PublicConcursoPage({
                 </li>
                 <li className="d-flex align-items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-emerald flex-shrink-0" />
-                  <span>Flashcards com algoritmo FSRS (S/R/D), Caderno de Erros automático e Vade Mecum Interativo.</span>
+                  <span>Flashcards com revisão inteligente, Caderno de Erros automático e Vade Mecum Interativo.</span>
                 </li>
                 <li className="d-flex align-items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-emerald flex-shrink-0" />

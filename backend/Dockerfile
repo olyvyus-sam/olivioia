@@ -10,12 +10,19 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     build-essential \
     libpq-dev \
+    tesseract-ocr \
+    tesseract-ocr-por \
+    poppler-utils \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt /app/
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt pytesseract pdf2image Pillow
 
+ARG GIT_COMMIT_SHA=unknown
+LABEL org.opencontainers.image.revision="${GIT_COMMIT_SHA}"
+ENV GIT_COMMIT_SHA=${GIT_COMMIT_SHA}
 COPY . /app/
+RUN printf "%s\n" "${GIT_COMMIT_SHA}" > /app/BUILD_GIT_SHA
 
 RUN mkdir -p /app/storage
 

@@ -16,6 +16,9 @@ import {
   X,
 } from "lucide-react";
 import { fetchApi } from "@/lib/api";
+import { useQuestionModal } from "@/contexts/question-modal-context";
+import { normalizeQuestion } from "@/types/question-modal";
+import { PlanLockBadge, useEntitlements } from "@/contexts/entitlements-context";
 
 interface LegalNormSummary {
   id: string;
@@ -60,6 +63,34 @@ export default function LeiSecaPage() {
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [showImportModal, setShowImportModal] = useState(false);
   const [importing, setImporting] = useState(false);
+  const { openQuestionModal, updateQuestionModal } = useQuestionModal();
+
+  const handleArticleToQuestion = async (art: LegalArticleItem) => {
+    const normShort = selectedNorm?.short_name || "Vade Mecum";
+    const generateOne = async () => {
+      const q = await fetchApi<any>(`/vade-mecum/articles/${art.id}/to-question`, { method: "POST" });
+      return normalizeQuestion({
+        ...q,
+        discipline_name: selectedNorm?.category || q.discipline_name,
+      });
+    };
+    openQuestionModal({
+      title: `Questão do Vade Mecum • ${normShort} (${art.article_number})`,
+      subtitle: art.chapter_title || selectedNorm?.category || "Vade Mecum Interativo",
+      mode: "practice",
+      questions: [],
+      isLoading: true,
+      loadingMessage: `Elaborando questão calibrada sobre o ${art.article_number} da ${normShort}...`,
+      onGenerateAnother: generateOne,
+    });
+    try {
+      const nq = await generateOne();
+      updateQuestionModal({ questions: [nq], initialIndex: 0, isLoading: false });
+    } catch {
+      updateQuestionModal({ isLoading: false });
+      showToast("Não foi possível gerar questão deste artigo agora.");
+    }
+  };
   const [importForm, setImportForm] = useState({
     title: "",
     short_name: "",
@@ -82,7 +113,7 @@ export default function LeiSecaPage() {
     setImporting(true);
     try {
       const res = await fetchApi<{ norm_id: string; articles_created: number; message: string }>(
-        "/lei-seca/norms/import",
+        "/vade-mecum/norms/import",
         {
           method: "POST",
           body: JSON.stringify(importForm),
@@ -117,7 +148,7 @@ export default function LeiSecaPage() {
       const params = new URLSearchParams();
       if (q.trim()) params.set("q", q.trim());
       if (cat && cat !== "Todas") params.set("category", cat);
-      const data = await fetchApi<LegalNormSummary[]>(`/lei-seca/norms?${params.toString()}`);
+      const data = await fetchApi<LegalNormSummary[]>(`/vade-mecum/norms?${params.toString()}`);
       setNorms(data);
       if (!selectedNorm && data.length > 0) {
         loadNormDetail(data[0].id);
@@ -132,7 +163,7 @@ export default function LeiSecaPage() {
   const loadNormDetail = async (normId: string) => {
     setLoadingDetail(true);
     try {
-      const detail = await fetchApi<LegalNormDetail>(`/lei-seca/norms/${normId}`);
+      const detail = await fetchApi<LegalNormDetail>(`/vade-mecum/norms/${normId}`);
       setSelectedNorm(detail);
       const drafts: Record<string, string> = {};
       detail.articles.forEach((a) => {
@@ -155,7 +186,7 @@ export default function LeiSecaPage() {
     if (!selectedNorm) return;
     const nextRead = !article.is_read;
     try {
-      await fetchApi(`/lei-seca/articles/${article.id}/progress`, {
+      await fetchApi(`/vade-mecum/articles/${article.id}/progress`, {
         method: "POST",
         body: JSON.stringify({ is_read: nextRead }),
       });
@@ -184,7 +215,7 @@ export default function LeiSecaPage() {
     if (!selectedNorm) return;
     const note = noteDrafts[articleId] || "";
     try {
-      await fetchApi(`/lei-seca/articles/${articleId}/progress`, {
+      await fetchApi(`/vade-mecum/articles/${articleId}/progress`, {
         method: "POST",
         body: JSON.stringify({ note }),
       });
@@ -199,10 +230,17 @@ export default function LeiSecaPage() {
     }
   };
 
+  const { hasFeature, openUpgradeModal } = useEntitlements();
+  const canToFlashcard = hasFeature("vade_mecum_to_flashcard");
+
   const handleToFlashcard = async (articleId: string) => {
+    if (!canToFlashcard) {
+      openUpgradeModal({ feature: "vade_mecum_to_flashcard" });
+      return;
+    }
     try {
       const res = await fetchApi<{ created: boolean; message: string }>(
-        `/lei-seca/articles/${articleId}/to-flashcard`,
+        `/vade-mecum/articles/${articleId}/to-flashcard`,
         { method: "POST" }
       );
       showToast(res.message);
@@ -230,10 +268,10 @@ export default function LeiSecaPage() {
               <span>VADE MECUM INTERATIVO • LEGISLAÇÃO</span>
             </div>
             <h1 className="h4 fw-extrabold text-cream mb-1">
-              Legislação Interativa integrada aos seus <span className="text-gold">Flashcards FSRS</span>
+              Vade Mecum
             </h1>
             <p className="small text-cream opacity-75 mb-0">
-              Leia os artigos mais cobrados em concursos, marque seu progresso, faça anotações e transforme qualquer artigo em cartão de revisão espaçada com 1 clique.
+              Leia os artigos mais cobrados em concursos, marque seu progresso, faça anotações e transforme qualquer artigo em flashcard com 1 clique.
             </p>
           </div>
           <form
@@ -456,12 +494,22 @@ export default function LeiSecaPage() {
                         </button>
                         <button
                           type="button"
+                          onClick={() => handleArticleToQuestion(art)}
+                          className="btn btn-sm btn-emerald fw-bold d-inline-flex align-items-center gap-1"
+                          style={{ fontSize: "11px" }}
+                        >
+                          <Sparkles className="w-3.5 h-3.5" />
+                          <span>Gerar Questão</span>
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => handleToFlashcard(art.id)}
                           className="btn btn-sm btn-gold text-navy fw-bold d-inline-flex align-items-center gap-1"
                           style={{ fontSize: "11px" }}
                         >
                           <Layers className="w-3.5 h-3.5" />
-                          <span>Virar Flashcard FSRS</span>
+                          <span>Criar Flashcard</span>
+                          {!canToFlashcard && <PlanLockBadge plan="SEMESTRAL" />}
                         </button>
                         <Link
                           href={`/tutor?q=${encodeURIComponent(
@@ -476,7 +524,7 @@ export default function LeiSecaPage() {
                       </div>
                     </div>
 
-                    <p className="mb-0 text-charcoal" style={{ lineHeight: 1.65, fontSize: "14px" }}>
+                    <p className="mb-0 text-charcoal olivio-reading-text" style={{ fontSize: "14.5px" }}>
                       {art.text}
                     </p>
 
