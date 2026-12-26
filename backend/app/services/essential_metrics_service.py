@@ -112,6 +112,36 @@ async def ensure_official_vendors(db: AsyncSession) -> List[FinancialVendor]:
             )
         )
         await db.commit()
+        # Seção 13: sincronizar status observado diretamente de question_provider_configs (mesmo DB consolidado)
+    try:
+        qg_row = (
+            await db.execute(
+                text(
+                    "SELECT is_enabled, last_official_plan, last_official_q_remaining, circuit_breaker_state "
+                    "FROM question_provider_configs WHERE provider_code = 'api_das_questoes' LIMIT 1"
+                )
+            )
+        ).mappings().first()
+        vendor = (
+            await db.execute(select(FinancialVendor).where(FinancialVendor.slug == "api-das-questoes-pro"))
+        ).scalar_one_or_none()
+        if vendor and qg_row:
+            plan_u = str(qg_row["last_official_plan"] or "").upper()
+            if qg_row["circuit_breaker_state"] == "open":
+                derived = "degraded"
+            elif "PRO" in plan_u:
+                derived = "active_pro"
+            elif plan_u in ("TESTE", "TEST", "TRIAL"):
+                derived = "active_experimental_test"
+            elif qg_row["is_enabled"]:
+                derived = "connected_plan_unconfirmed"
+            else:
+                derived = "pending_integration"
+            if vendor.status != derived:
+                vendor.status = derived
+                await db.commit()
+    except Exception:
+        pass
     return (await db.execute(select(FinancialVendor).order_by(FinancialVendor.name))).scalars().all()
 
 

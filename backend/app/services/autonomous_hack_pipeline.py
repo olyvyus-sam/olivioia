@@ -268,8 +268,22 @@ async def run_autonomous_contest_pipeline(
         db.add(position)
         await db.flush()
 
-    # Document com proveniência explícita de 6 estados (NUNCA finge oficialidade se não vier de portal oficial!)
-    provenance_stage = "officially_verified" if official_source_url else "syllabus_validated"
+    # Seção 6: Proveniência documental formal centralizada via document_provenance.py
+    # URL institucional isolada NUNCA comprova autenticidade sem fetch institucional verificado ou revisão humana.
+    from app.services.document_provenance import build_document_provenance
+    prov_record = build_document_provenance(
+        declared_origin="official_portal" if official_source_url else "user_upload",
+        sha256_hash=edital_info["sha256"],
+        official_source_url=official_source_url,
+        extraction_status="completed",
+        structural_validation_status="valid",
+        syllabus_validation_status="validated",
+        human_review_status="not_reviewed",
+        institutional_fetch_verified=False,
+        filename=edital_info["filename"],
+    )
+    official_verif_status = prov_record["7_official_verification_status"]
+    provenance_stage = "officially_verified" if official_verif_status == "verified" else "syllabus_validated"
     doc = (
         await db.execute(select(Document).where(Document.exam_id == exam.id, Document.sha256_hash == edital_info["sha256"]).limit(1))
     ).scalar_one_or_none()
@@ -287,15 +301,16 @@ async def run_autonomous_contest_pipeline(
             status=DocumentStatusEnum.COMPLETED,
             total_pages=edital_info["total_pages"],
             sha256_hash=edital_info["sha256"],
-            official_verification_status="verified" if official_source_url else "pending",
-            official_verification_method="official_research" if official_source_url else None,
-            official_source_url=official_source_url,
-            official_verified_at=datetime.now(timezone.utc) if official_source_url else None,
+            official_verification_status=official_verif_status,
+            official_verification_method="official_research" if official_verif_status == "verified" else None,
+            official_source_url=prov_record["official_source_url"],
+            official_verified_at=datetime.now(timezone.utc) if official_verif_status == "verified" else None,
             metadata_payload={
-                "is_shared_catalog": True,
+                "is_shared_catalog": official_verif_status == "verified",
                 "doc_category": "EDITAL_PRINCIPAL",
                 "provenance_stage": provenance_stage,
                 "provenance_chain": list(DOCUMENT_PROVENANCE_STATES[: DOCUMENT_PROVENANCE_STATES.index(provenance_stage) + 1]),
+                "provenance": prov_record,
                 "extractor": edital_info["extractor"],
                 "autonomous_prompt_version": MOY_AUTONOMOUS_EXTRACT_PROMPT_VERSION,
                 "autonomous_provider": ai_res.get("provider"),

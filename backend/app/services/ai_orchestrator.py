@@ -300,14 +300,20 @@ async def generate_with_fallback(
     max_tokens: int = 1200,
     simulate_primary_failure: bool = False,
     public_source_only: bool = True,
+    allow_external_for_private: bool = False,
 ) -> Dict[str, Any]:
     """
     Executa geração com fallback ordenado, circuit breaker para 429 e telemetria completa.
-    Se `public_source_only=False` (documento privado), NUNCA envia para NVIDIA Lightning.
+    Se `public_source_only=False` (documento privado):
+      - NUNCA envia para NVIDIA Lightning.
+      - Sem autorização explícita (`allow_external_for_private=False`), restringe ao runtime local (`qwen_local`).
     """
     chain = list(preferred_chain or ["gemini", "groq_free", "qwen_local", "nvidia_lightning"])
     if not public_source_only:
         chain = [p for p in chain if p != "nvidia_lightning"]
+        if not allow_external_for_private:
+            local_only = [p for p in chain if p == "qwen_local"]
+            chain = local_only or ["qwen_local"]
 
     attempts: List[Dict[str, Any]] = []
 

@@ -123,7 +123,20 @@ async def _ensure_verified_edital_document(
         status=DocumentStatusEnum.COMPLETED,
         total_pages=44,
         sha256_hash=sha256,
-        official_verification_status="verified",
+        official_verification_status=(
+            __import__("app.services.document_provenance", fromlist=["build_document_provenance"])
+            .build_document_provenance(
+                declared_origin="official_portal",
+                sha256_hash=sha256,
+                official_source_url="https://sigrh.ufrn.br/publico/concursos/354/vaga/4843?previousLink=em-andamento",
+                extraction_status="completed",
+                structural_validation_status="valid",
+                syllabus_validation_status="validated",
+                human_review_status="approved",
+                institutional_fetch_verified=False,
+                filename=filename,
+            )["7_official_verification_status"]
+        ),
         official_verification_method="reviewed_source",
         official_source_url="https://sigrh.ufrn.br/publico/concursos/354/vaga/4843?previousLink=em-andamento",
         official_verified_at=datetime.now(timezone.utc),
@@ -131,6 +144,17 @@ async def _ensure_verified_edital_document(
             "is_shared_catalog": True,
             "doc_category": "EDITAL_PRINCIPAL",
             "source_authority": "material_autoral_secundario_verificado",
+            "provenance": __import__("app.services.document_provenance", fromlist=["build_document_provenance"]).build_document_provenance(
+                declared_origin="official_portal",
+                sha256_hash=sha256,
+                official_source_url="https://sigrh.ufrn.br/publico/concursos/354/vaga/4843?previousLink=em-andamento",
+                extraction_status="completed",
+                structural_validation_status="valid",
+                syllabus_validation_status="validated",
+                human_review_status="approved",
+                institutional_fetch_verified=False,
+                filename=filename,
+            ),
         },
     )
     db.add(doc)
