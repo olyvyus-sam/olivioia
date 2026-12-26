@@ -355,7 +355,10 @@ Retorne APENAS JSON no formato:
                             pos = end
                         except Exception:
                             break
+            from app.services.adversarial_validator import validate_question_adversarially
+
             parsed_out: List[QuestionCandidate] = []
+            seen_hashes: set[str] = set()
             for q in q_list:
                 if not isinstance(q, dict):
                     continue
@@ -366,10 +369,40 @@ Retorne APENAS JSON no formato:
                     opts = [{"letter": "C", "text": "Certo"}, {"letter": "E", "text": "Errado"}]
                     corr = "C" if corr.startswith("C") else "E"
                 else:
-                    if len(opts) < 4 or corr not in {"A", "B", "C", "D", "E"}:
+                    if not isinstance(opts, list) or len(opts) < 4 or corr not in {"A", "B", "C", "D", "E"}:
                         continue
-                if len(stmt) < 20:
+                    # Never accept truncated/incomplete options
+                    if any(
+                        not isinstance(o, dict)
+                        or not str(o.get("letter") or "").strip()
+                        or len(str(o.get("text") or "").strip()) < 2
+                        for o in opts[:5]
+                    ):
+                        continue
+                just_text = str(q.get("justification") or "").strip()
+                src_ref = str(q.get("source_reference") or f"{discipline_name} — {topic_title}").strip()[:250]
+                if len(stmt) < 20 or len(just_text) < 20:
                     continue
+                adv_opts = [
+                    {
+                        "key": str(o.get("key") or o.get("letter") or "").strip().upper(),
+                        "text": str(o.get("text") or "").strip(),
+                    }
+                    for o in (opts[:2] if is_ce else opts[:5])
+                ]
+                adv_report = validate_question_adversarially(
+                    statement=stmt,
+                    options=adv_opts,
+                    correct_option=corr,
+                    justification=just_text,
+                    source_reference=src_ref,
+                    existing_hashes=seen_hashes,
+                )
+                if adv_report.verdict != "approved":
+                    logger.info("[UniversalQuestionEngine] Questão bloqueada na validação adversarial: %s", adv_report.errors)
+                    continue
+                if adv_report.checks_detail.get("content_hash"):
+                    seen_hashes.add(adv_report.checks_detail["content_hash"])
                 explanations = q.get("distractor_explanations") or {}
                 clean_expl = {str(k).upper(): str(v).strip() for k, v in explanations.items() if str(v).strip()}
                 parsed_out.append(
@@ -378,9 +411,9 @@ Retorne APENAS JSON no formato:
                         statement=stmt,
                         options=opts[:2] if is_ce else opts[:5],
                         correct_option=corr,
-                        justification=str(q.get("justification") or "Gabarito fundamentado na evidência do edital.").strip(),
+                        justification=just_text,
                         distractor_explanations=clean_expl,
-                        source_reference=str(q.get("source_reference") or f"{discipline_name} — {topic_title}")[:250],
+                        source_reference=src_ref,
                         question_origin="ai_generated_grounded",
                         board_name=board_name,
                     )

@@ -263,6 +263,20 @@ def test_10_rectification_diff_selective():
     assert len(diff["unchanged"]) == 2
 
 
+class _DummyScalarResult:
+    def first(self):
+        return None
+    def all(self):
+        return []
+
+
+class _DummyAsyncDB:
+    async def scalars(self, *args, **kwargs):
+        return _DummyScalarResult()
+    async def get(self, *args, **kwargs):
+        return None
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize("readiness_matrix", [None, {}, {"cronograma": {}}, {"cronograma": {"allowed": 1}}])
 async def test_readiness_requires_explicit_module_permission(monkeypatch, readiness_matrix):
@@ -271,7 +285,7 @@ async def test_readiness_requires_explicit_module_permission(monkeypatch, readin
         AsyncMock(return_value={"readiness_matrix": readiness_matrix}),
     )
     with pytest.raises(HTTPException) as exc:
-        await enforce_module_readiness(object(), uuid4(), "cronograma", position_id=uuid4())
+        await enforce_module_readiness(_DummyAsyncDB(), uuid4(), "cronograma", position_id=uuid4())
     assert exc.value.status_code == 422
     assert exc.value.detail["code"] == "SYLLABUS_PENDING_VALIDATION"
 
@@ -284,7 +298,7 @@ async def test_readiness_preserves_explicit_module_permission(monkeypatch):
         AsyncMock(return_value=snapshot),
     )
     assert await enforce_module_readiness(
-        object(), uuid4(), "cronograma", position_id=uuid4()
+        _DummyAsyncDB(), uuid4(), "cronograma", position_id=uuid4()
     ) == snapshot
 
 

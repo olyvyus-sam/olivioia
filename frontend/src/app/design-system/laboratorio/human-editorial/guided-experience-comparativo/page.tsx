@@ -2,25 +2,11 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { Inter, Plus_Jakarta_Sans } from "next/font/google";
+import { inter, plusJakartaSans } from "@/lib/local-fonts";
 import "@/components/moy/lab/moy-guided-experience.css";
 import "@/components/moy/lab/moy-experience-v2.css";
 import { MoyGuidedExperience } from "@/components/moy/lab/moy-guided-experience";
 import { MoySmartFlowV2 } from "@/components/moy/lab/moy-smart-flow-v2";
-
-const plusJakartaSans = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  weight: ["500", "600", "700", "800"],
-  variable: "--font-plus-jakarta",
-  display: "swap",
-});
-
-const inter = Inter({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-inter",
-  display: "swap",
-});
 
 export default function MoyGuidedExperienceComparativoPage() {
   const [viewMode, setViewMode] = useState<"both" | "after" | "before">("both");

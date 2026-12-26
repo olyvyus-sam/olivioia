@@ -72,7 +72,7 @@ const ADMIN_DIMENSIONS: NavDimension[] = [
     items: [
       { name: "07. Concursos & Editais", href: "/gestao/concursos", aliases: ["/gestao/catalogo"], icon: BookOpen },
       { name: "08. Inteligência de Bancas", href: "/gestao/bancas", icon: Database },
-      { name: "09. Acervo & Conhecimento", href: "/gestao/acervo", aliases: ["/gestao/inteligencia", "/gestao/provedores-questoes"], aliases: ["/gestao/inteligencia"], icon: Layers },
+      { name: "09. Acervo & Conhecimento", href: "/gestao/acervo", aliases: ["/gestao/inteligencia", "/gestao/provedores-questoes"], icon: Layers },
       { name: "10. Inteligência Pedagógica", href: "/gestao/pedagogico", icon: GraduationCap },
     ],
   },

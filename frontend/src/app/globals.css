@@ -1221,3 +1221,11 @@ input[type="radio"]:not(.form-check-input):not(.d-none):not(.visually-hidden) {
 .questao p:last-child { margin-bottom: 0; }
 .questao blockquote { margin: 0 0 1em 1.75em; padding-left: 0.75em; border-left: 3px solid #cbd5e1; }
 .questao img { max-width: 100%; height: auto; border-radius: 0.375rem; }
+
+/* Local SIL OFL 1.1 font variables (replaces next/font/google network fetch) */
+:root,
+.moy-font-inter,
+.moy-font-plus-jakarta {
+  --font-inter: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-plus-jakarta: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
