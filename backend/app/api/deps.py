@@ -89,3 +89,14 @@ def require_role(allowed_roles):
             detail="Acesso não autorizado para este perfil",
         )
     return role_checker
+
+
+async def require_active_access(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> User:
+    """Garante no backend que o usuário possui trial ou assinatura ativa (admins sempre liberados)."""
+    from app.services.access_control import AccessControlService
+
+    await AccessControlService.enforce_active_access(db, current_user)
+    return current_user

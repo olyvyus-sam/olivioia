@@ -557,12 +557,25 @@ class AccessControlService:
         """
         access_info = await cls.evaluate_user_access(db, user, now_utc=now_utc)
         if not access_info["has_access"]:
+            state = str(access_info.get("state") or AccessStateEnum.TRIAL_EXPIRED.value)
+            if state in (AccessStateEnum.ACCESS_BLOCKED.value, "SUSPENDED", "BLOCKED"):
+                err_code = "ACCESS_BLOCKED"
+                err_msg = "Sua conta está temporariamente suspensa ou bloqueada. Entre em contato com suporte@moy.ia.br."
+            elif state == AccessStateEnum.SUBSCRIPTION_EXPIRED.value:
+                err_code = "ACCESS_EXPIRED"
+                err_msg = "Sua assinatura expirou. Renove seu plano para retomar os estudos. Seu histórico continua preservado."
+            elif state == "PAYMENT_PENDING":
+                err_code = "PAYMENT_PENDING"
+                err_msg = "Seu pagamento PIX está pendente de confirmação. Acesse Minha Assinatura para concluir."
+            else:
+                err_code = "ACCESS_EXPIRED"
+                err_msg = "Seu período gratuito foi concluído. Seus materiais e seu histórico de estudos continuam preservados."
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail={
-                    "code": "ACCESS_EXPIRED",
-                    "state": access_info["state"],
-                    "message": "Seu período gratuito foi concluído. Seus materiais e seu histórico de estudos continuam preservados.",
+                    "code": err_code,
+                    "state": state,
+                    "message": err_msg,
                 },
             )
         return access_info

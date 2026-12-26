@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { BrandLogo } from "@/components/ui/brand-logo";
 import { useRouter } from "next/navigation";
+import { normalizeAllowedPlan, readPendingPlan, savePendingPlan } from "@/lib/pending-plan";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -34,7 +35,20 @@ export default function LoginPage() {
   const getRedirectUrl = () => {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
-      return params.get("redirect") || "/dashboard";
+      const explicitRedirect = params.get("redirect");
+      if (explicitRedirect && explicitRedirect.startsWith("/") && !explicitRedirect.startsWith("//")) {
+        return explicitRedirect;
+      }
+      const queryPlan = normalizeAllowedPlan(params.get("plan") || params.get("plano"));
+      if (queryPlan) {
+        savePendingPlan(queryPlan);
+        return `/assinatura?plan=${queryPlan}`;
+      }
+      const pendingPlan = readPendingPlan();
+      if (pendingPlan) {
+        return `/assinatura?plan=${pendingPlan}`;
+      }
+      return "/dashboard";
     }
     return "/dashboard";
   };

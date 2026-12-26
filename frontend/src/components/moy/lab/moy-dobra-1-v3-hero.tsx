@@ -321,24 +321,48 @@ export function MoyDobra1V3Hero({ id = "inicio" }: MoyDobra1V3HeroProps) {
               ))}
             </nav>
             <div className="mt-3 flex flex-col gap-2 border-t border-[#EFEAD9] pt-3">
-              <button
-                type="button"
-                data-moy-nav-mobile-item={DEMO_HEADER_ACTIONS.entrar.target}
-                data-moy-nav-status="demonstrativo"
-                data-moy-nav-stage={DEMO_HEADER_ACTIONS.entrar.stage}
-                onClick={() => openNotice(DEMO_HEADER_ACTIONS.entrar, menuBtnRef.current)}
-                className="moy-d1v3-heading inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full border border-[#082446]/20 bg-white px-4 text-sm font-bold text-[#082446]"
-              >
-                Entrar
-              </button>
-              <a
-                href="#planos"
-                onClick={() => setMenuOpen(false)}
-                className="moy-d1v3-btn-dark moy-d1v3-heading inline-flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-full border-0 bg-[#082446] px-5 text-sm font-bold text-white no-underline"
-              >
-                <span>Conhecer os planos</span>
-                <ArrowUpRight className="h-4 w-4 text-[#EA731A]" aria-hidden="true" />
-              </a>
+              {process.env.NEXT_PUBLIC_MOY_INSTITUTIONAL === "false" ? (
+                <>
+                  <a
+                    href="/login"
+                    onClick={() => setMenuOpen(false)}
+                    data-testid="mobile-header-login-btn"
+                    className="moy-d1v3-heading inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full border border-[#082446]/20 bg-white px-4 text-sm font-bold text-[#082446] no-underline"
+                  >
+                    Entrar
+                  </a>
+                  <a
+                    href="/register?trial=7d"
+                    onClick={() => setMenuOpen(false)}
+                    data-testid="mobile-header-trial-7d-btn"
+                    className="moy-d1v3-heading inline-flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-full border-0 bg-[#EA731A] px-5 text-sm font-bold text-white no-underline hover:bg-[#d86512]"
+                  >
+                    <span>Testar grátis por 7 dias</span>
+                    <ArrowUpRight className="h-4 w-4 text-white" aria-hidden="true" />
+                  </a>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    data-moy-nav-mobile-item={DEMO_HEADER_ACTIONS.entrar.target}
+                    data-moy-nav-status="demonstrativo"
+                    data-moy-nav-stage={DEMO_HEADER_ACTIONS.entrar.stage}
+                    onClick={() => openNotice(DEMO_HEADER_ACTIONS.entrar, menuBtnRef.current)}
+                    className="moy-d1v3-heading inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full border border-[#082446]/20 bg-white px-4 text-sm font-bold text-[#082446]"
+                  >
+                    Entrar
+                  </button>
+                  <a
+                    href="#planos"
+                    onClick={() => setMenuOpen(false)}
+                    className="moy-d1v3-btn-dark moy-d1v3-heading inline-flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-full border-0 bg-[#082446] px-5 text-sm font-bold text-white no-underline"
+                  >
+                    <span>Conhecer os planos</span>
+                    <ArrowUpRight className="h-4 w-4 text-[#EA731A]" aria-hidden="true" />
+                  </a>
+                </>
+              )}
             </div>
           </div>
         )}

@@ -28,10 +28,9 @@ export default function RegisterPage() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     const sp = new URLSearchParams(window.location.search);
-    const plan = (sp.get("plan") || sp.get("plano") || "").trim().toLowerCase();
+    const plan = savePendingPlan(sp.get("plan") || sp.get("plano"));
     if (plan) {
       setSelectedPlanParam(plan);
-      window.localStorage.setItem("moy_pending_plan", plan);
     }
   }, []);
   const [email, setEmail] = useState("");

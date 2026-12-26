@@ -266,7 +266,37 @@ export function DashboardShell({
 
         {!focusMode && <MobileBottomNav />}
         <SelectPositionModal />
-        {accessStatus && !accessStatus.has_access && pathname !== "/assinatura" && (
+        {accessStatus &&
+          !accessStatus.has_access &&
+          !["/assinatura", "/perfil", "/privacidade-e-dados", "/preferencias-de-cookies", "/contato", "/suporte", "/verificar-contrato"].some(
+            (allowed) => pathname === allowed || pathname?.startsWith(`${allowed}/`)
+          ) && (() => {
+            const accessState = String(accessStatus.state || "TRIAL_EXPIRED").toUpperCase();
+            const isAdminBlocked = accessState === "ACCESS_BLOCKED" || accessState === "SUSPENDED" || accessState === "BLOCKED";
+            const isPaymentPending = accessState === "PAYMENT_PENDING";
+            const isSubExpired = accessState === "SUBSCRIPTION_EXPIRED";
+            const modalBadge = isAdminBlocked
+              ? "Acesso administrativo suspenso"
+              : isPaymentPending
+              ? "Pagamento PIX pendente"
+              : isSubExpired
+              ? "Assinatura expirada"
+              : "Período de teste gratuito encerrado";
+            const modalTitle = isAdminBlocked
+              ? "Sua conta está temporariamente suspensa"
+              : isPaymentPending
+              ? "Seu pagamento PIX está pendente"
+              : isSubExpired
+              ? "Sua assinatura MOY expirou"
+              : "Seu teste grátis de 7 dias terminou";
+            const modalDesc = isAdminBlocked
+              ? "O acesso aos módulos de estudo foi suspenso administrativamente. Entre em contato com suporte@moy.ia.br para regularização."
+              : isPaymentPending
+              ? "Conclua ou verifique o pagamento PIX em Minha Assinatura para liberar imediatamente seus estudos."
+              : isSubExpired
+              ? "Escolha um dos planos abaixo para renovar seu acesso via PIX na AbacatePay. Todo o seu progresso foi preservado."
+              : "Escolha uma das 3 opções abaixo para continuar seus estudos na MOY com checkout seguro via AbacatePay. Todo o seu progresso foi preservado.";
+            return (
           <div
             className="fixed inset-0 z-[1150] bg-[#082446]/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
             role="dialog"
@@ -277,19 +307,51 @@ export function DashboardShell({
             <div className="w-full max-w-4xl rounded-3xl bg-white border border-[#082446]/15 p-6 sm:p-8 shadow-2xl space-y-6 my-auto">
               <div className="text-center space-y-2">
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#EA731A]/15 text-[#082446] text-xs font-extrabold uppercase tracking-wider">
-                  Período de teste gratuito encerrado
+                  {modalBadge}
                 </span>
                 <h2
                   id="trial-expired-modal-title"
                   className="text-2xl sm:text-3xl font-extrabold text-[#082446] tracking-tight"
                 >
-                  Seu teste grátis de 7 dias terminou
+                  {modalTitle}
                 </h2>
                 <p className="text-sm text-[#082446]/75 max-w-xl mx-auto">
-                  Escolha uma das 3 opções abaixo para continuar seus estudos na MOY com checkout seguro via AbacatePay. Todo o seu progresso foi preservado.
+                  {modalDesc}
                 </p>
               </div>
 
+              {isAdminBlocked ? (
+                <div className="rounded-2xl border border-red-200 bg-red-50/70 p-5 text-center space-y-3">
+                  <p className="text-sm font-medium text-[#082446]">
+                    Enquanto o bloqueio administrativo estiver ativo, não é possível contratar um novo plano para contornar a restrição.
+                  </p>
+                  <div className="flex flex-wrap items-center justify-center gap-3">
+                    <a
+                      href="mailto:suporte@moy.ia.br"
+                      className="inline-flex items-center justify-center rounded-xl bg-[#082446] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#0d3566]"
+                    >
+                      Falar com suporte@moy.ia.br
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => router.push("/perfil")}
+                      className="inline-flex items-center justify-center rounded-xl border border-[#082446]/20 bg-white px-4 py-2.5 text-sm font-bold text-[#082446] hover:bg-[#F4F1E8]"
+                    >
+                      Minha conta
+                    </button>
+                  </div>
+                </div>
+              ) : isPaymentPending ? (
+                <div className="rounded-2xl border border-[#EA731A]/30 bg-[#F4F1E8]/60 p-5 text-center space-y-3">
+                  <button
+                    type="button"
+                    onClick={() => router.push("/assinatura")}
+                    className="inline-flex items-center justify-center rounded-xl bg-[#EA731A] px-6 py-3 text-sm font-extrabold text-white hover:bg-[#d86512]"
+                  >
+                    Acompanhar pagamento PIX →
+                  </button>
+                </div>
+              ) : (
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 {[
                   {
@@ -376,9 +438,40 @@ export function DashboardShell({
                   </div>
                 ))}
               </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#082446]/10 pt-4 text-xs text-[#082446]/70">
+                <div className="flex items-center gap-4">
+                  <button type="button" onClick={() => router.push("/perfil")} className="underline hover:text-[#082446]">
+                    Minha conta
+                  </button>
+                  <button type="button" onClick={() => router.push("/privacidade-e-dados")} className="underline hover:text-[#082446]">
+                    Privacidade e dados
+                  </button>
+                  <a href="mailto:suporte@moy.ia.br" className="underline hover:text-[#082446]">
+                    Suporte
+                  </a>
+                </div>
+                <button
+                  type="button"
+                  data-testid="trial-modal-logout-btn"
+                  onClick={async () => {
+                    try {
+                      await fetchApi("/auth/logout", { method: "POST" });
+                    } catch {
+                      // ignore
+                    }
+                    router.push("/login");
+                  }}
+                  className="font-bold text-[#082446] hover:text-[#EA731A]"
+                >
+                  Sair da conta
+                </button>
+              </div>
             </div>
           </div>
-        )}
+            );
+          })()}
       </div>
           </QuestionModalProvider>
     </StudyProvider>

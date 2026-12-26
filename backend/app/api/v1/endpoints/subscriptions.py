@@ -233,6 +233,26 @@ async def check_pix_payment_status(
     db: AsyncSession = Depends(get_db),
 ):
     """Consulta status em tempo real de uma cobrança PIX na AbacatePay e sincroniza estados terminais não pagos."""
+    # Garante isolamento entre contas: usuário comum só consulta cobranças próprias
+    if current_user.role not in (UserRoleEnum.ADMIN, UserRoleEnum.SUPERADMIN):
+        owner_row = (
+            await db.execute(
+                sa_text(
+                    "SELECT user_id FROM pix_discount_usages WHERE provider_payment_id = :pid "
+                    "UNION ALL "
+                    "SELECT user_id FROM customer_contracts WHERE external_payment_id = :pid "
+                    "UNION ALL "
+                    "SELECT user_id FROM subscriptions WHERE external_payment_id = :pid "
+                    "LIMIT 1"
+                ),
+                {"pid": payment_id},
+            )
+        ).mappings().first()
+        if not owner_row:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Cobrança PIX não encontrada.")
+        if str(owner_row["user_id"]) != str(current_user.id):
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Acesso negado a esta cobrança PIX.")
+
     result = await payment_provider.check_transparent_status(payment_id)
     raw_status = str(
         (result.get("data") or {}).get("status")
@@ -659,13 +679,40 @@ async def abacatepay_payment_webhook(
 
         pix_row = (
             await db.execute(
-                sa_text("SELECT id, user_id, plan_code FROM pix_discount_usages WHERE provider_payment_id = :pid LIMIT 1"),
+                sa_text("SELECT id, user_id, plan_code, final_amount_cents FROM pix_discount_usages WHERE provider_payment_id = :pid LIMIT 1"),
                 {"pid": payment_id},
             )
         ).mappings().first()
 
-        user_id = pix_row["user_id"] if pix_row and pix_row.get("user_id") else None
-        plan_code = pix_row["plan_code"] if pix_row and pix_row.get("plan_code") else None
+        contract_row = (
+            await db.execute(
+                sa_text(
+                    "SELECT c.user_id, o.plan_code, o.final_price_cents "
+                    "FROM customer_contracts c JOIN commercial_offer_snapshots o ON o.id = c.offer_snapshot_id "
+                    "WHERE c.external_payment_id = :pid LIMIT 1"
+                ),
+                {"pid": payment_id},
+            )
+        ).mappings().first()
+
+        user_id = (
+            (pix_row["user_id"] if pix_row and pix_row.get("user_id") else None)
+            or (contract_row["user_id"] if contract_row and contract_row.get("user_id") else None)
+        )
+        plan_code = (
+            (pix_row["plan_code"] if pix_row and pix_row.get("plan_code") else None)
+            or (contract_row["plan_code"] if contract_row and contract_row.get("plan_code") else None)
+        )
+
+        # Validação contra pagamento atribuído a outro usuário
+        if user_id and metadata.get("user_id") and str(metadata.get("user_id")) != str(user_id):
+            db.add(SubscriptionEvent(
+                user_id=user_id,
+                event_type="ABACATEPAY_WEBHOOK_USER_MISMATCH",
+                event_metadata={"event": event_name, "payment_id": payment_id, "meta_user_id": str(metadata.get("user_id"))},
+            ))
+            await db.commit()
+            raise HTTPException(status_code=400, detail="Pagamento divergente de usuário.")
 
         # Fallback por metadata caso o checkout tenha sido criado via /checkouts/create ou /checkout/{plan_code}
         if not user_id and metadata.get("user_id"):
@@ -688,6 +735,48 @@ async def abacatepay_payment_webhook(
         plan = (await db.execute(select(SubscriptionPlan).where(SubscriptionPlan.code == plan_code.upper()))).scalar_one_or_none()
         if not plan:
             return {"received": True, "action": "plan_not_found"}
+
+        # Validação de valor pago contra preço canônico do plano/contrato (em centavos inteiros)
+        from app.services.plan_pricing import pix_price_cents
+        raw_paid_amount = inner_obj.get("amount") if inner_obj.get("amount") is not None else data_obj.get("amount")
+        if raw_paid_amount is not None:
+            try:
+                paid_amount_cents = int(raw_paid_amount)
+            except Exception:
+                raise HTTPException(status_code=400, detail="Valor de pagamento inválido no webhook.")
+            expected_cents = None
+            if pix_row and pix_row.get("final_amount_cents") is not None:
+                expected_cents = int(pix_row["final_amount_cents"])
+            elif contract_row and contract_row.get("final_price_cents") is not None:
+                expected_cents = int(contract_row["final_price_cents"])
+            canonical_pix_cents = pix_price_cents(plan.code, int(plan.price_cents))
+            allowed_amounts = {canonical_pix_cents, int(plan.price_cents)}
+            if expected_cents is not None:
+                allowed_amounts = {expected_cents}
+            if paid_amount_cents not in allowed_amounts:
+                db.add(SubscriptionEvent(
+                    user_id=user_id,
+                    event_type="ABACATEPAY_WEBHOOK_AMOUNT_MISMATCH",
+                    event_metadata={
+                        "event": event_name,
+                        "payment_id": payment_id,
+                        "paid_amount_cents": paid_amount_cents,
+                        "allowed_amounts": sorted(allowed_amounts),
+                    },
+                ))
+                await db.commit()
+                raise HTTPException(status_code=400, detail="Valor pago divergente do plano contratado.")
+
+        # Não ativa assinatura para conta bloqueada administrativamente
+        target_user = (await db.execute(select(User).where(User.id == user_id))).scalar_one_or_none()
+        if target_user and not target_user.is_active:
+            db.add(SubscriptionEvent(
+                user_id=user_id,
+                event_type="ABACATEPAY_WEBHOOK_BLOCKED_USER",
+                event_metadata={"event": event_name, "payment_id": payment_id},
+            ))
+            await db.commit()
+            raise HTTPException(status_code=403, detail="Conta bloqueada administrativamente.")
 
         prev_ent = await entitlement_service.get_latest_entitlement(db, user_id)
         base_start = now

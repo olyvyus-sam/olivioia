@@ -165,6 +165,13 @@ const COMPARISON_ROWS: ComparisonRow[] = [
 export function MoyPlansSection({ id = "planos" }: { id?: string }) {
   const [compareOpen, setCompareOpen] = useState<boolean>(false);
   const [selectedPlan, setSelectedPlan] = useState<PlanCardData | null>(null);
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (typeof document !== "undefined") {
+      setIsAuthenticated(document.cookie.includes("moy_csrf_token="));
+    }
+  }, []);
   const [textZoomHigh, setTextZoomHigh] = useState<boolean>(false);
 
   useEffect(() => {
@@ -320,11 +327,8 @@ export function MoyPlansSection({ id = "planos" }: { id?: string }) {
                       : plan.id === "semestral"
                       ? "Assinar com 8% OFF"
                       : "Garantir Anual (10% OFF)";
-                  const hasToken =
-                    typeof window !== "undefined" &&
-                    document.cookie.includes("moy_csrf_token=");
                   const targetHref = isCommercialMode
-                    ? hasToken
+                    ? isAuthenticated
                       ? `/assinatura?plan=${plan.id}`
                       : `/register?plan=${plan.id}`
                     : "/contato";

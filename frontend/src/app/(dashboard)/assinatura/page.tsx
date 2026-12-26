@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, CreditCard, Download, RefreshCw, ShieldCheck, Sparkles, Zap } from "lucide-react";
 import { fetchApi } from "@/lib/api";
+import { clearPendingPlan, normalizeAllowedPlan, readPendingPlan } from "@/lib/pending-plan";
 import { PLAN_OFFERS } from "@/lib/plan-offers";
 import { trackMarketingEvent } from "@/lib/tracking";
 import { PlanLockBadge, useEntitlements } from "@/contexts/entitlements-context";
@@ -209,11 +210,13 @@ export default function AssinaturaPage() {
   useEffect(() => {
     if (typeof window === "undefined" || plans.length === 0 || contractModalPlan) return;
     const sp = new URLSearchParams(window.location.search);
-    const requested = (sp.get("plan") || sp.get("plano") || window.localStorage.getItem("moy_pending_plan") || "").trim().toLowerCase();
+    const requested =
+      normalizeAllowedPlan(sp.get("plan") || sp.get("plano")) ||
+      readPendingPlan();
     if (!requested) return;
     const matched = plans.find((p) => p.code.toLowerCase() === requested);
     if (matched) {
-      window.localStorage.removeItem("moy_pending_plan");
+      clearPendingPlan();
       handleOpenContractCheckout(matched.code);
     }
   }, [plans]);

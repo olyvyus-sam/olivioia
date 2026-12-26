@@ -147,6 +147,15 @@ async def accept_contract_and_start_checkout(
             detail="É obrigatório ler e aceitar o Contrato de Prestação de Serviços antes de prosseguir para o pagamento.",
         )
 
+    # Não permite contornar bloqueio administrativo via nova contratação
+    from app.services.access_control import AccessControlService
+    access_state = await AccessControlService.evaluate_user_access(db, current_user)
+    if not current_user.is_active or access_state.get("state") == "ACCESS_BLOCKED":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Conta bloqueada administrativamente. Entre em contato com suporte@moy.ia.br.",
+        )
+
     code = body.plan_code.upper().strip()
     if code not in ("TRIMESTRAL", "SEMESTRAL", "ANUAL"):
         raise HTTPException(status_code=400, detail="Plano inválido.")
