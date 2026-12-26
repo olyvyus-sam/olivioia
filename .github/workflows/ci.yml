@@ -53,15 +53,65 @@ jobs:
           pip install -r requirements.txt
           pip install flake8 mypy aiosqlite
 
-      - name: Testes Unitários e de Integração
+      - name: Executar Migrações Oficiais Alembic (PostgreSQL 16)
         env:
-          DATABASE_URL: "sqlite+aiosqlite:///:memory:"
+          DATABASE_URL: "postgresql+asyncpg://concurso_user:concurso_dev_password_secret@127.0.0.1:5432/concurso_db"
           ENVIRONMENT: test
           PYTHONPATH: "."
         run: |
           cd backend
-          python -m pytest tests/test_b1_security_homologation.py tests/test_notice_parser.py tests/test_ssot_homologation.py tests/test_etapa5a1_homologation.py tests/test_board_intelligence.py tests/test_question_gateway.py tests/test_moy_commercial_pricing_contract.py tests/test_nvidia_lightning_integration.py tests/test_study_tools_readiness_homologation.py --noconftest -o asyncio_mode=auto -q
+          alembic upgrade head
+          alembic current
+
+      - name: Testes Consolidados Backend (PostgreSQL 16 Real)
+        env:
+          DATABASE_URL: "postgresql+asyncpg://concurso_user:concurso_dev_password_secret@127.0.0.1:5432/concurso_db"
+          REDIS_URL: "redis://127.0.0.1:6379/0"
+          ENVIRONMENT: test
+          PYTHONPATH: "."
+        run: |
+          cd backend
+          python -m pytest \
+            tests/test_b1_security_homologation.py \
+            tests/test_notice_parser.py \
+            tests/test_ssot_homologation.py \
+            tests/test_etapa5a1_homologation.py \
+            tests/test_board_intelligence.py \
+            tests/test_moy_intelligence_engine.py \
+            tests/test_question_gateway.py \
+            tests/test_moy_commercial_pricing_contract.py \
+            tests/test_nvidia_lightning_integration.py \
+            tests/test_study_tools_readiness_homologation.py \
+            --noconftest -W ignore -o asyncio_mode=auto -q
 
       - name: Teste de Isolamento de Infraestrutura
         run: |
           python tests/test_isolation.py
+
+  frontend-checks:
+    name: Frontend TypeScript, Lint, Vitest & Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Código
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Instalar Dependências & Validar Frontend
+        env:
+          NEXT_PUBLIC_API_URL: "/api/v1"
+          NEXT_PUBLIC_APP_ENV: "staging"
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: |
+          cd frontend
+          npm ci --no-audit --no-fund
+          npx tsc --noEmit
+          npm run lint
+          npx vitest run
+          npm run build
