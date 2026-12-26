@@ -48,6 +48,26 @@ async def _reset_all_maintenance_scopes() -> None:
     await invalidate_maintenance_cache()
 
 
+
+async def _complete_mfa_csrf(client, r_login):
+    from app.services.admin_mfa_service import compute_totp_code
+    csrf = client.cookies.get("moy_csrf_token") or r_login.cookies.get("moy_csrf_token") or ""
+    tok = r_login.json()["access_token"]
+    hdrs = {"Authorization": f"Bearer {tok}", "X-CSRF-Token": csrf}
+    # Prova B1: pré-MFA bloqueia acesso administrativo com 403
+    r_pre = await client.get("/api/v1/admin/maintenance", headers=hdrs)
+    assert r_pre.status_code == 403
+    r_setup = await client.post("/api/v1/auth/admin/mfa/setup", headers=hdrs)
+    assert r_setup.status_code == 200, r_setup.text
+    secret = r_setup.json()["manual_entry_key"]
+    code, _ = compute_totp_code(secret)
+    r_conf = await client.post("/api/v1/auth/admin/mfa/confirm", headers=hdrs, json={"code": code})
+    assert r_conf.status_code == 200, r_conf.text
+    new_csrf = client.cookies.get("moy_csrf_token") or r_conf.cookies.get("moy_csrf_token") or csrf
+    hdrs["X-CSRF-Token"] = new_csrf
+    return hdrs
+
+
 @pytest.mark.asyncio
 async def test_etapa01_admin_auth_cookie_revocation_and_rbac():
     await _reset_all_maintenance_scopes()
@@ -75,10 +95,11 @@ async def test_etapa01_admin_auth_cookie_revocation_and_rbac():
         assert "maintenance:global" in me_data["permissions"]
         assert me_data["active_sessions_count"] >= 1
 
+        admin_hdrs = await _complete_mfa_csrf(client, r_login)
         # 4. Atribui perfil readonly ao segundo admin via RBAC
         r_assign = await client.put(
             f"/api/v1/admin/rbac/users/{readonly_id}/role",
-            headers={"Authorization": f"Bearer {admin_token}"},
+            headers=admin_hdrs,
             json={"rbac_role": "readonly", "reason": "Teste de menor privilégio RBAC"},
         )
         assert r_assign.status_code == 200
@@ -87,14 +108,14 @@ async def test_etapa01_admin_auth_cookie_revocation_and_rbac():
         # 5. Segundo admin (readonly) consegue LER manutenção, mas é BLOQUEADO (403) ao tentar ALTERAR
         r_ro_login = await client.post("/api/v1/auth/admin/login", json={"email": readonly_email, "password": readonly_pwd})
         assert r_ro_login.status_code == 200
-        ro_token = r_ro_login.json()["access_token"]
+        ro_hdrs = await _complete_mfa_csrf(client, r_ro_login)
 
-        r_ro_read = await client.get("/api/v1/admin/maintenance", headers={"Authorization": f"Bearer {ro_token}"})
+        r_ro_read = await client.get("/api/v1/admin/maintenance", headers=ro_hdrs)
         assert r_ro_read.status_code == 200
 
         r_ro_write = await client.put(
             "/api/v1/admin/maintenance/landing_page",
-            headers={"Authorization": f"Bearer {ro_token}"},
+            headers=ro_hdrs,
             json={"enabled": True, "reason": "Tentativa não autorizada"},
         )
         assert r_ro_write.status_code == 403
