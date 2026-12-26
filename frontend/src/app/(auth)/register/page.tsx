@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { CreditCard, Eye, EyeOff, Lock, Mail, User } from "lucide-react";
 import { BrandLogo } from "@/components/ui/brand-logo";
 import { fetchApi } from "@/lib/api";
+import { savePendingPlan } from "@/lib/pending-plan";
 
 function formatCpfMask(value: string): string {
   const digits = value.replace(/\D/g, "").slice(0, 11);
