@@ -1,362 +1,273 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  CheckCircle2,
-  RefreshCw,
-  Search,
-  ShieldAlert,
-  ShieldCheck,
-  UserCheck,
-  UserX,
-  Users,
-  X,
-} from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Eye, Gift, Lock, RefreshCw, Search, ShieldOff, Unlock, Users } from "lucide-react";
 import { fetchAdminApi } from "@/lib/admin-api";
 
-interface AdminUserRow {
+interface UserAxes {
+  role: string;
+  registration: string;
+  access: string;
+  contract: string;
+  financial: string;
+  trial: string;
+  engagement: string;
+  privacy: string;
+}
+
+interface EssentialUserRow {
   id: string;
   full_name: string;
   email: string;
-  cpf?: string;
   role: string;
   is_active: boolean;
-  created_at?: string | null;
-  access_state: string;
-  has_access: boolean;
-  expires_at?: string | null;
-  days_remaining?: number | null;
+  created_at: string | null;
+  entitlement_status: string | null;
+  attempts_30d: number;
+  axes: UserAxes;
 }
 
-interface OverviewUsersResp {
-  metrics: Record<string, number>;
-  users: AdminUserRow[];
+interface UserDetail {
+  id: string;
+  full_name: string;
+  email: string;
+  role: string;
+  is_active: boolean;
+  axes: UserAxes;
+  pedagogical_aggregate: { question_attempts_30d: number; simulated_exams_total: number; privacy_notice: string };
+  subscriptions: Array<{ id: string; status: string; created_at: string | null }>;
+  payments: Array<{ id: string; gross_brl: string | null; payment_method: string; status: string; competence_date: string }>;
+  audit_history: Array<{ action: string; actor: string; created_at: string | null }>;
 }
 
-const surfaceCard: React.CSSProperties = {
-  backgroundColor: "var(--surface)",
-  color: "var(--charcoal)",
-  border: "1px solid var(--border-subtle)",
-};
-
-const subtleBlock: React.CSSProperties = {
-  backgroundColor: "var(--surface-subtle)",
-  color: "var(--charcoal)",
-  border: "1px solid var(--border-subtle)",
-};
-
-export default function GestaoUsuariosPage() {
-  const [data, setData] = useState<OverviewUsersResp | null>(null);
+export default function AdminUsersEssentialPage() {
+  const [items, setItems] = useState<EssentialUserRow[]>([]);
+  const [total, setTotal] = useState(0);
+  const [q, setQ] = useState("");
+  const [roleFilter, setRoleFilter] = useState("");
+  const [activeFilter, setActiveFilter] = useState("");
+  const [offset, setOffset] = useState(0);
+  const limit = 25;
   const [loading, setLoading] = useState(true);
-  const [searchTerm, setSearchTerm] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [grantDays, setGrantDays] = useState<number>(30);
-  const [grantPlan, setGrantPlan] = useState<string>("ANUAL");
-  const [busyUserId, setBusyUserId] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [selected, setSelected] = useState<UserDetail | null>(null);
 
-  const loadUsers = useCallback(async () => {
+  const load = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
-      const res = await fetchAdminApi<OverviewUsersResp>("/subscriptions/admin/overview");
-      setData(res);
+      const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+      if (q.trim()) params.set("q", q.trim());
+      if (roleFilter) params.set("role", roleFilter);
+      if (activeFilter) params.set("is_active", activeFilter);
+      const res = await fetchAdminApi<{ total: number; items: EssentialUserRow[] }>(
+        `/admin/essential/users?${params.toString()}`
+      );
+      setItems(res.items || []);
+      setTotal(res.total || 0);
     } catch (err: any) {
-      setFeedback({ type: "error", text: err?.message || "Erro ao carregar usuários." });
+      setError(err?.message || "Erro ao consultar base de usuários.");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [q, roleFilter, activeFilter, offset]);
 
   useEffect(() => {
-    loadUsers();
-  }, [loadUsers]);
+    load();
+  }, [load]);
 
-  const handleGrantAccess = async (user: AdminUserRow) => {
-    setBusyUserId(user.id);
-    setFeedback(null);
+  const openDetail = async (id: string) => {
+    setError(null);
     try {
-      await fetchAdminApi(`/subscriptions/admin/users/${user.id}/grant-access`, {
+      const det = await fetchAdminApi<UserDetail>(`/admin/essential/users/${id}`);
+      setSelected(det);
+    } catch (err: any) {
+      setError(err?.message || "Falha ao carregar perfil do usuário.");
+    }
+  };
+
+  const runAction = async (
+    u: EssentialUserRow,
+    action: "block" | "unblock" | "revoke_sessions" | "grant_courtesy" | "revoke_courtesy"
+  ) => {
+    const reason = window.prompt(`Justificativa obrigatória para "${action}" em ${u.email} (mín. 5 caracteres):`);
+    if (!reason || reason.trim().length < 5) return;
+    setFeedback(null);
+    setError(null);
+    try {
+      await fetchAdminApi(`/admin/essential/users/${u.id}/action`, {
         method: "POST",
-        body: JSON.stringify({
-          days: grantDays,
-          plan_code: grantPlan,
-          reason: `Concessão via Console /gestao (${grantPlan} • ${grantDays}d)`,
-        }),
+        body: JSON.stringify({ action, reason: reason.trim(), courtesy_days: 30 }),
       });
-      setFeedback({ type: "success", text: `Plano ${grantPlan} (${grantDays} dias) concedido para ${user.email}.` });
-      await loadUsers();
+      setFeedback(`Ação "${action}" executada e auditada para ${u.email}.`);
+      await load();
+      if (selected?.id === u.id) await openDetail(u.id);
     } catch (err: any) {
-      setFeedback({ type: "error", text: err?.message || "Falha ao conceder acesso." });
-    } finally {
-      setBusyUserId(null);
+      setError(err?.message || "Falha ao executar ação administrativa.");
     }
   };
-
-  const handleRevokeAccess = async (user: AdminUserRow) => {
-    setBusyUserId(user.id);
-    setFeedback(null);
-    try {
-      await fetchAdminApi(`/subscriptions/admin/users/${user.id}/revoke-access`, {
-        method: "POST",
-      });
-      setFeedback({ type: "success", text: `Acesso revogado para ${user.email}.` });
-      await loadUsers();
-    } catch (err: any) {
-      setFeedback({ type: "error", text: err?.message || "Falha ao revogar acesso." });
-    } finally {
-      setBusyUserId(null);
-    }
-  };
-
-  const handleToggleActive = async (user: AdminUserRow) => {
-    setBusyUserId(user.id);
-    setFeedback(null);
-    try {
-      await fetchAdminApi(`/admin/users/${user.id}/status`, {
-        method: "PATCH",
-        body: JSON.stringify({ is_active: !user.is_active }),
-      });
-      setFeedback({
-        type: "success",
-        text: `Conta ${!user.is_active ? "reativada" : "desativada"}: ${user.email}.`,
-      });
-      await loadUsers();
-    } catch (err: any) {
-      setFeedback({ type: "error", text: err?.message || "Erro ao atualizar status da conta." });
-    } finally {
-      setBusyUserId(null);
-    }
-  };
-
-  const handleChangeRole = async (user: AdminUserRow, nextRole: string) => {
-    if (nextRole === user.role) return;
-    setBusyUserId(user.id);
-    setFeedback(null);
-    try {
-      await fetchAdminApi(`/admin/users/${user.id}/status`, {
-        method: "PATCH",
-        body: JSON.stringify({ role: nextRole }),
-      });
-      setFeedback({
-        type: "success",
-        text: `Papel de ${user.email} alterado para "${nextRole}".`,
-      });
-      await loadUsers();
-    } catch (err: any) {
-      setFeedback({ type: "error", text: err?.message || "Erro ao alterar papel do usuário." });
-    } finally {
-      setBusyUserId(null);
-    }
-  };
-
-  const filteredUsers = useMemo(() => {
-    const list = data?.users || [];
-    const q = searchTerm.trim().toLowerCase();
-    return list.filter((u) => {
-      if (statusFilter !== "all" && u.access_state !== statusFilter) return false;
-      if (!q) return true;
-      return (
-        (u.full_name || "").toLowerCase().includes(q) ||
-        (u.email || "").toLowerCase().includes(q) ||
-        (u.cpf || "").toLowerCase().includes(q)
-      );
-    });
-  }, [data?.users, searchTerm, statusFilter]);
 
   return (
-    <div className="d-flex flex-column gap-4 pb-5">
-      <div className="rounded-4 p-4 shadow-sm d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3" style={surfaceCard}>
+    <div className="container-fluid px-0" data-testid="module-users-essential">
+      <div className="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
         <div>
-          <h1 className="h4 fw-extrabold mb-1 d-flex align-items-center gap-2">
-            <Users className="w-6 h-6 text-gold" />
-            Usuários, Trials &amp; Controle de Acessos
+          <h1 className="h4 fw-bold mb-1 d-flex align-items-center gap-2">
+            <Users size={22} className="text-primary" />
+            Módulo 03 — Usuários & Assinantes ({total})
           </h1>
-          <p className="mb-0" style={{ fontSize: "0.95rem", color: "var(--muted-text)" }}>
-            Busque estudantes, conceda ou revogue dias de acesso, gerencie contas ativas e atribua papéis.
+          <p className="text-muted small mb-0">
+            Classificação multidimensional em 8 eixos independentes (Papel, Cadastro, Acesso, Contrato, Financeiro, Trial, Engajamento e Privacidade).
           </p>
         </div>
-        <div className="d-flex align-items-center gap-2">
-          <label htmlFor="grant-days" className="small fw-semibold mb-0">Concessão padrão:</label>
-          <select
-            id="grant-days"
-            className="form-select form-select-sm"
-            style={{ width: "120px", minHeight: "40px" }}
-            value={grantDays}
-            onChange={(e) => setGrantDays(Number(e.target.value))}
-          >
-            <option value={7}>7 dias</option>
-            <option value={15}>15 dias</option>
-            <option value={30}>30 dias</option>
-            <option value={90}>90 dias</option>
-            <option value={365}>365 dias</option>
-          </select>
-          <button
-            type="button"
-            onClick={loadUsers}
-            disabled={loading}
-            className="btn btn-sm btn-navy px-3"
-            style={{ minHeight: "40px", color: "#DFC079" }}
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-          </button>
+        <button type="button" className="btn btn-sm btn-outline-secondary" onClick={load} disabled={loading}>
+          <RefreshCw size={14} className="me-1" />Atualizar
+        </button>
+      </div>
+
+      {error && <div className="alert alert-danger py-2 small">{error}</div>}
+      {feedback && <div className="alert alert-success py-2 small">{feedback}</div>}
+
+      <div className="card border-0 shadow-sm mb-3">
+        <div className="card-body py-3">
+          <div className="row g-2 align-items-center">
+            <div className="col-12 col-md-5">
+              <div className="input-group input-group-sm">
+                <span className="input-group-text"><Search size={14} /></span>
+                <input
+                  className="form-control"
+                  placeholder="Buscar por nome ou e-mail..."
+                  value={q}
+                  onChange={(e) => { setOffset(0); setQ(e.target.value); }}
+                />
+              </div>
+            </div>
+            <div className="col-6 col-md-3">
+              <select className="form-select form-select-sm" value={roleFilter} onChange={(e) => { setOffset(0); setRoleFilter(e.target.value); }}>
+                <option value="">Todos os papéis</option>
+                <option value="student">Estudante</option>
+                <option value="admin">Administrador</option>
+              </select>
+            </div>
+            <div className="col-6 col-md-2">
+              <select className="form-select form-select-sm" value={activeFilter} onChange={(e) => { setOffset(0); setActiveFilter(e.target.value); }}>
+                <option value="">Todos status</option>
+                <option value="true">Ativos</option>
+                <option value="false">Bloqueados</option>
+              </select>
+            </div>
+            <div className="col-12 col-md-2 text-end small text-muted">
+              Exibindo {items.length} de {total}
+            </div>
+          </div>
         </div>
       </div>
 
-      {feedback && (
-        <div className={`alert ${feedback.type === "success" ? "alert-success" : "alert-danger"} d-flex justify-content-between align-items-center mb-0`}>
-          <span className="small fw-semibold">{feedback.text}</span>
-          <button type="button" className="btn btn-sm btn-link p-0" onClick={() => setFeedback(null)}>
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
-
-      {/* Filtros */}
-      <div className="rounded-4 p-4 shadow-sm" style={surfaceCard}>
-        <div className="row g-3 align-items-end mb-4">
-          <div className="col-12 col-md-6">
-            <label htmlFor="user-search" className="form-label fw-semibold mb-1" style={{ fontSize: "0.875rem" }}>
-              Buscar usuário (nome, e-mail ou CPF)
-            </label>
-            <div className="input-group">
-              <span className="input-group-text">
-                <Search className="w-4 h-4" />
-              </span>
-              <input
-                id="user-search"
-                type="text"
-                className="form-control"
-                style={{ minHeight: "42px" }}
-                placeholder="Digite nome, e-mail ou CPF..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
-            </div>
-          </div>
-
-          <div className="col-12 col-md-4">
-            <label htmlFor="user-status-filter" className="form-label fw-semibold mb-1" style={{ fontSize: "0.875rem" }}>
-              Estado de Acesso
-            </label>
-            <select
-              id="user-status-filter"
-              className="form-select"
-              style={{ minHeight: "42px" }}
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-            >
-              <option value="all">Todos ({data?.users?.length || 0})</option>
-              <option value="TRIAL_ACTIVE">Trial Ativo</option>
-              <option value="TRIAL_EXPIRED">Trial Expirado</option>
-              <option value="SUBSCRIPTION_ACTIVE">Assinante Pago</option>
-              <option value="ACCESS_GRANTED_ADMIN">Acesso Concedido / Admin</option>
-              <option value="ACCESS_BLOCKED">Bloqueado</option>
-            </select>
-          </div>
-
-          <div className="col-12 col-md-2">
-            <label htmlFor="grant-plan-select" className="form-label small fw-semibold mb-1" style={{ color: "var(--muted-text)" }}>
-              Plano p/ concessão
-            </label>
-            <select
-              id="grant-plan-select"
-              className="form-select"
-              style={{ minHeight: "42px" }}
-              value={grantPlan}
-              onChange={(e) => setGrantPlan(e.target.value)}
-            >
-              <option value="ANUAL">ANUAL</option>
-              <option value="SEMESTRAL">SEMESTRAL</option>
-              <option value="TRIMESTRAL">TRIMESTRAL</option>
-            </select>
-          </div>
-        </div>
-
+      <div className="card border-0 shadow-sm mb-4">
         <div className="table-responsive">
-          <table className="table align-middle mb-0" style={{ fontSize: "0.9rem" }}>
-            <thead>
-              <tr style={{ color: "var(--muted-text)", fontSize: "0.8rem" }}>
-                <th className="py-3">Usuário</th>
-                <th className="py-3">Acesso</th>
-                <th className="py-3">Papel</th>
-                <th className="py-3">Conta</th>
-                <th className="py-3 text-end">Ações</th>
+          <table className="table table-sm table-hover align-middle small mb-0">
+            <thead className="table-light">
+              <tr>
+                <th>Usuário</th>
+                <th>Papel / Cadastro</th>
+                <th>Acesso / Contrato</th>
+                <th>Financeiro / Trial</th>
+                <th>Engajamento / Privacidade</th>
+                <th>Ações Auditadas</th>
               </tr>
             </thead>
             <tbody>
-              {filteredUsers.map((u) => (
-                <tr key={u.id}>
-                  <td className="py-3">
-                    <div className="fw-bold">{u.full_name}</div>
-                    <div style={{ fontSize: "0.825rem", color: "var(--muted-text)" }}>{u.email}</div>
-                  </td>
-                  <td className="py-3">
-                    <span
-                      className={`badge rounded-pill ${
-                        u.has_access ? "bg-success" : "bg-secondary"
-                      }`}
-                    >
-                      {u.access_state}
-                    </span>
-                    {u.days_remaining !== null && u.days_remaining !== undefined && (
-                      <div style={{ fontSize: "0.78rem", color: "var(--muted-text)" }} className="mt-1">
-                        {u.days_remaining}d restantes
+              {items.length === 0 ? (
+                <tr><td colSpan={6} className="text-center text-muted py-4">Nenhum usuário encontrado.</td></tr>
+              ) : (
+                items.map((u) => (
+                  <tr key={u.id}>
+                    <td>
+                      <div className="fw-semibold">{u.full_name}</div>
+                      <div className="text-muted" style={{ fontSize: "0.75rem" }}>{u.email}</div>
+                    </td>
+                    <td>
+                      <span className="badge text-bg-dark me-1">{u.axes.role}</span>
+                      <span className="badge text-bg-light border">{u.axes.registration}</span>
+                    </td>
+                    <td>
+                      <span className={`badge me-1 ${u.axes.access === "enabled" ? "text-bg-success" : "text-bg-danger"}`}>{u.axes.access}</span>
+                      <span className="badge text-bg-info text-dark">{u.axes.contract}</span>
+                    </td>
+                    <td>
+                      <span className="badge text-bg-light border me-1">{u.axes.financial}</span>
+                      <span className="badge text-bg-warning text-dark">{u.axes.trial}</span>
+                    </td>
+                    <td>
+                      <span className="badge text-bg-secondary me-1">{u.axes.engagement}</span>
+                      <span className="badge text-bg-light border">{u.axes.privacy}</span>
+                    </td>
+                    <td className="text-nowrap">
+                      <div className="d-flex flex-wrap gap-1">
+                        <button type="button" className="btn btn-xs btn-outline-primary py-0 px-2" onClick={() => openDetail(u.id)} title="Ver perfil">
+                          <Eye size={12} />
+                        </button>
+                        {u.is_active ? (
+                          <button type="button" className="btn btn-xs btn-outline-danger py-0 px-2" onClick={() => runAction(u, "block")} title="Bloquear">
+                            <Lock size={12} />
+                          </button>
+                        ) : (
+                          <button type="button" className="btn btn-xs btn-outline-success py-0 px-2" onClick={() => runAction(u, "unblock")} title="Desbloquear">
+                            <Unlock size={12} />
+                          </button>
+                        )}
+                        <button type="button" className="btn btn-xs btn-outline-secondary py-0 px-2" onClick={() => runAction(u, "revoke_sessions")} title="Revogar sessões">
+                          <ShieldOff size={12} />
+                        </button>
+                        <button type="button" className="btn btn-xs btn-outline-info py-0 px-2" onClick={() => runAction(u, "grant_courtesy")} title="Conceder cortesia 30d">
+                          <Gift size={12} />
+                        </button>
                       </div>
-                    )}
-                  </td>
-                  <td className="py-3">
-                    <select
-                      className="form-select form-select-sm"
-                      style={{ width: "118px" }}
-                      disabled={busyUserId === u.id}
-                      value={u.role}
-                      onChange={(e) => handleChangeRole(u, e.target.value)}
-                    >
-                      <option value="student">student</option>
-                      <option value="auditor">auditor</option>
-                      <option value="admin">admin</option>
-                    </select>
-                  </td>
-                  <td className="py-3">
-                    <span className={`badge rounded-pill ${u.is_active ? "bg-success" : "bg-danger"}`}>
-                      {u.is_active ? "Ativa" : "Desativada"}
-                    </span>
-                  </td>
-                  <td className="py-3 text-end">
-                    <div className="d-inline-flex flex-wrap justify-content-end gap-1.5">
-                      <button
-                        type="button"
-                        disabled={busyUserId === u.id}
-                        onClick={() => handleGrantAccess(u)}
-                        className="btn btn-sm btn-emerald px-2.5"
-                      >
-                        +{grantDays}d
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busyUserId === u.id}
-                        onClick={() => handleRevokeAccess(u)}
-                        className="btn btn-sm btn-outline-warning px-2.5"
-                      >
-                        Revogar
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busyUserId === u.id}
-                        onClick={() => handleToggleActive(u)}
-                        className={`btn btn-sm ${u.is_active ? "btn-outline-danger" : "btn-outline-success"} px-2.5`}
-                        title={u.is_active ? "Desativar conta" : "Ativar conta"}
-                      >
-                        {u.is_active ? <UserX className="w-3.5 h-3.5" /> : <UserCheck className="w-3.5 h-3.5" />}
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
+        <div className="card-footer bg-white d-flex justify-content-between align-items-center py-2">
+          <button type="button" className="btn btn-sm btn-outline-secondary" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - limit))}>
+            Anterior
+          </button>
+          <span className="small text-muted">Página {Math.floor(offset / limit) + 1}</span>
+          <button type="button" className="btn btn-sm btn-outline-secondary" disabled={offset + limit >= total} onClick={() => setOffset(offset + limit)}>
+            Próxima
+          </button>
+        </div>
       </div>
+
+      {selected && (
+        <div className="card border-primary shadow-sm mb-4">
+          <div className="card-header bg-primary bg-opacity-10 d-flex justify-content-between align-items-center">
+            <strong>Perfil Consolidado: {selected.full_name} ({selected.email})</strong>
+            <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => setSelected(null)}>Fechar</button>
+          </div>
+          <div className="card-body small">
+            <div className="mb-2 text-muted">{selected.pedagogical_aggregate.privacy_notice}</div>
+            <div className="d-flex flex-wrap gap-3 mb-3">
+              <span><strong>Questões (30d):</strong> {selected.pedagogical_aggregate.question_attempts_30d}</span>
+              <span><strong>Simulados:</strong> {selected.pedagogical_aggregate.simulated_exams_total}</span>
+              <span><strong>Assinaturas:</strong> {selected.subscriptions.length}</span>
+              <span><strong>Pagamentos:</strong> {selected.payments.length}</span>
+            </div>
+            <div className="fw-semibold mb-1">Histórico Auditável Recente</div>
+            {selected.audit_history.length === 0 ? (
+              <div className="text-muted">Nenhum evento de auditoria administrativa para este usuário.</div>
+            ) : (
+              <ul className="mb-0">
+                {selected.audit_history.map((a, i) => (
+                  <li key={i}><code>{a.action}</code> por {a.actor} em {a.created_at ? new Date(a.created_at).toLocaleString("pt-BR") : "—"}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

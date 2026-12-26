@@ -20,6 +20,8 @@ import {
 } from "lucide-react";
 import { fetchAdminApi } from "@/lib/admin-api";
 import { MaintenanceControlCenter } from "@/components/admin/maintenance-control-center";
+import { ExecutiveEssentialOverview } from "@/components/admin/executive-essential-overview";
+import { PriorityActionsPanel } from "@/components/admin/priority-actions-panel";
 
 interface ExecutiveSummary {
   admin_user: { id: string; full_name: string; email: string };
@@ -393,6 +395,10 @@ export default function GestaoOverviewPage() {
           </section>
 
           <MaintenanceControlCenter compact={true} />
+
+          <ExecutiveEssentialOverview />
+
+          <PriorityActionsPanel />
 
           <section className="rounded-4 p-4 shadow-sm" style={surfaceCard}>
             <div className="d-flex justify-content-between align-items-center mb-3 pb-2" style={{ borderBottom: "1px solid var(--border-subtle)" }}>

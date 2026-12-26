@@ -153,3 +153,6 @@ from app.models.question_gateway import (
 
 from app.models.control_center import AdminSession, AdminRoleAssignment, MaintenanceScopeState, MaintenanceHistory  # noqa: F401
 
+
+from app.models.essential_ops import PriorityAction, FinancialVendor, FinancialExpense, FinancialRevenue, WebhookEventLog, CommercialCoupon  # noqa: F401
+
