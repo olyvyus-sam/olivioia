@@ -125,7 +125,7 @@ const PLANOS_CONFIG: LandingPageConfig = {
   faqs: [
     {
       pergunta: "Quais são as formas de pagamento aceitas?",
-      resposta: "Aceitamos pagamento via PIX (com 5%, 8% ou 10% de desconto conforme o plano) e cartão pelo checkout seguro integrado à plataforma.",
+      resposta: "Aceitamos pagamento antecipado via PIX pelo checkout seguro integrado (AbacatePay), com 5%, 8% ou 10% de desconto conforme o plano escolhido e sem renovação automática surpresa.",
     },
     {
       pergunta: "Qual plano tem o melhor custo-benefício?",

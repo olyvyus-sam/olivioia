@@ -419,7 +419,7 @@ export default function AssinaturaPage() {
             <div className="card bg-white border border-gold rounded-4 p-4 shadow-sm">
               <h2 className="h6 fw-extrabold text-navy mb-3 d-flex align-items-center gap-2">
                 <Sparkles className="w-4 h-4 text-gold" />
-                Planos Disponíveis (Liberação Automática via PIX / Cartão)
+                Planos Disponíveis (Liberação Automática via PIX)
               </h2>
               <div className="row g-3">
                 {plans.map((plan) => {
