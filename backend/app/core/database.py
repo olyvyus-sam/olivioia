@@ -4,14 +4,11 @@ from sqlalchemy.orm import declarative_base
 from app.core.config import settings
 
 # Engine assíncrono para o PostgreSQL isolado
-engine = create_async_engine(
-    settings.DATABASE_URL,
-    echo=settings.SQL_ECHO,
-    future=True,
-    pool_pre_ping=True,
-    pool_size=10,
-    max_overflow=20,
-)
+_engine_kwargs = {"echo": settings.SQL_ECHO, "future": True, "pool_pre_ping": True}
+if not str(settings.DATABASE_URL).startswith("sqlite"):
+    _engine_kwargs.update({"pool_size": 10, "max_overflow": 20})
+
+engine = create_async_engine(settings.DATABASE_URL, **_engine_kwargs)
 
 # Fábrica de sessões assíncronas
 AsyncSessionLocal = async_sessionmaker(
