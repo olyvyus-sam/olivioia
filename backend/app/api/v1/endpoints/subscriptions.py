@@ -166,6 +166,7 @@ async def get_public_plans(
     checkout_enabled = settings.CHECKOUT_ENABLED and settings.PAYMENTS_ENABLED
     if settings.BRAND_NAME.strip().casefold() == "moy" and checkout_enabled:
         try:
+            checkout_enabled = bool(settings.MOY_CONTRACT_ACTIVE)
             await get_active_contract_version(db)
         except Exception:
             # Sem versão MOY publicada e ativa, nenhuma interface deve anunciar checkout.
@@ -230,6 +231,8 @@ async def create_abacatepay_checkout(
     """
     Cria cobrança PIX transparente na AbacatePay com o valor calculado do plano persistido.
     """
+    if settings.BRAND_NAME.strip().casefold() == "moy":
+        raise HTTPException(403, detail={"code":"MOY_CONTRACT_ACCEPTANCE_REQUIRED"})
     return await payment_provider.create_checkout_session(db, current_user.id, plan_code)
 
 
@@ -751,10 +754,12 @@ async def abacatepay_payment_webhook(
 
     now = datetime.now(timezone.utc)
 
-    moy = settings.BRAND_NAME.lower() == "moy"
+    moy = settings.BRAND_NAME.strip().casefold() == "moy"
     if moy:
         if not x_webhook_signature:
             raise HTTPException(401, "Assinatura necessária.")
+        if settings.ENVIRONMENT == "staging" and not is_dev_mode:
+            raise HTTPException(400, "Evento fora do ambiente de teste.")
         await db.execute(sa_text("SELECT pg_advisory_xact_lock(hashtext(:pid))"), {"pid":payment_id})
     if event_name in ("transparent.completed", "checkout.completed", "billing.paid", "pix.paid"):
         existing_sub = (
@@ -907,12 +912,19 @@ async def abacatepay_payment_webhook(
             user_id=user_id, event_type="ABACATEPAY_PAYMENT_CONFIRMED",
             event_metadata={"event": event_name, "payment_id": payment_id, "plan_code": plan_code.upper(), "expires_at": expires_at.isoformat()},
         ))
-        await db.commit()
-        try:
-            from app.services.contracts_service import finalize_contract_on_payment_confirmed
-            contract_number = await finalize_contract_on_payment_confirmed(db, payment_id)
-        except Exception:
-            contract_number = None
+        from app.services.contracts_service import finalize_contract_on_payment_confirmed
+        if moy:
+            # A formalização confirma a transação junto com assinatura e acesso.
+            contract_number = await finalize_contract_on_payment_confirmed(db, payment_id, schema_ready=True)
+            if not contract_number:
+                raise HTTPException(409, "Contrato não formalizado.")
+            await db.commit()
+        else:
+            await db.commit()
+            try:
+                contract_number = await finalize_contract_on_payment_confirmed(db, payment_id)
+            except Exception:
+                contract_number = None
         return {
             "received": True,
             "action": "subscription_activated",
@@ -1126,7 +1138,7 @@ class JourneyEvent(BaseModel):
 async def collect_journey(body: JourneyEvent, request: Request, db: AsyncSession = Depends(get_db)):
     if settings.BRAND_NAME.lower() != "moy" or not body.consent:
         return
-    if body.event == "plan" and not body.plan:
+    if (body.event == "plan") != bool(body.plan):
         raise HTTPException(422,"Plano obrigatório")
     import hashlib
     key = hmac.new(settings.SECRET_KEY.encode(),body.session.bytes,hashlib.sha256).hexdigest()

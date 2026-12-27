@@ -1,5 +1,6 @@
 "use client";
 
+import { trialAttribution } from "@/lib/cookie-consent";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -62,6 +63,7 @@ export default function RegisterPage() {
 
     try {
       await fetchApi("/auth/register", {
+        headers: trialAttribution(),
         method: "POST",
         body: JSON.stringify({
           full_name: fullName,

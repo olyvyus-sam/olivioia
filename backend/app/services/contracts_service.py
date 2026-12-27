@@ -717,9 +717,11 @@ async def create_and_persist_contract(
 async def finalize_contract_on_payment_confirmed(
     db: AsyncSession,
     external_payment_id: str,
+    *, schema_ready: bool = False,
 ) -> Optional[str]:
     """Chamado de forma idempotente pelo webhook AbacatePay ao confirmar pagamento."""
-    await ensure_contracts_schema(db)
+    if not schema_ready:
+        await ensure_contracts_schema(db)
     row = (
         await db.execute(
             sa_text("""
@@ -834,6 +836,8 @@ async def seed_moy_contract_version(db: AsyncSession, activate: bool = False) ->
     ).mappings().first()
     if t_row:
         template_id = t_row["id"]
+        if activate and await db.scalar(sa_text("SELECT id FROM contract_versions WHERE template_id=:id AND status='active' AND version!='1.0-MOY'"), {"id":template_id}):
+            raise ValueError("Outra versão MOY já está ativa.")
         if activate:
             await db.execute(
                 sa_text("UPDATE contract_templates SET is_active = TRUE WHERE id = :id"),
@@ -885,11 +889,13 @@ async def seed_moy_contract_version(db: AsyncSession, activate: bool = False) ->
                 "version_status": "active" if activate else "draft",
             },
         )
+        if activate:
+            await db.execute(sa_text("UPDATE contract_versions SET published_at=now() WHERE id=:id"), {"id":ver_id})
         await db.commit()
         return {"id": str(ver_id), "version": "1.0-MOY", "content_sha256": sha, "is_active": bool(activate)}
-    if activate and v_row["status"] != "active":
+    if activate:
         await db.execute(
-            sa_text("UPDATE contract_versions SET status = 'active' WHERE id = :id"),
+            sa_text("UPDATE contract_versions SET status = 'active', published_at=COALESCE(published_at,now()) WHERE id = :id"),
             {"id": v_row["id"]},
         )
         await db.commit()

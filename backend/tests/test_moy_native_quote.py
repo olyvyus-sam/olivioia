@@ -11,3 +11,14 @@ def test_native_quote(code,n):
     row["customerFee"] += 1
     with pytest.raises(ValueError):
         verified_installments(quote,base,code)
+
+
+@pytest.mark.asyncio
+async def test_moy_checkout_requires_contract(monkeypatch):
+    from fastapi import HTTPException
+    from app.api.v1.endpoints import subscriptions as routes
+    monkeypatch.setattr(routes.settings, "BRAND_NAME", "MOY")
+    with pytest.raises(HTTPException) as err:
+        await routes.create_abacatepay_checkout("ANUAL", None, None)
+    assert err.value.status_code == 403
+    assert err.value.detail["code"] == "MOY_CONTRACT_ACCEPTANCE_REQUIRED"

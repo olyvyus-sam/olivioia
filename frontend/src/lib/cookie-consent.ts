@@ -157,6 +157,14 @@ export async function saveCookiePreferences(
   return prefs;
 }
 
+export function trialAttribution(): Record<string,string> {
+  try {
+    const id = getSavedCookiePreferences()?.analytics && sessionStorage.getItem("moy.journey");
+    if (id) return {"X-Moy-Trial-Session": id};
+  } catch { /* cadastro também funciona sem armazenamento */ }
+  return {};
+}
+
 export function recordJourney(event: "visit" | "cta" | "register" | "modal" | "plan", plan?: string) {
   try {
     if (!getSavedCookiePreferences()?.analytics) return;

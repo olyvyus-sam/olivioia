@@ -114,6 +114,7 @@ async def test_webhook_rejects_divergent_payment_amount():
     plan = SimpleNamespace(id=uuid.uuid4(), code="TRIMESTRAL", price_cents=12990, duration_months=3)
     req = _make_request({
         "event": "transparent.completed",
+        "devMode": True,
         "data": {
             "id": "pay_tampered_1",
             "amount": 100,
@@ -156,6 +157,7 @@ async def test_webhook_rejects_cross_user_payment_mismatch():
     uid_b = uuid.uuid4()
     req = _make_request({
         "event": "transparent.completed",
+        "devMode": True,
         "data": {
             "id": "pay_cross_user_1",
             "amount": 12340,

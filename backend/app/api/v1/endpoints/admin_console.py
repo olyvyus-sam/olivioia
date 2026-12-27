@@ -174,6 +174,11 @@ async def get_executive_summary(
               (SELECT count(DISTINCT user_id) FROM question_attempts WHERE created_at>now()-interval '7 days') AS "Responderam questões em 7 dias",
               (SELECT count(*) FROM customer_contracts WHERE payment_status='pending'
                 AND external_payment_id IS NOT NULL AND accepted_at<now()-interval '1 hour') AS "Pendentes há mais de 1h",
+              (SELECT count(*) FROM customer_contracts c JOIN commercial_offer_snapshots o ON c.offer_snapshot_id=o.id
+                WHERE c.external_payment_id IS NOT NULL AND c.payment_status='pending' AND o.payment_method LIKE 'PIX%'
+                  AND c.accepted_at < now()-interval '1 hour') AS "PIX sem confirmação após 1h",
+              (SELECT count(*) FROM customer_contracts c WHERE c.payment_status='confirmed'
+                AND NOT EXISTS(SELECT 1 FROM financial_revenues r WHERE r.gateway_tx_id=c.external_payment_id)) AS "A conciliar",
               (SELECT sum(gross_cents) FROM financial_revenues WHERE status IN ('confirmed','settled')) AS "Bruto (centavos)",
               (SELECT sum(discount_cents) FROM financial_revenues WHERE status IN ('confirmed','settled')) AS "Descontos (centavos)",
               (SELECT sum(fee_cents) FROM financial_revenues WHERE status IN ('confirmed','settled')) AS "Tarifas (centavos)",
@@ -183,6 +188,11 @@ async def get_executive_summary(
               FROM trials t LEFT JOIN paid p USING(user_id)
             """))).mappings().one())
             funnel.update(funnel.pop("detail") or {})
+            funnel["Visita → trial (%)"] = await db.scalar(text("""
+                SELECT round(100.0 * count(DISTINCT metadata->>'session') FILTER (WHERE event_type='PLG_trial')
+                    / nullif(count(DISTINCT metadata->>'session') FILTER (WHERE event_type='PLG_visit'),0),2)
+                FROM subscription_events WHERE event_type IN ('PLG_visit','PLG_trial')
+            """))
             for label,event in [("Visitas consentidas","visit"),("Cliques","cta"),("Cadastro iniciado","register"),
                                 ("Modal exibido","modal"),("Plano selecionado","plan"),("Checkout iniciado","CHECKOUT")]:
                 funnel[label] = await db.scalar(text("""

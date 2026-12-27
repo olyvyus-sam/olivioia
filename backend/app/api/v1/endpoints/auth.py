@@ -285,6 +285,21 @@ async def register(
     trial_eligible = await register_trial_in_ledger(db, cpf_hmac=cpf_hmac, user_id=user.id)
     if trial_eligible:
         await access_control_service.create_single_trial_for_user(db, user.id)
+        session = request.headers.get("X-Moy-Trial-Session")
+        if settings.BRAND_NAME.lower() == "moy" and session:
+            import hmac
+            from app.models.subscription import SubscriptionEvent
+            try:
+                sid = uuid.UUID(session)
+            except ValueError:
+                sid = None
+            if sid:
+                key = hmac.new(settings.SECRET_KEY.encode(), sid.bytes, "sha256").hexdigest()
+                if await db.scalar(select(SubscriptionEvent.id).where(
+                    SubscriptionEvent.event_type == "PLG_visit",
+                    SubscriptionEvent.event_metadata["session"].astext == key,
+                ).limit(1)):
+                    db.add(SubscriptionEvent(event_type="PLG_trial", event_metadata={"session": key}))
     else:
         await record_security_event(
             db,
