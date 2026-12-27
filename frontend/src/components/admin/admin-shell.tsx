@@ -8,6 +8,7 @@ import {
   BarChart3,
   BookOpen,
   Bot,
+  Radar,
   CheckSquare,
   CreditCard,
   Database,
@@ -80,6 +81,7 @@ const ADMIN_DIMENSIONS: NavDimension[] = [
     title: "D — Gestão Tecnológica",
     items: [
       { name: "11. Central de IA", href: "/gestao/ia", icon: Bot },
+      { name: "11B. Fontes & MCP", href: "/gestao/fontes-mcp", icon: Radar },
       { name: "12. Infraestrutura & Serviços", href: "/gestao/infraestrutura", aliases: ["/gestao/auditoria"], icon: Activity },
       { name: "13. Qualidade & Homologação", href: "/gestao/qualidade", icon: CheckSquare },
     ],

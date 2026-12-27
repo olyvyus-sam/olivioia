@@ -42,9 +42,17 @@ async def check_health(db: AsyncSession = Depends(get_db)):
 
     services_status["qdrant"] = await _check_http_service(f"{settings.CONCURSO_QDRANT_URL.rstrip('/')}/readyz")
     services_status["ollama"] = await _check_http_service(f"{settings.CONCURSO_OLLAMA_BASE_URL.rstrip('/')}/api/tags")
-    services_status["mcp"] = await _check_http_service(f"{settings.CONCURSO_MCP_URL.rstrip('/')}/health")
+    if settings.MOY_MCP_LEGACY_FALLBACK_ENABLED:
+        services_status["mcp"] = await _check_http_service(f"{settings.CONCURSO_MCP_URL.rstrip('/')}/health")
+    else:
+        # MOY MCP Intelligence Gateway independente (saúde da app não depende de provedor externo)
+        from app.services.moy_mcp.circuit_breaker import circuit_breaker_registry
+        cb_state = circuit_breaker_registry.get("pci_concursos").state
+        services_status["mcp"] = "healthy" if settings.MOY_MCP_ENABLED else "disabled"
+        services_status["moy_mcp_pci"] = "healthy" if cb_state != "OPEN" else "degraded_circuit_open"
 
-    is_all_healthy = all(s == "healthy" for s in services_status.values())
+    core_keys = ("api", "database", "redis", "qdrant", "ollama")
+    is_all_healthy = all(services_status.get(k) == "healthy" for k in core_keys)
     return HealthCheckResponse(
         status="healthy" if is_all_healthy else "degraded",
         environment=settings.ENVIRONMENT,

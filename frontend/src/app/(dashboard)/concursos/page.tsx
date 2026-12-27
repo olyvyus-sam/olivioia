@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import { fetchApi } from "@/lib/api";
 import { EditalToSessionWizard } from "@/components/concursos/edital-to-session-wizard";
+import { MoyMcpRadar } from "@/components/concursos/moy-mcp-radar";
 import { AlignmentBadge } from "@/components/ui/alignment-badge";
 
 interface PositionItem {
@@ -2059,6 +2060,7 @@ export default function ConcursosCatalogPage() {
                   }
                   return (
                     <div className="d-flex flex-column gap-2">
+      <MoyMcpRadar />
                       {list.map((doc) => (
                         <div
                           key={doc.id}
