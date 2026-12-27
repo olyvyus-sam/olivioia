@@ -1,10 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { recordJourney } from "@/lib/cookie-consent";
+import { useRef, useEffect, useState } from "react";
 import { CheckCircle2, FileText, Printer, ShieldCheck, X } from "lucide-react";
 import { fetchApi } from "@/lib/api";
 
+const brl=(v:number)=>(v/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 export interface ContractPreviewResponse {
+  public_key?: string;
+  customer?: Record<string,string>;
+  options?: {count:number;total:number;fee:number;installment:number}[];
   contract_version_id: string;
   contract_version: string;
   terms_version: string;
@@ -57,13 +62,14 @@ export interface AcceptAndCheckoutResponse {
 }
 
 interface ContractCheckoutModalProps {
+  card?: boolean;
   planCode: string | null;
   onClose: () => void;
   onSuccess: (result: AcceptAndCheckoutResponse, planCode: string) => void;
 }
 
 export function ContractCheckoutModal({
-  planCode,
+  planCode, card=false,
   onClose,
   onSuccess,
 }: ContractCheckoutModalProps) {
@@ -74,6 +80,37 @@ export function ContractCheckoutModal({
   // NUNCA pré-marcar o aceite contratual (exigência legal CDC / Decreto 7.962/2013)
   const [accepted, setAccepted] = useState(false);
 
+  const [count,setCount] = useState(1);
+  const [phone,setPhone] = useState("");
+  const [ready,setReady] = useState(false);
+  const sdk = useRef<any>(null);
+  useEffect(() => {
+    if (!planCode) setCount(1);
+  },[planCode]);
+  useEffect(() => {
+    if (!preview?.public_key || !card || loading) return;
+    let cancelled=false;
+    const mount = async () => {
+      if (cancelled) return;
+      try {
+        const instance = (window as any).AbacatePay.create({
+          publicKey:preview.public_key,amount:preview.final_price_cents,
+          onCardChange:({canTokenize}:{canTokenize:boolean}) => { if (!cancelled) setReady(canTokenize); },
+        });
+        sdk.current=instance;
+        await instance.mount("#moy-card");
+      } catch { if (!cancelled) setError("Não foi possível iniciar o formulário seguro."); }
+    };
+    const script = document.createElement("script");
+    if ((window as any).AbacatePay) void mount();
+    else {
+      script.src="https://abacatepay.com/abacatepay.js";
+      script.onload=mount;
+      script.onerror=()=>setError("Formulário seguro indisponível.");
+      document.head.appendChild(script);
+    }
+    return () => {cancelled=true; sdk.current=null; setReady(false); script.remove();};
+  },[preview,card,loading]);
   useEffect(() => {
     if (!planCode) {
       setPreview(null);
@@ -82,6 +119,8 @@ export function ContractCheckoutModal({
       return;
     }
 
+    recordJourney("plan",planCode.toUpperCase());
+    setPreview(null);
     let cancelled = false;
     setLoading(true);
     setError(null);
@@ -89,7 +128,7 @@ export function ContractCheckoutModal({
 
     fetchApi<ContractPreviewResponse>("/contracts/preview", {
       method: "POST",
-      body: JSON.stringify({ plan_code: planCode }),
+      body: JSON.stringify({ plan_code: planCode, method:card?"card":"pix",count }),
     })
       .then((res) => {
         if (!cancelled) setPreview(res);
@@ -106,7 +145,7 @@ export function ContractCheckoutModal({
     return () => {
       cancelled = true;
     };
-  }, [planCode]);
+  }, [planCode,card,count]);
 
   if (!planCode) return null;
 
@@ -134,15 +173,17 @@ export function ContractCheckoutModal({
   };
 
   const handleConfirmAndPay = async () => {
-    if (!accepted || !planCode) return;
+    if (!accepted || !preview || submitting || !planCode) return;
     setSubmitting(true);
     setError(null);
     try {
+      const token=card ? (await sdk.current.tokenize({...preview.customer,cellphone:phone})).token : undefined;
       const result = await fetchApi<AcceptAndCheckoutResponse>("/contracts/accept-and-checkout", {
         method: "POST",
         body: JSON.stringify({
           plan_code: planCode,
-          accepted_contract: true,
+          accepted_contract: true, offer:preview.offer_code, digest:preview.content_sha256,
+          version_id:preview.contract_version_id, method:card?"card":"pix",count,token,cellphone:card?phone:undefined,
         }),
       });
       onSuccess(result, planCode);
@@ -199,6 +240,16 @@ export function ContractCheckoutModal({
 
           {error && <div className="alert alert-danger py-2 px-3 small mb-0">{error}</div>}
 
+            {card && preview && !loading && <section className="p-3">
+              <label>Parcelamento com acréscimo
+                <select className="form-select" disabled={submitting} value={count} onChange={e=>{setAccepted(false);setPreview(null);setCount(Number(e.target.value));}}>
+                  {preview.options?.map(o=><option key={o.count} value={o.count}>{o.count}x de aproximadamente {brl(o.installment)} · Total {brl(o.total)} · Acréscimo {brl(o.fee)}</option>)}
+                </select>
+              </label>
+              <p>Referência {preview.original_price_formatted}. A última parcela pode variar em centavos por arredondamento.</p>
+              <label>Celular com DDD<input type="tel" className="form-control" value={phone} onChange={e=>setPhone(e.target.value.replace(/\D/g,"").slice(0,13))}/></label>
+              <div id="moy-card" />
+            </section>}
           {preview && !loading && (
             <>
               {/* Resumo Comercial */}
@@ -345,12 +396,12 @@ export function ContractCheckoutModal({
           </button>
           <button
             type="button"
-            disabled={!preview || !accepted || submitting}
+            disabled={!preview || !accepted || submitting || (card && (!ready || phone.length<10))}
             onClick={handleConfirmAndPay}
             className="btn btn-gold text-navy fw-extrabold px-4"
           >
             {submitting
-              ? "Registrando contrato e gerando PIX..."
+              ? "Registrando contratação..."
               : "Aceitar Contrato e Prosseguir para Pagamento →"}
           </button>
         </div>

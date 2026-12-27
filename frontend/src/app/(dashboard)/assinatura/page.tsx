@@ -70,6 +70,7 @@ export default function AssinaturaPage() {
   const [pauseMsg, setPauseMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [checkoutBusyPlan, setCheckoutBusyPlan] = useState<string | null>(null);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [card, setCard] = useState(false);
   const [activePix, setActivePix] = useState<AbacateCheckoutResult | null>(null);
   const [copiedPix, setCopiedPix] = useState(false);
   const [checkingPix, setCheckingPix] = useState(false);
@@ -97,6 +98,10 @@ export default function AssinaturaPage() {
     const ck = result.checkout;
     if (ck.mode === "hosted_checkout" && ck.url) {
       window.open(ck.url, "_blank", "noopener,noreferrer");
+    }
+    if (ck.mode === "card") {
+      setCheckoutError(["FAILED","DECLINED","CANCELLED"].includes(ck.status || "") ? "Pagamento recusado." : "Aguardando confirmação do cartão. Consulte Minha Assinatura.");
+      return;
     }
     setActivePix({
       ...ck,
@@ -217,6 +222,7 @@ export default function AssinaturaPage() {
     const matched = plans.find((p) => p.code.toLowerCase() === requested);
     if (matched) {
       clearPendingPlan();
+      setCard(sp.get("payment_method")==="card");
       handleOpenContractCheckout(matched.code);
     }
   }, [plans]);
@@ -463,7 +469,7 @@ export default function AssinaturaPage() {
                         <button
                           type="button"
                           disabled={checkoutBusyPlan === plan.code}
-                          onClick={() => handleOpenContractCheckout(plan.code)}
+                          onClick={() => {setCard(false);handleOpenContractCheckout(plan.code)}}
                           className="btn btn-gold text-navy fw-extrabold w-100"
                         >
                           {isAnual
@@ -618,7 +624,7 @@ export default function AssinaturaPage() {
         </>
       )}
 
-      <ContractCheckoutModal
+      <ContractCheckoutModal card={card}
         planCode={contractModalPlan}
         onClose={() => setContractModalPlan(null)}
         onSuccess={handleContractAccepted}

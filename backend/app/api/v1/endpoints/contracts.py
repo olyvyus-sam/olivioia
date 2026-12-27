@@ -3,6 +3,11 @@ Endpoints de Contratação Eletrônica, Meus Contratos, Download PDF privado,
 Verificação Pública de Integridade (sem PII) e Módulo Administrativo de Contratos.
 """
 import os
+import httpx
+from typing import Literal
+from pydantic import SecretStr
+from app.services.plan_pricing import verified_installments, sandbox_card_available
+from app.models.subscription import SubscriptionEvent
 from typing import Annotated, Optional
 import uuid
 
@@ -47,10 +52,17 @@ def _require_admin(user: User) -> None:
 
 
 class ContractPreviewRequest(BaseModel):
+    method: Literal["pix", "card"] = "pix"
+    count: int = Field(default=1, ge=1, le=12, strict=True)
     plan_code: str = Field(..., min_length=3, max_length=30)
 
 
-class AcceptAndCheckoutRequest(BaseModel):
+class AcceptAndCheckoutRequest(ContractPreviewRequest):
+    offer: str | None = Field(default=None, pattern=r"^PROP-[0-9]{8}-[A-F0-9]{6}$")
+    digest: str | None = None
+    version_id: uuid.UUID | None = None
+    token: SecretStr | None = None
+    cellphone: str | None = Field(default=None,pattern=r"^[0-9]{10,13}$")
     plan_code: str = Field(..., min_length=3, max_length=30)
     accepted_contract: bool = False
     session_id: Optional[str] = Field(default=None, max_length=80)
@@ -116,6 +128,42 @@ async def verify_contract_integrity(
 # ROTAS AUTENTICADAS — FLUXO DE CONTRATAÇÃO & MEUS CONTRATOS
 # ==============================================================================
 
+async def _offer(db, user, body):
+    code = body.plan_code.strip().upper()
+    card = None
+    full = False
+    if settings.BRAND_NAME.lower() == "moy":
+        if not settings.PAYMENTS_ENABLED or not settings.CHECKOUT_ENABLED or settings.PAYMENT_PROVIDER != "abacatepay":
+            raise HTTPException(503, "Contratação indisponível.")
+        key = settings.ABACATEPAY_API_KEY
+        if not ((settings.ENVIRONMENT == "staging" and key.startswith("abc_dev_")) or
+                (settings.ENVIRONMENT == "production" and key.startswith("abc_prod_"))):
+            raise HTTPException(503, "Ambiente de pagamento incompatível.")
+        full = bool(await db.scalar(sa_text("""
+            SELECT EXISTS(SELECT 1 FROM customer_contracts c JOIN commercial_offer_snapshots o ON c.offer_snapshot_id=o.id
+              WHERE c.user_id=:uid AND c.payment_status='confirmed' AND o.discount_percentage>0)
+            OR EXISTS(SELECT 1 FROM pix_discount_usages p WHERE
+              (p.user_id=:uid OR to_jsonb(p)->>'cpf_hash'=:h) AND upper(p.status) IN ('PAID','CONFIRMED','RECEIVED'))
+        """), {"uid": user.id, "h": user.cpf_hmac}))
+    if body.method == "card":
+        if not sandbox_card_available(settings):
+            raise HTTPException(403, "Cartão indisponível.")
+        base = (await build_dynamic_contract_preview(db,user,code))["original_price_cents"]
+        try:
+            async with httpx.AsyncClient(timeout=10) as client:
+                response = await client.get("https://api.abacatepay.com/v2/transparents/quote",
+                    params={"amount":base,"passFeesToCustomer":"true"},headers=payment_provider._get_headers())
+                options = verified_installments(response.raise_for_status().json()["data"],base,code)
+            card = next(row for row in options if row["count"] == body.count)
+        except (httpx.HTTPError, ValueError, KeyError, TypeError, StopIteration):
+            raise HTTPException(409, "Cotação indisponível. Revise as parcelas.") from None
+    preview = await build_dynamic_contract_preview(db,user,code,offer=getattr(body,"offer",None),card=card,full_pix=full)
+    if card:
+        preview.update(options=options, public_key=settings.ABACATEPAY_CHECKOUT_PUBLIC_KEY,
+                       customer={"name":user.full_name,"email":user.email,"taxId":"".join(filter(str.isdigit,user.cpf or ""))})
+    return preview
+
+
 @router.post("/preview")
 async def preview_electronic_contract(
     body: ContractPreviewRequest,
@@ -125,7 +173,7 @@ async def preview_electronic_contract(
     """Gera prévia dinâmica do contrato com dados reais validados exclusivamente no backend."""
     _require_active_moy_contract()
     try:
-        return await build_dynamic_contract_preview(db, current_user, body.plan_code)
+        return await _offer(db, current_user, body)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
@@ -161,11 +209,22 @@ async def accept_contract_and_start_checkout(
     if code not in ("TRIMESTRAL", "SEMESTRAL", "ANUAL"):
         raise HTTPException(status_code=400, detail="Plano inválido.")
 
-    # 1. Inicia cobrança AbacatePay primeiro para obter external_payment_id real
-    checkout = await payment_provider.create_checkout_session(db, current_user.id, code)
-    payment_id = checkout.get("payment_id") or None
-
-    # 2. Persiste contrato, snapshot comercial, aceite eletrônico e gera PDF A4 privado
+    try:
+        preview = await _offer(db, current_user, body)
+    except ValueError:
+        raise HTTPException(409, "Contrato indisponível ou alterado.") from None
+    if settings.BRAND_NAME.lower() == "moy":
+        if not body.offer or body.digest != preview["content_sha256"] or str(body.version_id) != preview["contract_version_id"]:
+            raise HTTPException(409, "Condições alteradas. Leia e aceite a nova proposta.")
+        if body.method == "card" and (not body.cellphone or not body.token or not body.token.get_secret_value().startswith("ctok_")):
+            raise HTTPException(422, "Tokenização necessária.")
+        await db.execute(sa_text("SELECT id FROM users WHERE id=:id FOR UPDATE"), {"id":current_user.id})
+        if await db.scalar(sa_text("""SELECT EXISTS(SELECT 1 FROM customer_contracts
+             WHERE user_id=:id AND payment_status='pending' AND accepted_at>now()-interval '1 hour')"""),{"id":current_user.id}):
+            raise HTTPException(409,"Já existe uma contratação em processamento. Consulte Minha Assinatura.")
+        if not await db.scalar(sa_text("""SELECT id FROM contract_versions WHERE id=:v AND status='active'
+                 AND effective_at<=now() AND published_at<=now() FOR SHARE"""),{"v":body.version_id}):
+            raise HTTPException(409,"Versão alterada.")
     client_ip = request.headers.get("cf-connecting-ip") or (request.client.host if request.client else None)
     contract_info = await create_and_persist_contract(
         db=db,
@@ -174,8 +233,33 @@ async def accept_contract_and_start_checkout(
         ip_address=client_ip,
         user_agent=request.headers.get("user-agent"),
         session_id=body.session_id,
-        external_payment_id=payment_id,
+        external_payment_id=None, preview=preview,
     )
+    amount = preview["final_price_cents"]
+    if body.method == "pix":
+        checkout = await payment_provider.create_checkout_session(db,current_user.id,code,
+            full_pix=not preview["discount_percentage"],expected=amount)
+    else:
+        data = {"amount":preview["original_price_cents"], "passFeesToCustomer":True,
+                "installmentCount":body.count, "token":body.token.get_secret_value(),
+                "customer":{**preview["customer"],"cellphone":body.cellphone},
+                "externalId":contract_info["contract_id"]}
+        try:
+            async with httpx.AsyncClient(timeout=30) as client:
+                response = await client.post("https://api.abacatepay.com/v2/transparents/create",
+                    headers=payment_provider._get_headers(),json={"method":"CARD","data":data})
+                charge = response.raise_for_status().json()["data"]
+                checkout = {"mode":"card","payment_id":charge["id"],"status":charge["status"],"amount_cents":amount}
+        except (httpx.HTTPError, KeyError, TypeError, ValueError):
+            raise HTTPException(502,"Confirmação indisponível. Consulte o estado antes de tentar novamente.") from None
+    if not checkout.get("payment_id"):
+        raise HTTPException(502,"Cobrança sem identificador.")
+    await db.execute(sa_text("UPDATE customer_contracts SET external_payment_id=:pid WHERE id=:id AND user_id=:uid"),
+        {"pid":checkout["payment_id"],"id":contract_info["contract_id"],"uid":current_user.id})
+    db.add(SubscriptionEvent(user_id=current_user.id,event_type="PLG_CHECKOUT",event_metadata={
+        "payment_id":checkout["payment_id"],"method":body.method,"plan":code,"count":body.count,"total":amount}))
+    await db.commit()
+
 
     return {
         "contract": contract_info,

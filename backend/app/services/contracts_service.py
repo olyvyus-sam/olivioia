@@ -405,7 +405,7 @@ async def get_active_contract_version(db: AsyncSession) -> Dict[str, Any]:
                        cv.content_sha256, cv.change_summary, cv.published_at
                 FROM contract_versions cv
                 JOIN contract_templates ct ON ct.id = cv.template_id
-                WHERE cv.status = 'active' AND ct.is_active = TRUE AND ct.slug = :brand_slug
+                WHERE cv.status = 'active' AND ct.is_active = TRUE AND ct.slug = :brand_slug AND cv.published_at <= NOW() AND cv.effective_at <= NOW()
                 ORDER BY published_at DESC
                 LIMIT 1
             """),
@@ -414,6 +414,8 @@ async def get_active_contract_version(db: AsyncSession) -> Dict[str, Any]:
     ).mappings().first()
     if not row:
         raise ValueError("Nenhuma versão contratual ativa encontrada.")
+    if _sha256(row["content_template"]) != row["content_sha256"]:
+        raise ValueError("Integridade do contrato inválida")
     return dict(row)
 
 
@@ -421,6 +423,7 @@ async def build_dynamic_contract_preview(
     db: AsyncSession,
     user: User,
     plan_code: str,
+    *, offer=None, card=None, full_pix=False,
 ) -> Dict[str, Any]:
     """Monta proposta comercial e texto contratual preenchido exclusivamente com dados validados no backend."""
     code = plan_code.upper().strip()
@@ -442,8 +445,12 @@ async def build_dynamic_contract_preview(
     final_cents = pix_price_cents(code, original_cents)
 
     now = datetime.now(timezone.utc)
+    if full_pix or card:
+        disc_pct = 0
+        final_cents = card["total"] if card else original_cents
+    method = f"Cartão {card['count']}x (AbacatePay)" if card else "PIX (AbacatePay)"
     ends_at = now + timedelta(days=plan_meta["duration_days"])
-    offer_code = f"PROP-{now.strftime('%Y%m%d')}-{secrets.token_hex(3).upper()}"
+    offer_code = offer or f"PROP-{now.strftime('%Y%m%d')}-{secrets.token_hex(3).upper()}"
     terms_ver = legal_docs.get("terms_of_use", {}).get("version", "1.0")
     privacy_ver = legal_docs.get("privacy_policy", {}).get("version", "1.0")
 
@@ -468,7 +475,7 @@ async def build_dynamic_contract_preview(
         "{{valor_original}}": _fmt_brl(original_cents),
         "{{desconto_label}}": f"{disc_pct}% OFF no PIX" if disc_pct else "Sem desconto",
         "{{valor_final}}": _fmt_brl(final_cents),
-        "{{forma_pagamento}}": "PIX (AbacatePay)",
+        "{{forma_pagamento}}": method,
         "{{duracao_meses}}": str(plan_meta["duration_months"]),
         "{{duracao_dias}}": str(plan_meta["duration_days"]),
         "{{data_inicio}}": now.strftime("%d/%m/%Y"),
@@ -497,7 +504,7 @@ async def build_dynamic_contract_preview(
         "discount_percentage": disc_pct,
         "final_price_cents": final_cents,
         "final_price_formatted": _fmt_brl(final_cents),
-        "payment_method": "PIX (AbacatePay)",
+        "payment_method": method,
         "benefits": plan_meta["benefits"],
         "limits": plan_meta["limits"],
         "starts_at": now.isoformat(),
@@ -531,9 +538,10 @@ async def create_and_persist_contract(
     user_agent: Optional[str],
     session_id: Optional[str] = None,
     external_payment_id: Optional[str] = None,
+    preview=None,
 ) -> Dict[str, Any]:
     """Cria snapshot comercial, gera número OLV-ANO-NNNNNN, registra aceite eletrônico e gera PDF A4 privado."""
-    preview = await build_dynamic_contract_preview(db, user, plan_code)
+    preview = preview or await build_dynamic_contract_preview(db, user, plan_code)
     contract_number = await generate_next_contract_number(db)
     verification_code = secrets.token_urlsafe(18)
     now = datetime.now(timezone.utc)
@@ -650,7 +658,7 @@ async def create_and_persist_contract(
         ("Contratante", f"{user.full_name} — CPF {user.cpf or 'Não informado'} — {user.email}"),
         ("Plano Contratado", f"{preview['plan_name']} ({preview['duration_months']} meses)"),
         ("Modalidade / Renovação", preview["modality_label"]),
-        ("Valor Total", f"{preview['final_price_formatted']} (Valor base {preview['original_price_formatted']} • {preview['discount_percentage']}% OFF no PIX)"),
+        ("Valor Total", f"{preview['final_price_formatted']} (Valor base {preview['original_price_formatted']})"),
         ("Forma de Pagamento", preview["payment_method"]),
         ("Vigência Prevista", f"{starts_dt.strftime('%d/%m/%Y')} a {expires_dt.strftime('%d/%m/%Y')}"),
         ("Proposta Comercial", preview["offer_code"]),
@@ -684,7 +692,8 @@ async def create_and_persist_contract(
     await db.commit()
 
     # E-mail transacional não bloqueante (pagamento pendente)
-    send_payment_pending_email(
+    if external_payment_id:
+        send_payment_pending_email(
         to_email=user.email,
         user_name=user.full_name,
         plan_name=preview["plan_name"],
@@ -845,13 +854,15 @@ async def seed_moy_contract_version(db: AsyncSession, activate: bool = False) ->
     v_row = (
         await db.execute(
             sa_text(
-                "SELECT id, version, content_sha256, status FROM contract_versions "
+                "SELECT id, version, content_template, content_sha256, status FROM contract_versions "
                 "WHERE template_id = :tid AND version = '1.0-MOY' LIMIT 1"
             ),
             {"tid": template_id},
         )
     ).mappings().first()
     sha = _sha256(STANDARD_CONTRACT_MOY_V1_TEMPLATE)
+    if v_row and (v_row["content_sha256"] != sha or _sha256(v_row["content_template"]) != sha):
+        raise ValueError("Versão 1.0-MOY divergente. Publicação interrompida.")
     if not v_row:
         ver_id = uuid.uuid4()
         await db.execute(

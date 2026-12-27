@@ -78,7 +78,7 @@ class AbacatePayPaymentProvider(PaymentProvider):
             "Content-Type": "application/json",
         }
 
-    async def create_checkout_session(self, db: AsyncSession, user_id: uuid.UUID, plan_code: str) -> Dict[str, Any]:
+    async def create_checkout_session(self, db: AsyncSession, user_id: uuid.UUID, plan_code: str, *, full_pix=False, expected=None) -> Dict[str, Any]:
         """Cria cobrança PIX transparente com preço derivado do plano persistido."""
         import httpx
 
@@ -94,7 +94,9 @@ class AbacatePayPaymentProvider(PaymentProvider):
         headers = self._get_headers()
         base_url = settings.ABACATEPAY_API_URL.rstrip("/")
         external_id = f"olivio-{code.lower()}-{user_id}-{int(datetime.now(timezone.utc).timestamp())}"
-        amount_cents = pix_price_cents(code, int(plan.price_cents))
+        amount_cents = int(plan.price_cents) if full_pix else pix_price_cents(code, int(plan.price_cents))
+        if expected is not None and amount_cents != expected:
+            raise HTTPException(409, "Oferta alterada")
         async with httpx.AsyncClient(timeout=20.0) as client:
             resp = await client.post(
                 f"{base_url}/transparents/create",
@@ -117,7 +119,7 @@ class AbacatePayPaymentProvider(PaymentProvider):
             if resp.status_code >= 400 or body.get("error"):
                 raise HTTPException(
                     status_code=502,
-                    detail=f"Erro ao criar cobrança PIX na AbacatePay: {body.get('error') or resp.text}",
+                    detail="Cobrança PIX indisponível",
                 )
             data = body.get("data") or {}
             return {

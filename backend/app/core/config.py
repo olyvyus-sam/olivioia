@@ -100,6 +100,8 @@ class Settings(BaseSettings):
     RECURRING_BILLING_ENABLED: bool = False
     PUBLIC_PRICING_ENABLED: bool = True
     TRIAL_DURATION_HOURS: int = 168  # Exatamente 7 dias (168 horas)
+    MOY_CARD_SANDBOX: bool = False
+    ABACATEPAY_CHECKOUT_PUBLIC_KEY: str = ""
     ABACATEPAY_API_KEY: str = ""
     ABACATEPAY_API_URL: str = "https://api.abacatepay.com/v2"
     ABACATEPAY_WEBHOOK_SECRET: str = ""

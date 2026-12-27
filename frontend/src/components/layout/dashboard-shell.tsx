@@ -12,6 +12,7 @@ import { SelectPositionModal } from "@/components/modals/select-position-modal";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Navbar } from "@/components/layout/navbar";
 import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
+import { recordJourney } from "@/lib/cookie-consent";
 import { fetchApi } from "@/lib/api";
 
 interface AccessStatusResponse {
@@ -72,6 +73,14 @@ export function DashboardShell({
     };
   }, [focusMode, sidebarCollapsed, mobileMenuOpen]);
 
+  useEffect(() => {
+    const modal = document.querySelector<HTMLElement>('[data-testid="trial-expired-purchase-modal"]');
+    if (modal) {
+      recordJourney("modal");
+      modal.focus();
+    }
+  }, [accessStatus, pathname]);
+
   const toggleSidebarCollapse = () => {
     setSidebarCollapsed((prev) => {
       const next = !prev;
@@ -88,20 +97,15 @@ export function DashboardShell({
         const data = await fetchApi<AccessStatusResponse>("/subscriptions/access-status");
         setAccessStatus(data);
         const isTrialExpired = !data.has_access && String(data.state).toUpperCase() === "TRIAL_EXPIRED" && String(data.role).toLowerCase() !== "admin";
-        if (isTrialExpired) {
-          setTrialProgressLoaded(false);
-          const [plans, progress] = await Promise.allSettled([
-            fetchApi<any[]>("/subscriptions/public/plans"),
-            fetchApi<Record<string, any>>("/catalog/dashboard-stats"),
-          ]);
-          setPublicPlans(plans.status === "fulfilled" && Array.isArray(plans.value) ? plans.value : []);
-          setTrialProgress(progress.status === "fulfilled" ? progress.value : null);
-          setTrialProgressLoaded(true);
-        } else {
-          setPublicPlans([]);
-          setTrialProgress(null);
-          setTrialProgressLoaded(false);
+        setTrialProgress(null);
+        setTrialProgressLoaded(false);
+        if (isTrialExpired || data.state === "TRIAL_ACTIVE") {
+          void fetchApi<Record<string,any>>("/subscriptions/trial-progress")
+            .then(setTrialProgress).catch(() => setTrialProgress(null)).finally(() => setTrialProgressLoaded(true));
         }
+        if (isTrialExpired) {
+          setPublicPlans(await fetchApi<any[]>("/subscriptions/public/plans"));
+        } else setPublicPlans([]);
       } catch {
         // Falhas de leitura mantêm o conteúdo indisponível sem inventar estado comercial.
       }
@@ -205,13 +209,26 @@ export function DashboardShell({
               </div>
             </section>
           ) : (
-            children
+            <>
+              {accessStatus?.state === "TRIAL_ACTIVE" && trialProgress && <aside className="rounded-xl p-3 mb-3 bg-[#F4F1E8] text-[#082446]">
+                Dia {trialProgress.day} de 7 · {[
+                  "Envie seu edital ou confira seu cronograma.",
+                  trialProgress.completed ? "Continue a próxima sessão." : "Comece uma sessão de estudos.",
+                  trialProgress.simulations ? "Reveja seu simulado." : "Experimente um simulado.",
+                  "Conheça o Raio-X da banca.",
+                  trialProgress.attempts ? "Consulte seu desempenho." : "Responda uma questão para acompanhar seu desempenho.",
+                  "Seu teste está perto do fim. Você não será cobrado automaticamente.",
+                  "Último dia do teste. Sessões concluídas: " + trialProgress.completed + ". Questões respondidas: " + trialProgress.attempts + "."
+                ][Number(trialProgress.day)-1]}
+              </aside>}
+              {children}
+            </>
           )}
           </main>
         </div>
 
         {!focusMode && <MobileBottomNav />}
-        <SelectPositionModal />
+        {accessStatus?.has_access && <SelectPositionModal />}
         {accessStatus &&
           !accessStatus.has_access &&
           String(accessStatus.state).toUpperCase() === "TRIAL_EXPIRED" &&
@@ -219,7 +236,7 @@ export function DashboardShell({
           !["/assinatura", "/perfil", "/privacidade-e-dados", "/preferencias-de-cookies", "/contato", "/suporte", "/verificar-contrato"].some(
             (allowed) => pathname === allowed || pathname?.startsWith(`${allowed}/`)
           ) && (
-          <div className="fixed inset-0 z-[1150] bg-[#082446]/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="trial-expired-modal-title" data-testid="trial-expired-purchase-modal">
+          <div className="fixed inset-0 z-[1150] bg-[#082446]/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto" tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="trial-expired-modal-title" data-testid="trial-expired-purchase-modal">
             <div className="w-full max-w-5xl rounded-3xl bg-white border border-[#082446]/15 p-5 sm:p-8 shadow-2xl space-y-5 my-auto max-h-[96vh] overflow-y-auto">
               <div className="text-center space-y-2">
                 <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#EA731A]/15 text-[#082446] text-xs font-extrabold uppercase tracking-wider">Seu teste gratuito terminou</span>
@@ -231,19 +248,17 @@ export function DashboardShell({
               <section className="rounded-2xl border border-[#082446]/10 bg-[#F4F1E8]/65 p-4 sm:p-5" aria-labelledby="trial-progress-heading" data-testid="trial-progress-report">
                 <h3 id="trial-progress-heading" className="text-lg font-extrabold text-[#082446] mb-3">Veja o que você conquistou nesta semana</h3>
                 {!trialProgressLoaded ? <p role="status" className="text-sm text-[#082446]/70 mb-0">Carregando seu resumo de estudos…</p> : (() => {
-                  const daily = trialProgress?.daily_goal || {};
-                  const questions = trialProgress?.questions || {};
-                  const cards = trialProgress?.flashcards || {};
-                  const hours = Number(daily.studied_hours_all_time || 0);
-                  const completed = Number(daily.completed_plan_items_count || 0);
-                  const attempts = Number(questions.user_attempts_count || 0);
-                  const accuracy = Number(questions.user_accuracy_percent || 0);
-                  const reviews = Number(cards.total_reviews_logged || 0);
-                  const anyActivity = hours > 0 || completed > 0 || attempts > 0 || reviews > 0;
+                  if (!trialProgress) return <p>Resumo temporariamente indisponível. Você pode consultar os planos.</p>;
+                  const hours = Math.round(trialProgress.seconds / 36) / 100;
+                  const completed = Number(trialProgress.completed);
+                  const attempts = Number(trialProgress.attempts);
+                  const accuracy = Number(trialProgress.accuracy);
+                  const simulations = Number(trialProgress.simulations);
+                  const anyActivity = hours > 0 || completed > 0 || attempts > 0 || simulations > 0;
                   return anyActivity ? (
                     <>
                       <dl className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-3">
-                        {[ ["Tempo estudado", hours > 0 ? `${hours.toLocaleString("pt-BR")} h` : "Sem registro"], ["Atividades concluídas", String(completed)], ["Questões respondidas", String(attempts)], ["Aproveitamento", attempts > 0 ? `${accuracy}%` : "Sem registro"], ["Revisões de flashcards", String(reviews)] ].map(([label, value]) => <div key={label} className="rounded-xl bg-white p-3"><dt className="text-xs text-[#082446]/65">{label}</dt><dd className="text-lg font-extrabold text-[#082446] mb-0">{value}</dd></div>) }
+                        {[ ["Tempo estudado", hours > 0 ? `${hours.toLocaleString("pt-BR")} h` : "Sem registro"], ["Atividades concluídas", String(completed)], ["Questões respondidas", String(attempts)], ["Aproveitamento", attempts > 0 ? `${accuracy}%` : "Sem registro"], ["Simulados concluídos", String(simulations)] ].map(([label, value]) => <div key={label} className="rounded-xl bg-white p-3"><dt className="text-xs text-[#082446]/65">{label}</dt><dd className="text-lg font-extrabold text-[#082446] mb-0">{value}</dd></div>) }
                       </dl>
                       <p className="text-sm font-semibold text-[#082446] mb-0">Você já começou a construir sua aprovação. Continue avançando com a MOY.</p>
                     </>
@@ -266,8 +281,8 @@ export function DashboardShell({
                         <ul className="list-disc pl-5 text-xs space-y-1">{(plan.benefits || []).map((benefit: string) => <li key={benefit}>{benefit}</li>)}</ul>
                       </div>
                       <div className="mt-auto space-y-2">
-                        {plan.checkout_enabled ? <button type="button" data-testid={`trial-modal-pix-${String(plan.code).toLowerCase()}`} onClick={() => router.push(`/assinatura?plan=${encodeURIComponent(plan.code)}&payment_method=pix`)} className="w-full py-2.5 px-3 rounded-xl bg-[#EA731A] text-[#082446] font-extrabold text-sm">Continuar com PIX</button> : <p className="text-xs mb-0" role="status">A contratação será liberada após a ativação comercial e o aceite do contrato.</p>}
-                        {plan.card_checkout_enabled ? <button type="button" data-testid={`trial-modal-card-${String(plan.code).toLowerCase()}`} onClick={() => router.push(`/assinatura?plan=${encodeURIComponent(plan.code)}&payment_method=card`)} className="w-full py-2.5 px-3 rounded-xl bg-[#082446] text-white font-bold text-sm">Consultar condições no cartão</button> : <p className="text-xs mb-0">Cartão indisponível até homologação das condições da conta.</p>}
+                        {plan.checkout_enabled ? <button type="button" data-testid={`trial-modal-pix-${String(plan.code).toLowerCase()}`} onClick={() => router.push(`/assinatura?plan=${encodeURIComponent(plan.code)}&payment_method=pix`)} className="w-full py-2.5 px-3 rounded-xl bg-[#EA731A] text-[#082446] font-extrabold text-sm">Pagar com PIX</button> : <p className="text-xs mb-0" role="status">A contratação será liberada após a ativação comercial e o aceite do contrato.</p>}
+                        {plan.card_checkout_enabled ? <button type="button" data-testid={`trial-modal-card-${String(plan.code).toLowerCase()}`} onClick={() => router.push(`/assinatura?plan=${encodeURIComponent(plan.code)}&payment_method=card`)} className="w-full py-2.5 px-3 rounded-xl bg-[#082446] text-white font-bold text-sm">Cartão de crédito · Consultar parcelas</button> : <p className="text-xs mb-0">Cartão indisponível até homologação das condições da conta.</p>}
                       </div>
                     </article>
                   ))}

@@ -129,8 +129,8 @@ async def get_executive_summary(
         async with db.begin_nested():
             pix_res = await db.execute(
                 text(
-                    "SELECT count(*), COALESCE(SUM(discounted_price_cents), 0) "
-                    "FROM pix_discount_usages WHERE status IN ('confirmed', 'received', 'paid', 'PAID')"
+                    "SELECT count(*), COALESCE(SUM(coalesce(to_jsonb(p)->>'final_price_cents',to_jsonb(p)->>'discounted_price_cents')::bigint), 0) "
+                    "FROM pix_discount_usages p WHERE lower(status) IN ('confirmed','received','paid')"
                 )
             )
             row = pix_res.first()
@@ -154,7 +154,44 @@ async def get_executive_summary(
     denom = paid_active + trial_active + trial_expired
     conversion_rate_pct = round((paid_active / denom) * 100, 1) if denom > 0 else 0.0
 
+    funnel = {}
+    if settings.BRAND_NAME.lower() == "moy":
+        async with db.begin_nested():
+            funnel = dict((await db.execute(text("""
+              WITH trials AS (SELECT user_id,min(starts_at) started,max(expires_at) expiry
+                FROM access_entitlements WHERE access_type='trial_7d' GROUP BY user_id),
+              paid AS (SELECT DISTINCT ON (s.user_id) s.user_id,o.plan_code,
+                split_part(o.payment_method,' ',1) method
+                FROM subscriptions s JOIN trials t ON t.user_id=s.user_id
+                JOIN customer_contracts c ON c.external_payment_id=s.external_payment_id AND c.user_id=s.user_id
+                JOIN commercial_offer_snapshots o ON o.id=c.offer_snapshot_id
+                WHERE s.starts_at>=t.started AND c.payment_status='confirmed' ORDER BY s.user_id,s.starts_at)
+              SELECT (SELECT count(*) FROM users WHERE lower(role::text)='student') AS "Cadastros de alunos",
+              count(*) AS "Trials iniciados", count(*) FILTER (WHERE expiry<=now()) AS "Trials encerrados",
+              count(p.user_id) AS "Conversões",round(100.0*count(p.user_id)/nullif(count(*),0),2) AS "Trial → assinatura (%)",
+              (SELECT count(DISTINCT sp.user_id) FROM study_plan_items i JOIN study_plans sp ON sp.id=i.study_plan_id
+                WHERE i.started_at IS NOT NULL) AS "Iniciaram estudos",
+              (SELECT count(DISTINCT user_id) FROM question_attempts WHERE created_at>now()-interval '7 days') AS "Responderam questões em 7 dias",
+              (SELECT count(*) FROM customer_contracts WHERE payment_status='pending'
+                AND external_payment_id IS NOT NULL AND accepted_at<now()-interval '1 hour') AS "Pendentes há mais de 1h",
+              (SELECT sum(gross_cents) FROM financial_revenues WHERE status IN ('confirmed','settled')) AS "Bruto (centavos)",
+              (SELECT sum(discount_cents) FROM financial_revenues WHERE status IN ('confirmed','settled')) AS "Descontos (centavos)",
+              (SELECT sum(fee_cents) FROM financial_revenues WHERE status IN ('confirmed','settled')) AS "Tarifas (centavos)",
+              (SELECT sum(net_cents) FROM financial_revenues WHERE status='confirmed') AS "Líquido a receber (centavos)",
+              (SELECT sum(net_cents) FROM financial_revenues WHERE status='settled' AND settled_at IS NOT NULL) AS "Liquidado (centavos)",
+              (SELECT jsonb_object_agg(label,n) FROM (SELECT plan_code||' / '||method label,count(*) n FROM paid GROUP BY 1) a) detail
+              FROM trials t LEFT JOIN paid p USING(user_id)
+            """))).mappings().one())
+            funnel.update(funnel.pop("detail") or {})
+            for label,event in [("Visitas consentidas","visit"),("Cliques","cta"),("Cadastro iniciado","register"),
+                                ("Modal exibido","modal"),("Plano selecionado","plan"),("Checkout iniciado","CHECKOUT")]:
+                funnel[label] = await db.scalar(text("""
+                    SELECT nullif(count(DISTINCT coalesce(metadata->>'session',metadata->>'payment_id')),0)
+                    FROM subscription_events WHERE event_type=:event
+                """),{"event":"PLG_"+event})
+
     return {
+        "funnel": funnel,
         "admin_user": {
             "id": str(current_user.id),
             "full_name": current_user.full_name,

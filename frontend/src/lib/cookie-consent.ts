@@ -156,3 +156,18 @@ export async function saveCookiePreferences(
 
   return prefs;
 }
+
+export function recordJourney(event: "visit" | "cta" | "register" | "modal" | "plan", plan?: string) {
+  try {
+    if (!getSavedCookiePreferences()?.analytics) return;
+    const key = "moy.journey";
+    const session = sessionStorage.getItem(key) || crypto.randomUUID();
+    sessionStorage.setItem(key, session);
+    const csrf = document.cookie.match(/(?:^|; )moy_csrf_token=([^;]+)/)?.[1];
+    void fetch("/api/v1/subscriptions/journey", {
+      method: "POST", keepalive: true, credentials: "same-origin",
+      headers: {"Content-Type":"application/json", "X-CSRF-Token": decodeURIComponent(csrf || "")},
+      body: JSON.stringify({event, session, plan, consent:true}),
+    }).catch(() => {});
+  } catch { /* A navegação independe de telemetria. */ }
+}

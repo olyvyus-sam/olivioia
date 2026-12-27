@@ -21,7 +21,7 @@ from app.models.subscription import (
 from app.models.user import User, UserRoleEnum
 from app.services.access_control import access_control_service, payment_provider
 from app.services.entitlement_service import entitlement_service, PLAN_TIERS
-from app.services.plan_pricing import PIX_DISCOUNT_PERCENTAGES, pix_price_cents
+from app.services.plan_pricing import sandbox_card_available, PIX_DISCOUNT_PERCENTAGES, pix_price_cents
 from app.services.contracts_service import get_active_contract_version
 
 router = APIRouter()
@@ -189,7 +189,7 @@ async def get_public_plans(
                 currency=p.currency,
                 is_active=p.is_active,
                 checkout_enabled=checkout_enabled,
-                card_checkout_enabled=False,
+                card_checkout_enabled=checkout_enabled and sandbox_card_available(settings),
                 status_label=pix_label if checkout_enabled else "EM BREVE",
                 badge_text=p.badge_text,
                 pix_discount_percentage=disc_pct,
@@ -751,16 +751,21 @@ async def abacatepay_payment_webhook(
 
     now = datetime.now(timezone.utc)
 
+    moy = settings.BRAND_NAME.lower() == "moy"
+    if moy:
+        if not x_webhook_signature:
+            raise HTTPException(401, "Assinatura necessária.")
+        await db.execute(sa_text("SELECT pg_advisory_xact_lock(hashtext(:pid))"), {"pid":payment_id})
     if event_name in ("transparent.completed", "checkout.completed", "billing.paid", "pix.paid"):
         existing_sub = (
             await db.execute(select(Subscription).where(Subscription.external_payment_id == payment_id))
         ).scalar_one_or_none()
-        if existing_sub and existing_sub.status == "active":
+        if existing_sub:
             return {"received": True, "action": "already_processed", "subscription_id": str(existing_sub.id)}
 
         pix_row = (
             await db.execute(
-                sa_text("SELECT id, user_id, plan_code, final_amount_cents FROM pix_discount_usages WHERE provider_payment_id = :pid LIMIT 1"),
+                sa_text("SELECT id, user_id, plan_code, coalesce(to_jsonb(p)->>'final_amount_cents',to_jsonb(p)->>'final_price_cents',to_jsonb(p)->>'discounted_price_cents') AS final_amount_cents FROM pix_discount_usages p WHERE provider_payment_id = :pid LIMIT 1"),
                 {"pid": payment_id},
             )
         ).mappings().first()
@@ -768,7 +773,7 @@ async def abacatepay_payment_webhook(
         contract_row = (
             await db.execute(
                 sa_text(
-                    "SELECT c.user_id, o.plan_code, o.final_price_cents "
+                    "SELECT c.user_id, o.plan_code, o.final_price_cents, o.payment_method, o.original_price_cents, EXISTS(SELECT 1 FROM contract_acceptances a WHERE a.contract_id=c.id AND a.user_id=c.user_id AND a.content_sha256=c.content_sha256) accepted "
                     "FROM customer_contracts c JOIN commercial_offer_snapshots o ON o.id = c.offer_snapshot_id "
                     "WHERE c.external_payment_id = :pid LIMIT 1"
                 ),
@@ -776,6 +781,15 @@ async def abacatepay_payment_webhook(
             )
         ).mappings().first()
 
+        if moy:
+            if not contract_row or not contract_row["accepted"]:
+                raise HTTPException(409, "Aceite não localizado.")
+            pix_row = None
+            if type(inner_obj.get("amount")) is not int or inner_obj["amount"] != contract_row["final_price_cents"]:
+                raise HTTPException(400, "Valor pago divergente.")
+            if contract_row["payment_method"].startswith("Cartão"):
+                if inner_obj.get("customerFee") != inner_obj["amount"] - contract_row["original_price_cents"]:
+                    raise HTTPException(409, "Repasse divergente.")
         user_id = (
             (pix_row["user_id"] if pix_row and pix_row.get("user_id") else None)
             or (contract_row["user_id"] if contract_row and contract_row.get("user_id") else None)
@@ -871,6 +885,15 @@ async def abacatepay_payment_webhook(
                 {"id": pix_row["id"]},
             )
 
+        if moy:
+            from app.models.essential_ops import FinancialRevenue
+            fee = inner_obj.get("fee")
+            if type(fee) is int and 0 <= fee <= paid_amount_cents:
+                db.add(FinancialRevenue(user_id=user_id,plan_code=plan_code,
+                    payment_method="pix" if contract_row["payment_method"].startswith("PIX") else "card",
+                    gateway_tx_id=payment_id,status="confirmed",gross_cents=paid_amount_cents,
+                    fee_cents=fee,net_cents=paid_amount_cents-fee,competence_date=now.date(),
+                    discount_cents=max(0,contract_row["original_price_cents"]-paid_amount_cents)))
         db.add(Subscription(
             user_id=user_id, plan_id=plan.id, status="active",
             starts_at=now, expires_at=expires_at, payment_provider="abacatepay", external_payment_id=payment_id,
@@ -1072,3 +1095,45 @@ async def resume_my_subscription(
         "new_expires_at": ent.expires_at.isoformat(),
         "message": f"Assinatura retomada! Adicionamos {days_paused} dia(s) ao seu vencimento.",
     }
+
+
+@router.get("/trial-progress")
+async def trial_progress(current_user: Annotated[User, Depends(get_current_user)], db: AsyncSession = Depends(get_db)):
+    row = (await db.execute(sa_text("""
+        WITH t AS (SELECT starts_at,expires_at FROM access_entitlements
+          WHERE user_id=:uid AND access_type='trial_7d' ORDER BY starts_at LIMIT 1),
+        q AS (SELECT count(*) attempts,round(100*avg(is_correct::int),1) accuracy
+          FROM question_attempts,t WHERE user_id=:uid AND created_at>=starts_at AND created_at<expires_at),
+        items AS (SELECT count(*) completed,coalesce(sum(i.study_seconds),0) seconds
+          FROM study_plan_items i JOIN study_plans p ON p.id=i.study_plan_id CROSS JOIN t
+          WHERE p.user_id=:uid AND i.completed_at>=t.starts_at AND i.completed_at<t.expires_at)
+        SELECT q.*, items.*, (SELECT count(*) FROM simulated_exam_attempts,t
+          WHERE user_id=:uid AND created_at>=starts_at AND created_at<expires_at) simulations,
+          greatest(1,least(7,1+floor(extract(epoch from (now()-starts_at))/86400))) AS day
+        FROM t,q,items
+    """), {"uid":current_user.id})).mappings().first()
+    return dict(row) if row else None
+
+
+class JourneyEvent(BaseModel):
+    event: str = Field(pattern="^(visit|cta|register|modal|plan)$")
+    session: uuid.UUID
+    consent: bool = Field(strict=True)
+    plan: str | None = Field(None,pattern="^(TRIMESTRAL|SEMESTRAL|ANUAL)$")
+
+
+@router.post("/journey", status_code=204)
+async def collect_journey(body: JourneyEvent, request: Request, db: AsyncSession = Depends(get_db)):
+    if settings.BRAND_NAME.lower() != "moy" or not body.consent:
+        return
+    if body.event == "plan" and not body.plan:
+        raise HTTPException(422,"Plano obrigatório")
+    import hashlib
+    key = hmac.new(settings.SECRET_KEY.encode(),body.session.bytes,hashlib.sha256).hexdigest()
+    event_type = "PLG_" + body.event
+    await db.execute(sa_text("SELECT pg_advisory_xact_lock(hashtext(:k))"),{"k":key})
+    if not await db.scalar(select(SubscriptionEvent.id).where(
+        SubscriptionEvent.event_type==event_type,SubscriptionEvent.event_metadata["session"].astext==key,
+        SubscriptionEvent.event_metadata["plan"].astext==(body.plan or ""))):
+        db.add(SubscriptionEvent(event_type=event_type,event_metadata={"session":key,"plan":body.plan or ""}))
+        await db.commit()

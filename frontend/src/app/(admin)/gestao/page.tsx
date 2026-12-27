@@ -24,6 +24,7 @@ import { ExecutiveEssentialOverview } from "@/components/admin/executive-essenti
 import { PriorityActionsPanel } from "@/components/admin/priority-actions-panel";
 
 interface ExecutiveSummary {
+  funnel?: Record<string, number | null>;
   admin_user: { id: string; full_name: string; email: string };
   environment: string;
   users: {
@@ -166,7 +167,11 @@ export default function GestaoOverviewPage() {
 
       {summary && (
         <>
-          {/* 4 KPIs Executivos Principais */}
+          {summary.funnel && Object.keys(summary.funnel).length > 0 && <section className="rounded-4 p-4 mb-4" style={surfaceCard}>
+            <h2 className="h5">Jornada de experimentação e assinaturas</h2>
+            <p>Eventos públicos por sessão consentida. Conversões pela primeira contratação confirmada após o início do teste. Valores financeiros com registro de conciliação.</p>
+            <dl className="row">{Object.entries(summary.funnel).map(([key,value]) => <div key={key} className="col-12 col-md-4"><dt>{key}</dt><dd>{value ?? "Sem dados"}</dd></div>)}</dl>
+          </section>}
           <section className="row g-3">
             <div className="col-6 col-lg-3">
               <div className="rounded-4 p-4 h-100 shadow-sm" style={surfaceCard}>

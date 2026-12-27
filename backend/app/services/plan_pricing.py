@@ -24,3 +24,28 @@ def pix_price_cents(plan_code: str, base_price_cents: int) -> int:
         raise ValueError("Plano sem desconto PIX configurado.")
     discounted = Decimal(base_price_cents) * Decimal(100 - discount) / Decimal(100)
     return int(discounted.quantize(Decimal("1"), rounding=ROUND_HALF_EVEN))
+
+
+def verified_installments(quote: dict, base: int, code: str) -> list[dict]:
+    """Repasse nativo. Nunca somar uma segunda tarifa ao total cotado."""
+    if quote.get("amount") != base or quote.get("amountAfterDiscount") != base or quote.get("discount") != 0:
+        raise ValueError("Cotação incompatível")
+    limit = {"TRIMESTRAL": 3, "SEMESTRAL": 6, "ANUAL": 12}[code]
+    result = {}
+    for row in quote["installments"]:
+        n, total, fee, part = (row[k] for k in ("installmentCount", "total", "customerFee", "installmentAmount"))
+        if any(type(v) is not int or v <= 0 for v in (n, total, fee, part)):
+            raise ValueError("Valores de parcela inválidos")
+        if n in result or total - fee != base or abs(total - part*n) >= n:
+            raise ValueError("Repasse inconsistente")
+        if n <= limit:
+            result[n] = dict(count=n, total=total, fee=fee, installment=part)
+    return [result[k] for k in sorted(result)]
+
+
+def sandbox_card_available(settings):
+    return (settings.BRAND_NAME.lower() == "moy" and settings.ENVIRONMENT == "staging"
+            and settings.MOY_CARD_SANDBOX and settings.ABACATEPAY_API_KEY.startswith("abc_dev_")
+            and settings.ABACATEPAY_CHECKOUT_PUBLIC_KEY.startswith("pk_")
+            and settings.ABACATEPAY_API_URL.rstrip("/") == "https://api.abacatepay.com/v2"
+            and bool(settings.ABACATEPAY_WEBHOOK_SECRET))

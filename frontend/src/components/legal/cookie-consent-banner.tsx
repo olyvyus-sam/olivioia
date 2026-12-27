@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  recordJourney,
   applyConsentToGoogle,
   getSavedCookiePreferences,
   saveCookiePreferences,
@@ -12,6 +13,22 @@ import { ShieldCheck, Sliders } from "lucide-react";
 
 export function CookieConsentBanner() {
   const pathname = usePathname();
+  useEffect(() => {
+    const observe = () => {
+      if (pathname === "/") recordJourney("visit");
+      if (pathname === "/register") recordJourney("register");
+    };
+    const click = (e: MouseEvent) => {
+      if (pathname === "/" && e.target instanceof Element && e.target.closest('a[href="/register?trial=7d"]')) recordJourney("cta");
+    };
+    observe();
+    window.addEventListener("olivio:cookie-consent-changed", observe);
+    document.addEventListener("click", click);
+    return () => {
+      window.removeEventListener("olivio:cookie-consent-changed", observe);
+      document.removeEventListener("click", click);
+    };
+  }, [pathname]);
   const [visible, setVisible] = useState(false);
   const [showCustom, setShowCustom] = useState(false);
   const [functional, setFunctional] = useState(true);

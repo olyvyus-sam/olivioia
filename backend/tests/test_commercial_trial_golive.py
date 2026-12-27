@@ -78,6 +78,11 @@ async def test_enforce_active_access_distinguishes_block_causes(state, expected_
         assert exc.value.detail["state"] == state
 
 
+async def _signature(req):
+    import hmac, base64
+    return base64.b64encode(hmac.digest(settings.ABACATEPAY_PUBLIC_KEY.encode(), await req.body(), "sha256")).decode()
+
+
 def _make_request(payload: dict) -> Request:
     raw = json.dumps(payload).encode("utf-8")
 
@@ -116,7 +121,7 @@ async def test_webhook_rejects_divergent_payment_amount():
         },
     })
 
-    # Simula: 1) existing_sub=None, 2) pix_row=None, 3) contract_row=None, 4) plan=plan
+    # Reserva de idempotência, assinatura, PIX, contrato aceito e plano.
     r_none = MagicMock()
     r_none.scalar_one_or_none.return_value = None
     r_map_none = MagicMock()
@@ -125,17 +130,20 @@ async def test_webhook_rejects_divergent_payment_amount():
     r_plan.scalar_one_or_none.return_value = plan
 
     db = AsyncMock()
-    db.execute = AsyncMock(side_effect=[r_none, r_map_none, r_map_none, r_plan])
+    contract = MagicMock()
+    contract.mappings.return_value.first.return_value = dict(user_id=uid, accepted=True,
+        plan_code="TRIMESTRAL", final_price_cents=12340, payment_method="PIX")
+    db.execute = AsyncMock(side_effect=[None, r_none, r_map_none, contract, r_plan])
     db.add = MagicMock()
 
-    with patch.object(settings, "ABACATEPAY_WEBHOOK_SECRET", "test_wh_secret"):
+    with patch.object(settings, "BRAND_NAME", "MOY"), patch.object(settings, "ABACATEPAY_WEBHOOK_SECRET", "test_wh_secret"):
         with pytest.raises(HTTPException) as exc:
             await abacatepay_payment_webhook(
                 request=req,
                 db=db,
                 webhook_secret_query=None,
                 x_webhook_secret="test_wh_secret",
-                x_webhook_signature=None,
+                x_webhook_signature=await _signature(req),
             )
         assert exc.value.status_code == 400
         assert "Valor pago divergente" in str(exc.value.detail)
@@ -168,17 +176,20 @@ async def test_webhook_rejects_cross_user_payment_mismatch():
     r_map_none.mappings.return_value.first.return_value = None
 
     db = AsyncMock()
-    db.execute = AsyncMock(side_effect=[r_none, r_pix, r_map_none])
+    contract = MagicMock()
+    contract.mappings.return_value.first.return_value = dict(user_id=uid_a, accepted=True,
+        plan_code="TRIMESTRAL", final_price_cents=12340, payment_method="PIX")
+    db.execute = AsyncMock(side_effect=[None, r_none, r_map_none, contract])
     db.add = MagicMock()
 
-    with patch.object(settings, "ABACATEPAY_WEBHOOK_SECRET", "test_wh_secret"):
+    with patch.object(settings, "BRAND_NAME", "MOY"), patch.object(settings, "ABACATEPAY_WEBHOOK_SECRET", "test_wh_secret"):
         with pytest.raises(HTTPException) as exc:
             await abacatepay_payment_webhook(
                 request=req,
                 db=db,
                 webhook_secret_query=None,
                 x_webhook_secret="test_wh_secret",
-                x_webhook_signature=None,
+                x_webhook_signature=await _signature(req),
             )
         assert exc.value.status_code == 400
         assert "divergente de usuário" in str(exc.value.detail)
