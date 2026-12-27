@@ -66,7 +66,16 @@ def build_discovery_provenance(
 
 
 def detect_opportunity_diff(previous: Dict[str, Any], current: Dict[str, Any]) -> Dict[str, Any]:
-    """Compara versões de uma oportunidade para rastreamento de retificações/prorrogações."""
+    """Compara versões de uma oportunidade diferenciando estritamente alteração PCI vs retificação oficial (Seção 5).
+
+    Categorias de alteração não validada (origem descoberta PCI):
+    - ALTERACAO_RESUMO_PCI: mudança apenas no resumo de cargos/texto da PCI (NÃO é retificação oficial)
+    - ALTERACAO_METADADOS: mudança de título, vagas/salário ou demais metadados
+    - NOVA_PUBLICACAO_REFERENCIA: nova URL de notícia/publicação na fonte
+    - INDICACAO_PRORROGACAO_NAO_VALIDADA / INDICACAO_MUDANCA_DATA_NAO_VALIDADA: mudança de datas/status na PCI
+
+    RETIFICACAO_OFICIAL_COMPROVADA só pode ser atribuída mediante comprovação documental oficial.
+    """
     tracked_fields = [
         "title", "positions_summary", "vacancies_salary_raw",
         "registration_start", "registration_end", "status_label",
@@ -79,26 +88,36 @@ def detect_opportunity_diff(previous: Dict[str, Any], current: Dict[str, Any]) -
         if old_val != new_val:
             changes[field] = {"before": old_val, "after": new_val}
 
-    event_type = "ATUALIZACAO_METADADOS"
-    if "registration_end" in changes:
-        event_type = "PRORROGACAO" if (changes["registration_end"]["after"] or "") > (changes["registration_end"]["before"] or "") else "MUDANCA_DATA"
+    event_type = "ALTERACAO_METADADOS"
+    change_category = "ALTERACAO_METADADOS"
+    if "source_url" in changes or "official_url" in changes:
+        event_type = "NOVA_PUBLICACAO_REFERENCIA"
+        change_category = "NOVA_PUBLICACAO"
+    elif "registration_end" in changes or "registration_start" in changes:
+        if "registration_end" in changes and (changes["registration_end"]["after"] or "") > (changes["registration_end"]["before"] or ""):
+            event_type = "INDICACAO_PRORROGACAO_NAO_VALIDADA"
+        else:
+            event_type = "INDICACAO_MUDANCA_DATA_NAO_VALIDADA"
+        change_category = "ALTERACAO_METADADOS"
     elif "status_label" in changes:
-        lbl = str(changes["status_label"]["after"] or "").lower()
-        if "suspens" in lbl:
-            event_type = "SUSPENSAO"
-        elif "cancel" in lbl:
-            event_type = "CANCELAMENTO"
-        elif "retif" in lbl:
-            event_type = "RETIFICACAO"
-    elif "positions_summary" in changes:
-        event_type = "ALTERACAO_REQUISITOS"
+        event_type = "ALTERACAO_STATUS_PCI_NAO_VALIDADA"
+        change_category = "ALTERACAO_RESUMO_PCI"
+    elif set(changes.keys()) == {"positions_summary"}:
+        event_type = "ALTERACAO_RESUMO_PCI"
+        change_category = "ALTERACAO_RESUMO_PCI"
 
     return {
         "has_changes": bool(changes),
         "event_type": event_type,
+        "change_category": change_category,
         "changed_fields": changes,
+        "official_rectification_proven": False,
         "auto_applied_to_schedule": False,
         "validation_required": True,
+        "validation_rule": (
+            "Alteração detectada na fonte PCI por diferença de hash. Não constitui retificação oficial "
+            "comprovada e não altera o cronograma pedagógico sem validação documental oficial."
+        ),
     }
 
 

@@ -644,6 +644,7 @@ export default function ConcursosCatalogPage() {
 
   return (
     <div className="container-fluid py-3 px-2 px-md-4">
+      <MoyMcpRadar />
       {/* Cabeçalho Principal */}
       <div className="card border-navy bg-navy text-white rounded-4 shadow-sm mb-4">
         <div className="card-body p-4 d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3">
@@ -2060,7 +2061,6 @@ export default function ConcursosCatalogPage() {
                   }
                   return (
                     <div className="d-flex flex-column gap-2">
-      <MoyMcpRadar />
                       {list.map((doc) => (
                         <div
                           key={doc.id}

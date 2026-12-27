@@ -195,13 +195,32 @@ def test_official_url_never_auto_promoted_to_officially_verified():
 
 
 def test_rectification_diff_never_auto_applies_to_schedule():
+    # 1. Alteração de data na PCI NÃO é automaticamente retificação oficial comprovada
     prev = {"registration_end": "2027-01-22", "status_label": "Aberto"}
     curr = {"registration_end": "2027-02-05", "status_label": "Prorrogado"}
     diff = detect_opportunity_diff(prev, curr)
     assert diff["has_changes"] is True
-    assert diff["event_type"] == "PRORROGACAO"
+    assert diff["event_type"] == "INDICACAO_PRORROGACAO_NAO_VALIDADA"
+    assert diff["official_rectification_proven"] is False
     assert diff["auto_applied_to_schedule"] is False
     assert diff["validation_required"] is True
+
+    # 2. Alteração apenas no resumo da PCI
+    diff_resumo = detect_opportunity_diff(
+        {"positions_summary": "Professor"},
+        {"positions_summary": "Professor do Magistério Superior"},
+    )
+    assert diff_resumo["event_type"] == "ALTERACAO_RESUMO_PCI"
+    assert diff_resumo["official_rectification_proven"] is False
+    assert diff_resumo["auto_applied_to_schedule"] is False
+
+    # 3. Nova URL de publicação/referência
+    diff_pub = detect_opportunity_diff(
+        {"source_url": "https://www.pciconcursos.com.br/noticias/a"},
+        {"source_url": "https://www.pciconcursos.com.br/noticias/b"},
+    )
+    assert diff_pub["event_type"] == "NOVA_PUBLICACAO_REFERENCIA"
+    assert diff_pub["official_rectification_proven"] is False
 
 
 # ---------------------------------------------------------------------------

@@ -409,7 +409,6 @@ async def start_journey_from_opportunity(
             organization=(opp.organization or opp.title)[:150],
             year=opp.year or datetime.now(timezone.utc).year,
             state=(opp.state or "BR")[:10],
-            notice_url=opp.official_url or opp.source_url,
             is_active=True,
         )
         db.add(exam)
@@ -475,7 +474,7 @@ async def admin_test_provider(
         res = await moy_mcp_gateway.test_provider_connection(db, provider_code, user_id=admin_user.id)
         db.add(
             AdminAuditLog(
-                admin_user_id=admin_user.id,
+                admin_user_id=admin_user.id,                admin_email=admin_user.email,
                 action="moy_mcp.test_connection",
                 target_type="mcp_provider",
                 target_id=provider_code,
@@ -503,7 +502,7 @@ async def admin_discover_tools(
         res = await moy_mcp_gateway.discover_provider_tools(db, provider_code, user_id=admin_user.id)
         db.add(
             AdminAuditLog(
-                admin_user_id=admin_user.id,
+                admin_user_id=admin_user.id,                admin_email=admin_user.email,
                 action="moy_mcp.discover_tools",
                 target_type="mcp_provider",
                 target_id=provider_code,
@@ -575,6 +574,7 @@ async def admin_toggle_provider(
     db.add(
         AdminAuditLog(
             admin_user_id=admin_user.id,
+            admin_email=admin_user.email,
             action="moy_mcp.toggle_provider",
             target_type="mcp_provider",
             target_id=provider_code,
@@ -644,6 +644,7 @@ async def admin_purge_cache(
     db.add(
         AdminAuditLog(
             admin_user_id=admin_user.id,
+            admin_email=admin_user.email,
             action="moy_mcp.purge_cache",
             target_type="mcp_cache",
             target_id="all",
