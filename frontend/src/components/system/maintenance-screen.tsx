@@ -1,14 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { Clock, RefreshCw, ShieldAlert, Wrench, ArrowRight } from "lucide-react";
+import { Clock, Mail, RefreshCw, ShieldAlert, Wrench, ArrowRight, CalendarClock } from "lucide-react";
 import { BrandLogo } from "@/components/ui/brand-logo";
 
 export interface MaintenanceScreenProps {
   scopeKey?: string;
+  scopeLabel?: string;
   title?: string;
   message?: string;
+  startedAt?: string | null;
   estimatedReturnAt?: string | null;
+  studentAreaOperational?: boolean;
+  supportChannel?: string;
   preview?: boolean;
   onRetry?: () => void;
 }
@@ -28,45 +32,55 @@ function formatRecifeDate(iso?: string | null): string | null {
 
 export function MaintenanceScreen({
   scopeKey = "global_system",
-  title = "MOY em manutenção programada",
-  message = "Estamos realizando melhorias técnicas para elevar a estabilidade e o desempenho da plataforma. Em breve o acesso será restabelecido.",
+  scopeLabel = "Manutenção programada",
+  title = "Estamos preparando melhorias para você.",
+  message = "A MOY está passando por uma manutenção programada para oferecer uma experiência de estudos ainda melhor. Voltaremos em breve.",
+  startedAt,
   estimatedReturnAt,
+  studentAreaOperational,
+  supportChannel = "suporte@moy.ia.br",
   preview = false,
   onRetry,
 }: MaintenanceScreenProps) {
+  const formattedStart = formatRecifeDate(startedAt);
   const formattedReturn = formatRecifeDate(estimatedReturnAt);
-  const isLandingOnly = scopeKey === "landing_page";
+  const showStudentLogin =
+    typeof studentAreaOperational === "boolean"
+      ? studentAreaOperational
+      : scopeKey === "landing_page";
 
   return (
     <main
       className="min-vh-100 d-flex flex-column justify-content-center align-items-center px-3 py-5"
       style={{
-        background: "linear-gradient(155deg, #061B35 0%, #082446 55%, #0D3461 100%)",
-        color: "#F8FAFC",
+        background: "linear-gradient(155deg, #061B35 0%, #082446 60%, #0B2E59 100%)",
+        color: "#F4F1E8",
       }}
     >
       {preview && (
         <div
           role="status"
+          data-testid="maintenance-preview-banner"
           className="mb-4 px-3 py-2 rounded-pill d-inline-flex align-items-center gap-2 small fw-semibold"
           style={{
-            background: "rgba(245, 158, 11, 0.18)",
-            border: "1px solid rgba(245, 158, 11, 0.55)",
-            color: "#FDE68A",
+            background: "rgba(234, 115, 26, 0.2)",
+            border: "1px solid rgba(234, 115, 26, 0.65)",
+            color: "#F4F1E8",
           }}
         >
-          <ShieldAlert size={16} />
-          Pré-visualização Administrativa — Escopo: <code>{scopeKey}</code>
+          <ShieldAlert size={16} style={{ color: "#EA731A" }} />
+          Pré-visualização Administrativa — Escopo: <code>{scopeKey}</code> (não altera o estado real)
         </div>
       )}
 
       <div
+        data-testid="maintenance-screen-card"
         className="w-100 rounded-4 p-4 p-md-5 shadow-lg text-center"
         style={{
-          maxWidth: 620,
-          background: "rgba(255, 255, 255, 0.06)",
-          border: "1px solid rgba(255, 255, 255, 0.14)",
-          backdropFilter: "blur(12px)",
+          maxWidth: 640,
+          background: "rgba(244, 241, 232, 0.06)",
+          border: "1px solid rgba(244, 241, 232, 0.16)",
+          backdropFilter: "blur(10px)",
         }}
       >
         <div className="d-flex justify-content-center mb-4">
@@ -76,59 +90,118 @@ export function MaintenanceScreen({
         <div
           className="mx-auto mb-3 d-inline-flex align-items-center justify-content-center rounded-circle"
           style={{
-            width: 60,
-            height: 60,
-            background: "rgba(56, 189, 248, 0.15)",
-            border: "1px solid rgba(56, 189, 248, 0.35)",
-            color: "#38BDF8",
+            width: 64,
+            height: 64,
+            background: "rgba(234, 115, 26, 0.16)",
+            border: "1px solid rgba(234, 115, 26, 0.55)",
+            color: "#EA731A",
           }}
         >
-          <Wrench size={26} />
+          <Wrench size={28} />
         </div>
 
-        <h1 className="h3 fw-bold mb-3 text-white">{title}</h1>
-        <p className="mb-4" style={{ color: "#CBD5E1", lineHeight: 1.65 }}>
+        <div className="mb-2">
+          <span
+            className="badge rounded-pill px-3 py-2 fw-semibold"
+            style={{
+              background: "rgba(234, 115, 26, 0.2)",
+              color: "#F4F1E8",
+              border: "1px solid rgba(234, 115, 26, 0.45)",
+              fontSize: "0.78rem",
+            }}
+          >
+            {scopeLabel}
+          </span>
+        </div>
+
+        <h1 className="h3 fw-bold mb-3" style={{ color: "#F4F1E8" }}>
+          {title}
+        </h1>
+        <p className="mb-4" style={{ color: "rgba(244, 241, 232, 0.86)", lineHeight: 1.65 }}>
           {message}
         </p>
 
-        {formattedReturn && (
+        {(formattedStart || formattedReturn) && (
           <div
-            className="d-inline-flex align-items-center gap-2 px-3 py-2 rounded-3 mb-4 small"
+            className="d-flex flex-column flex-sm-row justify-content-center align-items-center gap-3 px-3 py-3 rounded-3 mb-4 small"
             style={{
-              background: "rgba(15, 23, 42, 0.55)",
-              border: "1px solid rgba(148, 163, 184, 0.25)",
-              color: "#E2E8F0",
+              background: "rgba(8, 36, 70, 0.72)",
+              border: "1px solid rgba(244, 241, 232, 0.18)",
+              color: "#F4F1E8",
             }}
           >
-            <Clock size={16} className="text-info" />
-            <span>
-              Previsão de retorno: <strong>{formattedReturn} (Horário de Brasília/Recife)</strong>
-            </span>
+            {formattedStart && (
+              <div className="d-inline-flex align-items-center gap-2">
+                <CalendarClock size={16} style={{ color: "#EA731A" }} />
+                <span>
+                  Início: <strong>{formattedStart}</strong>
+                </span>
+              </div>
+            )}
+            {formattedReturn && (
+              <div className="d-inline-flex align-items-center gap-2">
+                <Clock size={16} style={{ color: "#EA731A" }} />
+                <span>
+                  Previsão de retorno: <strong>{formattedReturn} (Recife/Brasília)</strong>
+                </span>
+              </div>
+            )}
           </div>
         )}
 
         <div className="d-flex flex-wrap justify-content-center gap-3 mt-2">
-          {isLandingOnly && (
+          {showStudentLogin && (
             <Link
               href="/login"
-              className="btn btn-info fw-semibold px-4 py-2 d-inline-flex align-items-center gap-2 text-dark"
+              data-testid="maintenance-login-cta"
+              className="btn fw-semibold px-4 py-2 d-inline-flex align-items-center gap-2"
+              style={{
+                background: "#EA731A",
+                color: "#FFFFFF",
+                border: "1px solid #EA731A",
+              }}
             >
-              Já sou estudante — Acessar Área de Estudos
+              Entrar na Área do Estudante
               <ArrowRight size={16} />
             </Link>
           )}
           <button
             type="button"
             onClick={() => (onRetry ? onRetry() : window.location.reload())}
-            className="btn btn-outline-light px-4 py-2 d-inline-flex align-items-center gap-2"
+            className="btn px-4 py-2 d-inline-flex align-items-center gap-2"
+            style={{
+              background: "transparent",
+              color: "#F4F1E8",
+              border: "1px solid rgba(244, 241, 232, 0.4)",
+            }}
           >
             <RefreshCw size={16} />
             Verificar novamente
           </button>
         </div>
 
-        <div className="mt-4 pt-3 border-top border-secondary border-opacity-25 small" style={{ color: "#94A3B8" }}>
-          MOY — Mind Over Yesterday • Plataforma de Inteligência Estratégica para Concursos
+        <div
+          className="mt-4 pt-3 small d-flex flex-column align-items-center gap-1"
+          style={{
+            borderTop: "1px solid rgba(244, 241, 232, 0.15)",
+            color: "rgba(244, 241, 232, 0.72)",
+          }}
+        >
+          <div className="d-inline-flex align-items-center gap-2">
+            <Mail size={14} style={{ color: "#EA731A" }} />
+            <span>
+              Atendimento oficial:{" "}
+              <a
+                href={`mailto:${supportChannel}`}
+                style={{ color: "#F4F1E8", textDecoration: "underline" }}
+              >
+                {supportChannel}
+              </a>
+            </span>
+          </div>
+          <div>
+            MOY — Mind Over Yesterday • Plataforma de Inteligência Estratégica para Concursos
+          </div>
         </div>
       </div>
     </main>

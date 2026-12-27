@@ -1,22 +1,9 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { resolveInternalBackendOrigin } from "@/lib/internal-api";
 
-const LANDING_PAGE_EXACT = new Set([
-  "/",
-  "/planos",
-  "/sobre",
-  "/contato",
-  "/teste-gratis",
-  "/bancas",
-  "/guias",
-  "/analise-de-edital",
-  "/flashcards-para-concursos",
-  "/inteligencia-artificial",
-  "/plano-de-estudos",
-  "/questoes-de-concursos",
-  "/redacao-para-concursos",
-  "/simulados-inteligentes",
-]);
+// Controle exclusivo P0: Landing Page Institucional (https://moy.ia.br/)
+const LANDING_PAGE_EXACT = new Set(["/"]);
 
 const STUDENT_AREA_PREFIXES = [
   "/dashboard",
@@ -33,7 +20,9 @@ const STUDENT_AREA_PREFIXES = [
   "/flashcards",
   "/inteligencia-banca",
   "/perfil",
+  "/prova-didatica",
   "/questoes",
+  "/radar",
   "/redacao",
   "/resumos",
   "/simulados",
@@ -41,6 +30,20 @@ const STUDENT_AREA_PREFIXES = [
   "/tutor",
   "/vade-mecum",
 ];
+
+const FEATURE_ROUTE_PREFIXES: Array<{ scope: string; prefixes: string[] }> = [
+  { scope: "feature_tutor", prefixes: ["/tutor", "/agentes"] },
+  { scope: "feature_simulated_exams", prefixes: ["/simulados"] },
+];
+
+function matchesAnyPrefix(pathname: string, prefixes: string[]): boolean {
+  return prefixes.some(
+    (p) =>
+      pathname === p ||
+      pathname.startsWith(p + "/") ||
+      (p.endsWith("/") && pathname.startsWith(p))
+  );
+}
 
 function isStaticOrInternal(pathname: string): boolean {
   return (
@@ -55,6 +58,14 @@ function isStaticOrInternal(pathname: string): boolean {
   );
 }
 
+function applyDynamicNoStoreHeaders(res: NextResponse): NextResponse {
+  res.headers.set("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+  res.headers.set("CDN-Cache-Control", "no-store");
+  res.headers.set("Cloudflare-CDN-Cache-Control", "no-store");
+  res.headers.set("Pragma", "no-cache");
+  return res;
+}
+
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
@@ -62,19 +73,14 @@ export async function middleware(request: NextRequest) {
   if (pathname === "/gestao" || pathname.startsWith("/gestao/")) {
     const res = NextResponse.next();
     res.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
-    res.headers.set("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
-    return res;
+    return applyDynamicNoStoreHeaders(res);
   }
 
   if (isStaticOrInternal(pathname)) {
     return NextResponse.next();
   }
 
-  // Consulta estado real de manutenção no backend (server-side, sem cache)
-  const internalApi =
-    process.env.INTERNAL_API_URL ||
-    process.env.NEXT_PUBLIC_API_URL ||
-    "http://127.0.0.1:8000";
+  const backendOrigin = resolveInternalBackendOrigin();
 
   let snapshot: {
     active_scopes?: string[];
@@ -83,8 +89,8 @@ export async function middleware(request: NextRequest) {
 
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 1500);
-    const res = await fetch(`${internalApi.replace(/\/$/, "")}/api/v1/health/maintenance`, {
+    const timer = setTimeout(() => controller.abort(), 1800);
+    const res = await fetch(`${backendOrigin}/api/v1/health/maintenance`, {
       cache: "no-store",
       signal: controller.signal,
     });
@@ -93,17 +99,20 @@ export async function middleware(request: NextRequest) {
       snapshot = await res.json();
     }
   } catch {
-    // Fail-open em erro transitório de rede para não derrubar estudantes
-    return NextResponse.next();
+    // Fail-open em erro transitório de rede para não derrubar estudantes,
+    // mas mantendo bypass de cache na landing page para não cristalizar HTML antigo.
+    const fallbackRes = NextResponse.next();
+    if (LANDING_PAGE_EXACT.has(pathname)) {
+      return applyDynamicNoStoreHeaders(fallbackRes);
+    }
+    return fallbackRes;
   }
 
   const active = new Set(snapshot?.active_scopes || []);
   if (active.size === 0) {
     const passRes = NextResponse.next();
     if (LANDING_PAGE_EXACT.has(pathname)) {
-      passRes.headers.set("Cache-Control", "public, max-age=0, must-revalidate");
-      passRes.headers.set("CDN-Cache-Control", "no-store");
-      passRes.headers.set("Cloudflare-CDN-Cache-Control", "no-store");
+      return applyDynamicNoStoreHeaders(passRes);
     }
     return passRes;
   }
@@ -112,21 +121,30 @@ export async function middleware(request: NextRequest) {
 
   if (active.has("global_system")) {
     matchedScope = "global_system";
-  } else if (active.has("new_signups") && (pathname === "/register" || pathname.startsWith("/register/"))) {
+  } else if (
+    active.has("new_signups") &&
+    (pathname === "/register" || pathname.startsWith("/register/") || pathname === "/cadastro")
+  ) {
     matchedScope = "new_signups";
-  } else if (active.has("student_area") && STUDENT_AREA_PREFIXES.some((p) => pathname === p || pathname.startsWith(p + "/") || (p.endsWith("/") && pathname.startsWith(p)))) {
+  } else if (active.has("student_area") && matchesAnyPrefix(pathname, STUDENT_AREA_PREFIXES)) {
     matchedScope = "student_area";
-  } else if (active.has("landing_page") && LANDING_PAGE_EXACT.has(pathname)) {
-    // Manutenção EXCLUSIVA da Landing Page: /login e área do estudante permanecem 100% livres!
-    matchedScope = "landing_page";
+  } else {
+    for (const rule of FEATURE_ROUTE_PREFIXES) {
+      if (active.has(rule.scope) && matchesAnyPrefix(pathname, rule.prefixes)) {
+        matchedScope = rule.scope;
+        break;
+      }
+    }
+    if (!matchedScope && active.has("landing_page") && LANDING_PAGE_EXACT.has(pathname)) {
+      // Manutenção EXCLUSIVA da Landing Page: /login e área do estudante permanecem 100% livres!
+      matchedScope = "landing_page";
+    }
   }
 
   if (!matchedScope) {
     const passRes = NextResponse.next();
     if (LANDING_PAGE_EXACT.has(pathname)) {
-      passRes.headers.set("Cache-Control", "public, max-age=0, must-revalidate");
-      passRes.headers.set("CDN-Cache-Control", "no-store");
-      passRes.headers.set("Cloudflare-CDN-Cache-Control", "no-store");
+      return applyDynamicNoStoreHeaders(passRes);
     }
     return passRes;
   }
@@ -136,10 +154,7 @@ export async function middleware(request: NextRequest) {
   targetUrl.searchParams.set("scope", matchedScope);
 
   const response = NextResponse.rewrite(targetUrl, { status: 503 });
-  response.headers.set("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
-  response.headers.set("CDN-Cache-Control", "no-store");
-  response.headers.set("Cloudflare-CDN-Cache-Control", "no-store");
-  response.headers.set("Pragma", "no-cache");
+  applyDynamicNoStoreHeaders(response);
   const retryAfter = snapshot?.scopes?.[matchedScope]?.retry_after_seconds;
   if (typeof retryAfter === "number" && retryAfter > 0) {
     response.headers.set("Retry-After", String(retryAfter));

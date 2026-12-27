@@ -49,6 +49,22 @@ export interface MaintenanceHistoryItem {
   created_at: string | null;
 }
 
+interface PublicProbeResult {
+  checked_at: string;
+  url: string;
+  http_status: number | null;
+  expected_http_status: number;
+  consistent: boolean;
+  cf_cache_status: string | null;
+  cache_control: string | null;
+  retry_after: string | null;
+  tunnel_status: "operational" | "unavailable" | "unverified";
+  tunnel_detail: string;
+  external_cache_status: "validated" | "inconsistent" | "pending";
+  external_cache_detail: string;
+  divergence_detail: string | null;
+}
+
 interface MaintenanceOverviewResponse {
   scopes: MaintenanceScopeItem[];
   active_scopes: string[];
@@ -56,7 +72,13 @@ interface MaintenanceOverviewResponse {
     configured: boolean;
     status: string;
     detail: string;
+    tunnel?: { status: string; detail: string };
+    external_cache?: { status: string; detail: string };
+    purge_integration?: { status: string; required?: boolean; env_vars?: string[]; detail: string };
+    public_probe?: PublicProbeResult | null;
   };
+  redis?: { status: string; detail: string };
+  persistence?: { source_of_truth: string; status: string };
   history: MaintenanceHistoryItem[];
   evaluated_at: string;
 }
@@ -113,7 +135,7 @@ export function MaintenanceControlCenter({ compact = false }: { compact?: boolea
     setError(null);
     try {
       const res = await fetchAdminApi<MaintenanceOverviewResponse>(
-        `/admin/maintenance?history_limit=${compact ? 10 : 50}`
+        `/admin/maintenance?history_limit=${compact ? 10 : 50}&verify_public=true`
       );
       setData(res);
     } catch (err: any) {
@@ -184,9 +206,15 @@ export function MaintenanceControlCenter({ compact = false }: { compact?: boolea
         body: JSON.stringify(payload),
       });
 
+      const purgeLabel =
+        res.cloudflare_purge.status === "purged"
+          ? "Purge Cloudflare executado"
+          : res.cloudflare_purge.status === "not_configured"
+          ? "Bypass de cache ativo na origem (purge API opcional não configurado)"
+          : `Purge Cloudflare: ${res.cloudflare_purge.status}`;
       setFeedback({
         type: "success",
-        text: `Escopo "${editingScope.label}" atualizado (${res.action}). Cloudflare: ${res.cloudflare_purge.status}.`,
+        text: `Escopo "${editingScope.label}" persistido no PostgreSQL (${res.action}). ${purgeLabel}. Verificando domínio público...`,
       });
       setEditingScope(null);
       await loadOverview();
@@ -244,17 +272,59 @@ export function MaintenanceControlCenter({ compact = false }: { compact?: boolea
           </p>
         </div>
         <div className="d-flex align-items-center gap-2">
-          {data?.cloudflare && (
-            <span
-              className={`badge d-inline-flex align-items-center gap-1 ${
-                data.cloudflare.configured ? "text-bg-success" : "text-bg-secondary"
-              }`}
-              title={data.cloudflare.detail}
-            >
-              <Cloud size={12} />
-              Cloudflare: {data.cloudflare.configured ? "Configurado" : "Não configurado"}
-            </span>
-          )}
+          {data?.cloudflare && (() => {
+            const tunnelStatus = data.cloudflare.tunnel?.status || "unverified";
+            const cacheStatus = data.cloudflare.external_cache?.status || "pending";
+            const purgeConfigured = data.cloudflare.configured;
+            return (
+              <div className="d-flex flex-wrap align-items-center gap-1" data-testid="cloudflare-status-indicators">
+                <span
+                  data-testid="indicator-cf-tunnel"
+                  className={`badge d-inline-flex align-items-center gap-1 ${
+                    tunnelStatus === "operational"
+                      ? "text-bg-success"
+                      : tunnelStatus === "unavailable"
+                      ? "text-bg-danger"
+                      : "text-bg-secondary"
+                  }`}
+                  title={data.cloudflare.tunnel?.detail || "Estado do Cloudflare Tunnel"}
+                >
+                  <Cloud size={12} />
+                  Tunnel:{" "}
+                  {tunnelStatus === "operational"
+                    ? "Operacional"
+                    : tunnelStatus === "unavailable"
+                    ? "Indisponível"
+                    : "Não verificado"}
+                </span>
+                <span
+                  data-testid="indicator-cf-cache"
+                  className={`badge ${
+                    cacheStatus === "validated"
+                      ? "text-bg-success"
+                      : cacheStatus === "inconsistent"
+                      ? "text-bg-danger"
+                      : "text-bg-warning"
+                  }`}
+                  title={data.cloudflare.external_cache?.detail || "Política de cache externo"}
+                >
+                  Cache externo:{" "}
+                  {cacheStatus === "validated"
+                    ? "Validado"
+                    : cacheStatus === "inconsistent"
+                    ? "Inconsistente"
+                    : "Pendente"}
+                </span>
+                <span
+                  data-testid="indicator-cf-purge"
+                  className={`badge ${purgeConfigured ? "text-bg-success" : "text-bg-light border text-dark"}`}
+                  title={data.cloudflare.purge_integration?.detail || data.cloudflare.detail}
+                >
+                  Purge API: {purgeConfigured ? "Configurado" : "Opcional (não configurado)"}
+                </span>
+              </div>
+            );
+          })()}
           <button
             type="button"
             className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1"
@@ -325,6 +395,44 @@ export function MaintenanceControlCenter({ compact = false }: { compact?: boolea
                           <span><strong>Previsão de retorno:</strong> {fmtRecife(lp.estimated_return_at)}</span>
                         )}
                       </div>
+                      {data.cloudflare?.public_probe && (
+                        <div
+                          data-testid="landing-public-probe"
+                          className={`mt-2 px-3 py-2 rounded-2 small ${
+                            data.cloudflare.public_probe.consistent
+                              ? "bg-white border border-success-subtle text-dark"
+                              : "bg-danger text-white"
+                          }`}
+                        >
+                          <div className="d-flex flex-wrap align-items-center gap-3">
+                            <span>
+                              <strong>Estado efetivo no domínio público:</strong>{" "}
+                              {data.cloudflare.public_probe.http_status !== null
+                                ? `HTTP ${data.cloudflare.public_probe.http_status}`
+                                : "Indisponível"}
+                            </span>
+                            {data.cloudflare.public_probe.cf_cache_status && (
+                              <span>
+                                <strong>CF-Cache:</strong> {data.cloudflare.public_probe.cf_cache_status}
+                              </span>
+                            )}
+                            <span>
+                              <strong>Última verificação:</strong>{" "}
+                              {fmtRecife(data.cloudflare.public_probe.checked_at)}
+                            </span>
+                          </div>
+                          {data.cloudflare.public_probe.divergence_detail && (
+                            <div className="fw-semibold mt-1" role="alert">
+                              ⚠ {data.cloudflare.public_probe.divergence_detail}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                      {data.redis && data.redis.status !== "healthy" && (
+                        <div className="mt-2 small text-warning-emphasis">
+                          <strong>Cache Redis:</strong> {data.redis.detail}
+                        </div>
+                      )}
                     </div>
                     <div className="d-flex flex-wrap gap-2">
                       <button
@@ -362,7 +470,9 @@ export function MaintenanceControlCenter({ compact = false }: { compact?: boolea
               );
             })()}
             <div className="row g-3">
-              {data.scopes.map((scope) => {
+              {data.scopes
+                .filter((scope) => scope.scope_key !== "landing_page")
+                .map((scope) => {
                 const isLanding = scope.scope_key === "landing_page";
                 const isGlobal = scope.scope_key === "global_system";
                 const borderClass = scope.effective_enabled

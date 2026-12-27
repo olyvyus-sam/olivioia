@@ -214,17 +214,166 @@ async def invalidate_maintenance_cache() -> None:
         pass
 
 
-async def get_cloudflare_integration_status() -> Dict[str, Any]:
+async def check_redis_health() -> Dict[str, Any]:
+    try:
+        r = aioredis.from_url(settings.REDIS_URL, decode_responses=True, socket_connect_timeout=0.5, socket_timeout=0.5)
+        try:
+            pong = await r.ping()
+            return {"status": "healthy" if pong else "degraded", "detail": "Redis operacional para cache auxiliar."}
+        finally:
+            await r.aclose()
+    except Exception as exc:
+        return {
+            "status": "unavailable",
+            "detail": f"Redis indisponível ({type(exc).__name__}); PostgreSQL operando como fonte única da verdade.",
+        }
+
+
+async def verify_public_maintenance_state(
+    expected_landing_enabled: bool,
+    public_url: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Executa verificação HTTP real no domínio público para comprovar túnel, cache externo e HTTP 200/503."""
+    target = (public_url or os.getenv("PUBLIC_SITE_URL", "https://moy.ia.br")).rstrip("/") + "/"
+    expected_status = 503 if expected_landing_enabled else 200
+    checked_at = datetime.now(timezone.utc).isoformat()
+
+    try:
+        async with httpx.AsyncClient(timeout=4.5, follow_redirects=False) as client:
+            resp = await client.get(
+                target,
+                headers={
+                    "Cache-Control": "no-cache",
+                    "Pragma": "no-cache",
+                    "User-Agent": "MOY-Maintenance-Verifier/1.0",
+                },
+            )
+        http_status = resp.status_code
+        cf_cache_status = resp.headers.get("cf-cache-status")
+        cache_control = resp.headers.get("cache-control") or ""
+        retry_after = resp.headers.get("retry-after")
+        server_hdr = (resp.headers.get("server") or "").lower()
+        cf_ray = resp.headers.get("cf-ray")
+
+        # Túnel operacional se o domínio respondeu sem erro de origem Cloudflare (52x / 530)
+        if http_status in (520, 521, 522, 523, 524, 525, 526, 530):
+            tunnel_status = "unavailable"
+            tunnel_detail = f"Cloudflare Tunnel retornou HTTP {http_status}."
+        elif cf_ray or "cloudflare" in server_hdr:
+            tunnel_status = "operational"
+            tunnel_detail = f"Cloudflare Tunnel operacional (HTTP {http_status}, CF-Ray ativo)."
+        else:
+            tunnel_status = "operational" if http_status in (200, 503) else "unverified"
+            tunnel_detail = f"Origem respondeu HTTP {http_status} sem cabeçalho CF-Ray."
+
+        cc_lower = cache_control.lower()
+        cf_upper = (cf_cache_status or "").upper()
+        has_stale_smaxage = "s-maxage=" in cc_lower and "s-maxage=0" not in cc_lower
+        consistent = http_status == expected_status
+
+        if cf_upper == "HIT" or has_stale_smaxage or not consistent:
+            external_cache_status = "inconsistent"
+            reasons = []
+            if not consistent:
+                reasons.append(f"HTTP observado ({http_status}) diverge do esperado ({expected_status})")
+            if cf_upper == "HIT":
+                reasons.append("CF-Cache-Status=HIT detectado na página dinâmica")
+            if has_stale_smaxage:
+                reasons.append(f"Cache-Control contém s-maxage longo ({cache_control})")
+            external_cache_detail = "; ".join(reasons) + "."
+        else:
+            external_cache_status = "validated"
+            external_cache_detail = (
+                f"Política de bypass validada (CF-Cache-Status={cf_cache_status or 'N/A'}, "
+                f"Cache-Control={cache_control or 'no-store'})."
+            )
+
+        expected_label = "ATIVO (503)" if expected_landing_enabled else "OPERACIONAL (200)"
+        return {
+            "checked_at": checked_at,
+            "url": target,
+            "http_status": http_status,
+            "expected_http_status": expected_status,
+            "consistent": consistent,
+            "cf_cache_status": cf_cache_status,
+            "cache_control": cache_control,
+            "retry_after": retry_after,
+            "tunnel_status": tunnel_status,
+            "tunnel_detail": tunnel_detail,
+            "external_cache_status": external_cache_status,
+            "external_cache_detail": external_cache_detail,
+            "divergence_detail": None if consistent else (
+                f"Divergência detectada: banco configura landing_page={expected_label}, "
+                f"mas {target} respondeu HTTP {http_status}."
+            ),
+        }
+    except Exception as exc:
+        return {
+            "checked_at": checked_at,
+            "url": target,
+            "http_status": None,
+            "expected_http_status": expected_status,
+            "consistent": False,
+            "cf_cache_status": None,
+            "cache_control": None,
+            "retry_after": None,
+            "tunnel_status": "unverified",
+            "tunnel_detail": f"Não foi possível consultar {target}: {type(exc).__name__}.",
+            "external_cache_status": "pending",
+            "external_cache_detail": "Verificação externa pendente (erro de conexão no probe).",
+            "divergence_detail": f"Falha ao verificar domínio público ({type(exc).__name__}).",
+        }
+
+
+async def get_cloudflare_integration_status(
+    *,
+    expected_landing_enabled: bool = False,
+    verify_public: bool = False,
+) -> Dict[str, Any]:
     token = os.getenv("CLOUDFLARE_API_TOKEN", "").strip()
     zone_id = os.getenv("CLOUDFLARE_ZONE_ID", "").strip()
     configured = bool(token and zone_id)
+
+    public_probe = (
+        await verify_public_maintenance_state(expected_landing_enabled)
+        if verify_public
+        else None
+    )
+
     return {
         "configured": configured,
         "status": "configured" if configured else "not_configured",
+        "purge_integration": {
+            "status": "configured" if configured else "not_configured",
+            "required": False,
+            "env_vars": ["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ZONE_ID"],
+            "detail": (
+                "Integração de purge seletivo pronta via API Cloudflare (privilégio mínimo)."
+                if configured
+                else "Purge automático opcional não configurado (CLOUDFLARE_API_TOKEN / CLOUDFLARE_ZONE_ID). O modo de manutenção opera normalmente por bypass de cache no servidor."
+            ),
+        },
+        "tunnel": {
+            "status": public_probe["tunnel_status"] if public_probe else "unverified",
+            "detail": (
+                public_probe["tunnel_detail"]
+                if public_probe
+                else "Clique em Atualizar para verificar o Cloudflare Tunnel no domínio público."
+            ),
+        },
+        "external_cache": {
+            "status": public_probe["external_cache_status"] if public_probe else "pending",
+            "detail": (
+                public_probe["external_cache_detail"]
+                if public_probe
+                else "Política Cache-Control: no-store / Cloudflare-CDN-Cache-Control: no-store ativa na origem."
+            ),
+        },
+        "public_probe": public_probe,
         "detail": (
             "Integração Cloudflare pronta para invalidação seletiva de cache."
             if configured
-            else "CLOUDFLARE_API_TOKEN / CLOUDFLARE_ZONE_ID não configurados neste ambiente."
+            else "Purge API opcional não configurado; manutenção funciona independentemente via Cache-Control: no-store."
         ),
     }
 
@@ -268,7 +417,7 @@ async def purge_cloudflare_cache_for_scope(scope_key: str) -> Tuple[str, str]:
                 body = resp.json()
                 if body.get("success"):
                     return ("purged", f"Cache Cloudflare invalidado para escopo {scope_key}.")
-                return ("failed", f"Cloudflare retornou erro: {body.get(errors)}")
+                return ("failed", f"Cloudflare retornou erro: {body.get('errors')}")
             return ("failed", f"Cloudflare HTTP {resp.status_code}")
     except Exception as exc:
         return ("failed", f"Erro de conexão com Cloudflare: {type(exc).__name__}")
@@ -346,7 +495,7 @@ async def get_public_maintenance_snapshot(
 
 
 async def get_admin_maintenance_overview(
-    db: AsyncSession, history_limit: int = 30
+    db: AsyncSession, history_limit: int = 30, verify_public: bool = False
 ) -> Dict[str, Any]:
     rows = await ensure_default_scopes(db)
     now = datetime.now(timezone.utc)
@@ -377,11 +526,19 @@ async def get_admin_maintenance_overview(
         for h in history_rows
     ]
 
-    cf_status = await get_cloudflare_integration_status()
+    active_scope_keys = [s["scope_key"] for s in scopes if s["effective_enabled"]]
+    expected_landing_enabled = "landing_page" in active_scope_keys or "global_system" in active_scope_keys
+    cf_status = await get_cloudflare_integration_status(
+        expected_landing_enabled=expected_landing_enabled,
+        verify_public=verify_public,
+    )
+    redis_status = await check_redis_health()
     return {
         "scopes": scopes,
-        "active_scopes": [s["scope_key"] for s in scopes if s["effective_enabled"]],
+        "active_scopes": active_scope_keys,
         "cloudflare": cf_status,
+        "redis": redis_status,
+        "persistence": {"source_of_truth": "postgresql", "status": "healthy"},
         "history": history,
         "evaluated_at": now.isoformat(),
     }
@@ -411,11 +568,11 @@ async def update_maintenance_scope(
         raise ValueError("Justificativa obrigatória com pelo menos 5 caracteres.")
 
     await ensure_default_scopes(db)
-    row = (
-        await db.execute(
-            select(MaintenanceScopeState).where(MaintenanceScopeState.scope_key == scope_key)
-        )
-    ).scalar_one()
+    stmt = select(MaintenanceScopeState).where(MaintenanceScopeState.scope_key == scope_key)
+    bind = db.get_bind()
+    if bind is not None and bind.dialect.name == "postgresql":
+        stmt = stmt.with_for_update()
+    row = (await db.execute(stmt)).scalar_one()
 
     now = datetime.now(timezone.utc)
     previous_state = compute_scope_effective_state(row, now=now)

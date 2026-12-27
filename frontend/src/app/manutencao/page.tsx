@@ -1,76 +1,81 @@
-"use client";
-
-import { Suspense, useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
 import { MaintenanceScreen } from "@/components/system/maintenance-screen";
+import { resolveInternalBackendOrigin } from "@/lib/internal-api";
 
-interface PublicScopeInfo {
+export const dynamic = "force-dynamic";
+
+interface PublicScopeSnapshot {
   scope_key: string;
+  label?: string;
   title?: string;
   message?: string;
+  scheduled_start_at?: string | null;
   estimated_return_at?: string | null;
+  updated_at?: string | null;
+  effective_enabled?: boolean;
 }
 
-function MaintenancePageInner() {
-  const params = useSearchParams();
-  const explicitScope = params.get("scope");
-  const isPreview = params.get("preview") === "1";
-  const previewTitle = params.get("title") || undefined;
-  const previewMessage = params.get("message") || undefined;
-  const previewReturn = params.get("return_at") || undefined;
+interface PublicMaintenanceSnapshot {
+  active_scopes?: string[];
+  scopes?: Record<string, PublicScopeSnapshot>;
+}
 
-  const [resolvedScope, setResolvedScope] = useState<string>(explicitScope || "landing_page");
-  const [scopeData, setScopeData] = useState<PublicScopeInfo | null>(null);
+async function fetchMaintenanceSnapshot(): Promise<PublicMaintenanceSnapshot | null> {
+  const origin = resolveInternalBackendOrigin();
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2000);
+    const res = await fetch(`${origin}/api/v1/health/maintenance`, {
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    return (await res.json()) as PublicMaintenanceSnapshot;
+  } catch {
+    return null;
+  }
+}
 
-  useEffect(() => {
-    if (isPreview) return;
-    fetch("/api/v1/health/maintenance", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (!data) return;
-        const active: string[] = Array.isArray(data.active_scopes) ? data.active_scopes : [];
-        let chosen = explicitScope;
-        if (!chosen) {
-          if (data.enabled || active.includes("global_system")) {
-            chosen = "global_system";
-          } else if (active.includes("landing_page")) {
-            chosen = "landing_page";
-          } else if (active.length > 0) {
-            chosen = active[0];
-          } else {
-            chosen = "global_system";
-          }
-        }
-        setResolvedScope(chosen);
-        if (data.scopes?.[chosen]) {
-          setScopeData(data.scopes[chosen]);
-        } else {
-          setScopeData({
-            scope_key: chosen,
-            title: data.title,
-            message: data.message,
-            estimated_return_at: data.estimated_return_at,
-          });
-        }
-      })
-      .catch(() => null);
-  }, [isPreview, explicitScope]);
+export default async function MaintenancePage({
+  searchParams,
+}: {
+  searchParams?: Record<string, string | string[] | undefined>;
+}) {
+  const getParam = (key: string): string | undefined => {
+    const val = searchParams?.[key];
+    return Array.isArray(val) ? val[0] : val;
+  };
+
+  const isPreview = getParam("preview") === "1";
+  const explicitScope = getParam("scope");
+  const previewTitle = getParam("title");
+  const previewMessage = getParam("message");
+  const previewReturn = getParam("return_at");
+
+  const snapshot = await fetchMaintenanceSnapshot();
+  const activeScopes = new Set(snapshot?.active_scopes || []);
+
+  const resolvedScopeKey =
+    explicitScope ||
+    snapshot?.active_scopes?.[0] ||
+    "landing_page";
+
+  const scopeData = snapshot?.scopes?.[resolvedScopeKey];
+  const studentAreaOperational = isPreview
+    ? resolvedScopeKey === "landing_page" || resolvedScopeKey === "new_signups" || resolvedScopeKey === "subscriptions"
+    : !activeScopes.has("global_system") && !activeScopes.has("student_area");
 
   return (
     <MaintenanceScreen
-      scopeKey={isPreview ? (explicitScope || "global_system") : resolvedScope}
+      scopeKey={resolvedScopeKey}
+      scopeLabel={scopeData?.label || "Manutenção programada"}
       preview={isPreview}
-      title={isPreview ? previewTitle : scopeData?.title}
-      message={isPreview ? previewMessage : scopeData?.message}
-      estimatedReturnAt={isPreview ? previewReturn : scopeData?.estimated_return_at}
+      title={isPreview && previewTitle ? previewTitle : scopeData?.title}
+      message={isPreview && previewMessage ? previewMessage : scopeData?.message}
+      startedAt={isPreview ? null : (scopeData?.scheduled_start_at || scopeData?.updated_at)}
+      estimatedReturnAt={isPreview ? (previewReturn || null) : scopeData?.estimated_return_at}
+      studentAreaOperational={studentAreaOperational}
+      supportChannel="suporte@moy.ia.br"
     />
-  );
-}
-
-export default function MaintenancePage() {
-  return (
-    <Suspense fallback={<MaintenanceScreen />}>
-      <MaintenancePageInner />
-    </Suspense>
   );
 }
