@@ -22,6 +22,7 @@ from app.api.v1.endpoints import (
     intelligence_engine,
     journey,
     lei_seca,
+    moy_mcp,
     my_usage,
     privacy,
     question_gateway,
@@ -80,3 +81,5 @@ api_router.include_router(ssot.router, prefix="/ssot", tags=["SSOT, Investigaç�
 api_router.include_router(intelligence_engine.router, prefix="/intelligence", tags=["MOY Intelligence Engine — Raio-X da Banca"])
 
 api_router.include_router(question_gateway.router, prefix="/question-gateway", tags=["MOY Question Gateway — Provedores & Acervo Híbrido"])
+
+api_router.include_router(moy_mcp.router, prefix="/moy-mcp", tags=["MOY MCP Intelligence Gateway — Descoberta & Provedores"])

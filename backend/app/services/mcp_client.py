@@ -33,7 +33,8 @@ class MCPClientService:
             },
         }
 
-        if HAS_HTTPX:
+        legacy_enabled = os.getenv("MOY_MCP_LEGACY_FALLBACK_ENABLED", "false").lower() == "true"
+        if HAS_HTTPX and legacy_enabled:
             try:
                 async with httpx.AsyncClient(timeout=10.0) as client:
                     res = await client.post(f"{self.base_url}/mcp", json=rpc_payload)

@@ -156,3 +156,11 @@ from app.models.control_center import AdminSession, AdminRoleAssignment, Mainten
 
 from app.models.essential_ops import PriorityAction, FinancialVendor, FinancialExpense, FinancialRevenue, WebhookEventLog, CommercialCoupon  # noqa: F401
 
+
+from app.models.moy_mcp import (  # noqa: F401
+    MoyMcpProviderConfig,
+    MoyMcpToolAuditLog,
+    MoyMcpContestOpportunity,
+    MoyMcpUserWatchlist,
+    MoyMcpRectificationEvent,
+)

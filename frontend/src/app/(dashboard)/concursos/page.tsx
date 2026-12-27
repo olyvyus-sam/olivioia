@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import { fetchApi } from "@/lib/api";
 import { EditalToSessionWizard } from "@/components/concursos/edital-to-session-wizard";
+import { MoyMcpRadar } from "@/components/concursos/moy-mcp-radar";
 import { AlignmentBadge } from "@/components/ui/alignment-badge";
 
 interface PositionItem {
@@ -643,6 +644,7 @@ export default function ConcursosCatalogPage() {
 
   return (
     <div className="container-fluid py-3 px-2 px-md-4">
+      <MoyMcpRadar />
       {/* Cabeçalho Principal */}
       <div className="card border-navy bg-navy text-white rounded-4 shadow-sm mb-4">
         <div className="card-body p-4 d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3">

@@ -80,8 +80,18 @@ class Settings(BaseSettings):
     API_DAS_QUESTOES_ENFORCE_HOMOLOG_BUDGET: bool = True
     API_DAS_QUESTOES_ALERT_THRESHOLDS: List[int] = [50, 75, 90, 95]
 
-    # MCP Server Dedicado
+    # MCP Server Legado (Olivio AI — desacoplado por padrão na MOY)
     CONCURSO_MCP_URL: str = "http://concurso-mcp:8080"
+
+    # MOY MCP Intelligence Gateway (Infraestrutura independente — PCI Concursos primária)
+    MOY_MCP_ENABLED: bool = True
+    MOY_MCP_PRIMARY_PROVIDER: str = "pci_concursos"
+    MOY_PCI_MCP_URL: str = "https://mcp.pciconcursos.com.br/mcp"
+    MOY_MCP_OFFICIAL_SOURCE_VALIDATION: bool = True
+    MOY_MCP_TIMEOUT_SECONDS: float = 12.0
+    MOY_MCP_CACHE_TTL_SECONDS: int = 900
+    MOY_MCP_RATE_LIMIT_PER_MIN: int = 60
+    MOY_MCP_LEGACY_FALLBACK_ENABLED: bool = False
 
     # Gateway de Pagamento — AbacatePay (API v2 — PIX e Checkout)
     PAYMENTS_ENABLED: bool = True
