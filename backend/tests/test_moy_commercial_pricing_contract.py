@@ -6,6 +6,7 @@ import pytest
 from fastapi import HTTPException
 
 from app.api.v1.endpoints.contracts import _require_active_moy_contract
+from app.api.v1.endpoints.subscriptions import PixCheckoutRequest, create_pix_checkout
 from app.core.config import settings
 from app.services import contracts_service
 from app.services.access_control import AbacatePayPaymentProvider
@@ -223,3 +224,76 @@ async def test_active_contract_lookup_is_scoped_to_current_brand(monkeypatch):
 
     assert "JOIN contract_templates" in db.statements[0]
     assert "ct.slug = :brand_slug" in db.statements[0]
+
+
+@pytest.mark.asyncio
+async def test_direct_moy_pix_checkout_is_blocked_when_contract_is_inactive(monkeypatch):
+    monkeypatch.setattr(settings, "BRAND_NAME", "MOY")
+    monkeypatch.setattr(settings, "MOY_CONTRACT_ACTIVE", False)
+    monkeypatch.setattr(settings, "PAYMENTS_ENABLED", True)
+    monkeypatch.setattr(settings, "CHECKOUT_ENABLED", True)
+
+    with pytest.raises(HTTPException) as exc:
+        await create_pix_checkout(
+            PixCheckoutRequest(plan_code="TRIMESTRAL", cpf="12345678901"),
+            db=None,
+        )
+
+    assert exc.value.status_code == 403
+    assert exc.value.detail["code"] == "MOY_CONTRACT_ACCEPTANCE_REQUIRED"
+
+
+@pytest.mark.asyncio
+async def test_direct_moy_pix_checkout_cannot_bypass_contract_acceptance(monkeypatch):
+    monkeypatch.setattr(settings, "BRAND_NAME", "MOY")
+    monkeypatch.setattr(settings, "MOY_CONTRACT_ACTIVE", True)
+    monkeypatch.setattr(settings, "PAYMENTS_ENABLED", True)
+    monkeypatch.setattr(settings, "CHECKOUT_ENABLED", True)
+
+    with pytest.raises(HTTPException) as exc:
+        await create_pix_checkout(
+            PixCheckoutRequest(plan_code="TRIMESTRAL", cpf="12345678901"),
+            db=None,
+        )
+
+    assert exc.value.status_code == 403
+    assert exc.value.detail["code"] == "MOY_CONTRACT_ACCEPTANCE_REQUIRED"
+
+
+@pytest.mark.asyncio
+async def test_admin_moy_contract_version_is_created_as_brand_scoped_draft(monkeypatch):
+    import app.api.v1.endpoints.contracts as contracts_endpoint
+    from app.api.v1.endpoints.contracts import AdminPublishContractVersionRequest, admin_create_contract_draft
+
+    template_id = uuid.uuid4()
+
+    class _DraftDb:
+        def __init__(self):
+            self.statements = []
+            self.added = []
+
+        async def execute(self, statement, params=None):
+            self.statements.append((str(statement), params or {}))
+            return _FakeScalarResult(template_id)
+
+        def add(self, value):
+            self.added.append(value)
+
+        async def commit(self):
+            return None
+
+    monkeypatch.setattr(settings, "BRAND_NAME", "MOY")
+    monkeypatch.setattr(contracts_endpoint, "ensure_contracts_schema", _no_schema)
+    db = _DraftDb()
+    admin = SimpleNamespace(id=uuid.uuid4(), email="admin@example.invalid", role="admin")
+    body = AdminPublishContractVersionRequest(version="1.1-MOY", title="Minuta MOY de teste", content_template="x" * 120, change_summary="Rascunho de teste")
+
+    result = await admin_create_contract_draft(body, admin, db)
+
+    assert result["status"] == "draft"
+    template_lookup = next(params for sql, params in db.statements if "SELECT id FROM contract_templates" in sql)
+    insert_sql, insert_params = next((sql, params) for sql, params in db.statements if "INSERT INTO contract_versions" in sql)
+    assert template_lookup["slug"] == "assinatura-padrao-moy"
+    assert "'draft', NULL, NULL" in insert_sql
+    assert insert_params["content"] == "x" * 120
+    assert db.added[0].action == "CONTRACT_VERSION_DRAFT_CREATED"

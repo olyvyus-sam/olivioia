@@ -243,12 +243,13 @@ async def ensure_contracts_schema(db: AsyncSession) -> None:
             change_summary TEXT,
             status VARCHAR(20) NOT NULL DEFAULT 'active',
             published_by VARCHAR(120),
-            published_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            published_at TIMESTAMPTZ NULL,
             effective_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
             created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
             UNIQUE (template_id, version)
         )
         """,
+        "ALTER TABLE contract_versions ALTER COLUMN published_at DROP NOT NULL",
         """
         CREATE TABLE IF NOT EXISTS commercial_offer_snapshots (
             id UUID PRIMARY KEY,

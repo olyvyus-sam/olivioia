@@ -22,6 +22,7 @@ from app.models.user import User, UserRoleEnum
 from app.services.access_control import access_control_service, payment_provider
 from app.services.entitlement_service import entitlement_service, PLAN_TIERS
 from app.services.plan_pricing import PIX_DISCOUNT_PERCENTAGES, pix_price_cents
+from app.services.contracts_service import get_active_contract_version
 
 router = APIRouter()
 
@@ -37,6 +38,7 @@ class PublicPlanRead(BaseModel):
     currency: str
     is_active: bool
     checkout_enabled: bool
+    card_checkout_enabled: bool = False
     status_label: str = "EM BREVE"
     badge_text: Optional[str] = None
     # Campos PIX com desconto
@@ -45,6 +47,7 @@ class PublicPlanRead(BaseModel):
     pix_price_formatted: str = ""
     pix_label: str = ""
     payment_provider: str = "abacatepay"
+    benefits: List[str] = Field(default_factory=list)
 
 
 class PixEligibilityResponse(BaseModel):
@@ -96,6 +99,50 @@ def _require_admin_user(user: User) -> None:
         )
 
 
+def _public_plan_benefits(plan_code: str) -> List[str]:
+    """Descrições públicas derivadas exclusivamente das permissões efetivas do plano."""
+    tier = PLAN_TIERS.get(plan_code.upper())
+    if not tier:
+        return []
+    features = tier.get("features", {})
+    quotas = tier.get("quotas", {})
+    fair_use = tier.get("fair_use", {})
+    benefits: List[str] = []
+
+    active_exams = quotas.get("max_active_exams")
+    if active_exams == -1:
+        benefits.append("Editais simultâneos ilimitados")
+    elif isinstance(active_exams, int) and active_exams > 0:
+        benefits.append("1 edital ativo" if active_exams == 1 else f"Até {active_exams} editais simultâneos")
+
+    essays = quotas.get("essays_per_month")
+    fair_essays = fair_use.get("essays_per_month")
+    if essays == -1 and isinstance(fair_essays, int) and fair_essays > 0:
+        benefits.append(f"Até {fair_essays} correções de redação/discursivas por mês no uso justo")
+    elif isinstance(essays, int) and essays > 0:
+        benefits.append(f"Até {essays} correções de redação/discursivas por mês")
+
+    banca_quota = quotas.get("banca_dna_generations_per_month")
+    fair_banca = fair_use.get("banca_dna_generations_per_month")
+    if banca_quota == -1 and isinstance(fair_banca, int) and fair_banca > 0:
+        benefits.append(f"Até {fair_banca} análises da banca por mês no uso justo")
+    elif isinstance(banca_quota, int) and banca_quota > 0:
+        benefits.append(f"Até {banca_quota} análises da banca por mês")
+
+    labels = {
+        "adaptive_simulated_exams": "Simulados inteligentes adaptativos",
+        "banca_dna_full": "Raio-X completo da banca",
+        "vade_mecum_to_flashcard": "Vade Mecum integrado a flashcards",
+        "mind_maps": "Mapas mentais interativos",
+        "audio_summaries": "Resumos em áudio",
+        "tutor_voice": "Tutor Virtual com voz",
+        "score_prediction_pdf": "Previsão de desempenho e relatório PDF",
+        "subscription_pause_30d": "Pausa da assinatura por até 30 dias",
+    }
+    benefits.extend(labels[key] for key, enabled in features.items() if enabled and key in labels)
+    return benefits
+
+
 @router.get("/public/plans", response_model=List[PublicPlanRead])
 async def get_public_plans(
     db: AsyncSession = Depends(get_db),
@@ -116,6 +163,14 @@ async def get_public_plans(
     )
     plans = (await db.execute(stmt)).scalars().all()
 
+    checkout_enabled = settings.CHECKOUT_ENABLED and settings.PAYMENTS_ENABLED
+    if settings.BRAND_NAME.strip().casefold() == "moy" and checkout_enabled:
+        try:
+            await get_active_contract_version(db)
+        except Exception:
+            # Sem versão MOY publicada e ativa, nenhuma interface deve anunciar checkout.
+            checkout_enabled = False
+
     out: List[PublicPlanRead] = []
     for p in plans:
         monthly_cents = round(p.price_cents / max(1, p.duration_months))
@@ -133,14 +188,16 @@ async def get_public_plans(
                 monthly_equivalent_formatted=_format_brl(monthly_cents),
                 currency=p.currency,
                 is_active=p.is_active,
-                checkout_enabled=settings.CHECKOUT_ENABLED and settings.PAYMENTS_ENABLED,
-                status_label=pix_label if (settings.CHECKOUT_ENABLED and settings.PAYMENTS_ENABLED) else "EM BREVE",
+                checkout_enabled=checkout_enabled,
+                card_checkout_enabled=False,
+                status_label=pix_label if checkout_enabled else "EM BREVE",
                 badge_text=p.badge_text,
                 pix_discount_percentage=disc_pct,
                 pix_price_cents=pix_price,
                 pix_price_formatted=_format_brl(pix_price),
                 pix_label=pix_label,
                 payment_provider=settings.PAYMENT_PROVIDER,
+                benefits=_public_plan_benefits(p.code),
             )
         )
     return out
@@ -209,6 +266,11 @@ async def create_pix_checkout(
     """
     if not settings.PAYMENTS_ENABLED or not settings.CHECKOUT_ENABLED:
         raise HTTPException(status_code=503, detail="Pagamentos indisponíveis.")
+    if settings.BRAND_NAME.strip().casefold() == "moy":
+        raise HTTPException(
+            status_code=403,
+            detail={"code": "MOY_CONTRACT_ACCEPTANCE_REQUIRED", "message": "A contratação MOY deve iniciar pelo fluxo autenticado de apresentação e aceite do contrato."},
+        )
     if body.plan_code.upper() not in ("TRIMESTRAL", "SEMESTRAL", "ANUAL"):
         raise HTTPException(status_code=400, detail="Plano inválido.")
 
@@ -360,6 +422,7 @@ async def get_admin_access_overview(
             "is_active": p.is_active,
             "checkout_enabled": False,
             "badge_text": p.badge_text,
+            "benefits": _public_plan_benefits(p.code),
         }
         for p in plans
     ]

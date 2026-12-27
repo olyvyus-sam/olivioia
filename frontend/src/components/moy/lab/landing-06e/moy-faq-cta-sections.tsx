@@ -35,19 +35,19 @@ const FAQ_ITEMS: FaqItem[] = [
     id: "faq-cartao",
     question: "Preciso cadastrar cartão de crédito para o teste gratuito de 7 dias?",
     answer:
-      "O teste gratuito de 7 dias ainda não está disponível e será liberado no lançamento comercial da MOY, sem anúncio de data nesta fase. Quando aberto, não exigirá cartão de crédito nem dados de pagamento.",
+      "A conta elegível recebe 7 dias de acesso gratuito após o cadastro, sem cartão de crédito ou dados de pagamento. A elegibilidade é limitada a uma concessão por CPF.",
   },
   {
     id: "faq-fim-teste",
     question: "O que acontece quando os 7 dias gratuitos terminam?",
     answer:
-      "O teste gratuito ainda não está disponível e será liberado no lançamento comercial da MOY. Quando estiver ativo, não haverá cobrança automática ao final dos 7 dias e seu histórico, materiais e progresso permanecerão preservados para quando você escolher um plano.",
+      "Ao fim dos 7 dias, o acesso de teste expira sem cobrança automática. Seu histórico e progresso permanecem associados à conta; para continuar com acesso pago, você precisa escolher um plano e aceitar o contrato.",
   },
   {
     id: "faq-concursos",
     question: "Para quais concursos públicos a MOY funciona?",
     answer:
-      "Para qualquer concurso público que possua edital em PDF. Basta enviar o edital na plataforma para que a MOY estruture disciplinas, tópicos, cronograma e questões automaticamente.",
+      "A MOY processa editais em PDF legíveis e compatíveis. PDFs digitalizados, protegidos, corrompidos ou em formatos incompatíveis podem exigir tratamento adicional ou não ser processados; a plataforma informa quando não consegue validar o conteúdo.",
   },
   {
     id: "faq-fontes",
@@ -95,9 +95,7 @@ export function MoyFaqSection({ id = "faq" }: { id?: string }) {
             Perguntas frequentes sobre a MOY
           </h2>
           <p className="moy-faq-lead">
-            Lista completa na ordem oficial da Moy IA, adaptada para a MOY e
-            com sinalização explícita das condições ainda pendentes de
-            confirmação.
+            Encontre respostas sobre a experiência gratuita e os recursos da MOY.
           </p>
         </header>
 
@@ -170,28 +168,27 @@ export function MoyFinalCtaSection({ id = "teste-gratis" }: { id?: string }) {
     >
       <div className="moy-cta-final-wrap">
         <p className="moy-cta-final-eyebrow">
-          Lançamento Institucional
+          Sua preparação começa agora
         </p>
         <h2 id="moy-cta-final-heading" className="moy-cta-final-h2">
-          Conheça os planos da MOY e <em>prepare-se para o lançamento.</em>
+          Comece sua preparação com <em>7 dias grátis.</em>
         </h2>
         <p className="moy-cta-final-lead">
-          Explore os recursos, compare os planos informativos e fale com nossa equipe
-          para acompanhar a abertura do acesso institucional.
+          Crie sua conta sem informar cartão. O teste não gera cobrança automática ao terminar.
         </p>
 
         <div style={{ display: "flex", flexWrap: "wrap", gap: 12, justifyContent: "center", alignItems: "center" }}>
           <a
-            href="#planos"
+            href="/register?trial=7d"
             className="moy-cta-final-btn"
             style={{ textDecoration: "none" }}
             data-testid="e-final-cta-btn"
           >
-            <span>Conhecer os planos</span>
+            <span>Começar meu teste grátis</span>
             <ArrowRight size={19} aria-hidden="true" />
           </a>
           <a
-            href="/contato"
+            href="/login"
             className="moy-cta-final-btn"
             style={{
               textDecoration: "none",
@@ -201,7 +198,7 @@ export function MoyFinalCtaSection({ id = "teste-gratis" }: { id?: string }) {
             }}
             data-testid="e-final-cta-contact-btn"
           >
-            <span>Falar com a MOY</span>
+            <span>Já tenho conta</span>
           </a>
         </div>
 

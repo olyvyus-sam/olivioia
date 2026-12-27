@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowUpRight, Menu, X } from "lucide-react";
+import { ArrowDown, ArrowUpRight, LogIn, Menu, X } from "lucide-react";
 import { MoyLogo } from "@/components/moy/brand/moy-brand";
 
 export interface MoyDobra1V3HeroProps {
@@ -26,6 +26,16 @@ const ACTIVE_NAV_LINKS = [
     href: "#plano-diario",
     label: "Plano diário",
     target: "secao-3-plano-diario",
+  },
+  {
+    href: "#planos",
+    label: "Planos",
+    target: "secao-planos",
+  },
+  {
+    href: "#faq",
+    label: "Perguntas frequentes",
+    target: "secao-faq",
   },
 ] as const;
 
@@ -189,13 +199,14 @@ export function MoyDobra1V3Hero({ id = "inicio" }: MoyDobra1V3HeroProps) {
             data-moy-d1v3-header-actions="true"
             className="hidden items-center gap-[clamp(1rem,1.9vw,2.25rem)] lg:flex"
           >
-            {process.env.NEXT_PUBLIC_MOY_INSTITUTIONAL === "false" ? (
+            {process.env.NEXT_PUBLIC_MOY_TRIAL_ENABLED !== "false" ? (
               <>
                 <a
                   href="/login"
                   data-testid="header-entrar-btn"
                   className="moy-d1v3-heading inline-flex min-h-[44px] cursor-pointer items-center rounded-full border border-[#082446]/20 bg-white px-4 text-[clamp(0.92rem,1.05vw,1.05rem)] font-bold text-[#082446] no-underline transition-colors hover:border-[#082446] hover:bg-[#F4F1E8]"
                 >
+                  <LogIn className="mr-2 h-4 w-4" aria-hidden="true" />
                   Entrar
                 </a>
                 <a
@@ -223,11 +234,11 @@ export function MoyDobra1V3Hero({ id = "inicio" }: MoyDobra1V3HeroProps) {
                   Entrar
                 </button>
                 <a
-                  href="#planos"
+                  href="/register?trial=7d"
                   data-moy-d1v3-header-cta="true"
                   className="moy-d1v3-btn-dark moy-d1v3-heading inline-flex min-h-[clamp(44px,3.3vw,56px)] cursor-pointer items-center gap-2 rounded-full border-0 bg-[#082446] px-[clamp(1.35rem,2.0vw,2.35rem)] text-[clamp(0.92rem,1.05vw,1.125rem)] font-bold text-white no-underline transition-colors hover:bg-[#0F3460]"
                 >
-                  <span>Conhecer os planos</span>
+                  <span>Testar grátis por 7 dias</span>
                   <ArrowUpRight className="h-4 w-4 text-[#EA731A]" aria-hidden="true" />
                 </a>
               </>
@@ -321,7 +332,7 @@ export function MoyDobra1V3Hero({ id = "inicio" }: MoyDobra1V3HeroProps) {
               ))}
             </nav>
             <div className="mt-3 flex flex-col gap-2 border-t border-[#EFEAD9] pt-3">
-              {process.env.NEXT_PUBLIC_MOY_INSTITUTIONAL === "false" ? (
+              {process.env.NEXT_PUBLIC_MOY_TRIAL_ENABLED !== "false" ? (
                 <>
                   <a
                     href="/login"
@@ -329,6 +340,7 @@ export function MoyDobra1V3Hero({ id = "inicio" }: MoyDobra1V3HeroProps) {
                     data-testid="mobile-header-login-btn"
                     className="moy-d1v3-heading inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full border border-[#082446]/20 bg-white px-4 text-sm font-bold text-[#082446] no-underline"
                   >
+                    <LogIn className="mr-2 h-4 w-4" aria-hidden="true" />
                     Entrar
                   </a>
                   <a
@@ -354,11 +366,11 @@ export function MoyDobra1V3Hero({ id = "inicio" }: MoyDobra1V3HeroProps) {
                     Entrar
                   </button>
                   <a
-                    href="#planos"
+                    href="/register?trial=7d"
                     onClick={() => setMenuOpen(false)}
                     className="moy-d1v3-btn-dark moy-d1v3-heading inline-flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-full border-0 bg-[#082446] px-5 text-sm font-bold text-white no-underline"
                   >
-                    <span>Conhecer os planos</span>
+                    <span>Testar grátis por 7 dias</span>
                     <ArrowUpRight className="h-4 w-4 text-[#EA731A]" aria-hidden="true" />
                   </a>
                 </>
@@ -404,20 +416,21 @@ export function MoyDobra1V3Hero({ id = "inicio" }: MoyDobra1V3HeroProps) {
             className="mt-[clamp(1.75rem,4.1vw,4.5rem)] flex flex-wrap items-center gap-x-8 gap-y-3"
           >
             <a
-              href="#planos"
+              href="/register?trial=7d"
               data-moy-d1v3-cta-primary="true"
               className="moy-d1v3-cta-primary"
             >
-              <span>Conhecer os planos</span>
+              <span>Começar meu teste grátis</span>
               <ArrowUpRight className="h-5 w-5 shrink-0" aria-hidden="true" />
             </a>
+            <p className="w-full -mt-1 mb-0 text-xs font-semibold text-[#082446]/75">Sem cartão de crédito. Sem cobrança automática.</p>
 
             <a
               href="#como-funciona"
               data-moy-d1v3-cta-secondary="true"
               className="moy-d1v3-cta-secondary"
             >
-              <span>Ver como funciona</span>
+              <span>Conheça a plataforma</span>
               <ArrowDown className="h-4 w-4 shrink-0 text-[#EA731A]" aria-hidden="true" />
             </a>
           </div>

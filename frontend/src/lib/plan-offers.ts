@@ -16,6 +16,7 @@ export interface PublicPlan {
   pix_price_formatted?: string;
   pix_label?: string;
   payment_provider?: string;
+  benefits?: string[];
 }
 
 export interface PlanBenefitItem {

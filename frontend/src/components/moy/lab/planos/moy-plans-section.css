@@ -511,3 +511,7 @@
     animation-duration: 0.01ms !important;
   }
 }
+
+.moy-p5-cta-stack { display:flex; flex-direction:column; gap:.65rem; }
+.moy-p5-cta--disabled { opacity:.62; cursor:not-allowed; }
+.moy-p5-plan-status { width:100%; text-align:center; color:#082446; }

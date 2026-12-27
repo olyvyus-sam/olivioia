@@ -16,6 +16,7 @@ from app.api.deps import get_current_user
 from app.core.config import settings
 from app.core.database import get_db
 from app.models.user import User, UserRoleEnum
+from app.models.admin_audit import AdminAuditLog
 from app.services.access_control import payment_provider
 from app.services.contracts_service import (
     _fmt_brl,
@@ -192,7 +193,7 @@ async def list_my_contracts(
     rows = (
         await db.execute(
             sa_text("""
-                SELECT c.id, c.contract_number, c.verification_code, c.contract_version_label,
+                SELECT c.id, c.contract_number, c.verification_code, c.contract_version_label, c.content_sha256,
                        c.contract_status, c.payment_status, c.subscription_status,
                        c.starts_at, c.expires_at, c.accepted_at, c.formalized_at,
                        o.plan_code, o.plan_name, o.duration_months, o.final_price_cents,
@@ -246,7 +247,7 @@ async def get_my_contract_detail(
     row = (
         await db.execute(
             sa_text("""
-                SELECT c.id, c.contract_number, c.verification_code, c.contract_version_label,
+                SELECT c.id, c.contract_number, c.verification_code, c.contract_version_label, c.content_sha256,
                        c.contract_status, c.payment_status, c.rendered_text, c.content_sha256,
                        c.accepted_at, c.formalized_at, o.plan_name, o.final_price_cents
                 FROM customer_contracts c
@@ -326,17 +327,22 @@ async def get_admin_contracts_dashboard(
     versions = (
         await db.execute(
             sa_text("""
-                SELECT id, version, title, content_sha256, change_summary, status, published_by, published_at
-                FROM contract_versions
-                ORDER BY published_at DESC
-            """)
+                SELECT cv.id, cv.version, cv.title, cv.content_template, cv.content_sha256,
+                       cv.change_summary, cv.status, cv.published_by, cv.published_at,
+                       cv.effective_at, cv.created_at, ct.is_active AS template_active
+                FROM contract_versions cv
+                JOIN contract_templates ct ON ct.id = cv.template_id
+                WHERE ct.slug = :brand_slug
+                ORDER BY cv.created_at DESC
+            """),
+            {"brand_slug": "assinatura-padrao-moy" if settings.BRAND_NAME.strip().casefold() == "moy" else "assinatura-padrao"},
         )
     ).mappings().all()
 
     contracts = (
         await db.execute(
             sa_text("""
-                SELECT c.id, c.contract_number, c.verification_code, c.contract_version_label,
+                SELECT c.id, c.contract_number, c.verification_code, c.contract_version_label, c.content_sha256,
                        c.contract_status, c.payment_status, c.subscription_status,
                        c.external_payment_id, c.accepted_at, c.formalized_at,
                        o.plan_code, o.plan_name, o.final_price_cents, o.payment_method,
@@ -346,9 +352,12 @@ async def get_admin_contracts_dashboard(
                 JOIN commercial_offer_snapshots o ON o.id = c.offer_snapshot_id
                 JOIN users u ON u.id = c.user_id
                 LEFT JOIN contract_documents d ON d.contract_id = c.id
+                WHERE (:is_moy = TRUE AND c.contract_version_label ILIKE '%MOY%')
+                   OR (:is_moy = FALSE AND c.contract_version_label NOT ILIKE '%MOY%')
                 ORDER BY c.created_at DESC
                 LIMIT 150
-            """)
+            """),
+            {"is_moy": settings.BRAND_NAME.strip().casefold() == "moy"},
         )
     ).mappings().all()
 
@@ -366,6 +375,7 @@ async def get_admin_contracts_dashboard(
                 "contract_number": r["contract_number"],
                 "verification_code": r["verification_code"],
                 "contract_version": r["contract_version_label"],
+                "content_sha256": r["content_sha256"],
                 "contract_status": r["contract_status"],
                 "payment_status": r["payment_status"],
                 "subscription_status": r["subscription_status"],
@@ -383,25 +393,48 @@ async def get_admin_contracts_dashboard(
         )
 
     kpis = {
-        "total_contracts": len(contracts),
-        "active": sum(1 for c in contracts if c["contract_status"] == "active"),
-        "awaiting_payment": sum(1 for c in contracts if c["contract_status"] == "awaiting_payment"),
-        "cancelled_or_closed": sum(1 for c in contracts if c["contract_status"] in ("closed", "cancellation_requested")),
-        "refunded": sum(1 for c in contracts if c["payment_status"] == "refunded"),
+        "total_contracts": len(filtered),
+        "active": sum(1 for c in filtered if c["contract_status"] == "active"),
+        "awaiting_payment": sum(1 for c in filtered if c["contract_status"] == "awaiting_payment"),
+        "cancelled_or_closed": sum(1 for c in filtered if c["contract_status"] in ("closed", "cancellation_requested")),
+        "refunded": sum(1 for c in filtered if c["payment_status"] == "refunded"),
     }
 
+    brand_slug = "assinatura-padrao-moy" if settings.BRAND_NAME.strip().casefold() == "moy" else "assinatura-padrao"
+    audit_events = (await db.execute(sa_text("""
+        SELECT id, admin_email, action, target_id, details_json, created_at
+        FROM admin_audit_logs
+        WHERE action LIKE 'CONTRACT_VERSION_%' AND details_json->>'brand_slug' = :brand_slug
+        ORDER BY created_at DESC LIMIT 100
+    """), {"brand_slug": brand_slug})).mappings().all()
+    active_version = next((v["version"] for v in versions if v["template_active"] and v["status"] == "active"), None)
+    runtime_enabled = settings.CHECKOUT_ENABLED and settings.PAYMENTS_ENABLED and (
+        settings.BRAND_NAME.strip().casefold() != "moy" or settings.MOY_CONTRACT_ACTIVE
+    )
     return {
         "kpis": kpis,
+        "active_version": active_version if runtime_enabled else None,
+        "commercial_runtime_enabled": bool(runtime_enabled and active_version),
+        "audit_events": [
+            {"id": str(event["id"]), "admin_email": event["admin_email"], "action": event["action"],
+             "target_id": event["target_id"], "details": event["details_json"],
+             "created_at": event["created_at"].isoformat() if event["created_at"] else None}
+            for event in audit_events
+        ],
         "versions": [
             {
                 "id": str(v["id"]),
                 "version": v["version"],
                 "title": v["title"],
+                "content_template": v["content_template"],
                 "content_sha256": v["content_sha256"],
                 "change_summary": v["change_summary"],
                 "status": v["status"],
+                "is_active": bool(v["template_active"] and v["status"] == "active"),
                 "published_by": v["published_by"],
                 "published_at": v["published_at"].isoformat() if v["published_at"] else None,
+                "effective_at": v["effective_at"].isoformat() if v["effective_at"] else None,
+                "created_at": v["created_at"].isoformat() if v["created_at"] else None,
             }
             for v in versions
         ],
@@ -432,41 +465,103 @@ async def admin_download_contract_pdf(
 
 
 @router.post("/admin/versions", status_code=status.HTTP_201_CREATED)
-async def admin_publish_contract_version(
+async def admin_create_contract_draft(
     body: AdminPublishContractVersionRequest,
     current_user: Annotated[User, Depends(get_current_user)],
     db: AsyncSession = Depends(get_db),
 ):
-    """Publica nova versão imutável do contrato padrão sem alterar contratos já formalizados."""
+    """Cria rascunho imutável até publicação explícita; nunca troca a versão ativa."""
     _require_admin(current_user)
     await ensure_contracts_schema(db)
-    tpl_id = (
-        await db.execute(sa_text("SELECT id FROM contract_templates WHERE slug = 'assinatura-padrao' LIMIT 1"))
-    ).scalar_one()
-    await db.execute(
-        sa_text("UPDATE contract_versions SET status = 'archived' WHERE template_id = :tid AND status = 'active'"),
-        {"tid": str(tpl_id)},
-    )
+    brand_slug = "assinatura-padrao-moy" if settings.BRAND_NAME.strip().casefold() == "moy" else "assinatura-padrao"
+    template_id = (await db.execute(sa_text("SELECT id FROM contract_templates WHERE slug = :slug LIMIT 1"), {"slug": brand_slug})).scalar_one_or_none()
+    if not template_id and settings.BRAND_NAME.strip().casefold() == "moy":
+        from app.services.contracts_service import seed_moy_contract_version
+        await seed_moy_contract_version(db, activate=False)
+        template_id = (await db.execute(sa_text("SELECT id FROM contract_templates WHERE slug = :slug LIMIT 1"), {"slug": brand_slug})).scalar_one_or_none()
+    if not template_id:
+        raise HTTPException(status_code=409, detail="Template contratual da marca não encontrado.")
     ver_id = uuid.uuid4()
     sha = _sha256(body.content_template)
-    await db.execute(
-        sa_text("""
+    try:
+        await db.execute(sa_text("""
             INSERT INTO contract_versions
                 (id, template_id, version, title, content_template, content_sha256,
                  change_summary, status, published_by, published_at, effective_at)
-            VALUES
-                (:id, :tid, :ver, :title, :content, :sha, :summary, 'active', :actor, NOW(), NOW())
-        """),
-        {
-            "id": str(ver_id),
-            "tid": str(tpl_id),
-            "ver": body.version.strip(),
-            "title": body.title.strip(),
-            "content": body.content_template,
-            "sha": sha,
-            "summary": body.change_summary.strip(),
-            "actor": current_user.email,
-        },
-    )
+            VALUES (:id, :tid, :version, :title, :content, :sha, :summary, 'draft', NULL, NULL, NOW())
+        """), {"id": str(ver_id), "tid": str(template_id), "version": body.version.strip(), "title": body.title.strip(), "content": body.content_template, "sha": sha, "summary": body.change_summary.strip()})
+    except Exception as exc:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail="Versão duplicada ou não foi possível criar o rascunho.") from exc
+    db.add(AdminAuditLog(admin_user_id=current_user.id, admin_email=current_user.email, action="CONTRACT_VERSION_DRAFT_CREATED", target_type="contract_version", target_id=str(ver_id), details_json={"version": body.version.strip(), "content_sha256": sha, "brand_slug": brand_slug}))
     await db.commit()
-    return {"id": str(ver_id), "version": body.version.strip(), "content_sha256": sha, "status": "active"}
+    return {"id": str(ver_id), "version": body.version.strip(), "content_sha256": sha, "status": "draft"}
+
+
+@router.put("/admin/versions/{version_id}")
+async def admin_update_contract_draft(
+    version_id: uuid.UUID,
+    body: AdminPublishContractVersionRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+):
+    _require_admin(current_user)
+    await ensure_contracts_schema(db)
+    brand_slug = "assinatura-padrao-moy" if settings.BRAND_NAME.strip().casefold() == "moy" else "assinatura-padrao"
+    row = (await db.execute(sa_text("""SELECT cv.id, cv.status FROM contract_versions cv JOIN contract_templates ct ON ct.id=cv.template_id WHERE cv.id=:id AND ct.slug=:slug FOR UPDATE"""), {"id": str(version_id), "slug": brand_slug})).mappings().first()
+    if not row:
+        raise HTTPException(status_code=404, detail="Versão não encontrada.")
+    if row["status"] != "draft":
+        raise HTTPException(status_code=409, detail="Versões publicadas ou arquivadas são imutáveis; crie outro rascunho.")
+    sha = _sha256(body.content_template)
+    try:
+        await db.execute(sa_text("UPDATE contract_versions SET version=:version,title=:title,content_template=:content,content_sha256=:sha,change_summary=:summary WHERE id=:id"), {"id": str(version_id), "version": body.version.strip(), "title": body.title.strip(), "content": body.content_template, "sha": sha, "summary": body.change_summary.strip()})
+    except Exception as exc:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail="Número de versão duplicado.") from exc
+    db.add(AdminAuditLog(admin_user_id=current_user.id, admin_email=current_user.email, action="CONTRACT_VERSION_DRAFT_UPDATED", target_type="contract_version", target_id=str(version_id), details_json={"version": body.version.strip(), "content_sha256": sha, "brand_slug": brand_slug}))
+    await db.commit()
+    return {"id": str(version_id), "version": body.version.strip(), "content_sha256": sha, "status": "draft"}
+
+
+async def _activate_contract_version(version_id: uuid.UUID, current_user: User, db: AsyncSession) -> dict:
+    await ensure_contracts_schema(db)
+    brand_slug = "assinatura-padrao-moy" if settings.BRAND_NAME.strip().casefold() == "moy" else "assinatura-padrao"
+    row = (await db.execute(sa_text("""SELECT cv.id,cv.template_id,cv.version,cv.status FROM contract_versions cv JOIN contract_templates ct ON ct.id=cv.template_id WHERE cv.id=:id AND ct.slug=:slug FOR UPDATE"""), {"id": str(version_id), "slug": brand_slug})).mappings().first()
+    if not row:
+        raise HTTPException(status_code=404, detail="Versão não encontrada.")
+    await db.execute(sa_text("UPDATE contract_versions SET status='archived' WHERE template_id=:tid AND status='active' AND id<>:id"), {"tid": str(row["template_id"]), "id": str(version_id)})
+    await db.execute(sa_text("UPDATE contract_versions SET status='active',published_by=:actor,published_at=NOW(),effective_at=NOW() WHERE id=:id"), {"id": str(version_id), "actor": current_user.email})
+    await db.execute(sa_text("UPDATE contract_templates SET is_active=TRUE WHERE id=:tid"), {"tid": str(row["template_id"])})
+    db.add(AdminAuditLog(admin_user_id=current_user.id, admin_email=current_user.email, action="CONTRACT_VERSION_ACTIVATED", target_type="contract_version", target_id=str(version_id), details_json={"version": row["version"], "brand_slug": brand_slug}))
+    await db.commit()
+    return {"id": str(version_id), "version": row["version"], "status": "active"}
+
+
+@router.post("/admin/versions/{version_id}/publish")
+async def admin_publish_contract_version(version_id: uuid.UUID, current_user: Annotated[User, Depends(get_current_user)], db: AsyncSession = Depends(get_db)):
+    _require_admin(current_user)
+    return await _activate_contract_version(version_id, current_user, db)
+
+
+@router.post("/admin/versions/{version_id}/activate")
+async def admin_activate_contract_version(version_id: uuid.UUID, current_user: Annotated[User, Depends(get_current_user)], db: AsyncSession = Depends(get_db)):
+    _require_admin(current_user)
+    return await _activate_contract_version(version_id, current_user, db)
+
+
+@router.post("/admin/versions/{version_id}/deactivate")
+async def admin_deactivate_contract_version(version_id: uuid.UUID, current_user: Annotated[User, Depends(get_current_user)], db: AsyncSession = Depends(get_db)):
+    _require_admin(current_user)
+    await ensure_contracts_schema(db)
+    brand_slug = "assinatura-padrao-moy" if settings.BRAND_NAME.strip().casefold() == "moy" else "assinatura-padrao"
+    row = (await db.execute(sa_text("""SELECT cv.id,cv.template_id,cv.version,cv.status FROM contract_versions cv JOIN contract_templates ct ON ct.id=cv.template_id WHERE cv.id=:id AND ct.slug=:slug FOR UPDATE"""), {"id": str(version_id), "slug": brand_slug})).mappings().first()
+    if not row:
+        raise HTTPException(status_code=404, detail="Versão não encontrada.")
+    if row["status"] != "active":
+        raise HTTPException(status_code=409, detail="Somente a versão ativa pode ser desativada.")
+    await db.execute(sa_text("UPDATE contract_versions SET status='archived' WHERE id=:id"), {"id": str(version_id)})
+    await db.execute(sa_text("UPDATE contract_templates SET is_active=FALSE WHERE id=:tid"), {"tid": str(row["template_id"])})
+    db.add(AdminAuditLog(admin_user_id=current_user.id, admin_email=current_user.email, action="CONTRACT_VERSION_DEACTIVATED", target_type="contract_version", target_id=str(version_id), details_json={"version": row["version"], "brand_slug": brand_slug}))
+    await db.commit()
+    return {"id": str(version_id), "version": row["version"], "status": "archived", "template_active": False}
