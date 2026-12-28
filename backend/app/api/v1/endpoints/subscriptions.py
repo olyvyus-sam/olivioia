@@ -678,6 +678,12 @@ from fastapi import Header, Request
 from sqlalchemy import text as sa_text
 
 
+def _processing_fee(payment: dict, gross: int) -> int | None:
+    """Tarifa do provedor em centavos. customerFee é o acréscimo ao comprador."""
+    fee = payment.get("platformFee", payment.get("fee"))
+    return fee if type(fee) is int and 0 <= fee <= gross else None
+
+
 def _verify_abacatepay_signature(raw_body: bytes, signature_header: str) -> bool:
     pub_key = (settings.ABACATEPAY_PUBLIC_KEY or "").strip()
     if not pub_key or not signature_header:
@@ -758,6 +764,12 @@ async def abacatepay_payment_webhook(
     if moy:
         if not x_webhook_signature:
             raise HTTPException(401, "Assinatura necessária.")
+        if event_name == "transparent.completed" and payload.get("apiVersion") == 2:
+            expected_dev = settings.ENVIRONMENT == "staging"
+            if payload.get("devMode") is not expected_dev or inner_obj.get("devMode", expected_dev) is not expected_dev:
+                raise HTTPException(400, "Ambiente da cobrança divergente.")
+            if inner_obj.get("status") not in {"APPROVED", "PAID"}:
+                raise HTTPException(409, "Pagamento sem aprovação.")
         if settings.ENVIRONMENT == "staging" and not is_dev_mode:
             raise HTTPException(400, "Evento fora do ambiente de teste.")
         await db.execute(sa_text("SELECT pg_advisory_xact_lock(hashtext(:pid))"), {"pid":payment_id})
@@ -892,8 +904,8 @@ async def abacatepay_payment_webhook(
 
         if moy:
             from app.models.essential_ops import FinancialRevenue
-            fee = inner_obj.get("fee")
-            if type(fee) is int and 0 <= fee <= paid_amount_cents:
+            fee = _processing_fee(inner_obj, paid_amount_cents)
+            if fee is not None:
                 db.add(FinancialRevenue(user_id=user_id,plan_code=plan_code,
                     payment_method="pix" if contract_row["payment_method"].startswith("PIX") else "card",
                     gateway_tx_id=payment_id,status="confirmed",gross_cents=paid_amount_cents,

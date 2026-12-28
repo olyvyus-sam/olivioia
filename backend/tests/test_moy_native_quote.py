@@ -22,3 +22,18 @@ async def test_moy_checkout_requires_contract(monkeypatch):
         await routes.create_abacatepay_checkout("ANUAL", None, None)
     assert err.value.status_code == 403
     assert err.value.detail["code"] == "MOY_CONTRACT_ACCEPTANCE_REQUIRED"
+
+
+@pytest.mark.parametrize("payload,expected", [
+    ({"platformFee": 410, "customerFee": 500}, 410),
+    ({"platformFee": 0}, 0),
+    ({"fee": 80}, 80),
+    ({"customerFee": 808}, None),
+    ({"platformFee": None, "fee": 80}, None),
+    ({"platformFee": True}, None),
+    ({"platformFee": -1}, None),
+    ({"platformFee": 10001}, None),
+])
+def test_webhook_processing_fee(payload, expected):
+    from app.api.v1.endpoints.subscriptions import _processing_fee
+    assert _processing_fee(payload, 10000) == expected
