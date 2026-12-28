@@ -65,3 +65,21 @@ Substitui as classificações anteriores para o candidato integrado. Evidências
 Uma compra trimestral DEV aprovada. Em 28/12/2026 às 11h58m43 UTC, o proxy e a API responderam 200 à entrega automática. HMAC e segredo exigidos. O campo platformFee da API v2 alimentou o lançamento confirmado de 13798 centavos, tarifa 808, líquido 12990. Uma assinatura e um direito de acesso. Trial expirado passou a SUBSCRIPTION_ACTIVE. A conta conservou uma questão respondida. A consulta inicial de histórico retornou 422 por ausência do parâmetro exam_id. A visão geral protegida retornou 200. A entrega única não prova reenvio externo idempotente. Teste de repetição local anterior em hook2.log.
 
 A API DEV confirmou os cinco cartões anteriores por identificador, valor e movimento CARD_APPROVED. Seis observações distintas incluindo a nova. Os cinco contratos antigos seguem pendentes de evento autêntico. O extrato não comprovou a tarifa de cada um. Preservar o bloqueio de ativação manual. Liquidação produtiva fora do escopo. Regressão de backend com 92 aprovados e 19 avisos.
+
+## Fechamento de 28/12/2026 — 4560e93
+
+Este quadro substitui as contagens anteriores. Cada linha do checklist original tem peso 1. O aceite do cartão pelo proprietário vale para o sandbox.
+
+| Estado | Itens |
+|---|---|
+| CONCLUÍDO | 01, 04–08, 10–14, 16, 18–26, 29–33, 36, 37, 39, 41 |
+| PENDENTE | 02, 03, 09, 15, 17, 27, 28, 34, 35, 38, 40 |
+| BLOQUEADO | 42, 43 |
+
+30/43. A prévia usa a coleção moy_staging_knowledge_v1. Ollama indisponível na rede isolada. O banco foi criado a partir do esquema de 022_moy_mcp_gateway e a cópia não trouxe a linha de versão. Validar migrações em clone do destino antes de publicar. Evitar stamp sem prova da equivalência. Backup restaurado em banco descartável. Para reversão, suspender novas contratações, preservar eventos e usar o par c7cee33 com o banco compatível e a configuração isolada do Qdrant. Produção exige inventário atualizado e ensaio próprio antes da troca.
+
+O evento externo de c7cee33 gerou um registro de confirmação. Duas transações concorrentes executaram a verificação de duplicidade com o identificador e tipo persistidos. Ambas retornaram already_processed. Assinatura, direito, receita e confirmação permaneceram unitários. O corpo assinado foi descartado. Os cinco cartões DEV antigos ficam pendentes em indicador separado. Excluir esses casos de teste da decisão comercial e de qualquer receita até confirmação autêntica.
+
+Evidências sob integration/dev-final-1798458417 no diretório citado acima. final-idempotence, unique.log, lifecycle2, final-metrics-checked e after.dump. Regressão em integration/reg-qa-4560e93 com 111 aprovados. A primeira execução usou banco de permissões sem exam_ssot_snapshots e falhou em um caso. A segunda usou o mesmo clone restaurado para API e testes. A suíte de standby contém mensagens antigas de interface que não servem como evidência de validação visual.
+
+Após autorização e validação do contrato, conferir a identificação PROD no painel, configurar ABACATEPAY_CHECKOUT_PUBLIC_KEY da mesma conta em cofre de produção e validar a assinatura do webhook produtivo. MOY_CARD_SANDBOX deve ser falso. MOY_CARD_PRODUCTION_ENABLED exige autorização explícita. Realizar uma venda autorizada com aceite do total cotado, guardar o identificador no sistema, conferir um evento autenticado e uma assinatura. Na disponibilização efetiva do saldo, cruzar todas as parcelas do extrato pelo vínculo rastreável com a venda, comparar bruto, tarifa e líquido ao contrato e exigir líquido mínimo do plano. Registrar settled e data exclusivamente com prova de crédito. Bloquear expansão e investigar divergência se o valor for inferior. Saques e estornos exigem tratamento separado.
