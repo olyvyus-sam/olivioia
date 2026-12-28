@@ -6,7 +6,7 @@ import os
 import httpx
 from typing import Literal
 from pydantic import SecretStr
-from app.services.plan_pricing import verified_installments, sandbox_card_available
+from app.services.plan_pricing import verified_installments, card_checkout_available
 from app.models.subscription import SubscriptionEvent
 from typing import Annotated, Optional
 import uuid
@@ -146,7 +146,7 @@ async def _offer(db, user, body):
               (p.user_id=:uid OR to_jsonb(p)->>'cpf_hash'=:h) AND upper(p.status) IN ('PAID','CONFIRMED','RECEIVED'))
         """), {"uid": user.id, "h": user.cpf_hmac}))
     if body.method == "card":
-        if not sandbox_card_available(settings):
+        if not card_checkout_available(settings):
             raise HTTPException(403, "Cartão indisponível.")
         base = (await build_dynamic_contract_preview(db,user,code))["original_price_cents"]
         try:

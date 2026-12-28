@@ -231,19 +231,13 @@ async def register_trial_in_ledger(
     if not cpf_hmac:
         return True
     now = now_utc or datetime.now(timezone.utc)
-    existing = (
-        await db.execute(select(TrialCpfLedger).where(TrialCpfLedger.cpf_hmac == cpf_hmac))
-    ).scalar_one_or_none()
-    if existing:
-        return False
+    from sqlalchemy.dialects.postgresql import insert
 
-    entry = TrialCpfLedger(
+    grant = insert(TrialCpfLedger).values(
         cpf_hmac=cpf_hmac,
         first_user_id=user_id,
         first_trial_granted_at=now,
         retention_until=now + timedelta(days=365),
         notes="Concessão inicial do período gratuito de 7 dias",
-    )
-    db.add(entry)
-    await db.flush()
-    return True
+    ).on_conflict_do_nothing(index_elements=[TrialCpfLedger.cpf_hmac])
+    return await db.scalar(grant.returning(TrialCpfLedger.id)) is not None

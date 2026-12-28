@@ -172,6 +172,17 @@ async def get_executive_summary(
               (SELECT count(DISTINCT sp.user_id) FROM study_plan_items i JOIN study_plans sp ON sp.id=i.study_plan_id
                 WHERE i.started_at IS NOT NULL) AS "Iniciaram estudos",
               (SELECT count(DISTINCT user_id) FROM question_attempts WHERE created_at>now()-interval '7 days') AS "Responderam questões em 7 dias",
+              (SELECT count(DISTINCT c.external_payment_id) FROM customer_contracts c
+                JOIN subscription_events e ON e.metadata->>'payment_id'=c.external_payment_id
+                WHERE e.event_type='MOY_DEV_CARD_APPROVAL_OBSERVED' AND c.payment_status='pending')
+                AS "DEV aprovado sem confirmação contratual",
+              (SELECT count(DISTINCT c.external_payment_id) FROM customer_contracts c
+                JOIN subscription_events e ON e.metadata->>'payment_id'=c.external_payment_id
+                WHERE e.metadata->>'terminal_status' IN ('CANCELLED','EXPIRED')
+                AND c.payment_status IN ('expired','cancelled','pending'))
+                AS "Checkouts expirados ou cancelados",
+              (SELECT count(*) FROM customer_contracts WHERE payment_status='confirmed') AS "Pagamentos confirmados",
+              (SELECT count(*) FROM subscriptions WHERE payment_provider='abacatepay') AS "Assinaturas emitidas",
               (SELECT count(*) FROM customer_contracts WHERE payment_status='pending'
                 AND external_payment_id IS NOT NULL AND accepted_at<now()-interval '1 hour') AS "Pendentes há mais de 1h",
               (SELECT count(*) FROM customer_contracts c JOIN commercial_offer_snapshots o ON c.offer_snapshot_id=o.id
@@ -188,6 +199,14 @@ async def get_executive_summary(
               FROM trials t LEFT JOIN paid p USING(user_id)
             """))).mappings().one())
             funnel.update(funnel.pop("detail") or {})
+            for method, count in (await db.execute(text("""
+                SELECT metadata->>'method', count(DISTINCT metadata->>'payment_id')
+                FROM subscription_events
+                WHERE event_type='PLG_CHECKOUT' AND metadata->>'method' IN ('card','pix')
+                GROUP BY 1
+            """))).all():
+                label = "Cartão" if method == "card" else "PIX"
+                funnel[f"Checkout iniciado · {label}"] = count
             funnel["Visita → trial (%)"] = await db.scalar(text("""
                 SELECT round(100.0 * count(DISTINCT metadata->>'session') FILTER (WHERE event_type='PLG_trial')
                     / nullif(count(DISTINCT metadata->>'session') FILTER (WHERE event_type='PLG_visit'),0),2)

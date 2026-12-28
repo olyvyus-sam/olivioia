@@ -43,9 +43,24 @@ def verified_installments(quote: dict, base: int, code: str) -> list[dict]:
     return [result[k] for k in sorted(result)]
 
 
-def sandbox_card_available(settings):
-    return (settings.BRAND_NAME.lower() == "moy" and settings.ENVIRONMENT == "staging"
-            and settings.MOY_CARD_SANDBOX and settings.ABACATEPAY_API_KEY.startswith("abc_dev_")
-            and settings.ABACATEPAY_CHECKOUT_PUBLIC_KEY.startswith("pk_")
-            and settings.ABACATEPAY_API_URL.rstrip("/") == "https://api.abacatepay.com/v2"
-            and bool(settings.ABACATEPAY_WEBHOOK_SECRET))
+def card_checkout_available(settings) -> bool:
+    if not (
+        settings.BRAND_NAME.strip().lower() == "moy"
+        and settings.ABACATEPAY_CHECKOUT_PUBLIC_KEY.startswith("pk_")
+        and settings.ABACATEPAY_API_URL.rstrip("/") == "https://api.abacatepay.com/v2"
+        and settings.ABACATEPAY_WEBHOOK_SECRET
+        and settings.ABACATEPAY_PUBLIC_KEY
+    ):
+        return False
+    if settings.ENVIRONMENT == "staging":
+        return (
+            settings.MOY_CARD_SANDBOX
+            and not settings.MOY_CARD_PRODUCTION_ENABLED
+            and settings.ABACATEPAY_API_KEY.startswith("abc_dev_")
+        )
+    return (
+        settings.ENVIRONMENT == "production"
+        and settings.MOY_CARD_PRODUCTION_ENABLED
+        and not settings.MOY_CARD_SANDBOX
+        and settings.ABACATEPAY_API_KEY.startswith("abc_prod_")
+    )

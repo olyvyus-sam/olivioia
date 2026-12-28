@@ -21,7 +21,7 @@ from app.models.subscription import (
 from app.models.user import User, UserRoleEnum
 from app.services.access_control import access_control_service, payment_provider
 from app.services.entitlement_service import entitlement_service, PLAN_TIERS
-from app.services.plan_pricing import sandbox_card_available, PIX_DISCOUNT_PERCENTAGES, pix_price_cents
+from app.services.plan_pricing import card_checkout_available, PIX_DISCOUNT_PERCENTAGES, pix_price_cents
 from app.services.contracts_service import get_active_contract_version
 
 router = APIRouter()
@@ -190,7 +190,7 @@ async def get_public_plans(
                 currency=p.currency,
                 is_active=p.is_active,
                 checkout_enabled=checkout_enabled,
-                card_checkout_enabled=checkout_enabled and sandbox_card_available(settings),
+                card_checkout_enabled=checkout_enabled and card_checkout_available(settings),
                 status_label=pix_label if checkout_enabled else "EM BREVE",
                 badge_text=p.badge_text,
                 pix_discount_percentage=disc_pct,
@@ -693,6 +693,22 @@ def _verify_abacatepay_signature(raw_body: bytes, signature_header: str) -> bool
     return hmac.compare_digest(expected_b64, signature_header.strip())
 
 
+_COMPLETED_EVENTS = {"transparent.completed", "checkout.completed", "billing.paid", "pix.paid"}
+
+
+async def _check_duplicate_payment(db: AsyncSession, payment_id: str, event_name: str, moy: bool):
+    """Serialize events for one payment until the transaction finishes."""
+    if moy:
+        await db.execute(sa_text("SELECT pg_advisory_xact_lock(hashtext(:pid))"), {"pid":payment_id})
+    if event_name in _COMPLETED_EVENTS:
+        existing_sub = (
+            await db.execute(select(Subscription).where(Subscription.external_payment_id == payment_id))
+        ).scalar_one_or_none()
+        if existing_sub:
+            return {"received": True, "action": "already_processed", "subscription_id": str(existing_sub.id)}
+    return None
+
+
 @router.post("/webhooks/abacatepay", status_code=status.HTTP_200_OK)
 async def abacatepay_payment_webhook(
     request: Request,
@@ -772,14 +788,10 @@ async def abacatepay_payment_webhook(
                 raise HTTPException(409, "Pagamento sem aprovação.")
         if settings.ENVIRONMENT == "staging" and not is_dev_mode:
             raise HTTPException(400, "Evento fora do ambiente de teste.")
-        await db.execute(sa_text("SELECT pg_advisory_xact_lock(hashtext(:pid))"), {"pid":payment_id})
-    if event_name in ("transparent.completed", "checkout.completed", "billing.paid", "pix.paid"):
-        existing_sub = (
-            await db.execute(select(Subscription).where(Subscription.external_payment_id == payment_id))
-        ).scalar_one_or_none()
-        if existing_sub:
-            return {"received": True, "action": "already_processed", "subscription_id": str(existing_sub.id)}
-
+    prior = await _check_duplicate_payment(db, payment_id, event_name, moy)
+    if prior is not None:
+        return prior
+    if event_name in _COMPLETED_EVENTS:
         pix_row = (
             await db.execute(
                 sa_text("SELECT id, user_id, plan_code, coalesce(to_jsonb(p)->>'final_amount_cents',to_jsonb(p)->>'final_price_cents',to_jsonb(p)->>'discounted_price_cents') AS final_amount_cents FROM pix_discount_usages p WHERE provider_payment_id = :pid LIMIT 1"),
@@ -1013,6 +1025,11 @@ async def abacatepay_payment_webhook(
     }
     if event_name in terminal_non_paid_map:
         new_st = terminal_non_paid_map[event_name]
+        if moy:
+            await db.execute(sa_text("""
+                UPDATE customer_contracts SET payment_status=:status, updated_at=now()
+                WHERE external_payment_id=:pid AND payment_status='pending'
+            """), {"pid": payment_id, "status": new_st.lower()})
         await db.execute(
             sa_text(
                 "UPDATE pix_discount_usages SET status = :st, updated_at = NOW() "

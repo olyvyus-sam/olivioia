@@ -37,3 +37,25 @@ async def test_moy_checkout_requires_contract(monkeypatch):
 def test_webhook_processing_fee(payload, expected):
     from app.api.v1.endpoints.subscriptions import _processing_fee
     assert _processing_fee(payload, 10000) == expected
+
+
+@pytest.mark.parametrize("environment,dev,prod,key_mode,expected", [
+    ("staging", True, False, "dev", True),
+    ("staging", True, False, "prod", False),
+    ("production", False, False, "prod", False),
+    ("production", False, True, "dev", False),
+    ("production", True, True, "prod", False),
+    ("production", False, True, "prod", True),
+])
+def test_card_environment_guard(environment, dev, prod, key_mode, expected):
+    from types import SimpleNamespace
+    from app.services.plan_pricing import card_checkout_available
+    config = SimpleNamespace(
+        BRAND_NAME="MOY", ENVIRONMENT=environment, MOY_CARD_SANDBOX=dev,
+        MOY_CARD_PRODUCTION_ENABLED=prod, ABACATEPAY_API_KEY=f"abc_{key_mode}_fixture",
+        ABACATEPAY_CHECKOUT_PUBLIC_KEY="pk_fixture", ABACATEPAY_PUBLIC_KEY="fixture",
+        ABACATEPAY_WEBHOOK_SECRET="fixture", ABACATEPAY_API_URL="https://api.abacatepay.com/v2",
+    )
+    assert card_checkout_available(config) is expected
+    config.ABACATEPAY_CHECKOUT_PUBLIC_KEY = ""
+    assert not card_checkout_available(config)
