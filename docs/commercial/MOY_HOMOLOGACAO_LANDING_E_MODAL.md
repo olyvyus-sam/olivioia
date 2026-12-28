@@ -51,3 +51,17 @@ Este registro substitui os estados de teste e de disponibilidade acima. A branch
 Evidências no misscat em staging/evidence-commercial-plg-4079a3a/integration. Consultar reg-c87e75f, frontend-944882a, cycle-c87e75f.log, modal-c87e75f.log, links-c87e75f.log, after-c87e75f.log, images-944882a e lc4. Em c87e75f a manutenção respondeu 200 → 503 → 200 e gestão 200. A mudança seguinte foi restrita ao modal contratual. A confirmação PIX com assinatura e repetição em e50cc48 foi uma simulação local. Os quatro cartões aguardam entrega autenticada dos eventos DEV. Não converter APPROVED em acesso pelo navegador.
 
 Antes da liberação, conferir backup restaurável e registrar os digests ativos. Comparar o SHA-256 de 1.0-MOY com b82d4f10fa16904b825cea3d4c525af1415837c800112ad4db91d62c2d0ed349. Após autorização, usar seed_moy_contract_version com activate=True, conferir vigência, publicação e unicidade antes da flag. Em reversão, suspender novas contratações, manter recepção de eventos, recuperar o par anterior por digest após validar compatibilidade do esquema e reconciliar pagamentos pendentes preservando aceites.
+
+## Atualização cumulativa — c7cee33
+
+Substitui as classificações anteriores para o candidato integrado. Evidências no misscat em staging/evidence-commercial-plg-4079a3a/integration/dev-final-1798458417 e reg-c7cee33.
+
+| Estado | Atividades do checklist original |
+|---|---|
+| CONCLUÍDO | 01, 04–08, 10, 13, 14, 16, 22–24, 32, 33, 36, 37, 41 |
+| PENDENTE | 02, 03, 09, 11, 12, 15, 17–21, 25–31, 34, 35, 38–40 |
+| BLOQUEADO | 42, 43 |
+
+Uma compra trimestral DEV aprovada. Em 28/12/2026 às 11h58m43 UTC, o proxy e a API responderam 200 à entrega automática. HMAC e segredo exigidos. O campo platformFee da API v2 alimentou o lançamento confirmado de 13798 centavos, tarifa 808, líquido 12990. Uma assinatura e um direito de acesso. Trial expirado passou a SUBSCRIPTION_ACTIVE. A conta conservou uma questão respondida. A consulta inicial de histórico retornou 422 por ausência do parâmetro exam_id. A visão geral protegida retornou 200. A entrega única não prova reenvio externo idempotente. Teste de repetição local anterior em hook2.log.
+
+A API DEV confirmou os cinco cartões anteriores por identificador, valor e movimento CARD_APPROVED. Seis observações distintas incluindo a nova. Os cinco contratos antigos seguem pendentes de evento autêntico. O extrato não comprovou a tarifa de cada um. Preservar o bloqueio de ativação manual. Liquidação produtiva fora do escopo. Regressão de backend com 92 aprovados e 19 avisos.
