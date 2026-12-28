@@ -144,7 +144,7 @@ CLÁUSULA 12 — DIREITOS E OBRIGAÇÕES DO CONTRATANTE
 O CONTRATANTE obriga-se a fornecer dados verdadeiros e atualizados, utilizar a plataforma de forma pessoal e lícita, manter suas credenciais em sigilo e efetuar o pagamento do valor acordado para ativação do plano.
 
 CLÁUSULA 13 — UTILIZAÇÃO DAS FERRAMENTAS DE INTELIGÊNCIA ARTIFICIAL
-A plataforma utiliza modelos de inteligência artificial (incluindo a API Gemini do Google) para análise de editais, geração de questões, resumos, correção de redações e tutoria educacional. O CONTRATANTE não deve inserir senhas, dados bancários ou informações sigilosas de terceiros nos comandos de IA.
+A plataforma utiliza modelos de inteligência artificial para análise de editais, geração de questões, resumos, correção de redações e tutoria educacional. O CONTRATANTE não deve inserir senhas, dados bancários ou informações sigilosas de terceiros nos comandos de IA.
 
 CLÁUSULA 14 — LIMITAÇÕES E POSSIBILIDADE DE IMPRECISÕES DA INTELIGÊNCIA ARTIFICIAL
 O CONTRATANTE declara ciência de que conteúdos gerados por inteligência artificial podem conter erros, imprecisões ou referências desatualizadas. Informações críticas como editais, retificações, leis, datas de provas e gabaritos devem ser sempre confirmadas nas fontes oficiais do concurso.
@@ -798,7 +798,7 @@ def build_moy_v1_contract_template() -> str:
     )
     tpl = tpl.replace("https://olivio.com.br", "https://moy.ia.br")
     old_c13 = (
-        "A plataforma utiliza modelos de inteligência artificial (incluindo a API Gemini do Google) "
+        "A plataforma utiliza modelos de inteligência artificial "
         "para análise de editais, geração de questões, resumos, correção de redações e tutoria educacional. "
         "O CONTRATANTE não deve inserir senhas, dados bancários ou informações sigilosas de terceiros nos comandos de IA."
     )
