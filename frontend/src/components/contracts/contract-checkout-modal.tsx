@@ -1,5 +1,6 @@
 "use client";
 
+import { createPortal } from "react-dom";
 import { recordJourney } from "@/lib/cookie-consent";
 import { useRef, useEffect, useState } from "react";
 import { CheckCircle2, FileText, Printer, ShieldCheck, X } from "lucide-react";
@@ -147,7 +148,7 @@ export function ContractCheckoutModal({
     };
   }, [planCode,card,count]);
 
-  if (!planCode) return null;
+  if (!planCode || typeof document === "undefined") return null;
 
   const handlePrintPreview = () => {
     if (!preview) return;
@@ -197,10 +198,10 @@ export function ContractCheckoutModal({
     }
   };
 
-  return (
+  return createPortal(
     <div
       className="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center p-2 p-md-3"
-      style={{ background: "rgba(11, 27, 43, 0.78)", zIndex: 1065 }}
+      style={{ background: "rgba(11, 27, 43, 0.78)", zIndex: 1100 }}
       role="dialog"
       aria-modal="true"
       aria-labelledby="contract-checkout-title"
@@ -406,6 +407,7 @@ export function ContractCheckoutModal({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
