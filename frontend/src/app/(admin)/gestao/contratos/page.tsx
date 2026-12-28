@@ -9,16 +9,18 @@ interface AdminContractRow {
   id: string;
   contract_number: string;
   verification_code: string;
-  contract_version_label: string;
+  contract_version_label?: string;
+  contract_version?: string;
   contract_status: string;
   payment_status: string;
   subscription_status: string;
-  content_sha256: string;
+  content_sha256?: string;
   external_payment_id: string | null;
   plan_code: string;
   plan_name: string;
-  final_price_cents: number;
-  final_price_formatted: string;
+  final_price_cents?: number;
+  final_price_formatted?: string;
+  amount_formatted?: string;
   user_email: string;
   user_name: string;
   accepted_at: string | null;
@@ -27,22 +29,32 @@ interface AdminContractRow {
 
 interface ContractVersionRow {
   id: string;
-  version_label: string;
+  version_label?: string;
+  version?: string;
   title: string;
-  summary_of_changes: string | null;
-  is_active: boolean;
+  summary_of_changes?: string | null;
+  change_summary?: string | null;
+  is_active?: boolean;
+  status?: string;
   published_at: string | null;
 }
 
 interface AdminDashboardResponse {
-  metrics: {
-    total_contracts: number;
-    active_contracts: number;
-    awaiting_payment: number;
-    cancelled_or_refunded: number;
+  metrics?: {
+    total_contracts?: number;
+    active_contracts?: number;
+    awaiting_payment?: number;
+    cancelled_or_refunded?: number;
   };
-  contracts: AdminContractRow[];
-  versions: ContractVersionRow[];
+  kpis?: {
+    total_contracts?: number;
+    active?: number;
+    awaiting_payment?: number;
+    cancelled_or_closed?: number;
+    refunded?: number;
+  };
+  contracts?: AdminContractRow[];
+  versions?: ContractVersionRow[];
 }
 
 export default function AdminContratosPage() {
@@ -101,8 +113,11 @@ export default function AdminContratosPage() {
       await fetchAdminApi("/contracts/admin/versions", {
         method: "POST",
         body: JSON.stringify({
+          version: newVersionLabel.trim(),
           version_label: newVersionLabel.trim(),
+          change_summary: newSummary.trim(),
           summary_of_changes: newSummary.trim(),
+          content_template: newBody.trim(),
           body_template: newBody.trim(),
         }),
       });
@@ -160,13 +175,20 @@ export default function AdminContratosPage() {
       {versionMsg && <div className="alert alert-success small mb-0">{versionMsg}</div>}
 
       {/* KPIs */}
-      {data && (
+      {data && (() => {
+        const totalContracts = data.metrics?.total_contracts ?? data.kpis?.total_contracts ?? 0;
+        const activeContracts = data.metrics?.active_contracts ?? data.kpis?.active ?? 0;
+        const awaitingPayment = data.metrics?.awaiting_payment ?? data.kpis?.awaiting_payment ?? 0;
+        const cancelledOrRefunded =
+          data.metrics?.cancelled_or_refunded ??
+          ((data.kpis?.cancelled_or_closed ?? 0) + (data.kpis?.refunded ?? 0));
+        return (
         <div className="row g-3">
           {[
-            { label: "Total Emitidos", val: data.metrics.total_contracts },
-            { label: "Ativos / Formalizados", val: data.metrics.active_contracts },
-            { label: "Aguardando Pagamento", val: data.metrics.awaiting_payment },
-            { label: "Cancelados / Reembolsados", val: data.metrics.cancelled_or_refunded },
+            { label: "Total Emitidos", val: totalContracts },
+            { label: "Ativos / Formalizados", val: activeContracts },
+            { label: "Aguardando Pagamento", val: awaitingPayment },
+            { label: "Cancelados / Reembolsados", val: cancelledOrRefunded },
           ].map((k) => (
             <div className="col-6 col-md-3" key={k.label}>
               <div className="card bg-white border border-gold rounded-4 p-3 shadow-sm h-100">
@@ -176,7 +198,8 @@ export default function AdminContratosPage() {
             </div>
           ))}
         </div>
-      )}
+        );
+      })()}
 
       {/* Formulário de Nova Versão */}
       {showVersionForm && (
@@ -261,7 +284,7 @@ export default function AdminContratosPage() {
 
         {loading ? (
           <div className="small text-secondary py-4 text-center">Carregando contratos...</div>
-        ) : !data || data.contracts.length === 0 ? (
+        ) : !data || !Array.isArray(data.contracts) || data.contracts.length === 0 ? (
           <div className="small text-secondary py-4 text-center">
             Nenhum contrato encontrado para os filtros aplicados.
           </div>
@@ -291,7 +314,7 @@ export default function AdminContratosPage() {
                     </td>
                     <td>
                       <div className="fw-semibold">{c.plan_name}</div>
-                      <div className="text-secondary">{c.final_price_formatted}</div>
+                      <div className="text-secondary">{c.final_price_formatted || c.amount_formatted || "--"}</div>
                     </td>
                     <td>
                       <span
@@ -306,7 +329,7 @@ export default function AdminContratosPage() {
                         {c.contract_status}
                       </span>
                     </td>
-                    <td>{c.contract_version_label}</td>
+                    <td>{c.contract_version_label || c.contract_version || "--"}</td>
                     <td>{c.accepted_at ? new Date(c.accepted_at).toLocaleString("pt-BR") : "--"}</td>
                     <td className="text-end">
                       <button
@@ -328,7 +351,7 @@ export default function AdminContratosPage() {
       </div>
 
       {/* Histórico de Versões */}
-      {data && data.versions.length > 0 && (
+      {data && Array.isArray(data.versions) && data.versions.length > 0 && (
         <div className="card bg-white border border-gold rounded-4 p-4 shadow-sm">
           <h2 className="h6 fw-extrabold text-navy mb-3">Histórico de Versões da Minuta Padrão</h2>
           <div className="d-flex flex-column gap-2 small">
@@ -338,9 +361,9 @@ export default function AdminContratosPage() {
                 className="p-3 rounded-3 bg-cream border d-flex flex-wrap justify-content-between align-items-center gap-2"
               >
                 <div>
-                  <span className="fw-bold text-navy">Versão {v.version_label}</span>{" "}
-                  {v.is_active && <span className="badge bg-success ms-1">Ativa</span>}
-                  <div className="text-secondary">{v.summary_of_changes || v.title}</div>
+                  <span className="fw-bold text-navy">Versão {v.version_label || v.version || "--"}</span>{" "}
+                  {(v.is_active ?? String(v.status || "").toLowerCase() === "active") && <span className="badge bg-success ms-1">Ativa</span>}
+                  <div className="text-secondary">{v.summary_of_changes || v.change_summary || v.title}</div>
                 </div>
                 <div className="text-secondary">
                   {v.published_at ? new Date(v.published_at).toLocaleDateString("pt-BR") : "--"}

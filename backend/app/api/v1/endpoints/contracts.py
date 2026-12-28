@@ -56,10 +56,37 @@ class AcceptAndCheckoutRequest(BaseModel):
 
 
 class AdminPublishContractVersionRequest(BaseModel):
-    version: str = Field(..., min_length=2, max_length=20)
-    title: str = Field(..., min_length=5, max_length=255)
-    content_template: str = Field(..., min_length=100)
-    change_summary: str = Field(..., min_length=5, max_length=1000)
+    version: Optional[str] = Field(default=None, min_length=2, max_length=20)
+    version_label: Optional[str] = Field(default=None, min_length=2, max_length=20)
+    title: Optional[str] = Field(default=None, min_length=5, max_length=255)
+    content_template: Optional[str] = Field(default=None, min_length=100)
+    body_template: Optional[str] = Field(default=None, min_length=100)
+    change_summary: Optional[str] = Field(default=None, min_length=5, max_length=1000)
+    summary_of_changes: Optional[str] = Field(default=None, min_length=5, max_length=1000)
+
+    def resolved_version(self) -> str:
+        val = (self.version or self.version_label or "").strip()
+        if len(val) < 2:
+            raise HTTPException(status_code=422, detail="Informe o rótulo da versão contratual.")
+        return val
+
+    def resolved_content(self) -> str:
+        val = (self.content_template or self.body_template or "").strip()
+        if len(val) < 100:
+            raise HTTPException(status_code=422, detail="O texto da minuta deve conter ao menos 100 caracteres.")
+        return val
+
+    def resolved_summary(self) -> str:
+        val = (self.change_summary or self.summary_of_changes or "").strip()
+        if len(val) < 5:
+            raise HTTPException(status_code=422, detail="Informe o resumo das alterações da minuta.")
+        return val
+
+    def resolved_title(self, version_label: str) -> str:
+        if self.title and self.title.strip():
+            return self.title.strip()
+        brand = (settings.BRAND_NAME or "MOY").strip()
+        return f"Contrato Eletrônico de Prestação de Serviços — {brand} ({version_label})"
 
 
 # ==============================================================================
@@ -360,19 +387,24 @@ async def get_admin_contracts_dashboard(
             continue
         if st and (r["contract_status"] or "").lower() != st:
             continue
+        price_cents = int(r["final_price_cents"] or 0)
+        price_fmt = _fmt_brl(price_cents)
         filtered.append(
             {
                 "id": str(r["id"]),
                 "contract_number": r["contract_number"],
                 "verification_code": r["verification_code"],
                 "contract_version": r["contract_version_label"],
+                "contract_version_label": r["contract_version_label"],
                 "contract_status": r["contract_status"],
                 "payment_status": r["payment_status"],
                 "subscription_status": r["subscription_status"],
                 "external_payment_id": r["external_payment_id"],
                 "plan_code": r["plan_code"],
                 "plan_name": r["plan_name"],
-                "amount_formatted": _fmt_brl(int(r["final_price_cents"])),
+                "final_price_cents": price_cents,
+                "final_price_formatted": price_fmt,
+                "amount_formatted": price_fmt,
                 "payment_method": r["payment_method"],
                 "user_name": r["full_name"],
                 "user_email": r["email"],
@@ -390,16 +422,27 @@ async def get_admin_contracts_dashboard(
         "refunded": sum(1 for c in contracts if c["payment_status"] == "refunded"),
     }
 
+    metrics = {
+        "total_contracts": kpis["total_contracts"],
+        "active_contracts": kpis["active"],
+        "awaiting_payment": kpis["awaiting_payment"],
+        "cancelled_or_refunded": kpis["cancelled_or_closed"] + kpis["refunded"],
+    }
+
     return {
         "kpis": kpis,
+        "metrics": metrics,
         "versions": [
             {
                 "id": str(v["id"]),
                 "version": v["version"],
+                "version_label": v["version"],
                 "title": v["title"],
                 "content_sha256": v["content_sha256"],
                 "change_summary": v["change_summary"],
+                "summary_of_changes": v["change_summary"],
                 "status": v["status"],
+                "is_active": str(v["status"] or "").lower() == "active",
                 "published_by": v["published_by"],
                 "published_at": v["published_at"].isoformat() if v["published_at"] else None,
             }
@@ -440,15 +483,31 @@ async def admin_publish_contract_version(
     """Publica nova versão imutável do contrato padrão sem alterar contratos já formalizados."""
     _require_admin(current_user)
     await ensure_contracts_schema(db)
+    ver_label = body.resolved_version()
+    content_tpl = body.resolved_content()
+    summary_txt = body.resolved_summary()
+    title_txt = body.resolved_title(ver_label)
+
+    brand_slug = (
+        "assinatura-padrao-moy"
+        if settings.BRAND_NAME.strip().casefold() == "moy"
+        else "assinatura-padrao"
+    )
     tpl_id = (
-        await db.execute(sa_text("SELECT id FROM contract_templates WHERE slug = 'assinatura-padrao' LIMIT 1"))
+        await db.execute(
+            sa_text(
+                "SELECT id FROM contract_templates WHERE slug = :slug "
+                "UNION ALL SELECT id FROM contract_templates WHERE slug = 'assinatura-padrao' LIMIT 1"
+            ),
+            {"slug": brand_slug},
+        )
     ).scalar_one()
     await db.execute(
         sa_text("UPDATE contract_versions SET status = 'archived' WHERE template_id = :tid AND status = 'active'"),
         {"tid": str(tpl_id)},
     )
     ver_id = uuid.uuid4()
-    sha = _sha256(body.content_template)
+    sha = _sha256(content_tpl)
     await db.execute(
         sa_text("""
             INSERT INTO contract_versions
@@ -460,13 +519,20 @@ async def admin_publish_contract_version(
         {
             "id": str(ver_id),
             "tid": str(tpl_id),
-            "ver": body.version.strip(),
-            "title": body.title.strip(),
-            "content": body.content_template,
+            "ver": ver_label,
+            "title": title_txt,
+            "content": content_tpl,
             "sha": sha,
-            "summary": body.change_summary.strip(),
+            "summary": summary_txt,
             "actor": current_user.email,
         },
     )
     await db.commit()
-    return {"id": str(ver_id), "version": body.version.strip(), "content_sha256": sha, "status": "active"}
+    return {
+        "id": str(ver_id),
+        "version": ver_label,
+        "version_label": ver_label,
+        "content_sha256": sha,
+        "status": "active",
+        "is_active": True,
+    }
