@@ -554,6 +554,7 @@ async def generate_new_ai_questions(
     quantity: int = 2,
     question_format: str = "multipla_escolha_5",
     axis_code: Optional[str] = None,
+    generated_by_user_id: Optional[UUID] = None,
 ) -> Dict[str, Any]:
     """
     Geração REAL de questões inéditas fundamentadas (Seções 7 & 8 — IE-01-A):
@@ -761,6 +762,7 @@ async def generate_new_ai_questions(
                     "reviewer_provider": rev_res.get("provider"),
                     "reviewer_model": rev_res.get("model"),
                     "validation_5_dimensions": dimensions,
+                    "generated_by_user_id": str(generated_by_user_id) if generated_by_user_id else None,
                 },
                 review_status="approved",
             )

@@ -7,6 +7,7 @@ import {
   FileText,
   Headphones,
   Loader2,
+  Lock,
   Network,
   Pause,
   Play,
@@ -17,6 +18,7 @@ import {
   Volume2,
 } from "lucide-react";
 import { fetchApi } from "@/lib/api";
+import { useEntitlements } from "@/contexts/entitlements-context";
 
 interface MindMapBranch {
   id: string;
@@ -112,6 +114,8 @@ export function AudioSummaryPlayer({
   title: string;
   markdown: string;
 }) {
+  const { hasFeature, loading: entitlementsLoading, openUpgradeModal } = useEntitlements();
+  const canAudio = hasFeature("audio_summaries");
   const blocks = useMemo(() => splitSummaryIntoAudioBlocks(title, markdown, 680), [title, markdown]);
   const [voice, setVoice] = useState<"thalita" | "antonio">("thalita");
   const [blockIndex, setBlockIndex] = useState(0);
@@ -129,6 +133,7 @@ export function AudioSummaryPlayer({
 
   // Detecta voz padrão personalizada do usuário (Homem -> Thalita, Mulher -> Antônio)
   useEffect(() => {
+    if (entitlementsLoading || !canAudio) return;
     fetchApi<{ voice: "thalita" | "antonio" }>("/audio/default-voice")
       .then((res) => {
         if (res?.voice === "thalita" || res?.voice === "antonio") {
@@ -136,7 +141,7 @@ export function AudioSummaryPlayer({
         }
       })
       .catch(() => {});
-  }, []);
+  }, [entitlementsLoading, canAudio]);
 
   // Limpa Blob URLs ao desmontar
   useEffect(() => {
@@ -198,6 +203,10 @@ export function AudioSummaryPlayer({
   };
 
   const playBlock = async (idx: number, targetVoice: "thalita" | "antonio") => {
+    if (!canAudio) {
+      if (!entitlementsLoading) openUpgradeModal({ feature: "audio_summaries" });
+      return;
+    }
     if (idx < 0 || idx >= blocks.length) return;
     setErrorMsg(null);
     setBlockIndex(idx);
@@ -260,6 +269,37 @@ export function AudioSummaryPlayer({
     audioRef.current.currentTime = next;
     setCurrentTime(next);
   };
+
+  if (!entitlementsLoading && !canAudio) {
+    return (
+      <div className="card bg-navy text-cream border border-gold rounded-4 p-3 shadow-sm">
+        <div className="d-flex flex-wrap align-items-center justify-content-between gap-2">
+          <div className="d-flex align-items-center gap-2 min-w-0">
+            <div
+              className="rounded-3 bg-forest border border-gold text-gold d-flex align-items-center justify-content-center flex-shrink-0"
+              style={{ width: "38px", height: "38px" }}
+            >
+              <Lock className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="small fw-extrabold text-gold">Resumo em Áudio</div>
+              <div className="text-cream opacity-75 text-truncate" style={{ fontSize: "11px" }}>
+                Exclusivo do Plano Anual (Aprovação Total)
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => openUpgradeModal({ feature: "audio_summaries" })}
+            className="btn btn-sm btn-gold text-navy fw-extrabold px-3"
+            style={{ minHeight: "40px" }}
+          >
+            Desbloquear Áudio
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="card bg-navy text-cream border border-gold rounded-4 p-3 shadow-sm">
@@ -431,6 +471,8 @@ export function InteractiveMindMap({
   title: string;
   markdown: string;
 }) {
+  const { hasFeature, loading: entitlementsLoading, openUpgradeModal } = useEntitlements();
+  const canMindMap = hasFeature("mind_maps");
   const branches = useMemo(() => parseMarkdownToMindMap(title, markdown), [title, markdown]);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
@@ -455,6 +497,30 @@ export function InteractiveMindMap({
     "border-success bg-forest text-cream",
     "border-gold bg-navy-deep text-cream",
   ];
+
+  if (!entitlementsLoading && !canMindMap) {
+    return (
+      <div className="card border border-gold rounded-4 p-4 shadow-sm bg-cream">
+        <div className="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-3">
+          <div className="d-flex align-items-center gap-2">
+            <Lock className="w-5 h-5 text-navy flex-shrink-0" />
+            <div>
+              <div className="fw-extrabold text-navy">Mapas Mentais Interativos</div>
+              <div className="small text-secondary">Disponível a partir do Plano Semestral.</div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => openUpgradeModal({ feature: "mind_maps" })}
+            className="btn moy-btn-accent px-3 py-2 fw-bold"
+            style={{ minHeight: "40px" }}
+          >
+            Desbloquear Mapas Mentais
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="d-flex flex-column gap-4">

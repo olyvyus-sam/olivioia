@@ -1,3 +1,4 @@
+import asyncio
 import os
 import secrets
 import uuid
@@ -234,3 +235,627 @@ async def test_plan_entitlements_trimestral_semestral_anual():
         p2 = await client.post("/api/v1/subscriptions/pause", headers=hdr_anu)
         assert p2.status_code == 403, p2.text
         assert p2.json()["detail"]["code"] == "PAUSE_ALREADY_USED"
+
+async def _set_user_admin(email: str) -> None:
+    _assert_isolated_test_database(TEST_DATABASE_URL)
+    eng = create_async_engine(TEST_DATABASE_URL, poolclass=NullPool)
+    try:
+        async with eng.begin() as conn:
+            await conn.execute(text("UPDATE users SET role = 'admin' WHERE email = :e"), {"e": email})
+    finally:
+        await eng.dispose()
+
+
+async def _expire_user_trial(email: str) -> None:
+    _assert_isolated_test_database(TEST_DATABASE_URL)
+    eng = create_async_engine(TEST_DATABASE_URL, poolclass=NullPool)
+    try:
+        async with eng.begin() as conn:
+            await conn.execute(text("""
+                UPDATE access_entitlements
+                SET starts_at = NOW() - INTERVAL '8 days',
+                    expires_at = NOW() - INTERVAL '1 hour',
+                    status = 'TRIAL_ACTIVE'
+                WHERE user_id = (SELECT id FROM users WHERE email = :e)
+                  AND access_type = 'trial_7d'
+            """), {"e": email})
+    finally:
+        await eng.dispose()
+
+
+async def _seed_bancadna_usage(email: str, *, direct: int = 0, board_questions: int = 0) -> None:
+    _assert_isolated_test_database(TEST_DATABASE_URL)
+    eng = create_async_engine(TEST_DATABASE_URL, poolclass=NullPool)
+    try:
+        async with eng.begin() as conn:
+            row = (await conn.execute(text("SELECT id FROM users WHERE email = :e"), {"e": email})).first()
+            assert row is not None
+            uid = row[0]
+            board_row = (await conn.execute(text("SELECT id FROM exam_boards ORDER BY created_at ASC LIMIT 1"))).first()
+            if board_row is None:
+                board_row = (await conn.execute(text("""
+                    INSERT INTO exam_boards (id, name, description, historical_tendencies, created_at, updated_at)
+                    VALUES (gen_random_uuid(), :name, 'Fixture isolada de cota BancaDNA', '{}'::jsonb, NOW(), NOW())
+                    RETURNING id
+                """), {"name": f"QA Banca Cota {uuid.uuid4().hex[:8]}"})).first()
+            board_id = board_row[0]
+
+            for idx in range(direct):
+                await conn.execute(text("""
+                    INSERT INTO generated_banca_questions (
+                        id, board_id, generated_by_user_id, discipline, topic, difficulty_level,
+                        statement, options, correct_option, explanation, distractor_mechanisms_used,
+                        fidelity_score, fidelity_dimensions, validation_pipeline_result,
+                        is_validated, created_at
+                    ) VALUES (
+                        gen_random_uuid(), :board_id, :uid, 'Direito Constitucional', 'Cota BancaDNA',
+                        3, :stmt, '[{"key":"A","text":"Alternativa A"},{"key":"B","text":"Alternativa B"}]'::jsonb,
+                        'B', 'Explicação sintética para teste isolado de cota.',
+                        '[]'::jsonb, 95.0, '{}'::jsonb, '{}'::jsonb, true, NOW()
+                    )
+                """), {"board_id": board_id, "uid": uid, "stmt": f"Questão direta fixture cota {uuid.uuid4().hex}"})
+
+            for idx in range(board_questions):
+                await conn.execute(text("""
+                    INSERT INTO questions (
+                        id, question_type, difficulty_level, statement, options_json,
+                        correct_option, justification, distractor_explanations,
+                        source_reference, cognitive_skill, is_ai_generated,
+                        is_annulled, answer_changed, taxonomic_metadata,
+                        review_status, created_at, updated_at
+                    ) VALUES (
+                        gen_random_uuid(), 'multipla_escolha_5', 3, :stmt,
+                        jsonb_build_array(jsonb_build_object('key', 'A', 'text', '3'), jsonb_build_object('key', 'B', 'text', '4')),
+                        'B', 'Soma aritmética de fixture de cota.', '{}'::jsonb,
+                        :source, 'Aplicação', true, false, false,
+                        jsonb_build_object('generated_by_user_id', CAST(:uid_text AS text)),
+                        'validated', NOW(), NOW()
+                    )
+                """), {
+                    "stmt": f"Questão por banca fixture cota {uuid.uuid4().hex}",
+                    "source": f"fixture cota banca {uuid.uuid4().hex}",
+                    "uid_text": str(uid),
+                })
+    finally:
+        await eng.dispose()
+
+
+async def _pending_reservations(email: str) -> int:
+    _assert_isolated_test_database(TEST_DATABASE_URL)
+    eng = create_async_engine(TEST_DATABASE_URL, poolclass=NullPool)
+    try:
+        async with eng.connect() as conn:
+            val = await conn.scalar(text("""
+                SELECT count(*) FROM subscription_events
+                WHERE event_type = 'QUOTA_RESERVATION'
+                  AND metadata->>'status' = 'pending'
+                  AND metadata->>'quota_key' = 'banca_dna_generations_per_month'
+                  AND user_id = (SELECT id FROM users WHERE email = :e)
+            """), {"e": email})
+            return int(val or 0)
+    finally:
+        await eng.dispose()
+
+
+async def _release_user_reservations(email: str) -> None:
+    _assert_isolated_test_database(TEST_DATABASE_URL)
+    eng = create_async_engine(TEST_DATABASE_URL, poolclass=NullPool)
+    try:
+        async with eng.begin() as conn:
+            await conn.execute(text("""
+                UPDATE subscription_events
+                SET metadata = jsonb_set(metadata, '{status}', '"released"')
+                WHERE event_type = 'QUOTA_RESERVATION'
+                  AND user_id = (SELECT id FROM users WHERE email = :e)
+            """), {"e": email})
+    finally:
+        await eng.dispose()
+
+
+@pytest.mark.asyncio
+async def test_plan_features_backend_matrix_intelligence_and_bancas():
+    if not BASE_URL or not TEST_DATABASE_URL:
+        pytest.skip("Configure MOY_TEST_API_BASE_URL e MOY_TEST_DATABASE_URL para serviço PostgreSQL isolado.")
+    _assert_isolated_test_database(TEST_DATABASE_URL)
+    _assert_isolated_test_api(BASE_URL)
+    random_board = uuid.uuid4()
+    async with AsyncClient(base_url=BASE_URL, timeout=30.0) as client:
+        # Sem autenticação: bloqueado em /intelligence, /bancas e /banca-dna
+        for path in [
+            "/api/v1/intelligence/ai-matrix",
+            "/api/v1/bancas",
+            f"/api/v1/banca-dna/student-strategy?board_id={random_board}",
+        ]:
+            r = await client.get(path)
+            assert r.status_code == 401, f"{path}: {r.status_code} {r.text}"
+
+        # TRIAL ativo: funcionalidades básicas sim, Raio-X/Simulados Inteligentes não
+        email_trial, hdr_trial = await _register_and_login(client, "trial_matrix")
+        ent_r = await client.get("/api/v1/subscriptions/my-entitlements", headers=hdr_trial)
+        assert ent_r.status_code == 200, ent_r.text
+        ent_trial = ent_r.json()
+        assert ent_trial["plan_code"] == "TRIAL"
+        assert ent_trial["quotas"]["banca_dna_generations_per_month"] == 3
+        assert ent_trial["features"]["banca_dna_full"] is False
+        assert ent_trial["features"]["adaptive_simulated_exams"] is True
+        assert ent_trial["features"]["mind_maps"] is True
+        assert ent_trial["features"]["audio_summaries"] is False
+        assert ent_trial["features"]["tutor_voice"] is False
+        assert ent_trial["features"]["score_prediction_pdf"] is False
+
+        r = await client.get("/api/v1/intelligence/ai-matrix", headers=hdr_trial)
+        assert r.status_code == 200, r.text
+        r = await client.get("/api/v1/intelligence/profile", headers=hdr_trial)
+        assert r.status_code == 403, r.text
+        assert r.json()["detail"]["code"] == "PLAN_UPGRADE_REQUIRED"
+        assert r.json()["detail"]["feature"] == "banca_dna_full"
+        r = await client.get("/api/v1/intelligence/profile?basic=true", headers=hdr_trial)
+        assert r.status_code == 200, r.text
+        assert r.json().get("profile") is None
+        assert "dossier" not in r.json()
+        r = await client.get("/api/v1/bancas", headers=hdr_trial)
+        assert r.status_code == 200, r.text
+        r = await client.get(f"/api/v1/bancas/{random_board}/questoes-oficiais", headers=hdr_trial)
+        assert r.status_code in (200, 404), r.text
+        for path in [
+            f"/api/v1/bancas/{random_board}/perfil",
+            f"/api/v1/bancas/{random_board}/estrategia",
+            f"/api/v1/banca-dna/profiles/{random_board}",
+            f"/api/v1/banca-dna/student-strategy?board_id={random_board}",
+        ]:
+            r = await client.get(path, headers=hdr_trial)
+            assert r.status_code == 403, f"{path}: {r.status_code} {r.text}"
+            assert r.json()["detail"]["code"] == "PLAN_UPGRADE_REQUIRED"
+            assert r.json()["detail"]["feature"] == "banca_dna_full"
+
+        # TRIAL expirado: bloqueado antes de qualquer feature
+        email_exp, hdr_exp = await _register_and_login(client, "trial_expired_matrix")
+        await _expire_user_trial(email_exp)
+        for path in ["/api/v1/intelligence/ai-matrix", "/api/v1/intelligence/profile?basic=true", "/api/v1/bancas"]:
+            r = await client.get(path, headers=hdr_exp)
+            assert r.status_code == 403, f"{path}: {r.status_code} {r.text}"
+            assert r.json()["detail"]["code"] == "ACCESS_EXPIRED"
+
+        # TRIMESTRAL: sem Raio-X, sem Simulados Inteligentes, sem cota BancaDNA
+        email_tri, hdr_tri = await _register_and_login(client, "tri_matrix")
+        await _set_user_plan(email_tri, "TRIMESTRAL", 90)
+        r = await client.get("/api/v1/intelligence/ai-matrix", headers=hdr_tri)
+        assert r.status_code == 200, r.text
+        r = await client.get("/api/v1/intelligence/profile", headers=hdr_tri)
+        assert r.status_code == 403 and r.json()["detail"]["feature"] == "banca_dna_full", r.text
+        r = await client.post(
+            "/api/v1/intelligence/simulations/generate", headers=hdr_tri, json={"question_count": 1}
+        )
+        assert r.status_code == 403 and r.json()["detail"]["feature"] == "adaptive_simulated_exams", r.text
+        r = await client.post(
+            "/api/v1/banca-dna/generate-question",
+            headers=hdr_tri,
+            json={"discipline": "Direito Constitucional", "topic": "Cota zero"},
+        )
+        assert r.status_code == 403, r.text
+        assert r.json()["detail"]["code"] == "PLAN_UPGRADE_REQUIRED"
+        assert r.json()["detail"]["quota"] == "banca_dna_generations_per_month"
+        assert r.json()["detail"]["limit"] == 0
+
+        # SEMESTRAL: Raio-X completo sim (bate na banca inexistente, nunca em 403)
+        email_sem, hdr_sem = await _register_and_login(client, "sem_matrix")
+        await _set_user_plan(email_sem, "SEMESTRAL", 180)
+        assert (await client.get("/api/v1/subscriptions/my-entitlements", headers=hdr_sem)).json()["features"]["banca_dna_full"] is True
+        r = await client.get("/api/v1/intelligence/profile", headers=hdr_sem)
+        assert r.status_code == 200, r.text
+        r = await client.get(f"/api/v1/bancas/{random_board}/perfil", headers=hdr_sem)
+        assert r.status_code == 404, r.text
+        r = await client.get(
+            "/api/v1/banca-dna/student-strategy", headers=hdr_sem, params={"board_id": str(random_board)}
+        )
+        assert r.status_code == 200, r.text
+
+        # ANUAL: features completas e bloqueio durante pausa voluntária
+        email_anu, hdr_anu = await _register_and_login(client, "anu_matrix")
+        await _set_user_plan(email_anu, "ANUAL", 365)
+        r = await client.get("/api/v1/intelligence/profile", headers=hdr_anu)
+        assert r.status_code == 200, r.text
+        r = await client.get(f"/api/v1/bancas/{random_board}/perfil", headers=hdr_anu)
+        assert r.status_code == 404, r.text
+        pause = await client.post("/api/v1/subscriptions/pause", headers=hdr_anu)
+        assert pause.status_code == 200, pause.text
+        for path in ["/api/v1/intelligence/ai-matrix", "/api/v1/intelligence/profile?basic=true", "/api/v1/bancas"]:
+            r = await client.get(path, headers=hdr_anu)
+            assert r.status_code == 403, f"{path}: {r.status_code} {r.text}"
+            assert r.json()["detail"]["code"] == "SUBSCRIPTION_PAUSED"
+        resume = await client.post("/api/v1/subscriptions/resume", headers=hdr_anu)
+        assert resume.status_code == 200, resume.text
+        r = await client.get("/api/v1/intelligence/ai-matrix", headers=hdr_anu)
+        assert r.status_code == 200, r.text
+
+        # ADMIN: acesso total mesmo sem cota comercial
+        email_adm, hdr_adm = await _register_and_login(client, "admin_matrix")
+        await _set_user_admin(email_adm)
+        r = await client.get("/api/v1/intelligence/profile", headers=hdr_adm)
+        assert r.status_code == 200, r.text
+        r = await client.get(f"/api/v1/bancas/{random_board}/perfil", headers=hdr_adm)
+        assert r.status_code == 404, r.text
+        r = await client.post(
+            f"/api/v1/bancas/{random_board}/generate-questions",
+            headers=hdr_adm,
+            json={"discipline_name": "Direito Constitucional", "quantity": 1},
+        )
+        assert r.status_code == 404, r.text
+
+
+@pytest.mark.asyncio
+async def test_bancadna_quota_consumption_exhaustion_isolation_and_concurrency():
+    if not BASE_URL or not TEST_DATABASE_URL:
+        pytest.skip("Configure MOY_TEST_API_BASE_URL e MOY_TEST_DATABASE_URL para serviço PostgreSQL isolado.")
+    _assert_isolated_test_database(TEST_DATABASE_URL)
+    _assert_isolated_test_api(BASE_URL)
+    random_board = uuid.uuid4()
+    async with (
+        AsyncClient(base_url=BASE_URL, timeout=30.0) as client_a,
+        AsyncClient(base_url=BASE_URL, timeout=30.0) as client_b,
+        AsyncClient(base_url=BASE_URL, timeout=30.0) as client_c,
+    ):
+        email_a, hdr_a = await _register_and_login(client_a, "quota_a")
+        email_b, hdr_b = await _register_and_login(client_b, "quota_b")
+        email_c, hdr_c = await _register_and_login(client_c, "quota_c")
+
+        # Consumo combinado: 1 questão direta (GeneratedBancaQuestion) + 1 questão por banca (Question)
+        await _seed_bancadna_usage(email_a, direct=1, board_questions=1)
+        ent_a = (await client_a.get("/api/v1/subscriptions/my-entitlements", headers=hdr_a)).json()
+        assert ent_a["usage"]["banca_dna_generations_per_month"] == 2
+        assert ent_a["quotas"]["banca_dna_generations_per_month"] == 3
+
+        # Tentativa que falha na validação (banca inexistente) libera a reserva e não consome cota
+        r = await client_a.post(
+            f"/api/v1/bancas/{random_board}/generate-questions",
+            headers=hdr_a,
+            json={"discipline_name": "Direito Constitucional", "quantity": 1},
+        )
+        assert r.status_code == 404, r.text
+        assert await _pending_reservations(email_a) == 0
+        ent_a = (await client_a.get("/api/v1/subscriptions/my-entitlements", headers=hdr_a)).json()
+        assert ent_a["usage"]["banca_dna_generations_per_month"] == 2
+
+        # Isolamento: B com 0 usos passa pela cota e chega à validação da banca (404, não 403)
+        r = await client_b.post(
+            f"/api/v1/bancas/{random_board}/generate-questions",
+            headers=hdr_b,
+            json={"discipline_name": "Direito Constitucional", "quantity": 1},
+        )
+        assert r.status_code == 404, r.text
+
+        # Esgotamento de A (3/3): bloqueado no endpoint direto e no endpoint por banca, e na geração IA
+        await _seed_bancadna_usage(email_a, direct=1)
+        ent_a = (await client_a.get("/api/v1/subscriptions/my-entitlements", headers=hdr_a)).json()
+        assert ent_a["usage"]["banca_dna_generations_per_month"] == 3
+
+        r = await client_a.post(
+            "/api/v1/banca-dna/generate-question",
+            headers=hdr_a,
+            json={"discipline": "Direito Constitucional", "topic": "Esgotamento"},
+        )
+        assert r.status_code == 403, r.text
+        detail = r.json()["detail"]
+        assert detail["code"] == "PLAN_QUOTA_EXCEEDED"
+        assert detail["quota"] == "banca_dna_generations_per_month"
+        assert detail["used"] == 3 and detail["limit"] == 3
+
+        r = await client_a.post(
+            f"/api/v1/bancas/{random_board}/generate-questions",
+            headers=hdr_a,
+            json={"discipline_name": "Direito Constitucional", "quantity": 1},
+        )
+        assert r.status_code == 403, r.text
+        assert r.json()["detail"]["code"] == "PLAN_QUOTA_EXCEEDED"
+
+        r = await client_a.post(
+            "/api/v1/intelligence/questions/generate-ai", headers=hdr_a, json={"quantity": 1}
+        )
+        assert r.status_code == 403, r.text
+        assert r.json()["detail"]["code"] == "PLAN_QUOTA_EXCEEDED"
+
+        # Isolamento: B continua sem bloqueio de cota mesmo com A esgotado
+        r = await client_b.post(
+            f"/api/v1/bancas/{random_board}/generate-questions",
+            headers=hdr_b,
+            json={"discipline_name": "Direito Constitucional", "quantity": 1},
+        )
+        assert r.status_code == 404, r.text
+
+        # Concorrência: C com 2/3 usos, duas reservas simultâneas de 1 → exatamente uma passa
+        await _seed_bancadna_usage(email_c, direct=2)
+        from fastapi import HTTPException
+        from sqlalchemy import select
+        from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+        from app.models.user import User
+        from app.services.entitlement_service import entitlement_service
+
+        eng = create_async_engine(TEST_DATABASE_URL, poolclass=NullPool)
+        SessionLocal = async_sessionmaker(bind=eng, class_=AsyncSession, expire_on_commit=False)
+        try:
+            async with SessionLocal() as s1, SessionLocal() as s2:
+                u1 = (await s1.execute(select(User).where(User.email == email_c))).scalar_one()
+                u2 = (await s2.execute(select(User).where(User.email == email_c))).scalar_one()
+                results = await asyncio.gather(
+                    entitlement_service.reserve_quota(s1, u1, "banca_dna_generations_per_month", increment=1),
+                    entitlement_service.reserve_quota(s2, u2, "banca_dna_generations_per_month", increment=1),
+                    return_exceptions=True,
+                )
+        finally:
+            await eng.dispose()
+
+        successes = [x for x in results if not isinstance(x, Exception)]
+        failures = [x for x in results if isinstance(x, HTTPException)]
+        assert len(successes) == 1, results
+        assert len(failures) == 1, results
+        assert failures[0].status_code == 403
+        assert failures[0].detail["code"] == "PLAN_QUOTA_EXCEEDED"
+
+        # Reserva pendente bloqueia nova tentativa até concluir/liberar
+        r = await client_c.post(
+            f"/api/v1/bancas/{random_board}/generate-questions",
+            headers=hdr_c,
+            json={"discipline_name": "Direito Constitucional", "quantity": 1},
+        )
+        assert r.status_code == 403, r.text
+        assert r.json()["detail"]["code"] == "PLAN_QUOTA_EXCEEDED"
+        await _release_user_reservations(email_c)
+        assert await _pending_reservations(email_c) == 0
+
+
+@pytest.mark.asyncio
+async def test_antigravity_audit_fixes_audio_mindmap_expired_and_stale_reservation():
+    if not BASE_URL or not TEST_DATABASE_URL:
+        pytest.skip("Configure MOY_TEST_API_BASE_URL e MOY_TEST_DATABASE_URL para serviço PostgreSQL isolado.")
+    _assert_isolated_test_database(TEST_DATABASE_URL)
+    _assert_isolated_test_api(BASE_URL)
+    async with AsyncClient(base_url=BASE_URL, timeout=30.0) as client:
+        # 1. audio_summaries: bloqueado em TRIAL, TRIMESTRAL e SEMESTRAL
+        email_tri, hdr_tri = await _register_and_login(client, "audit_tri")
+        await _set_user_plan(email_tri, "TRIMESTRAL", 90)
+        r = await client.post(
+            "/api/v1/audio/synthesize",
+            headers=hdr_tri,
+            json={"title": "Teste", "markdown": "Conteudo curto", "voice": "auto"},
+        )
+        assert r.status_code == 403, r.text
+        assert r.json()["detail"]["code"] == "PLAN_UPGRADE_REQUIRED"
+        assert r.json()["detail"]["feature"] == "audio_summaries"
+
+        # mind_maps: bloqueado em TRIMESTRAL no endpoint /agents/execute
+        r_mm = await client.post(
+            "/api/v1/agents/execute",
+            headers=hdr_tri,
+            json={"agent_type": "resumos", "query": "Mapa mental", "action_mode": "generate_mindmap"},
+        )
+        assert r_mm.status_code == 403, r_mm.text
+        assert r_mm.json()["detail"]["code"] == "PLAN_UPGRADE_REQUIRED"
+        assert r_mm.json()["detail"]["feature"] == "mind_maps"
+
+        email_sem, hdr_sem = await _register_and_login(client, "audit_sem")
+        await _set_user_plan(email_sem, "SEMESTRAL", 180)
+        r_sem = await client.post(
+            "/api/v1/audio/synthesize",
+            headers=hdr_sem,
+            json={"title": "Teste", "markdown": "Conteudo curto", "voice": "auto"},
+        )
+        assert r_sem.status_code == 403, r_sem.text
+        assert r_sem.json()["detail"]["feature"] == "audio_summaries"
+
+        # 2. Defesa em profundidade no serviço: usuário com trial expirado bloqueado direto em enforce_feature e reserve_quota
+        email_exp, _ = await _register_and_login(client, "audit_exp")
+        await _expire_user_trial(email_exp)
+
+        # 3. increment <= 0 rejeitado com 422 e reserva pendente expirada (> 15min) não trava cota
+        email_stale, hdr_stale = await _register_and_login(client, "audit_stale")
+        await _seed_bancadna_usage(email_stale, direct=2)
+
+        from fastapi import HTTPException
+        from sqlalchemy import select
+        from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+        from app.models.user import User
+        from app.services.entitlement_service import entitlement_service
+
+        eng = create_async_engine(TEST_DATABASE_URL, poolclass=NullPool)
+        SessionLocal = async_sessionmaker(bind=eng, class_=AsyncSession, expire_on_commit=False)
+        try:
+            async with SessionLocal() as s:
+                u_exp = (await s.execute(select(User).where(User.email == email_exp))).scalar_one()
+                with pytest.raises(HTTPException) as exc_f:
+                    await entitlement_service.enforce_feature(s, u_exp, "mind_maps")
+                assert exc_f.value.status_code == 403
+                assert exc_f.value.detail["code"] == "ACCESS_EXPIRED"
+
+                with pytest.raises(HTTPException) as exc_q:
+                    await entitlement_service.reserve_quota(s, u_exp, "banca_dna_generations_per_month", increment=1)
+                assert exc_q.value.status_code == 403
+                assert exc_q.value.detail["code"] == "ACCESS_EXPIRED"
+
+                u_stale = (await s.execute(select(User).where(User.email == email_stale))).scalar_one()
+                with pytest.raises(HTTPException) as exc_inc:
+                    await entitlement_service.reserve_quota(s, u_stale, "banca_dna_generations_per_month", increment=0)
+                assert exc_inc.value.status_code == 422
+                assert exc_inc.value.detail["code"] == "INVALID_QUOTA_INCREMENT"
+
+            # Insere uma reserva pendente obsoleta (20 min atrás) e confirma que não trava a 3ª geração
+            async with eng.begin() as conn:
+                await conn.execute(text("""
+                    INSERT INTO subscription_events (id, user_id, event_type, metadata, created_at)
+                    VALUES (
+                        gen_random_uuid(),
+                        (SELECT id FROM users WHERE email = :e),
+                        'QUOTA_RESERVATION',
+                        '{"quota_key": "banca_dna_generations_per_month", "amount": 1, "status": "pending"}'::jsonb,
+                        NOW() - INTERVAL '20 minutes'
+                    )
+                """), {"e": email_stale})
+
+            async with SessionLocal() as s:
+                u_stale = (await s.execute(select(User).where(User.email == email_stale))).scalar_one()
+                res_id = await entitlement_service.reserve_quota(s, u_stale, "banca_dna_generations_per_month", increment=1)
+                assert res_id is not None
+                await entitlement_service.release_quota_reservation(s, res_id)
+        finally:
+            await eng.dispose()
+
+
+@pytest.mark.asyncio
+async def test_item27_full_history_preserved_across_expiration_and_reactivation():
+    """Item 27: compara registros por aluno em todas as categorias antes da expiração e após reativação."""
+    if not BASE_URL or not TEST_DATABASE_URL:
+        pytest.skip("Configure MOY_TEST_API_BASE_URL e MOY_TEST_DATABASE_URL para serviço PostgreSQL isolado.")
+    _assert_isolated_test_database(TEST_DATABASE_URL)
+    _assert_isolated_test_api(BASE_URL)
+
+    async with (
+        AsyncClient(base_url=BASE_URL, timeout=30.0) as client_a,
+        AsyncClient(base_url=BASE_URL, timeout=30.0) as client_b,
+    ):
+        email_a, hdr_a = await _register_and_login(client_a, "item27_a")
+        email_b, hdr_b = await _register_and_login(client_b, "item27_b")
+
+        eng = create_async_engine(TEST_DATABASE_URL, poolclass=NullPool)
+        seeded_ids = {}
+        try:
+            async with eng.begin() as conn:
+                uid_a = (await conn.execute(text("SELECT id FROM users WHERE email = :e"), {"e": email_a})).scalar_one()
+                uid_b = (await conn.execute(text("SELECT id FROM users WHERE email = :e"), {"e": email_b})).scalar_one()
+
+                # Exam + Board + Question base
+                board_row = (await conn.execute(text("SELECT id FROM exam_boards ORDER BY created_at ASC LIMIT 1"))).first()
+                if board_row is None:
+                    board_id = (await conn.execute(text("""
+                        INSERT INTO exam_boards (id, name, description, historical_tendencies, created_at, updated_at)
+                        VALUES (gen_random_uuid(), :n, 'Item27', '{}'::jsonb, NOW(), NOW()) RETURNING id
+                    """), {"n": f"Banca27-{uuid.uuid4().hex[:6]}"})).scalar_one()
+                else:
+                    board_id = board_row[0]
+
+                exam_row = (await conn.execute(text("SELECT id FROM exams ORDER BY created_at ASC LIMIT 1"))).first()
+                if exam_row is None:
+                    exam_id = (await conn.execute(text("""
+                        INSERT INTO exams (id, title, board_id, status, created_at, updated_at)
+                        VALUES (gen_random_uuid(), :t, :bid, 'active', NOW(), NOW()) RETURNING id
+                    """), {"t": f"Concurso27-{uuid.uuid4().hex[:6]}", "bid": board_id})).scalar_one()
+                else:
+                    exam_id = exam_row[0]
+
+                q_id = (await conn.execute(text("""
+                    INSERT INTO questions (
+                        id, board_id, question_type, difficulty_level, statement, options_json,
+                        correct_option, justification, distractor_explanations, source_reference,
+                        cognitive_skill, is_ai_generated, is_annulled, answer_changed, taxonomic_metadata,
+                        review_status, created_at, updated_at
+                    ) VALUES (
+                        gen_random_uuid(), :bid, 'multipla_escolha_5', 3, :stmt,
+                        '[{"key":"A","text":"A"},{"key":"B","text":"B"}]'::jsonb, 'A', 'Justificativa', '{}'::jsonb,
+                        'item27', 'Aplicacao', true, false, false,
+                        jsonb_build_object('generated_by_user_id', CAST(:uid_t AS text)),
+                        'validated', NOW(), NOW()
+                    ) RETURNING id
+                """), {"eid": exam_id, "bid": board_id, "stmt": f"Q27 {uuid.uuid4().hex}", "uid_t": str(uid_a)})).scalar_one()
+
+                seeded_ids["user_exams"] = str((await conn.execute(text("""
+                    INSERT INTO user_exams (id, user_id, exam_id, is_primary, custom_hours_per_day, created_at, updated_at)
+                    VALUES (gen_random_uuid(), :uid, :eid, true, 3.0, NOW(), NOW()) RETURNING id
+                """), {"uid": uid_a, "eid": exam_id})).scalar_one())
+
+                seeded_ids["documents"] = str((await conn.execute(text("""
+                    INSERT INTO documents (
+                        id, user_id, title, original_filename, storage_path, file_type, file_size_bytes, sha256_hash, created_at, updated_at
+                    ) VALUES (
+                        gen_random_uuid(), :uid, 'Apostila Item 27', 'apostila27.pdf', '/tmp/apostila27.pdf', 'pdf', 1024, :h, NOW(), NOW()
+                    ) RETURNING id
+                """), {"uid": uid_a, "h": uuid.uuid4().hex + uuid.uuid4().hex})).scalar_one())
+
+                seeded_ids["study_summaries"] = str((await conn.execute(text("""
+                    INSERT INTO study_summaries (id, user_id, title, content_markdown, created_at, updated_at)
+                    VALUES (gen_random_uuid(), :uid, 'Resumo Item 27', '# Conteudo preservado', NOW(), NOW()) RETURNING id
+                """), {"uid": uid_a})).scalar_one())
+
+                seeded_ids["flashcards"] = str((await conn.execute(text("""
+                    INSERT INTO flashcards (id, user_id, front, back, created_at, updated_at)
+                    VALUES (gen_random_uuid(), :uid, 'Frente 27', 'Verso 27', NOW(), NOW()) RETURNING id
+                """), {"uid": uid_a})).scalar_one())
+
+                seeded_ids["essays"] = str((await conn.execute(text("""
+                    INSERT INTO essays (id, user_id, topic_title, essay_text, created_at, updated_at)
+                    VALUES (gen_random_uuid(), :uid, 'Tema 27', 'Texto da redacao preservada.', NOW(), NOW()) RETURNING id
+                """), {"uid": uid_a})).scalar_one())
+
+                seeded_ids["simulated_exams"] = str((await conn.execute(text("""
+                    INSERT INTO simulated_exams (id, user_id, title, created_at, updated_at)
+                    VALUES (gen_random_uuid(), :uid, 'Simulado Item 27', NOW(), NOW()) RETURNING id
+                """), {"uid": uid_a, "eid": exam_id})).scalar_one())
+
+                seeded_ids["question_attempts"] = str((await conn.execute(text("""
+                    INSERT INTO question_attempts (id, user_id, question_id, selected_option, is_correct, created_at)
+                    VALUES (gen_random_uuid(), :uid, :qid, 'B', false, NOW()) RETURNING id
+                """), {"uid": uid_a, "qid": q_id})).scalar_one())
+
+                seeded_ids["moy_error_notebook_entries"] = str((await conn.execute(text("""
+                    INSERT INTO moy_error_notebook_entries (id, user_id, question_id, selected_option, correct_option, created_at, updated_at)
+                    VALUES (gen_random_uuid(), :uid, :qid, 'B', 'A', NOW(), NOW()) RETURNING id
+                """), {"uid": uid_a, "qid": q_id})).scalar_one())
+
+                seeded_ids["generated_banca_questions"] = str((await conn.execute(text("""
+                    INSERT INTO generated_banca_questions (
+                        id, board_id, generated_by_user_id, discipline, topic, difficulty_level,
+                        statement, options, correct_option, explanation, distractor_mechanisms_used,
+                        fidelity_score, fidelity_dimensions, validation_pipeline_result, is_validated, created_at
+                    ) VALUES (
+                        gen_random_uuid(), :bid, :uid, 'Direito', 'Preservacao', 3,
+                        :stmt, '[{"key":"A","text":"A"}]'::jsonb, 'A', 'Exp', '[]'::jsonb,
+                        95.0, '{}'::jsonb, '{}'::jsonb, true, NOW()
+                    ) RETURNING id
+                """), {"bid": board_id, "uid": uid_a, "stmt": f"Banca27 {uuid.uuid4().hex}"})).scalar_one())
+
+            async def _snapshot(uid):
+                snap = {}
+                async with eng.connect() as conn:
+                    for tbl, col in [
+                        ("user_exams", "user_id"),
+                        ("documents", "user_id"),
+                        ("study_summaries", "user_id"),
+                        ("flashcards", "user_id"),
+                        ("essays", "user_id"),
+                        ("simulated_exams", "user_id"),
+                        ("question_attempts", "user_id"),
+                        ("moy_error_notebook_entries", "user_id"),
+                        ("generated_banca_questions", "generated_by_user_id"),
+                    ]:
+                        rows = (await conn.execute(
+                            text(f"SELECT id::text FROM {tbl} WHERE {col} = :uid ORDER BY id"),
+                            {"uid": uid},
+                        )).scalars().all()
+                        snap[tbl] = list(rows)
+                return snap
+
+            before_a = await _snapshot(uid_a)
+            before_b = await _snapshot(uid_b)
+            assert all(len(v) == 1 for v in before_a.values()), before_a
+            assert all(len(v) == 0 for v in before_b.values()), before_b
+
+            # 1. Expiração do trial: bloqueia acesso nas rotas protegidas sem apagar dados
+            await _expire_user_trial(email_a)
+            for path in ["/api/v1/intelligence/ai-matrix", "/api/v1/intelligence/error-notebook", "/api/v1/bancas"]:
+                r_exp = await client_a.get(path, headers=hdr_a)
+                assert r_exp.status_code == 403 and r_exp.json()["detail"]["code"] == "ACCESS_EXPIRED", (path, r_exp.text)
+
+            # 2. Reativação via plano pago: acesso recuperado + 100% dos registros idênticos em todas as 9 categorias
+            await _set_user_plan(email_a, "SEMESTRAL", 180)
+            for path in [
+                "/api/v1/intelligence/ai-matrix",
+                "/api/v1/intelligence/profile?basic=true",
+                "/api/v1/intelligence/error-notebook",
+                "/api/v1/bancas",
+            ]:
+                r_ok = await client_a.get(path, headers=hdr_a)
+                assert r_ok.status_code == 200, (path, r_ok.status_code, r_ok.text)
+
+            after_a = await _snapshot(uid_a)
+            after_b = await _snapshot(uid_b)
+            assert after_a == before_a, f"Divergencia antes/depois: {before_a} vs {after_a}"
+            assert after_b == before_b, f"Vazamento para outro aluno: {after_b}"
+        finally:
+            await eng.dispose()

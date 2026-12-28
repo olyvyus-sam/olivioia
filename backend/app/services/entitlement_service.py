@@ -1,9 +1,11 @@
 import logging
+from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 from fastapi import HTTPException, status
-from sqlalchemy import desc, func, select
+from sqlalchemy import desc, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
+from app.models.banca_dna import GeneratedBancaQuestion
 from app.models.catalog import UserExam
 from app.models.essay import Essay
 from app.models.question import Question
@@ -11,6 +13,7 @@ from app.models.subscription import (
     AccessEntitlement,
     AccessStateEnum,
     Subscription,
+    SubscriptionEvent,
     SubscriptionPlan,
 )
 from app.models.user import User, UserRoleEnum
@@ -139,7 +142,7 @@ PLAN_TIERS: Dict[str, Dict[str, Any]] = {
 
 FEATURE_REQUIREMENTS: Dict[str, Tuple[str, str]] = {
     "adaptive_simulated_exams": ("SEMESTRAL", "Simulados Adaptativos IA focados em lacunas estão disponíveis a partir do Plano Semestral."),
-    "banca_dna_full": ("SEMESTRAL", "O Gerador de Questões Inéditas BancaDNA está disponível a partir do Plano Semestral."),
+    "banca_dna_full": ("SEMESTRAL", "O Raio-X completo da banca (perfil estatístico e estratégia personalizada) está disponível a partir do Plano Semestral. A geração de questões inéditas segue a cota mensal do seu plano."),
     "vade_mecum_to_flashcard": ("SEMESTRAL", "A conversão de artigos do Vade Mecum em Flashcards FSRS está disponível a partir do Plano Semestral."),
     "mind_maps": ("SEMESTRAL", "Mapas Mentais Interativos estão disponíveis a partir do Plano Semestral."),
     "tutor_voice": ("SEMESTRAL", "Entrada e leitura por Voz no Tutor IA estão disponíveis a partir do Plano Semestral."),
@@ -232,7 +235,9 @@ class EntitlementService:
                 )
             )
         ).scalar() or 0
-        # Questões inéditas geradas pelo usuário via BancaDNA no ciclo (estimativa via source/created_at ou metadata)
+        # Questões inéditas geradas pelo usuário via BancaDNA no ciclo.
+        # O fluxo por banca persiste Question com generated_by_user_id em metadata;
+        # o fluxo direto BancaDNA persiste GeneratedBancaQuestion vinculada ao usuário.
         banca_gen_count = (
             await db.execute(
                 select(func.count(Question.id)).where(
@@ -242,10 +247,18 @@ class EntitlementService:
                 )
             )
         ).scalar() or 0
+        banca_gen_direct_count = (
+            await db.execute(
+                select(func.count(GeneratedBancaQuestion.id)).where(
+                    GeneratedBancaQuestion.generated_by_user_id == user.id,
+                    GeneratedBancaQuestion.created_at >= cycle_start,
+                )
+            )
+        ).scalar() or 0
         return {
             "active_exams": int(active_exams),
             "essays_per_month": int(essays_count),
-            "banca_dna_generations_per_month": int(banca_gen_count),
+            "banca_dna_generations_per_month": int(banca_gen_count) + int(banca_gen_direct_count),
         }
 
     @classmethod
@@ -290,9 +303,13 @@ class EntitlementService:
             "alerts": alerts,
         }
 
+    QUOTA_RESERVATION_TTL_MINUTES = 15
+
     @classmethod
     async def enforce_feature(cls, db: AsyncSession, user: User, feature_key: str) -> None:
-        plan_code, ent, _ = await cls.resolve_plan_code(db, user)
+        plan_code, ent, access_info = await cls.resolve_plan_code(db, user)
+        if not access_info.get("has_access"):
+            await access_control_service.enforce_active_access(db, user)
         if ent and ent.paused_at is not None:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
@@ -319,7 +336,14 @@ class EntitlementService:
 
     @classmethod
     async def enforce_quota(cls, db: AsyncSession, user: User, quota_key: str, increment: int = 1) -> None:
-        plan_code, ent, _ = await cls.resolve_plan_code(db, user)
+        if increment < 1:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={"code": "INVALID_QUOTA_INCREMENT", "message": "Quantidade solicitada deve ser maior ou igual a 1."},
+            )
+        plan_code, ent, access_info = await cls.resolve_plan_code(db, user)
+        if not access_info.get("has_access"):
+            await access_control_service.enforce_active_access(db, user)
         if ent and ent.paused_at is not None:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
@@ -358,6 +382,149 @@ class EntitlementService:
                 },
             )
 
+    @classmethod
+    async def _lock_quota_scope(cls, db: AsyncSession, user: User, quota_key: str) -> None:
+        lock_key = f"entitlement:{user.id}:{quota_key}"
+        await db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:lock_key))"), {"lock_key": lock_key})
+
+    @classmethod
+    async def _pending_reserved_amount(
+        cls, db: AsyncSession, user_id, quota_key: str, cycle_start: datetime
+    ) -> int:
+        ttl_cutoff = datetime.now(timezone.utc) - timedelta(minutes=cls.QUOTA_RESERVATION_TTL_MINUTES)
+        pending_since = max(cycle_start, ttl_cutoff)
+        rows = await db.execute(
+            select(SubscriptionEvent.event_metadata).where(
+                SubscriptionEvent.user_id == user_id,
+                SubscriptionEvent.event_type == "QUOTA_RESERVATION",
+                SubscriptionEvent.created_at >= pending_since,
+                SubscriptionEvent.event_metadata["quota_key"].astext == quota_key,
+                SubscriptionEvent.event_metadata["status"].astext == "pending",
+            )
+        )
+        total = 0
+        for metadata in rows.scalars().all():
+            try:
+                total += max(0, int((metadata or {}).get("amount", 0)))
+            except (TypeError, ValueError):
+                continue
+        return total
+
+    @classmethod
+    async def reserve_quota(
+        cls, db: AsyncSession, user: User, quota_key: str, increment: int = 1
+    ):
+        """Reserva de forma atômica uma cota antes da geração, evitando corrida entre requisições."""
+        if increment < 1:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={"code": "INVALID_QUOTA_INCREMENT", "message": "Quantidade solicitada deve ser maior ou igual a 1."},
+            )
+        plan_code, ent, access_info = await cls.resolve_plan_code(db, user)
+        if not access_info.get("has_access"):
+            await access_control_service.enforce_active_access(db, user)
+        if ent and ent.paused_at is not None:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={
+                    "code": "SUBSCRIPTION_PAUSED",
+                    "message": "Sua assinatura está pausada. Retome os estudos na página Assinatura.",
+                },
+            )
+        tier = PLAN_TIERS.get(plan_code, PLAN_TIERS["TRIAL"])
+        limit = tier["quotas"].get(quota_key, -1)
+        fair_use_limit = tier["fair_use"].get(quota_key, 9999)
+        effective_limit = fair_use_limit if limit == -1 else limit
+        starts_at = ent.starts_at if ent else user.created_at
+        cycle_start, _ = cls.compute_anniversary_cycle(starts_at)
+
+        await cls._lock_quota_scope(db, user, quota_key)
+        usage = await cls.get_usage_in_cycle(db, user, cycle_start)
+        pending = await cls._pending_reserved_amount(db, user.id, quota_key, cycle_start)
+        usage_key = "active_exams" if quota_key == "max_active_exams" else quota_key
+        used = int(usage.get(usage_key, 0)) + pending
+
+        if effective_limit == 0 or (used + increment) > effective_limit:
+            await db.rollback()
+            next_plan = "SEMESTRAL" if plan_code in ("TRIAL", "TRIMESTRAL") else "ANUAL"
+            if effective_limit == 0:
+                msg = f"Este recurso não está incluído no {tier['label']}. Faça upgrade para o Plano {next_plan}."
+            else:
+                msg = f"Você atingiu o limite de {effective_limit} usos neste ciclo no {tier['label']}. Faça upgrade para o Plano {next_plan}."
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={
+                    "code": "PLAN_QUOTA_EXCEEDED" if effective_limit > 0 else "PLAN_UPGRADE_REQUIRED",
+                    "quota": quota_key,
+                    "used": used,
+                    "limit": effective_limit,
+                    "current_plan": plan_code,
+                    "required_plan": next_plan,
+                    "message": msg,
+                },
+            )
+
+        reservation = SubscriptionEvent(
+            user_id=user.id,
+            event_type="QUOTA_RESERVATION",
+            event_metadata={
+                "quota_key": quota_key,
+                "amount": increment,
+                "status": "pending",
+                "cycle_start": cycle_start.isoformat(),
+            },
+        )
+        db.add(reservation)
+        await db.commit()
+        await db.refresh(reservation)
+        return reservation.id
+
+    @classmethod
+    async def _finalize_quota_reservation(cls, db: AsyncSession, reservation_id, status: str) -> None:
+        if not reservation_id:
+            return
+        try:
+            event = await db.get(SubscriptionEvent, reservation_id)
+            if event is None:
+                return
+            metadata = dict(event.event_metadata or {})
+            metadata["status"] = status
+            event.event_metadata = metadata
+            await db.commit()
+        except Exception as exc:
+            logger.warning("Falha ao finalizar reserva de cota %s: %s", reservation_id, exc)
+            try:
+                await db.rollback()
+            except Exception:
+                pass
+
+    @classmethod
+    async def complete_quota_reservation(cls, db: AsyncSession, reservation_id) -> None:
+        await cls._finalize_quota_reservation(db, reservation_id, "completed")
+
+    @classmethod
+    async def release_quota_reservation(cls, db: AsyncSession, reservation_id) -> None:
+        await cls._finalize_quota_reservation(db, reservation_id, "released")
+
+    @classmethod
+    @asynccontextmanager
+    async def quota_reservation(cls, db: AsyncSession, user: User, quota_key: str, increment: int = 1):
+        """Reserva a cota, libera em caso de erro e conclui a reserva após persistir o consumo real."""
+        reservation_id = await cls.reserve_quota(db, user, quota_key, increment=increment)
+        ok = False
+        try:
+            yield reservation_id
+            ok = True
+        finally:
+            if ok:
+                await cls.complete_quota_reservation(db, reservation_id)
+            else:
+                try:
+                    await db.rollback()
+                except Exception:
+                    pass
+                await cls.release_quota_reservation(db, reservation_id)
+
 
 entitlement_service = EntitlementService()
 
@@ -387,9 +554,9 @@ def public_plan_limits(plan_code: str) -> list[str]:
     banca_quota = quotas.get("banca_dna_generations_per_month")
     fair_banca = fair_use.get("banca_dna_generations_per_month")
     if banca_quota == -1 and isinstance(fair_banca, int) and fair_banca > 0:
-        benefits.append(f"Até {fair_banca} análises da banca por mês no uso justo")
+        benefits.append(f"Até {fair_banca} gerações de questões inéditas BancaDNA por mês no uso justo")
     elif isinstance(banca_quota, int) and banca_quota > 0:
-        benefits.append(f"Até {banca_quota} análises da banca por mês")
+        benefits.append(f"Até {banca_quota} gerações de questões inéditas BancaDNA por mês")
 
     return benefits
 

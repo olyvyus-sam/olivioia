@@ -273,6 +273,8 @@ function DistributionList({
 
 export default function InteligenciaBancaPage() {
   const { activeContext, openSelectorModal } = useStudyContext();
+  const { entitlements, loading: entitlementsLoading, hasFeature, openUpgradeModal } = useEntitlements();
+  const canBancaFull = hasFeature("banca_dna_full");
 
   const [boards, setBoards] = useState<BoardSummary[]>([]);
   const [selectedBoardId, setSelectedBoardId] = useState<string>("");
@@ -366,7 +368,14 @@ export default function InteligenciaBancaPage() {
   // 2. Perfil + Estratégia
   const loadBoardProfileAndStrategy = useCallback(
     async (forceRefresh = false) => {
-      if (!selectedBoardId) return;
+      if (!selectedBoardId || entitlementsLoading) return;
+      if (!canBancaFull) {
+        setProfile(null);
+        setStrategy(null);
+        setLoadingDetails(false);
+        setError(null);
+        return;
+      }
       try {
         setLoadingDetails(true);
         setError(null);
@@ -392,7 +401,7 @@ export default function InteligenciaBancaPage() {
         setLoadingDetails(false);
       }
     },
-    [selectedBoardId, selectedDiscipline, activeContext?.exam?.id]
+    [selectedBoardId, selectedDiscipline, activeContext?.exam?.id, entitlementsLoading, canBancaFull]
   );
 
   useEffect(() => {
@@ -501,6 +510,14 @@ export default function InteligenciaBancaPage() {
   };
 
   const openGeneratorForTopic = (disc?: string, topic?: string) => {
+    if (
+      !entitlementsLoading &&
+      !hasFeature("banca_dna_full") &&
+      (entitlements?.quotas?.banca_dna_generations_per_month ?? 0) === 0
+    ) {
+      openUpgradeModal({ feature: "banca_dna_full" });
+      return;
+    }
     setGenDiscipline(disc || selectedDiscipline || disciplineOptions[0] || "");
     setGenTopic(topic ? splitTopicTitle(topic).shortTitle : "");
     setShowGeneratePanel(true);
@@ -509,8 +526,6 @@ export default function InteligenciaBancaPage() {
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
   };
-
-  const { entitlements, hasFeature, openUpgradeModal } = useEntitlements();
 
   const handleGenerateQuestions = async () => {
     if (
@@ -588,7 +603,7 @@ export default function InteligenciaBancaPage() {
 
   return (
     <div className="mx-auto pb-5" style={{ maxWidth: "1180px" }}>
-      <div className="mb-8"><MoyRaioXHub /></div>
+      {!entitlementsLoading && canBancaFull && <div className="mb-8"><MoyRaioXHub /></div>}
       {/* Seletor Unificado: Raio-X da Banca vs Treinar no Padrão da Banca */}
       <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
         <div className="d-inline-flex p-1 rounded-3 bg-white border border-navy shadow-sm">
@@ -766,7 +781,7 @@ export default function InteligenciaBancaPage() {
           <div className="col-12 col-md-2 d-grid">
             <button
               type="button"
-              disabled={loadingDetails || !selectedBoardId}
+              disabled={loadingDetails || !selectedBoardId || entitlementsLoading || !canBancaFull}
               onClick={() => loadBoardProfileAndStrategy(true)}
               className="btn btn-outline-light d-inline-flex align-items-center justify-content-center gap-2 fw-semibold"
               style={{ minHeight: "44px", borderColor: "rgba(214, 180, 106, 0.55)", color: "#F4F1E8" }}
@@ -784,6 +799,27 @@ export default function InteligenciaBancaPage() {
           <AlertCircle className="w-5 h-5 flex-shrink-0" />
           <span>{error}</span>
         </div>
+      )}
+
+      {!entitlementsLoading && !canBancaFull && (
+        <section className="rounded-4 p-4 p-md-5 mb-4 shadow-sm" style={surfaceCardStyle}>
+          <div className="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-3">
+            <div>
+              <h2 className="h5 fw-extrabold mb-1">Raio-X completo da banca</h2>
+              <p className="mb-0" style={{ fontSize: "0.9375rem", color: "var(--muted-text)" }}>
+                Seu plano atual inclui a lista de bancas e questões oficiais. O perfil estatístico completo e a estratégia personalizada estão disponíveis a partir do Plano Semestral.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => openUpgradeModal({ feature: "banca_dna_full" })}
+              className="btn moy-btn-accent px-4 py-2 fw-bold"
+              style={{ minHeight: "44px" }}
+            >
+              Desbloquear Raio-X completo
+            </button>
+          </div>
+        </section>
       )}
 
       {generateSuccessMsg && (

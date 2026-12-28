@@ -33,7 +33,7 @@ export default function SimuladoCombinatorioPage() {
   const loadList = async () => {
     setLoading(true);
     try {
-      const prof = await intelligenceApi.getProfile();
+      const prof = await intelligenceApi.getProfile(undefined, true);
       setActiveExamId(prof.exam_id);
       const sims = prof.simulations || [];
       setSimulations(sims);

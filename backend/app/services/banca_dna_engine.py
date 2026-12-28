@@ -1163,6 +1163,7 @@ class BancaDNAEngineService:
         role_context: Optional[str] = None,
         exam_id: Optional[UUID] = None,
         position_id: Optional[UUID] = None,
+        generated_by_user_id: Optional[UUID] = None,
     ) -> GeneratedBancaQuestion:
         """
         Gerador Universal Real orientado ao edital:
@@ -1519,6 +1520,7 @@ class BancaDNAEngineService:
 
         question = GeneratedBancaQuestion(
             board_id=board_id,
+            generated_by_user_id=generated_by_user_id,
             exam_id=exam_id,
             position_id=position_id,
             discipline=discipline,

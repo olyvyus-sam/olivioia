@@ -29,7 +29,7 @@ def test_canonical_plan_prices_in_integer_cents():
 
 
 def test_educational_routers_have_require_active_access_dependency():
-    """Garante que os 8 routers educacionais protegidos exigem require_active_access no backend."""
+    """Garante que os routers educacionais protegidos exigem require_active_access no backend."""
     protected_prefixes = (
         "/error-notebook",
         "/simulated-exams",
@@ -39,6 +39,7 @@ def test_educational_routers_have_require_active_access_dependency():
         "/bancas",
         "/banca-dna",
         "/audio",
+        "/intelligence",
     )
     for prefix in protected_prefixes:
         matching = [r for r in api_router.routes if getattr(r, "path", "").startswith(prefix)]

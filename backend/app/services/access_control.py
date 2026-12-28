@@ -558,6 +558,15 @@ class AccessControlService:
         quando o período gratuito ou direito de acesso estiver encerrado.
         """
         access_info = await cls.evaluate_user_access(db, user, now_utc=now_utc)
+        if access_info.get("state") == "SUBSCRIPTION_PAUSED" or access_info.get("is_paused"):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={
+                    "code": "SUBSCRIPTION_PAUSED",
+                    "state": "SUBSCRIPTION_PAUSED",
+                    "message": "Sua assinatura está pausada. Retome os estudos na página Assinatura para voltar a utilizar a plataforma.",
+                },
+            )
         if not access_info["has_access"]:
             state = str(access_info.get("state") or AccessStateEnum.TRIAL_EXPIRED.value)
             if state in (AccessStateEnum.ACCESS_BLOCKED.value, "SUSPENDED", "BLOCKED"):

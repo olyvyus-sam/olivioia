@@ -67,10 +67,10 @@ const FEATURE_META: Record<string, { title: string; required_plan: string; messa
       "Os Simulados Inteligentes ajustados automaticamente aos seus pontos fracos estão disponíveis a partir do Plano Semestral.",
   },
   banca_dna_full: {
-    title: "Raio-X da Banca e Questões Inéditas",
+    title: "Raio-X Completo da Banca",
     required_plan: "SEMESTRAL",
     message:
-      "A geração de questões inéditas calibradas no DNA da sua banca examinadora está disponível a partir do Plano Semestral.",
+      "O Raio-X completo da banca (perfil estatístico e estratégia personalizada) está disponível a partir do Plano Semestral. A geração de questões inéditas BancaDNA segue a cota mensal do seu plano.",
   },
   vade_mecum_to_flashcard: {
     title: "Vade Mecum → Flashcards",

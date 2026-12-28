@@ -17,6 +17,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { fetchApi } from "@/lib/api";
+import { useEntitlements } from "@/contexts/entitlements-context";
 import { AudioSummaryPlayer, InteractiveMindMap, SummaryViewModeTabs } from "@/components/resumos/summary-studio-tools";
 
 interface SummaryDetail {
@@ -168,6 +169,8 @@ function FormattedMarkdown({ markdown }: { markdown: string }) {
 export default function ResumoDetailPage() {
   const params = useParams();
   const summaryId = params?.id as string;
+  const { hasFeature, loading: entitlementsLoading, openUpgradeModal } = useEntitlements();
+  const canMindMap = hasFeature("mind_maps");
 
   const [summary, setSummary] = useState<SummaryDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -225,6 +228,14 @@ export default function ResumoDetailPage() {
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleViewModeChange = (mode: "markdown" | "mindmap") => {
+    if (mode === "mindmap" && !canMindMap) {
+      if (!entitlementsLoading) openUpgradeModal({ feature: "mind_maps" });
+      return;
+    }
+    setViewMode(mode);
   };
 
   const handleToggleFavorite = async () => {
@@ -346,10 +357,24 @@ export default function ResumoDetailPage() {
             <div className="space-y-4">
               <AudioSummaryPlayer title={summary.title} markdown={summary.content_markdown} />
               <div className="d-flex justify-content-end">
-                <SummaryViewModeTabs mode={viewMode} onChange={setViewMode} />
+                <SummaryViewModeTabs mode={viewMode} onChange={handleViewModeChange} />
               </div>
               {viewMode === "mindmap" ? (
-                <InteractiveMindMap title={summary.title} markdown={summary.content_markdown} />
+                canMindMap || entitlementsLoading ? (
+                  <InteractiveMindMap title={summary.title} markdown={summary.content_markdown} />
+                ) : (
+                  <div className="rounded-4 border border-[#082446]/15 bg-[#F4F1E8] p-5 text-center space-y-3">
+                    <p className="text-sm font-semibold text-[#082446]">
+                      Os Mapas Mentais Interativos estão disponíveis a partir do Plano Semestral.
+                    </p>
+                    <Button
+                      onClick={() => openUpgradeModal({ feature: "mind_maps" })}
+                      className="gap-2 text-xs"
+                    >
+                      Desbloquear Mapas Mentais
+                    </Button>
+                  </div>
+                )
               ) : (
                 <FormattedMarkdown markdown={summary.content_markdown} />
               )}

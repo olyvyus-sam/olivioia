@@ -9,6 +9,7 @@ from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, require_role
+from app.services.entitlement_service import entitlement_service
 from app.core.database import get_db
 from app.models.banca_dna import (
     BancaDistractorPattern,
@@ -250,6 +251,7 @@ async def list_unified_documents(
 @router.get("/profiles/{board_id}", summary="BancaDNAProfile — As 5 Dimensões e EvidenceGate")
 async def get_banca_dna_profile(
     board_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
     discipline: Optional[str] = None,
 ):
@@ -259,6 +261,7 @@ async def get_banca_dna_profile(
     - Status do EvidenceGate: CONSOLIDADO, PROVISÓRIO ou INSUFICIENTE.
     - Distribuição dos 14 mecanismos de distratores observados.
     """
+    await entitlement_service.enforce_feature(db, current_user, "banca_dna_full")
     profile = await banca_dna_engine.compute_or_update_dna_profile(
         session=db,
         board_id=board_id,
@@ -301,75 +304,79 @@ async def generate_banca_question(
     Gera questão inédita aderente ao perfil empírico da banca,
     com distratores autênticos, fundamentação completa e BancaFidelityScore validado.
     """
-    logger.info(f"[generate_banca_question] Chamada recebida: board_id={payload.board_id}, board_name={payload.board_name}")
+    async with entitlement_service.quota_reservation(
+        db, current_user, "banca_dna_generations_per_month", increment=1
+    ):
+        logger.info(f"[generate_banca_question] Chamada recebida: board_id={payload.board_id}, board_name={payload.board_name}")
 
-    # 1. Resolver e sanitizar board_id
-    real_board_id: Optional[uuid.UUID] = None
-    if payload.board_id and str(payload.board_id).strip():
-        try:
-            real_board_id = uuid.UUID(str(payload.board_id).strip())
-        except (ValueError, TypeError):
-            pass
+        # 1. Resolver e sanitizar board_id
+        real_board_id: Optional[uuid.UUID] = None
+        if payload.board_id and str(payload.board_id).strip():
+            try:
+                real_board_id = uuid.UUID(str(payload.board_id).strip())
+            except (ValueError, TypeError):
+                pass
 
-    if not real_board_id:
-        from app.models.exam import ExamBoard
-        target_name = payload.board_name or (str(payload.board_id).strip() if payload.board_id else "") or "LEGALLE"
-        board_res = await db.execute(select(ExamBoard).where(ExamBoard.name.ilike(f"%{target_name}%")))
-        b_obj = board_res.scalars().first()
-        if not b_obj:
-            b_all = await db.execute(select(ExamBoard))
-            b_obj = b_all.scalars().first()
-        if b_obj:
-            real_board_id = b_obj.id
-        else:
-            real_board_id = uuid.uuid4()
+        if not real_board_id:
+            from app.models.exam import ExamBoard
+            target_name = payload.board_name or (str(payload.board_id).strip() if payload.board_id else "") or "LEGALLE"
+            board_res = await db.execute(select(ExamBoard).where(ExamBoard.name.ilike(f"%{target_name}%")))
+            b_obj = board_res.scalars().first()
+            if not b_obj:
+                b_all = await db.execute(select(ExamBoard))
+                b_obj = b_all.scalars().first()
+            if b_obj:
+                real_board_id = b_obj.id
+            else:
+                real_board_id = uuid.uuid4()
 
-    # 2. Resolver e sanitizar exam_id
-    real_exam_id: Optional[uuid.UUID] = None
-    if payload.exam_id and str(payload.exam_id).strip():
-        try:
-            real_exam_id = uuid.UUID(str(payload.exam_id).strip())
-        except (ValueError, TypeError):
-            pass
+        # 2. Resolver e sanitizar exam_id
+        real_exam_id: Optional[uuid.UUID] = None
+        if payload.exam_id and str(payload.exam_id).strip():
+            try:
+                real_exam_id = uuid.UUID(str(payload.exam_id).strip())
+            except (ValueError, TypeError):
+                pass
 
-    # 3. Resolver e sanitizar position_id
-    real_position_id: Optional[uuid.UUID] = None
-    if payload.position_id and str(payload.position_id).strip():
-        try:
-            real_position_id = uuid.UUID(str(payload.position_id).strip())
-        except (ValueError, TypeError):
-            pass
+        # 3. Resolver e sanitizar position_id
+        real_position_id: Optional[uuid.UUID] = None
+        if payload.position_id and str(payload.position_id).strip():
+            try:
+                real_position_id = uuid.UUID(str(payload.position_id).strip())
+            except (ValueError, TypeError):
+                pass
 
-    discipline = payload.discipline or "Conhecimentos Específicos"
-    topic = payload.topic or "Todo o Conteúdo da Disciplina"
-    difficulty_level = payload.difficulty_level or 3
+        discipline = payload.discipline or "Conhecimentos Específicos"
+        topic = payload.topic or "Todo o Conteúdo da Disciplina"
+        difficulty_level = payload.difficulty_level or 3
 
-    question = await banca_dna_engine.generate_and_validate_question(
-        session=db,
-        board_id=real_board_id,
-        discipline=discipline,
-        topic=topic,
-        difficulty_level=difficulty_level,
-        role_context=payload.role_context,
-        exam_id=real_exam_id,
-        position_id=real_position_id,
-    )
+        question = await banca_dna_engine.generate_and_validate_question(
+            session=db,
+            board_id=real_board_id,
+            discipline=discipline,
+            topic=topic,
+            difficulty_level=difficulty_level,
+            role_context=payload.role_context,
+            exam_id=real_exam_id,
+            position_id=real_position_id,
+            generated_by_user_id=current_user.id,
+        )
 
-    return {
-        "id": str(question.id),
-        "board_id": str(question.board_id),
-        "discipline": question.discipline,
-        "topic": question.topic,
-        "difficulty_level": question.difficulty_level,
-        "statement": question.statement,
-        "options": question.options,
-        "correct_option": question.correct_option,
-        "explanation": question.explanation,
-        "fidelity_score": question.fidelity_score,
-        "fidelity_dimensions": question.fidelity_dimensions,
-        "validation_pipeline_result": question.validation_pipeline_result,
-        "is_validated": question.is_validated,
-    }
+        return {
+            "id": str(question.id),
+            "board_id": str(question.board_id),
+            "discipline": question.discipline,
+            "topic": question.topic,
+            "difficulty_level": question.difficulty_level,
+            "statement": question.statement,
+            "options": question.options,
+            "correct_option": question.correct_option,
+            "explanation": question.explanation,
+            "fidelity_score": question.fidelity_score,
+            "fidelity_dimensions": question.fidelity_dimensions,
+            "validation_pipeline_result": question.validation_pipeline_result,
+            "is_validated": question.is_validated,
+        }
 
 
 @router.get("/student-strategy", summary="Perfil de Aprendizado do Aluno e Vulnerabilidade a Distratores")
@@ -382,6 +389,7 @@ async def get_student_strategy(
     Retorna o perfil individual do estudante frente à banca examinadora,
     identificando vulnerabilidades aos tipos de distratores e ações pedagógicas.
     """
+    await entitlement_service.enforce_feature(db, current_user, "banca_dna_full")
     strategy = await banca_dna_engine.get_student_learning_profile(
         session=db,
         user_id=current_user.id,

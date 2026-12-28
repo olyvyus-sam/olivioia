@@ -24,10 +24,13 @@ export interface IntelligenceProfileResponse {
 }
 
 export const intelligenceApi = {
-  getProfile: (examId?: string) =>
-    fetchApi<IntelligenceProfileResponse>(
-      examId ? `/intelligence/profile?exam_id=${encodeURIComponent(examId)}` : "/intelligence/profile"
-    ),
+  getProfile: (examId?: string, basic: boolean = false) => {
+    const qs = new URLSearchParams();
+    if (examId) qs.set("exam_id", examId);
+    if (basic) qs.set("basic", "true");
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return fetchApi<IntelligenceProfileResponse>(`/intelligence/profile${suffix}`);
+  },
 
   importUfrn: () =>
     fetchApi<any>("/intelligence/ufrn/import", { method: "POST" }),

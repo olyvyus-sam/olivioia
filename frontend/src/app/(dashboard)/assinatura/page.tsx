@@ -361,7 +361,7 @@ export default function AssinaturaPage() {
                   },
                   {
                     key: "bancadna",
-                    label: "Raio-X da Banca e Questões Inéditas (no ciclo)",
+                    label: "Questões inéditas BancaDNA (no ciclo)",
                     used: entitlements.usage.banca_dna_generations_per_month,
                     limit: entitlements.quotas.banca_dna_generations_per_month,
                   },

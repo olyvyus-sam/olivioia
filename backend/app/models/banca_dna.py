@@ -182,6 +182,9 @@ class GeneratedBancaQuestion(Base, UUIDMixin):
     board_id: Mapped[UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("exam_boards.id", ondelete="CASCADE"), nullable=False, index=True
     )
+    generated_by_user_id: Mapped[Optional[UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     exam_id: Mapped[Optional[UUID]] = mapped_column(
         UUID(as_uuid=True), ForeignKey("exams.id", ondelete="SET NULL"), nullable=True
     )

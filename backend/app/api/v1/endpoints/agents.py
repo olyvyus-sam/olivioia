@@ -13,6 +13,7 @@ from app.models.exam import Discipline, Exam, ExamNotice, ExamPosition, ExamBoar
 from app.models.user import User
 from app.services.access_control import access_control_service
 from app.services.agent_orchestrator import agent_orchestrator
+from app.services.entitlement_service import entitlement_service
 
 router = APIRouter()
 
@@ -175,6 +176,8 @@ async def execute_agent_task(
     db: AsyncSession = Depends(get_db),
 ) -> Any:
     await access_control_service.enforce_active_access(db, current_user)
+    if (payload.action_mode or "").strip().lower() in ("generate_mindmap", "mind_map"):
+        await entitlement_service.enforce_feature(db, current_user, "mind_maps")
     exam_id = payload.exam_id
     position_id = payload.position_id
     if exam_id is None:

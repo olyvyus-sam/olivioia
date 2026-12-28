@@ -7,10 +7,13 @@ from typing import Any, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1.endpoints.auth import get_current_user
 from app.core.config import settings
+from app.core.database import get_db
 from app.models.user import User
+from app.services.entitlement_service import entitlement_service
 
 router = APIRouter()
 
@@ -233,6 +236,7 @@ async def _synthesize_chunk(chunk_text: str, voice_id: str, sem: "asyncio.Semaph
 @router.post("/synthesize")
 async def synthesize_audio_summary(
     payload: SynthesizeAudioPayload,
+    db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """
@@ -240,6 +244,8 @@ async def synthesize_audio_summary(
     com síntese paralela em blocos (até 6x mais rápido), normalização jurídica e cache em disco.
     """
     import asyncio
+
+    await entitlement_service.enforce_feature(db, current_user, "audio_summaries")
 
     voice_key = (payload.voice or "auto").strip().lower()
     if voice_key not in VOICES:

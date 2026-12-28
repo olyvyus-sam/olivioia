@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import and_, desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, require_active_access
 from app.core.database import get_db
 from app.models.catalog import UserExam
 from app.models.exam import Discipline, Exam, ExamNotice, Topic
@@ -44,6 +44,7 @@ from app.models.question import (
 )
 from app.models.user import User, UserRoleEnum
 from app.services.adversarial_validator import classify_student_answer
+from app.services.entitlement_service import entitlement_service
 from app.services.ai_orchestrator import generate_with_fallback, get_ai_ecosystem_matrix
 from app.services.autonomous_hack_pipeline import generate_new_ai_questions
 from app.services.moy_intelligence_engine import (
@@ -55,7 +56,7 @@ from app.services.moy_intelligence_engine import (
     record_error_notebook_entry,
 )
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_active_access)])
 
 
 async def _resolve_active_exam_id(db: AsyncSession, user: User, exam_id: Optional[UUID]) -> Optional[UUID]:
@@ -247,13 +248,42 @@ async def bootstrap_contest_endpoint(
 @router.get("/profile")
 async def get_intelligence_profile(
     exam_id: Optional[UUID] = Query(default=None),
+    basic: bool = Query(False, description="Retorna somente concurso ativo e simulados do aluno (sem dossiê Raio-X)."),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """Retorna o dossiê completo do MOY Intelligence Engine para o concurso ativo."""
+    if not basic:
+        await entitlement_service.enforce_feature(db, current_user, "banca_dna_full")
     resolved_exam_id = await _resolve_active_exam_id(db, current_user, exam_id)
     if not resolved_exam_id:
         return {"has_profile": False, "profile": None}
+
+    if basic:
+        sims = (
+            await db.execute(
+                select(SimulatedExam)
+                .where(SimulatedExam.user_id == current_user.id, SimulatedExam.exam_id == resolved_exam_id)
+                .order_by(desc(SimulatedExam.created_at))
+            )
+        ).scalars().all()
+        return {
+            "has_profile": False,
+            "profile": None,
+            "exam_id": str(resolved_exam_id),
+            "simulations": [
+                {
+                    "id": str(s.id),
+                    "title": s.title,
+                    "total_questions": s.total_questions,
+                    "duration_minutes": s.duration_minutes,
+                    "status": s.status,
+                    "elapsed_seconds": s.elapsed_seconds,
+                    "answered_count": len(s.answers_draft or {}),
+                }
+                for s in sims
+            ],
+        }
 
     profile = (
         await db.execute(
@@ -599,6 +629,7 @@ async def generate_simulation_endpoint(
     current_user: User = Depends(get_current_user),
 ):
     """Gera novo simulado fundamentado na bibliografia aprovada e no DNA histórico."""
+    await entitlement_service.enforce_feature(db, current_user, "adaptive_simulated_exams")
     resolved_exam_id = await _resolve_active_exam_id(db, current_user, payload.exam_id)
     if not resolved_exam_id:
         raise HTTPException(status_code=400, detail="Nenhum concurso ativo selecionado.")
@@ -1310,19 +1341,23 @@ async def generate_ai_questions_endpoint(
     current_user: User = Depends(get_current_user),
 ):
     """Geração REAL de questões inéditas com deduplicação BGE-M3 e validação adversarial em 5 dimensões."""
-    resolved_exam_id = await _resolve_active_exam_id(db, current_user, payload.exam_id)
-    if not resolved_exam_id:
-        raise HTTPException(status_code=400, detail="Nenhum concurso ativo selecionado.")
-    try:
-        return await generate_new_ai_questions(
-            db,
-            exam_id=resolved_exam_id,
-            quantity=payload.quantity,
-            question_format=payload.question_format,
-            axis_code=payload.axis_code,
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc))
+    async with entitlement_service.quota_reservation(
+        db, current_user, "banca_dna_generations_per_month", increment=payload.quantity
+    ):
+        resolved_exam_id = await _resolve_active_exam_id(db, current_user, payload.exam_id)
+        if not resolved_exam_id:
+            raise HTTPException(status_code=400, detail="Nenhum concurso ativo selecionado.")
+        try:
+            return await generate_new_ai_questions(
+                db,
+                exam_id=resolved_exam_id,
+                quantity=payload.quantity,
+                question_format=payload.question_format,
+                axis_code=payload.axis_code,
+                generated_by_user_id=current_user.id,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
 
 
 @router.get("/control-center/summary")

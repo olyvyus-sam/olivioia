@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { intelligenceApi, IntelligenceProfileResponse } from "@/lib/intelligence-api";
+import { useEntitlements } from "@/contexts/entitlements-context";
 import {
   Compass,
   BookOpen,
@@ -22,6 +23,8 @@ import {
 type TabId = "overview" | "historical" | "transposition" | "bibliography" | "tutor" | "errors" | "gaps";
 
 export function MoyRaioXHub() {
+  const { hasFeature, loading: entitlementsLoading, openUpgradeModal } = useEntitlements();
+  const canAccessRaioX = hasFeature("banca_dna_full");
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<IntelligenceProfileResponse | null>(null);
   const [contestsList, setContestsList] = useState<any[]>([]);
@@ -45,6 +48,7 @@ export function MoyRaioXHub() {
   const [reasonDrafts, setReasonDrafts] = useState<Record<string, string>>({});
 
   const loadAll = async (targetExamId?: string) => {
+    if (entitlementsLoading || !canAccessRaioX) return;
     setLoading(true);
     try {
       const [prof, matrix, cList] = await Promise.all([
@@ -72,8 +76,14 @@ export function MoyRaioXHub() {
   };
 
   useEffect(() => {
+    if (entitlementsLoading) return;
+    if (!canAccessRaioX) {
+      setLoading(false);
+      return;
+    }
     loadAll();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entitlementsLoading, canAccessRaioX]);
 
   const handleImportUfrn = async () => {
     setImporting(true);
@@ -134,6 +144,34 @@ export function MoyRaioXHub() {
     });
     await loadAll();
   };
+
+  if (entitlementsLoading) {
+    return <div className="p-8 text-[#082446]">Carregando Raio-X da Banca...</div>;
+  }
+
+  if (!canAccessRaioX) {
+    return (
+      <div className="bg-[#082446] text-white rounded-2xl p-6 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#EA731A]">
+            <Compass className="w-4 h-4" /> Raio-X da Banca • MOY Intelligence Engine
+          </div>
+          <h2 className="text-xl font-bold mt-1">Raio-X completo disponível a partir do Plano Semestral</h2>
+          <p className="text-sm text-slate-200 mt-1">
+            Seu plano mantém questões oficiais e treino da banca. O dossiê completo e a estratégia personalizada são liberados no Plano Semestral.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => openUpgradeModal({ feature: "banca_dna_full" })}
+          className="px-4 py-2.5 rounded-xl bg-[#EA731A] text-white text-sm font-bold hover:opacity-90"
+          style={{ minHeight: "44px" }}
+        >
+          Conhecer Plano Semestral
+        </button>
+      </div>
+    );
+  }
 
   if (loading) {
     return <div className="p-8 text-[#082446]">Carregando Raio-X da Banca...</div>;

@@ -20,6 +20,7 @@ from app.models.question import Question, QuestionTypeEnum
 from app.models.user import User, UserRoleEnum
 from app.services.board_classifier_gemini import board_classifier
 from app.services.board_statistical_engine import board_statistical_engine
+from app.services.entitlement_service import entitlement_service
 from app.services.exam_paper_extractor import exam_paper_extractor
 from app.services.student_strategy_engine import student_strategy_engine
 
@@ -168,11 +169,13 @@ async def list_exam_boards(
 @router.get("/{board_id}/perfil", summary="Consultar Perfil Empírico Detalhado da Banca")
 async def get_board_profile(
     board_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
     discipline_name: Optional[str] = Query(None, description="Filtrar perfil por disciplina específica"),
     refresh: bool = Query(False, description="Forçar recálculo determinístico imediato"),
 ):
     """Retorna as matrizes estatísticas reais da banca, recalculando automaticamente se defasado."""
+    await entitlement_service.enforce_feature(db, current_user, "banca_dna_full")
     board = (await db.execute(select(ExamBoard).where(ExamBoard.id == board_id))).scalar_one_or_none()
     if not board:
         raise HTTPException(status_code=404, detail="Banca examinadora não encontrada.")
@@ -260,6 +263,7 @@ async def get_student_board_strategy(
     exam_id: Optional[uuid.UUID] = Query(None, description="Concurso/Edital específico"),
 ):
     """Gera o cruzamento adaptativo: histórico real da banca + acertos/erros do estudante."""
+    await entitlement_service.enforce_feature(db, current_user, "banca_dna_full")
     strategy = await student_strategy_engine.generate_student_strategy(
         session=db,
         user_id=current_user.id,
@@ -387,126 +391,125 @@ async def generate_calibrated_board_questions(
     from app.models.catalog import UserExam
     from app.models.exam import ExamNotice
     from app.services.banca_dna_engine import banca_dna_engine
-    from app.services.entitlement_service import entitlement_service
 
-    await entitlement_service.enforce_quota(
+    async with entitlement_service.quota_reservation(
         db, current_user, "banca_dna_generations_per_month", increment=payload.quantity
-    )
+    ):
 
-    board = (await db.execute(select(ExamBoard).where(ExamBoard.id == board_id))).scalar_one_or_none()
-    if not board:
-        raise HTTPException(status_code=404, detail="Banca examinadora não encontrada.")
-    board_name = board.name
+        board = (await db.execute(select(ExamBoard).where(ExamBoard.id == board_id))).scalar_one_or_none()
+        if not board:
+            raise HTTPException(status_code=404, detail="Banca examinadora não encontrada.")
+        board_name = board.name
 
-    ue_stmt = (
-        select(UserExam)
-        .where(UserExam.user_id == current_user.id, UserExam.is_primary == True)
-        .options(selectinload(UserExam.exam), selectinload(UserExam.position))
-    )
-    active_ue = (await db.execute(ue_stmt)).scalars().first()
-
-    exam_id = active_ue.exam_id if active_ue else None
-    position_id = active_ue.position_id if active_ue else None
-    position_title = active_ue.position.title if (active_ue and active_ue.position) else "Cargos do Edital"
-    exam_title = active_ue.exam.title if (active_ue and active_ue.exam) else "Concurso Público"
-
-    allowed_disciplines = []
-    ssot_snapshot_id = None
-    discipline_id = None
-    topic_id = None
-    if active_ue and active_ue.exam:
-        if not position_id:
-            raise HTTPException(status_code=422, detail={"code": "POSITION_SELECTION_REQUIRED", "message": "Selecione um cargo antes de gerar questões oficiais."})
-        from app.services.ssot_engine import enforce_module_readiness
-        scoped_ssot = await enforce_module_readiness(
-            db, exam_id, "questoes_contextuais", position_id=position_id, user_id=current_user.id
+        ue_stmt = (
+            select(UserExam)
+            .where(UserExam.user_id == current_user.id, UserExam.is_primary == True)
+            .options(selectinload(UserExam.exam), selectinload(UserExam.position))
         )
-        ssot_snapshot_id = uuid.UUID(scoped_ssot["snapshot_id"])
-        validated_disciplines = scoped_ssot.get("official_facts", {}).get("validated_disciplines", [])
-        allowed_disciplines = [row["name"] for row in validated_disciplines]
+        active_ue = (await db.execute(ue_stmt)).scalars().first()
 
-    # Respeita a disciplina explicitamente escolhida pelo usuário; se omitida, usa a primeira do cargo ativo
-    effective_discipline = (payload.discipline_name or "").strip()
-    if not effective_discipline:
-        effective_discipline = allowed_disciplines[0] if allowed_disciplines else "Conhecimentos Específicos"
+        exam_id = active_ue.exam_id if active_ue else None
+        position_id = active_ue.position_id if active_ue else None
+        position_title = active_ue.position.title if (active_ue and active_ue.position) else "Cargos do Edital"
+        exam_title = active_ue.exam.title if (active_ue and active_ue.exam) else "Concurso Público"
 
-    effective_topic = (payload.topic_title or "").strip() or f"Conteúdo Programático Oficial: {effective_discipline}"
-    if exam_id:
-        matching_disciplines = [d for d in validated_disciplines if d["name"].casefold() == effective_discipline.casefold()]
-        matching_topics = [
-            (d, topic) for d in matching_disciplines for topic in d.get("topics", [])
-            if topic.get("validation_status") == "VALIDATED" and topic.get("title", "").casefold() == effective_topic.casefold()
-        ]
-        if len(matching_topics) != 1:
-            raise HTTPException(status_code=422, detail={"code": "SYLLABUS_PENDING_VALIDATION", "message": "Selecione uma disciplina e um tópico comprovados no cargo e edital atuais."})
-        selected_discipline, selected_topic = matching_topics[0]
-        discipline_id = uuid.UUID(selected_discipline["id"])
-        topic_id = uuid.UUID(selected_topic["id"])
+        allowed_disciplines = []
+        ssot_snapshot_id = None
+        discipline_id = None
+        topic_id = None
+        if active_ue and active_ue.exam:
+            if not position_id:
+                raise HTTPException(status_code=422, detail={"code": "POSITION_SELECTION_REQUIRED", "message": "Selecione um cargo antes de gerar questões oficiais."})
+            from app.services.ssot_engine import enforce_module_readiness
+            scoped_ssot = await enforce_module_readiness(
+                db, exam_id, "questoes_contextuais", position_id=position_id, user_id=current_user.id
+            )
+            ssot_snapshot_id = uuid.UUID(scoped_ssot["snapshot_id"])
+            validated_disciplines = scoped_ssot.get("official_facts", {}).get("validated_disciplines", [])
+            allowed_disciplines = [row["name"] for row in validated_disciplines]
 
-    generated_list = []
-    for _ in range(payload.quantity):
-        gen_q = await banca_dna_engine.generate_and_validate_question(
-            session=db,
-            board_id=board_id,
-            discipline=effective_discipline,
-            topic=effective_topic,
-            difficulty_level=payload.difficulty_level,
-            role_context=f"{exam_title} — {position_title}",
-            exam_id=exam_id,
-            position_id=position_id,
-        )
+        # Respeita a disciplina explicitamente escolhida pelo usuário; se omitida, usa a primeira do cargo ativo
+        effective_discipline = (payload.discipline_name or "").strip()
+        if not effective_discipline:
+            effective_discipline = allowed_disciplines[0] if allowed_disciplines else "Conhecimentos Específicos"
 
-        new_q = Question(
-            exam_id=exam_id,
-            discipline_id=discipline_id,
-            topic_id=topic_id,
-            ssot_snapshot_id=ssot_snapshot_id,
-            board_id=board_id,
-            question_type=QuestionTypeEnum.MULTIPLA_ESCOLHA_4 if len(gen_q.options) == 4 else QuestionTypeEnum.MULTIPLA_ESCOLHA_5,
-            difficulty_level=gen_q.difficulty_level,
-            statement=gen_q.statement,
-            options_json=gen_q.options,
-            correct_option=gen_q.correct_option,
-            justification=gen_q.explanation,
-            distractor_explanations={"analise_distratores": " • ".join([f"({m})" for m in gen_q.distractor_mechanisms_used])},
-            source_reference=f"Edital {exam_title} — Cargo: {position_title}",
-            cognitive_skill=f"Padrão Psicométrico {board_name} (Fidelidade: {gen_q.fidelity_score}%)",
-            is_ai_generated=True,
-            official_exam_name=f"Inédita ({board_name})",
-            review_status="approved",
-            taxonomic_metadata={
-                "disciplina": effective_discipline,
-                "assunto": effective_topic,
-                "fidelity_score": gen_q.fidelity_score,
-                "banca": board_name,
-                "cargo": position_title,
-                "generated_by_user_id": str(current_user.id),
-            },
-        )
-        db.add(new_q)
-        await db.flush()
+        effective_topic = (payload.topic_title or "").strip() or f"Conteúdo Programático Oficial: {effective_discipline}"
+        if exam_id:
+            matching_disciplines = [d for d in validated_disciplines if d["name"].casefold() == effective_discipline.casefold()]
+            matching_topics = [
+                (d, topic) for d in matching_disciplines for topic in d.get("topics", [])
+                if topic.get("validation_status") == "VALIDATED" and topic.get("title", "").casefold() == effective_topic.casefold()
+            ]
+            if len(matching_topics) != 1:
+                raise HTTPException(status_code=422, detail={"code": "SYLLABUS_PENDING_VALIDATION", "message": "Selecione uma disciplina e um tópico comprovados no cargo e edital atuais."})
+            selected_discipline, selected_topic = matching_topics[0]
+            discipline_id = uuid.UUID(selected_discipline["id"])
+            topic_id = uuid.UUID(selected_topic["id"])
 
-        generated_list.append({
-            "id": str(new_q.id),
-            "statement": new_q.statement,
-            "options": _normalize_options(new_q.options_json),
-            "correct_option": new_q.correct_option,
-            "justification": new_q.justification,
-            "distractor_explanations": new_q.distractor_explanations,
-            "official_exam_name": new_q.official_exam_name,
-            "source_reference": new_q.source_reference,
-            "cognitive_skill": new_q.cognitive_skill,
-            "difficulty_level": new_q.difficulty_level,
-            "question_type": new_q.question_type.value,
-            "discipline_name": effective_discipline,
-            "topic_title": effective_topic,
-            "is_ai_generated": new_q.is_ai_generated,
-            "taxonomic_metadata": new_q.taxonomic_metadata,
-        })
+        generated_list = []
+        for _ in range(payload.quantity):
+            gen_q = await banca_dna_engine.generate_and_validate_question(
+                session=db,
+                board_id=board_id,
+                discipline=effective_discipline,
+                topic=effective_topic,
+                difficulty_level=payload.difficulty_level,
+                role_context=f"{exam_title} — {position_title}",
+                exam_id=exam_id,
+                position_id=position_id,
+            )
 
-    await db.commit()
-    logger.info(f"Geradas {len(generated_list)} novas questões no padrão {board_name} ({effective_discipline})")
-    return generated_list
+            new_q = Question(
+                exam_id=exam_id,
+                discipline_id=discipline_id,
+                topic_id=topic_id,
+                ssot_snapshot_id=ssot_snapshot_id,
+                board_id=board_id,
+                question_type=QuestionTypeEnum.MULTIPLA_ESCOLHA_4 if len(gen_q.options) == 4 else QuestionTypeEnum.MULTIPLA_ESCOLHA_5,
+                difficulty_level=gen_q.difficulty_level,
+                statement=gen_q.statement,
+                options_json=gen_q.options,
+                correct_option=gen_q.correct_option,
+                justification=gen_q.explanation,
+                distractor_explanations={"analise_distratores": " • ".join([f"({m})" for m in gen_q.distractor_mechanisms_used])},
+                source_reference=f"Edital {exam_title} — Cargo: {position_title}",
+                cognitive_skill=f"Padrão Psicométrico {board_name} (Fidelidade: {gen_q.fidelity_score}%)",
+                is_ai_generated=True,
+                official_exam_name=f"Inédita ({board_name})",
+                review_status="approved",
+                taxonomic_metadata={
+                    "disciplina": effective_discipline,
+                    "assunto": effective_topic,
+                    "fidelity_score": gen_q.fidelity_score,
+                    "banca": board_name,
+                    "cargo": position_title,
+                    "generated_by_user_id": str(current_user.id),
+                },
+            )
+            db.add(new_q)
+            await db.flush()
+
+            generated_list.append({
+                "id": str(new_q.id),
+                "statement": new_q.statement,
+                "options": _normalize_options(new_q.options_json),
+                "correct_option": new_q.correct_option,
+                "justification": new_q.justification,
+                "distractor_explanations": new_q.distractor_explanations,
+                "official_exam_name": new_q.official_exam_name,
+                "source_reference": new_q.source_reference,
+                "cognitive_skill": new_q.cognitive_skill,
+                "difficulty_level": new_q.difficulty_level,
+                "question_type": new_q.question_type.value,
+                "discipline_name": effective_discipline,
+                "topic_title": effective_topic,
+                "is_ai_generated": new_q.is_ai_generated,
+                "taxonomic_metadata": new_q.taxonomic_metadata,
+            })
+
+        await db.commit()
+        logger.info(f"Geradas {len(generated_list)} novas questões no padrão {board_name} ({effective_discipline})")
+        return generated_list
 
 
 # ROTAS ADMINISTRATIVAS (Supervisão, Ingestão & Auditoria)
