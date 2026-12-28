@@ -14,10 +14,40 @@
 
 Lint e Vitest da interface, build Next, testes backend de preço/contrato/trial e Playwright ainda devem ser registrados por SHA de build. O build inicial falhou por um tipo incorreto; após o ajuste o build concluiu, mas Next avisou que o lockfile não possui entradas SWC completas. Essa pendência de lockfile e a verificação visual final precisam ser fechadas antes de chamar a landing homologada.
 
-## Métricas da gestão
+## Histórico de 4079a3a — métricas substituídas pelo candidato integrado
 
 `/gestao` já mostra contagem de trial ativo/expirado, contas pagas e PIX confirmado. Visitas e cliques são enviados ao dataLayer, não persistidos pelo backend. Não se apresenta esses eventos como métricas first-party. A operação de contrato é brand-scoped, versionada e auditada; versões aceitas ficam imutáveis.
 
 ## Limites de publicação
 
 Não publicar em produção, não habilitar pagamento real e não executar cobrança sem autorização. Estado de staging não implica lançamento comercial.
+
+## Candidato integrado 944882a — avaliação cumulativa
+
+Este registro substitui os estados de teste e de disponibilidade acima. A branch integration/moy-plg-pci-4079a3a inclui b76faf9, e15954b e 8ed97bf via c87e75f. O banner de cookies interceptava o aceite. O contrato agora abre no corpo do documento acima do banner. Chromium confirmou quatro aceites com cartão DEV. A chave pública de checkout usa ABACATEPAY_CHECKOUT_PUBLIC_KEY. A chave de assinatura de eventos usa ABACATEPAY_PUBLIC_KEY.
+
+| Itens originais | Situação e evidência |
+|---|---|
+| 01, 04 | Verificados no escopo do candidato. SSH e auditoria dos diffs |
+| 02, 03 | Pendentes de encerramento. PIDs com folga para testes sequenciais e prévia necessária para callbacks |
+| 05–08 | Verificados. Cabeçalho, hero, retirada de pagamentos públicos e convite de teste em cinco resoluções |
+| 09 | Comparar todos os benefícios com os limites reais |
+| 10 | Verificado. Cadastro de estudante sem cartão |
+| 11, 12 | 168 horas medidas. Falta fechar reutilização de CPF e auditoria de cobrança automática |
+| 13, 14 | Verificados. Modal expirado e progresso de conta sintética antes e após expiração controlada |
+| 15 | Três planos e PIX visíveis. Depende de 09 |
+| 16 | Verificado. Prévia de 12340, 22071 e 35991 centavos |
+| 17–21 | PIX DEV pago no simulador oficial. Cartões aprovados em 1x e 3x trimestral, 6x semestral e 12x anual por 13798, 14171, 26992 e 48469 centavos. Repasse nativo em 21 cotações. Faltam evento externo, tarifa e líquido efetivos e fechamento de todas as parcelas |
+| 22–24 | Verificados no staging. Flag e versão ausentes na produção no diagnóstico anterior. Publicação idempotente de 1.0-MOY, aceite vinculado à versão e rejeição de digest alterado |
+| 25–28 | Consulta administrativa com MFA. Falta testar ciclo editorial completo, webhook externo, recuperação de todos os tipos de histórico e sete dias comportamentais |
+| 29–31 | Eventos deduplicados por sessão e gestão com 23 indicadores. Falta validar atribuição completa, abandono e conciliação |
+| 32, 33 | Verificados no recorte. 84 testes backend e 54 frontend aprovados, 19 avisos backend |
+| 34, 35 | Playwright em cinco resoluções para landing e modal. Faltam matriz financeira completa e regressão ampliada |
+| 36, 37 | Verificados. Documentação PLG e par de imagens do mesmo commit |
+| 38–40 | Pendentes. Backup de teste com catálogo legível. Ensaiar restauração e migração do banco de destino até a cabeça única 022_moy_mcp_gateway |
+| 41 | Verificado no escopo de login MFA, funil e consulta de contratos |
+| 42, 43 | Publicação aguarda autorização. Monitoramento depende da publicação |
+
+Evidências no misscat em staging/evidence-commercial-plg-4079a3a/integration. Consultar reg-c87e75f, frontend-944882a, cycle-c87e75f.log, modal-c87e75f.log, links-c87e75f.log, after-c87e75f.log, images-944882a e lc4. Em c87e75f a manutenção respondeu 200 → 503 → 200 e gestão 200. A mudança seguinte foi restrita ao modal contratual. A confirmação PIX com assinatura e repetição em e50cc48 foi uma simulação local. Os quatro cartões aguardam entrega autenticada dos eventos DEV. Não converter APPROVED em acesso pelo navegador.
+
+Antes da liberação, conferir backup restaurável e registrar os digests ativos. Comparar o SHA-256 de 1.0-MOY com b82d4f10fa16904b825cea3d4c525af1415837c800112ad4db91d62c2d0ed349. Após autorização, usar seed_moy_contract_version com activate=True, conferir vigência, publicação e unicidade antes da flag. Em reversão, suspender novas contratações, manter recepção de eventos, recuperar o par anterior por digest após validar compatibilidade do esquema e reconciliar pagamentos pendentes preservando aceites.
