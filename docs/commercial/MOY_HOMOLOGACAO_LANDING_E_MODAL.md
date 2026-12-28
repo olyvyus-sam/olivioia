@@ -93,3 +93,22 @@ Após autorização e validação do contrato, conferir a identificação PROD n
 | BLOQUEADO (2) | 42, 43 |
 
 Evidências e sequência de retomada em AGENT_HANDOFF.md na raiz. Total concluído 35 de 43 (81,4%).
+## Checkpoint de auditoria e resgate Antigravity 2026-12-28 — 62d6468 (substitui as contagens anteriores)
+
+Resgate integral das 23 alterações pendentes do OpenCode com backup protegido em `/home/olyvyus/moy/staging/backups/opencode-rescue-20261228T161159`, auditoria cirúrgica linha a linha, correção de defeitos críticos e validação isolada sem alteração produtiva nem novas cobranças.
+
+| Estado | Itens |
+|---|---|
+| CONCLUÍDO (40) | 01–39, 41 |
+| PENDENTE (1) | 40 |
+| BLOQUEADO (2) | 42, 43 |
+
+Total comprovado: **40 de 43 (93,0%)**.
+
+Principais fechamentos sobre o SHA funcional `62d64682c4ba0204948e2b8209a4a62a602889f3`:
+- **09 e 15**: Permissões e cotas efetivas aplicadas no backend e alinhadas ao frontend/contratos (`banca_dna_full`, `adaptive_simulated_exams`, `mind_maps`, `audio_summaries`, `tutor_voice`, `score_prediction_pdf`, cota atômica de questões BancaDNA com `pg_advisory_xact_lock`, TTL de 15 min para reservas `pending`, defesa em profundidade contra acesso expirado/pausado e isolamento por aluno). Template e SHA-256 de `1.0-MOY` preservados.
+- **27**: Preservação integral de histórico por aluno comprovada antes da expiração do trial e após reativação nas 9 categorias (`user_exams`, `documents`, `study_summaries`, `flashcards`, `essays`, `simulated_exams`, `question_attempts`, `moy_error_notebook_entries`, `generated_banca_questions`) com isolamento entre contas.
+- **34**: Auditoria Playwright de acessibilidade e responsividade executada sobre o candidato `62d6468` (1440px, 768px, 375px em `/`, `/planos`, `/login`, `/register`): `ITEM34_A11Y_FAILURES=0`, sem overflow, sem erros JS/console, `lang="pt-BR"`, `h1` único, imagens com `alt`, botões rotulados e foco por teclado validado, sem nova cobrança.
+- **38**: Par `62d6468` saudável em todos os 7 serviços (`/api/v1/health`: `api`, `database`, `redis`, `qdrant` [`moy_staging_knowledge_v1`], `ollama` [3 modelos], `mcp`, `moy_mcp_pci`) + `litellm=200` após conectar apenas o candidato à rede `moy-ai-shared-net` (sem alterar containers compartilhados). Esquema `moy_plg_4003620_test` comparado a `022_moy_mcp_gateway` (96/96 tabelas presentes + 18 de runtime/contratos, sem stamp por suposição). Migração `023_banca_question_user` (corrigida de 33 para 23 caracteres para caber em `VARCHAR(32)` de `alembic_version`) validada em banco descartável (`022 -> 023 -> FK ON DELETE SET NULL -> ORM -> downgrade 022 -> re-upgrade 023`).
+- **40 (PENDENTE)**: Leitura não destrutiva do runtime `moy-prod-backend` confirmou `ABACATEPAY_CHECKOUT_PUBLIC_KEY` ausente (cartão desativado por padrão) e `MOY_CONTRACT_ACTIVE` ativa; reconciliação no painel e conferência/ativação da versão `1.0-MOY` em produção aguardam autorização explícita.
+- **Evidências sanitizadas**: `/home/olyvyus/moy/staging/evidence-commercial-plg-4079a3a/integration/antigravity-rescue-20261228/`. Regressão backend 10 suítes: `125 passed, 1 skipped, 0 failed`. Frontend: `tsc --noEmit` limpo, Vitest `54 passed`.
