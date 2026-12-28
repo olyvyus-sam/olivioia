@@ -198,7 +198,7 @@ CLÁUSULA 30 — RESOLUÇÃO DE CONFLITOS
 Eventuais divergências poderão ser resolvidas prioritariamente pelo canal de atendimento suporte@olivio.com.br ou por meios consensuais, preservado o acesso do consumidor aos órgãos de defesa do consumidor e ao Poder Judiciário.
 
 CLÁUSULA 31 — LEGISLAÇÃO APLICÁVEL E FORO
-Este contrato é regido pela legislação brasileira (Lei nº 8.078/1990, Lei nº 10.406/2002, Decreto nº 7.962/2013, Lei nº 12.965/2014, Lei nº 13.709/2018 e MP nº 2.200-2/2001), assegurando-se ao consumidor o direito de propor eventual demanda judicial no foro de seu domicílio."""
+Este contrato é regido pela legislação brasileira (Lei nº 8.078/1990, Lei nº 10.406/2002, Decreto nº 7.962/2013, Lei nº 12.965/2014, Lei nº 13.709/2018 e MP nº 2.200-2/2001), elegendo-se o foro da Comarca de João Pessoa/PB para dirimir quaisquer controvérsias oriundas deste contrato, com renúncia expressa a qualquer outro, por mais privilegiado que seja."""
 
 
 def _fmt_brl(cents: int) -> str:
