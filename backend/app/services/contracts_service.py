@@ -435,6 +435,17 @@ async def build_dynamic_contract_preview(
     legal_docs = await get_active_documents(db)
 
     plan_meta = PLAN_CONTRACT_CATALOG[code]
+    if settings.BRAND_NAME.strip().casefold() == "moy":
+        from app.services.entitlement_service import public_plan_benefits, public_plan_limits
+
+        benefits = public_plan_benefits(code)
+        if not benefits:
+            raise ValueError("Benefícios do plano indisponíveis.")
+        plan_meta = {
+            **plan_meta,
+            "benefits": benefits,
+            "limits": {"condições de uso": "; ".join(public_plan_limits(code))},
+        }
     db_plan = (
         await db.execute(select(SubscriptionPlan).where(SubscriptionPlan.code == code))
     ).scalar_one_or_none()

@@ -360,3 +360,61 @@ class EntitlementService:
 
 
 entitlement_service = EntitlementService()
+
+
+def public_plan_limits(plan_code: str) -> list[str]:
+    """Descrições públicas derivadas exclusivamente das permissões efetivas do plano."""
+    tier = PLAN_TIERS.get(plan_code.upper())
+    if not tier:
+        return []
+    quotas = tier.get("quotas", {})
+    fair_use = tier.get("fair_use", {})
+    benefits: list[str] = []
+
+    active_exams = quotas.get("max_active_exams")
+    if active_exams == -1:
+        benefits.append("Editais simultâneos ilimitados")
+    elif isinstance(active_exams, int) and active_exams > 0:
+        benefits.append("1 edital ativo" if active_exams == 1 else f"Até {active_exams} editais simultâneos")
+
+    essays = quotas.get("essays_per_month")
+    fair_essays = fair_use.get("essays_per_month")
+    if essays == -1 and isinstance(fair_essays, int) and fair_essays > 0:
+        benefits.append(f"Até {fair_essays} correções de redação/discursivas por mês no uso justo")
+    elif isinstance(essays, int) and essays > 0:
+        benefits.append(f"Até {essays} correções de redação/discursivas por mês")
+
+    banca_quota = quotas.get("banca_dna_generations_per_month")
+    fair_banca = fair_use.get("banca_dna_generations_per_month")
+    if banca_quota == -1 and isinstance(fair_banca, int) and fair_banca > 0:
+        benefits.append(f"Até {fair_banca} análises da banca por mês no uso justo")
+    elif isinstance(banca_quota, int) and banca_quota > 0:
+        benefits.append(f"Até {banca_quota} análises da banca por mês")
+
+    return benefits
+
+
+def public_plan_benefits(plan_code: str) -> list[str]:
+    tier = PLAN_TIERS.get(plan_code.upper())
+    if not tier:
+        return []
+    features = tier["features"]
+    benefits = public_plan_limits(plan_code)
+    benefits.extend([
+        "Cronograma e edital verticalizado",
+        "Questões comentadas, caderno de erros e flashcards",
+        "Simulados, resumos em texto e PDF",
+        "Vade Mecum e Tutor Virtual por texto",
+    ])
+    labels = {
+        "adaptive_simulated_exams": "Simulados inteligentes adaptativos",
+        "banca_dna_full": "Raio-X completo da banca",
+        "vade_mecum_to_flashcard": "Vade Mecum integrado a flashcards",
+        "mind_maps": "Mapas mentais interativos",
+        "audio_summaries": "Resumos em áudio",
+        "tutor_voice": "Tutor Virtual com voz",
+        "score_prediction_pdf": "Previsão de desempenho e relatório PDF",
+        "subscription_pause_30d": "Pausa da assinatura por até 30 dias",
+    }
+    benefits.extend(labels[key] for key, enabled in features.items() if enabled and key in labels)
+    return benefits
