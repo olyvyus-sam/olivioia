@@ -83,3 +83,13 @@ O evento externo de c7cee33 gerou um registro de confirmação. Duas transaçõe
 Evidências sob integration/dev-final-1798458417 no diretório citado acima. final-idempotence, unique.log, lifecycle2, final-metrics-checked e after.dump. Regressão em integration/reg-qa-4560e93 com 111 aprovados. A primeira execução usou banco de permissões sem exam_ssot_snapshots e falhou em um caso. A segunda usou o mesmo clone restaurado para API e testes. A suíte de standby contém mensagens antigas de interface que não servem como evidência de validação visual.
 
 Após autorização e validação do contrato, conferir a identificação PROD no painel, configurar ABACATEPAY_CHECKOUT_PUBLIC_KEY da mesma conta em cofre de produção e validar a assinatura do webhook produtivo. MOY_CARD_SANDBOX deve ser falso. MOY_CARD_PRODUCTION_ENABLED exige autorização explícita. Realizar uma venda autorizada com aceite do total cotado, guardar o identificador no sistema, conferir um evento autenticado e uma assinatura. Na disponibilização efetiva do saldo, cruzar todas as parcelas do extrato pelo vínculo rastreável com a venda, comparar bruto, tarifa e líquido ao contrato e exigir líquido mínimo do plano. Registrar settled e data exclusivamente com prova de crédito. Bloquear expansão e investigar divergência se o valor for inferior. Saques e estornos exigem tratamento separado.
+
+## Checkpoint de transferência 2026-12-28 — substitui as contagens anteriores
+
+| Estado | Itens |
+|---|---|
+| CONCLUÍDO (35) | 01–08, 10–14, 16–26, 28–33, 35–37, 39, 41 |
+| PENDENTE (6) | 09, 15, 27, 34, 38, 40 |
+| BLOQUEADO (2) | 42, 43 |
+
+Evidências e sequência de retomada em AGENT_HANDOFF.md na raiz. Total concluído 35 de 43 (81,4%).
