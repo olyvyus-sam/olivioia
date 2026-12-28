@@ -353,7 +353,7 @@ async def get_admin_contracts_dashboard(
     versions = (
         await db.execute(
             sa_text("""
-                SELECT id, version, title, content_sha256, change_summary, status, published_by, published_at
+                SELECT id, version, title, content_template, content_sha256, change_summary, status, published_by, published_at
                 FROM contract_versions
                 ORDER BY published_at DESC
             """)
@@ -438,6 +438,7 @@ async def get_admin_contracts_dashboard(
                 "version": v["version"],
                 "version_label": v["version"],
                 "title": v["title"],
+                "content_template": v.get("content_template") or "",
                 "content_sha256": v["content_sha256"],
                 "change_summary": v["change_summary"],
                 "summary_of_changes": v["change_summary"],

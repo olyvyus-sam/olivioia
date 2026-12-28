@@ -24,6 +24,7 @@ async def test_admin_contracts_dashboard_exposes_kpis_and_metrics_with_compatibl
             "id": uuid.uuid4(),
             "version": "1.0-MOY",
             "title": "Contrato MOY",
+            "content_template": "CLÁUSULA 1 - OBJETO DO CONTRATO MOY",
             "content_sha256": "abc123",
             "change_summary": "Versao inicial",
             "status": "active",
@@ -80,6 +81,7 @@ async def test_admin_contracts_dashboard_exposes_kpis_and_metrics_with_compatibl
     assert v["summary_of_changes"] == "Versao inicial"
     assert v["status"] == "active"
     assert v["is_active"] is True
+    assert v["content_template"] == "CLÁUSULA 1 - OBJETO DO CONTRATO MOY"
 
 
 @pytest.mark.asyncio

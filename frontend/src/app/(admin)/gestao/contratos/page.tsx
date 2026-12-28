@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Download, FileCheck2, FilePlus2, RefreshCw, Search } from "lucide-react";
+import { Download, Eye, FileCheck2, FilePlus2, RefreshCw, Search, X } from "lucide-react";
 import { fetchAdminApi } from "@/lib/admin-api";
 import { downloadAuthenticatedContractPdf } from "@/components/contracts/my-contracts-section";
 
@@ -32,6 +32,8 @@ interface ContractVersionRow {
   version_label?: string;
   version?: string;
   title: string;
+  content_template?: string | null;
+  content_sha256?: string | null;
   summary_of_changes?: string | null;
   change_summary?: string | null;
   is_active?: boolean;
@@ -71,6 +73,7 @@ export default function AdminContratosPage() {
   const [newBody, setNewBody] = useState("");
   const [savingVersion, setSavingVersion] = useState(false);
   const [versionMsg, setVersionMsg] = useState<string | null>(null);
+  const [readingVersion, setReadingVersion] = useState<ContractVersionRow | null>(null);
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
@@ -365,11 +368,102 @@ export default function AdminContratosPage() {
                   {(v.is_active ?? String(v.status || "").toLowerCase() === "active") && <span className="badge bg-success ms-1">Ativa</span>}
                   <div className="text-secondary">{v.summary_of_changes || v.change_summary || v.title}</div>
                 </div>
-                <div className="text-secondary">
-                  {v.published_at ? new Date(v.published_at).toLocaleDateString("pt-BR") : "--"}
+                <div className="d-flex align-items-center gap-3">
+                  <span className="text-secondary">
+                    {v.published_at ? new Date(v.published_at).toLocaleDateString("pt-BR") : "--"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setReadingVersion(v)}
+                    className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1 fw-semibold"
+                    data-testid={`read-contract-version-${v.version_label || v.version || v.id}`}
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>Ler minuta</span>
+                  </button>
                 </div>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* Modal de Leitura Integral da Minuta (qualquer versão) */}
+      {readingVersion && (
+        <div
+          className="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center p-3"
+          style={{ backgroundColor: "rgba(8, 36, 70, 0.72)", zIndex: 1200 }}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="contract-reader-title"
+          onClick={() => setReadingVersion(null)}
+        >
+          <div
+            className="bg-white rounded-4 shadow-lg border d-flex flex-column w-100"
+            style={{ maxWidth: "860px", maxHeight: "88vh" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-4 border-bottom d-flex align-items-start justify-content-between gap-3">
+              <div>
+                <div className="d-flex align-items-center gap-2 mb-1">
+                  <span className="badge rounded-pill" style={{ backgroundColor: "#082446", color: "#fff" }}>
+                    Versão {readingVersion.version_label || readingVersion.version || "--"}
+                  </span>
+                  {(readingVersion.is_active ?? String(readingVersion.status || "").toLowerCase() === "active") ? (
+                    <span className="badge bg-success">Ativa</span>
+                  ) : (
+                    <span className="badge bg-secondary">{readingVersion.status || "Arquivada"}</span>
+                  )}
+                  <span className="small text-secondary">
+                    {readingVersion.published_at
+                      ? `Publicada em ${new Date(readingVersion.published_at).toLocaleString("pt-BR")}`
+                      : ""}
+                  </span>
+                </div>
+                <h3 id="contract-reader-title" className="h5 fw-extrabold text-navy mb-1">
+                  {readingVersion.title || "Minuta Contratual MOY"}
+                </h3>
+                {readingVersion.content_sha256 && (
+                  <div className="small text-secondary font-monospace" style={{ fontSize: "0.72rem" }}>
+                    SHA-256: {readingVersion.content_sha256}
+                  </div>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setReadingVersion(null)}
+                className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center justify-content-center"
+                aria-label="Fechar leitura do contrato"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div
+              className="p-4 overflow-auto"
+              style={{
+                whiteSpace: "pre-wrap",
+                lineHeight: 1.65,
+                fontSize: "0.92rem",
+                color: "#1b2a3d",
+                backgroundColor: "#F4F1E8",
+              }}
+            >
+              {readingVersion.content_template?.trim()
+                ? readingVersion.content_template
+                : "Texto integral da minuta indisponível para esta versão."}
+            </div>
+
+            <div className="p-3 border-top d-flex justify-content-end">
+              <button
+                type="button"
+                onClick={() => setReadingVersion(null)}
+                className="btn btn-sm fw-bold px-4"
+                style={{ backgroundColor: "#082446", color: "#fff" }}
+              >
+                Fechar
+              </button>
+            </div>
           </div>
         </div>
       )}
