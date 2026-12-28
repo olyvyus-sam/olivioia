@@ -48,13 +48,19 @@ STUDENT_AREA_API_PREFIXES: Tuple[str, ...] = (
     "/api/v1/context",
     "/api/v1/journey",
     "/api/v1/documents",
+    "/api/v1/bancas",
+    "/api/v1/banca-dna",
+    "/api/v1/intelligence",
+    "/api/v1/ssot",
+    "/api/v1/question-gateway",
+    "/api/v1/exams",
 )
 
 FEATURE_PREFIX_MAP: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
     ("feature_tutor", ("/api/v1/rag", "/api/v1/agents")),
-    ("feature_question_gen", ("/api/v1/questions/generate", "/api/v1/banca-dna/generate")),
+    ("feature_question_gen", ("/api/v1/questions/generate", "/api/v1/banca-dna/generate", "/api/v1/question-gateway/generate")),
     ("feature_simulated_exams", ("/api/v1/simulated-exams",)),
-    ("feature_notice_pipeline", ("/api/v1/catalog/upload", "/api/v1/catalog/ingest", "/api/v1/ssot/ingest")),
+    ("feature_notice_pipeline", ("/api/v1/catalog/upload", "/api/v1/catalog/ingest", "/api/v1/ssot/ingest", "/api/v1/documents/upload")),
     ("feature_payments", ("/api/v1/subscriptions/checkout", "/api/v1/subscriptions/pix", "/api/v1/subscriptions/subscribe")),
 )
 
@@ -63,8 +69,14 @@ def _match_blocking_scope(path: str, method: str, active_scopes: set[str]) -> Op
     if not active_scopes:
         return None
 
-    # Nunca bloquear root, health, console admin ou webhooks financeiros
-    if path == "/" or any(path.startswith(prefix) for prefix in ALWAYS_ALLOWED_PREFIXES):
+    # Nunca bloquear root, health, console admin (inclusive subrotas /admin/ e /ai-ops) ou webhooks financeiros
+    if (
+        path == "/"
+        or any(path.startswith(prefix) for prefix in ALWAYS_ALLOWED_PREFIXES)
+        or "/admin/" in path
+        or path.endswith("/admin")
+        or path.startswith("/api/v1/ai-ops")
+    ):
         return None
 
     # 1. Manutenção Geral (bloqueia todas as rotas não-isentas)
@@ -107,7 +119,13 @@ class MaintenanceEnforcementMiddleware(BaseHTTPMiddleware):
 
     async def dispatch(self, request: Request, call_next):
         path = request.url.path
-        if path == "/" or any(path.startswith(prefix) for prefix in ALWAYS_ALLOWED_PREFIXES):
+        if (
+            path == "/"
+            or any(path.startswith(prefix) for prefix in ALWAYS_ALLOWED_PREFIXES)
+            or "/admin/" in path
+            or path.endswith("/admin")
+            or path.startswith("/api/v1/ai-ops")
+        ):
             return await call_next(request)
 
         try:

@@ -712,12 +712,39 @@ class AssignRbacRolePayload(BaseModel):
 @router.get("/maintenance", summary="Estado real, agendamentos e histórico da Central de Manutenção")
 async def get_admin_maintenance_center(
     history_limit: int = Query(30, ge=1, le=200),
+    verify_public: bool = Query(False, description="Executa verificação HTTP real no domínio público."),
     ctx=Depends(require_admin_permission("maintenance:read")),
     db: AsyncSession = Depends(get_db),
 ):
     from app.services.maintenance_service import get_admin_maintenance_overview
 
-    return await get_admin_maintenance_overview(db, history_limit=history_limit)
+    return await get_admin_maintenance_overview(
+        db, history_limit=history_limit, verify_public=verify_public
+    )
+
+
+@router.get("/maintenance/verify-public", summary="Verificação HTTP real do estado da manutenção no domínio público")
+async def verify_admin_maintenance_public(
+    ctx=Depends(require_admin_permission("maintenance:read")),
+    db: AsyncSession = Depends(get_db),
+):
+    from app.services.maintenance_service import (
+        get_cloudflare_integration_status,
+        get_public_maintenance_snapshot,
+    )
+
+    snapshot = await get_public_maintenance_snapshot(db, use_cache=False)
+    active = set(snapshot.get("active_scopes") or [])
+    expected_landing = "landing_page" in active or "global_system" in active
+    cf_status = await get_cloudflare_integration_status(
+        expected_landing_enabled=expected_landing,
+        verify_public=True,
+    )
+    return {
+        "configured_active_scopes": sorted(active),
+        "expected_landing_maintenance": expected_landing,
+        "cloudflare": cf_status,
+    }
 
 
 @router.put("/maintenance/{scope_key}", summary="Ativar, desativar ou agendar manutenção por escopo independente")

@@ -15,6 +15,8 @@ import {
 } from "@/components/moy/lab/landing-06e/moy-faq-cta-sections";
 import { MoyFooter } from "@/components/moy/lab/landing-06f/moy-footer";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "MOY — Mind Over Yesterday | Inteligência Estratégica para Concursos",
   description:
