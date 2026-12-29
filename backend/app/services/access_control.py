@@ -78,8 +78,25 @@ class AbacatePayPaymentProvider(PaymentProvider):
             "Content-Type": "application/json",
         }
 
-    async def create_checkout_session(self, db: AsyncSession, user_id: uuid.UUID, plan_code: str, *, full_pix=False, expected=None) -> Dict[str, Any]:
-        """Cria cobrança PIX transparente com preço derivado do plano persistido."""
+    async def create_checkout_session(
+        self,
+        db: AsyncSession,
+        user_id: uuid.UUID,
+        plan_code: str,
+        *,
+        full_pix=False,
+        expected=None,
+        external_id: Optional[str] = None,
+        contract_id: Optional[str] = None,
+        confirm_before_bind: bool = False,
+    ) -> Dict[str, Any]:
+        """Cria cobrança PIX transparente com preço derivado do plano persistido.
+
+        Quando ``contract_id`` é informado, o ``externalId`` enviado ao provedor é
+        estável (o próprio contrato), permitindo reconciliar reenvios sem criar
+        nova cobrança. Em caso de timeout/erro de transporte a resposta é 504
+        (estado ambíguo) e nunca deve ser tratada como falha definitiva.
+        """
         import httpx
 
         code = plan_code.upper()
@@ -93,47 +110,178 @@ class AbacatePayPaymentProvider(PaymentProvider):
 
         headers = self._get_headers()
         base_url = settings.ABACATEPAY_API_URL.rstrip("/")
-        external_id = f"olivio-{code.lower()}-{user_id}-{int(datetime.now(timezone.utc).timestamp())}"
+        stable_external_id = (
+            (external_id or "").strip()
+            or (f"moy-contract-{contract_id}" if contract_id else "")
+            or f"olivio-{code.lower()}-{user_id}-{int(datetime.now(timezone.utc).timestamp())}"
+        )
         amount_cents = int(plan.price_cents) if full_pix else pix_price_cents(code, int(plan.price_cents))
         if expected is not None and amount_cents != expected:
             raise HTTPException(409, "Oferta alterada")
-        async with httpx.AsyncClient(timeout=20.0) as client:
-            resp = await client.post(
-                f"{base_url}/transparents/create",
-                headers=headers,
-                json={
-                    "method": "PIX",
-                    "data": {
-                        "amount": amount_cents,
-                        "expiresIn": 3600,
-                        "description": f"{settings.BRAND_NAME} - Plano {code.title()} (PIX)",
-                        "externalId": external_id,
-                        "metadata": {
-                            "user_id": str(user_id),
-                            "plan_code": code,
+        metadata = {
+            "user_id": str(user_id),
+            "plan_code": code,
+        }
+        if contract_id:
+            metadata["contract_id"] = str(contract_id)
+        try:
+            async with httpx.AsyncClient(timeout=20.0) as client:
+                resp = await client.post(
+                    f"{base_url}/transparents/create",
+                    headers=headers,
+                    json={
+                        "method": "PIX",
+                        "data": {
+                            "amount": amount_cents,
+                            "expiresIn": 3600,
+                            "description": f"{settings.BRAND_NAME} - Plano {code.title()} (PIX)",
+                            "externalId": stable_external_id,
+                            "metadata": metadata,
                         },
                     },
+                )
+        except httpx.TimeoutException:
+            raise HTTPException(
+                status_code=status.HTTP_504_GATEWAY_TIMEOUT,
+                detail={
+                    "code": "PAYMENT_CONFIRMATION_PENDING",
+                    "message": "Confirmação do provedor pendente. Não reenvie a cobrança antes de reconciliar.",
+                    "external_id": stable_external_id,
+                },
+            ) from None
+        except httpx.HTTPError:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail={
+                    "code": "PAYMENT_PROVIDER_UNAVAILABLE",
+                    "message": "Falha de comunicação com o provedor. Nenhuma cobrança confirmada.",
+                },
+            ) from None
+
+        try:
+            body = resp.json()
+        except ValueError:
+            raise HTTPException(status_code=502, detail={"code": "PAYMENT_PROVIDER_INVALID_RESPONSE"}) from None
+        if resp.status_code >= 400 or not isinstance(body, dict) or body.get("error"):
+            raise HTTPException(
+                status_code=502,
+                detail={
+                    "code": "PAYMENT_PROVIDER_REJECTED",
+                    "message": "Cobrança PIX indisponível",
                 },
             )
-            body = resp.json()
-            if resp.status_code >= 400 or body.get("error"):
-                raise HTTPException(
-                    status_code=502,
-                    detail="Cobrança PIX indisponível",
+        data = body.get("data") or {}
+        payment_id = str(data.get("id") or "").strip()
+        if not payment_id:
+            # O provedor pode ter aceito a requisição sem devolver o id; não é seguro
+            # criar uma segunda cobrança. O contrato permanece em conciliação.
+            raise HTTPException(
+                status_code=status.HTTP_504_GATEWAY_TIMEOUT,
+                detail={
+                    "code": "PAYMENT_CONFIRMATION_PENDING",
+                    "message": "Cobrança sem confirmação de identificador. Não reenvie antes de reconciliar.",
+                    "external_id": stable_external_id,
+                },
+            )
+        if confirm_before_bind:
+            await self._confirm_payment_exists(
+                payment_id,
+                expected_amount_cents=amount_cents,
+                expected_external_id=stable_external_id,
+            )
+        return {
+            "url": data.get("url", ""),
+            "payment_id": payment_id,
+            "pix_copy_paste": data.get("brCode"),
+            "pix_qr_code_url": data.get("brCodeBase64"),
+            "expires_at": data.get("expiresAt"),
+            "amount_cents": amount_cents,
+            "value": amount_cents / 100,
+            "status": data.get("status", "PENDING"),
+            "provider": "abacatepay",
+            "mode": "transparent_pix",
+            "external_id": stable_external_id,
+            **({"contract_id": str(contract_id)} if contract_id else {}),
+        }
+
+    async def _confirm_payment_exists(
+        self,
+        payment_id: str,
+        *,
+        expected_amount_cents: Optional[int] = None,
+        expected_external_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Confirma no provedor que a cobrança existe antes de vinculá-la ao contrato."""
+        import httpx
+
+        headers = self._get_headers()
+        base_url = settings.ABACATEPAY_API_URL.rstrip("/")
+        try:
+            async with httpx.AsyncClient(timeout=15.0) as client:
+                resp = await client.get(
+                    f"{base_url}/transparents/check",
+                    params={"id": payment_id},
+                    headers=headers,
                 )
-            data = body.get("data") or {}
-            return {
-                "url": data.get("url", ""),
-                "payment_id": data.get("id", ""),
-                "pix_copy_paste": data.get("brCode"),
-                "pix_qr_code_url": data.get("brCodeBase64"),
-                "expires_at": data.get("expiresAt"),
-                "amount_cents": amount_cents,
-                "value": amount_cents / 100,
-                "status": data.get("status", "PENDING"),
-                "provider": "abacatepay",
-                "mode": "transparent_pix",
-            }
+        except (httpx.TimeoutException, httpx.HTTPError):
+            raise HTTPException(
+                status_code=status.HTTP_504_GATEWAY_TIMEOUT,
+                detail={
+                    "code": "PAYMENT_CONFIRMATION_PENDING",
+                    "message": "Não foi possível confirmar a cobrança no provedor antes do vínculo.",
+                    "payment_id": payment_id,
+                },
+            ) from None
+        try:
+            body = resp.json()
+        except ValueError:
+            body = {}
+        if resp.status_code >= 400 or not isinstance(body, dict) or body.get("error"):
+            raise HTTPException(
+                status_code=status.HTTP_504_GATEWAY_TIMEOUT,
+                detail={
+                    "code": "PAYMENT_CONFIRMATION_PENDING",
+                    "message": "Cobrança sem confirmação no provedor antes do vínculo.",
+                    "payment_id": payment_id,
+                },
+            )
+        data = body.get("data") if isinstance(body.get("data"), dict) else body
+        returned_id = str((data or {}).get("id") or "").strip()
+        if returned_id and returned_id != str(payment_id):
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail={"code": "PAYMENT_PROVIDER_INVALID_RESPONSE", "message": "Identificador de cobrança divergente."},
+            )
+        status_value = str((data or {}).get("status") or "").strip().upper()
+        if status_value in {"FAILED", "EXPIRED", "CANCELLED", "CANCELED"}:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail={
+                    "code": "PAYMENT_PROVIDER_REJECTED",
+                    "message": "Cobrança encerrada sem aprovação no provedor.",
+                    "payment_id": payment_id,
+                },
+            )
+        returned_amount = (data or {}).get("amount")
+        if expected_amount_cents is not None and returned_amount is not None:
+            if type(returned_amount) is not int or returned_amount != expected_amount_cents:
+                raise HTTPException(
+                    status_code=status.HTTP_502_BAD_GATEWAY,
+                    detail={
+                        "code": "PAYMENT_PROVIDER_INVALID_RESPONSE",
+                        "message": "Valor da cobrança divergente do contrato.",
+                    },
+                )
+        returned_external = str((data or {}).get("externalId") or "").strip()
+        if expected_external_id and returned_external and returned_external != expected_external_id:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail={
+                    "code": "PAYMENT_PROVIDER_INVALID_RESPONSE",
+                    "message": "Cobrança pertence a outro contrato.",
+                },
+            )
+        return data or {}
 
     async def cancel_subscription(self, external_id: str) -> bool:
         return True

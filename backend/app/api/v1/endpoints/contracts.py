@@ -2,6 +2,7 @@
 Endpoints de Contratação Eletrônica, Meus Contratos, Download PDF privado,
 Verificação Pública de Integridade (sem PII) e Módulo Administrativo de Contratos.
 """
+import json
 import os
 import httpx
 from typing import Literal
@@ -179,6 +180,91 @@ async def preview_electronic_contract(
         raise HTTPException(status_code=400, detail=str(exc))
 
 
+async def _latest_pending_contract(db: AsyncSession, user_id: uuid.UUID):
+    return (
+        await db.execute(
+            sa_text("""
+                SELECT c.id, c.contract_number, c.verification_code, c.content_sha256,
+                       c.contract_status, c.payment_status, c.external_payment_id,
+                       o.plan_code, o.plan_name, o.final_price_cents, o.payment_method,
+                       (SELECT d.filename FROM contract_documents d
+                        WHERE d.contract_id = c.id ORDER BY d.generated_at DESC LIMIT 1) AS pdf_filename
+                FROM customer_contracts c
+                JOIN commercial_offer_snapshots o ON o.id = c.offer_snapshot_id
+                WHERE c.user_id = :uid AND c.payment_status = 'pending'
+                  AND c.contract_status = 'awaiting_payment'
+                  AND c.accepted_at > now() - interval '1 hour'
+                ORDER BY c.created_at DESC
+                LIMIT 1
+            """),
+            {"uid": str(user_id)},
+        )
+    ).mappings().first()
+
+
+def _contract_info_from_row(row) -> dict:
+    return {
+        "contract_id": str(row["id"]),
+        "contract_number": row["contract_number"],
+        "verification_code": row["verification_code"],
+        "content_sha256": row["content_sha256"],
+        "pdf_filename": row.get("pdf_filename"),
+        "contract_status": row["contract_status"],
+        "payment_status": row["payment_status"],
+        "plan_name": row["plan_name"],
+        "final_price_formatted": _fmt_brl(int(row["final_price_cents"])),
+    }
+
+
+async def _record_payment_attempt(db: AsyncSession, contract_id: str, user_id, event_type: str, details: dict) -> None:
+    await db.execute(
+        sa_text("""
+            INSERT INTO contract_events (id, contract_id, user_id, event_type, actor, details_json)
+            VALUES (:id, :cid, :uid, :etype, 'payment_checkout', CAST(:det AS jsonb))
+        """),
+        {"id": str(uuid.uuid4()), "cid": str(contract_id), "uid": str(user_id),
+         "etype": event_type, "det": json.dumps(details, ensure_ascii=False)},
+    )
+
+
+async def _latest_payment_attempt(db: AsyncSession, contract_id: str, event_type: Optional[str] = None):
+    if event_type:
+        row = (await db.execute(sa_text("""
+            SELECT details_json FROM contract_events
+            WHERE contract_id = :cid AND event_type = :etype
+            ORDER BY created_at DESC LIMIT 1
+        """), {"cid": str(contract_id), "etype": event_type})).scalar_one_or_none()
+    else:
+        row = (await db.execute(sa_text("""
+            SELECT details_json FROM contract_events
+            WHERE contract_id = :cid AND event_type LIKE 'PAYMENT_ATTEMPT_%'
+            ORDER BY created_at DESC LIMIT 1
+        """), {"cid": str(contract_id)})).scalar_one_or_none()
+    if row is None:
+        return None
+    if isinstance(row, dict):
+        return row
+    try:
+        return json.loads(row)
+    except (TypeError, ValueError):
+        return {}
+
+
+async def _record_payment_failure(db: AsyncSession, contract_id: str, user_id, method: str,
+                                  external_id: str, amount: int, error_code: str) -> None:
+    await db.execute(
+        sa_text("""UPDATE customer_contracts SET payment_status='failed', contract_status='cancelled',
+                   updated_at=now() WHERE id=:cid AND user_id=:uid AND external_payment_id IS NULL"""),
+        {"cid": str(contract_id), "uid": str(user_id)},
+    )
+    await _record_payment_attempt(
+        db, contract_id, user_id, "PAYMENT_ATTEMPT_FAILED",
+        {"method": method, "status": "failed", "external_id": external_id,
+         "amount_cents": amount, "error_code": error_code},
+    )
+    await db.commit()
+
+
 @router.post("/accept-and-checkout", status_code=status.HTTP_201_CREATED)
 async def accept_contract_and_start_checkout(
     body: AcceptAndCheckoutRequest,
@@ -214,49 +300,173 @@ async def accept_contract_and_start_checkout(
         preview = await _offer(db, current_user, body)
     except ValueError:
         raise HTTPException(409, "Contrato indisponível ou alterado.") from None
-    if settings.BRAND_NAME.lower() == "moy":
+    is_moy = settings.BRAND_NAME.strip().casefold() == "moy"
+    pending = None
+    if is_moy:
         if not body.offer or body.digest != preview["content_sha256"] or str(body.version_id) != preview["contract_version_id"]:
             raise HTTPException(409, "Condições alteradas. Leia e aceite a nova proposta.")
         if body.method == "card" and (not body.cellphone or not body.token or not body.token.get_secret_value().startswith("ctok_")):
             raise HTTPException(422, "Tokenização necessária.")
-        await db.execute(sa_text("SELECT id FROM users WHERE id=:id FOR UPDATE"), {"id":current_user.id})
+    await db.execute(sa_text("SELECT id FROM users WHERE id=:id FOR UPDATE"), {"id":current_user.id})
+    pending = await _latest_pending_contract(db, current_user.id) if is_moy else None
+    if pending is None:
         if await db.scalar(sa_text("""SELECT EXISTS(SELECT 1 FROM customer_contracts
-             WHERE user_id=:id AND payment_status='pending' AND accepted_at>now()-interval '1 hour')"""),{"id":current_user.id}):
+             WHERE user_id=:id AND payment_status='pending' AND contract_status='awaiting_payment'
+               AND accepted_at>now()-interval '1 hour')"""),{"id":current_user.id}):
             raise HTTPException(409,"Já existe uma contratação em processamento. Consulte Minha Assinatura.")
+    if is_moy:
         if not await db.scalar(sa_text("""SELECT id FROM contract_versions WHERE id=:v AND status='active'
                  AND effective_at<=now() AND published_at<=now() FOR SHARE"""),{"v":body.version_id}):
             raise HTTPException(409,"Versão alterada.")
     client_ip = request.headers.get("cf-connecting-ip") or (request.client.host if request.client else None)
-    contract_info = await create_and_persist_contract(
-        db=db,
-        user=current_user,
-        plan_code=code,
-        ip_address=client_ip,
-        user_agent=request.headers.get("user-agent"),
-        session_id=body.session_id,
-        external_payment_id=None, preview=preview,
-    )
-    amount = preview["final_price_cents"]
-    if body.method == "pix":
-        checkout = await payment_provider.create_checkout_session(db,current_user.id,code,
-            full_pix=not preview["discount_percentage"],expected=amount)
+    contract_info = None
+    if pending is not None:
+        if str(pending["plan_code"]).upper() != code or body.digest != pending["content_sha256"]:
+            raise HTTPException(409,"Já existe uma contratação em processamento. Consulte Minha Assinatura.")
+        contract_info = _contract_info_from_row(pending)
+        if pending["external_payment_id"]:
+            # Reenvio idempotente: devolve o checkout já confirmado, sem nova cobrança.
+            bound = await _latest_payment_attempt(db, contract_info["contract_id"], "PAYMENT_ATTEMPT_BOUND")
+            checkout = (bound or {}).get("checkout") if isinstance(bound, dict) else None
+            if not isinstance(checkout, dict) or not checkout.get("payment_id"):
+                checkout = {
+                    "mode": "transparent_pix" if str(pending["payment_method"]).startswith("PIX") else "card",
+                    "payment_id": pending["external_payment_id"],
+                    "status": "PENDING",
+                    "amount_cents": int(pending["final_price_cents"]),
+                }
+            return {"contract": contract_info, "checkout": checkout, "idempotent_replay": True}
+        last_attempt = await _latest_payment_attempt(db, contract_info["contract_id"])
+        if last_attempt and str(last_attempt.get("status") or "").lower() in {"initiated", "ambiguous"}:
+            # Houve uma tentativa cujo desfecho no provedor é incerto. Nunca criar
+            # uma segunda cobrança automaticamente: exige conciliação.
+            raise HTTPException(
+                status_code=status.HTTP_504_GATEWAY_TIMEOUT,
+                detail={
+                    "code": "PAYMENT_CONFIRMATION_PENDING",
+                    "message": "Tentativa de pagamento anterior aguarda confirmação. Consulte Minha Assinatura antes de reenviar.",
+                    "contract_id": contract_info["contract_id"],
+                    "external_id": contract_info["contract_id"],
+                },
+            )
     else:
+        contract_info = await create_and_persist_contract(
+            db=db,
+            user=current_user,
+            plan_code=code,
+            ip_address=client_ip,
+            user_agent=request.headers.get("user-agent"),
+            session_id=body.session_id,
+            external_payment_id=None, preview=preview,
+        )
+    amount = preview["final_price_cents"]
+    contract_id = contract_info["contract_id"]
+    if body.method == "pix":
+        await _record_payment_attempt(
+            db, contract_id, current_user.id, "PAYMENT_ATTEMPT_STARTED",
+            {"method": "pix", "status": "initiated", "external_id": contract_id,
+             "amount_cents": amount, "offer": preview["offer_code"]},
+        )
+        await db.commit()
+        try:
+            checkout = await payment_provider.create_checkout_session(
+                db, current_user.id, code,
+                full_pix=not preview["discount_percentage"], expected=amount,
+                external_id=contract_id, contract_id=contract_id,
+                confirm_before_bind=True,
+            )
+        except HTTPException as exc:
+            detail_code = exc.detail.get("code") if isinstance(exc.detail, dict) else None
+            if exc.status_code == status.HTTP_504_GATEWAY_TIMEOUT or detail_code == "PAYMENT_CONFIRMATION_PENDING":
+                await _record_payment_attempt(
+                    db, contract_id, current_user.id, "PAYMENT_ATTEMPT_AMBIGUOUS",
+                    {"method": "pix", "status": "ambiguous", "external_id": contract_id,
+                     "amount_cents": amount, "error_code": detail_code or "TIMEOUT"},
+                )
+                await db.commit()
+                raise HTTPException(
+                    status_code=status.HTTP_504_GATEWAY_TIMEOUT,
+                    detail={
+                        "code": "PAYMENT_CONFIRMATION_PENDING",
+                        "message": "Confirmação do pagamento pendente. Não reenvie a cobrança antes de reconciliar.",
+                        "contract_id": contract_id,
+                        "external_id": contract_id,
+                    },
+                ) from None
+            await _record_payment_failure(db, contract_id, current_user.id, body.method, contract_id, amount, detail_code or "PROVIDER_ERROR")
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail={"code": "PAYMENT_PROVIDER_REJECTED", "message": "Cobrança PIX indisponível."},
+            ) from None
+    else:
+        await _record_payment_attempt(
+            db, contract_id, current_user.id, "PAYMENT_ATTEMPT_STARTED",
+            {"method": "card", "status": "initiated", "external_id": contract_id,
+             "amount_cents": amount, "offer": preview["offer_code"]},
+        )
+        await db.commit()
         data = {"amount":preview["original_price_cents"], "passFeesToCustomer":True,
                 "installmentCount":body.count, "token":body.token.get_secret_value(),
                 "customer":{**preview["customer"],"cellphone":body.cellphone},
-                "externalId":contract_info["contract_id"]}
+                "externalId":contract_id,
+                "metadata":{"user_id":str(current_user.id),"plan_code":code,"contract_id":contract_id}}
         try:
             async with httpx.AsyncClient(timeout=30) as client:
                 response = await client.post("https://api.abacatepay.com/v2/transparents/create",
                     headers=payment_provider._get_headers(),json={"method":"CARD","data":data})
-                charge = response.raise_for_status().json()["data"]
-                checkout = {"mode":"card","payment_id":charge["id"],"status":charge["status"],"amount_cents":amount}
+                body_json = response.json()
+                if response.status_code >= 400 or not isinstance(body_json, dict) or body_json.get("error"):
+                    raise ValueError("provider_rejected")
+                charge = body_json.get("data") or {}
+                payment_id = str(charge.get("id") or "").strip()
+                if not payment_id:
+                    raise TimeoutError("provider_missing_id")
+                checkout = {"mode":"card","payment_id":payment_id,"status":charge.get("status"),
+                            "amount_cents":amount,"external_id":contract_id,"contract_id":contract_id}
+        except httpx.TimeoutException:
+            await _record_payment_attempt(
+                db, contract_id, current_user.id, "PAYMENT_ATTEMPT_AMBIGUOUS",
+                {"method": "card", "status": "ambiguous", "external_id": contract_id,
+                 "amount_cents": amount, "error_code": "TIMEOUT"},
+            )
+            await db.commit()
+            raise HTTPException(
+                status_code=status.HTTP_504_GATEWAY_TIMEOUT,
+                detail={"code":"PAYMENT_CONFIRMATION_PENDING",
+                        "message":"Confirmação do pagamento pendente. Não reenvie antes de reconciliar.",
+                        "contract_id":contract_id,"external_id":contract_id},
+            ) from None
+        except TimeoutError:
+            await _record_payment_attempt(
+                db, contract_id, current_user.id, "PAYMENT_ATTEMPT_AMBIGUOUS",
+                {"method": "card", "status": "ambiguous", "external_id": contract_id,
+                 "amount_cents": amount, "error_code": "NO_PAYMENT_ID"},
+            )
+            await db.commit()
+            raise HTTPException(
+                status_code=status.HTTP_504_GATEWAY_TIMEOUT,
+                detail={"code":"PAYMENT_CONFIRMATION_PENDING",
+                        "message":"Cobrança sem confirmação de identificador. Não reenvie antes de reconciliar.",
+                        "contract_id":contract_id,"external_id":contract_id},
+            ) from None
         except (httpx.HTTPError, KeyError, TypeError, ValueError):
+            await _record_payment_failure(db, contract_id, current_user.id, body.method, contract_id, amount, "PROVIDER_REJECTED")
             raise HTTPException(502,"Confirmação indisponível. Consulte o estado antes de tentar novamente.") from None
     if not checkout.get("payment_id"):
-        raise HTTPException(502,"Cobrança sem identificador.")
+        await _record_payment_attempt(
+            db, contract_id, current_user.id, "PAYMENT_ATTEMPT_AMBIGUOUS",
+            {"method": body.method, "status": "ambiguous", "external_id": contract_id,
+             "amount_cents": amount, "error_code": "NO_PAYMENT_ID"},
+        )
+        await db.commit()
+        raise HTTPException(504, {"code":"PAYMENT_CONFIRMATION_PENDING","message":"Cobrança sem identificador. Não reenvie antes de reconciliar."})
     await db.execute(sa_text("UPDATE customer_contracts SET external_payment_id=:pid WHERE id=:id AND user_id=:uid"),
-        {"pid":checkout["payment_id"],"id":contract_info["contract_id"],"uid":current_user.id})
+        {"pid":checkout["payment_id"],"id":contract_id,"uid":current_user.id})
+    await _record_payment_attempt(
+        db, contract_id, current_user.id, "PAYMENT_ATTEMPT_BOUND",
+        {"method": body.method, "status": "bound", "external_id": contract_id,
+         "payment_id": checkout["payment_id"], "checkout": checkout, "amount_cents": amount},
+    )
     db.add(SubscriptionEvent(user_id=current_user.id,event_type="PLG_CHECKOUT",event_metadata={
         "payment_id":checkout["payment_id"],"method":body.method,"plan":code,"count":body.count,"total":amount}))
     await db.commit()

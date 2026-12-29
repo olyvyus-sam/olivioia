@@ -740,13 +740,14 @@ async def finalize_contract_on_payment_confirmed(
         await db.execute(
             sa_text("""
                 SELECT c.id, c.contract_number, c.user_id, c.contract_status,
-                       o.plan_name, o.duration_months, o.final_price_cents,
-                       u.email, u.full_name
+                       c.payment_status, o.plan_name, o.duration_months,
+                       o.final_price_cents, u.email, u.full_name
                 FROM customer_contracts c
                 JOIN commercial_offer_snapshots o ON o.id = c.offer_snapshot_id
                 JOIN users u ON u.id = c.user_id
                 WHERE c.external_payment_id = :epid
                 LIMIT 1
+                FOR UPDATE OF c
             """),
             {"epid": external_payment_id},
         )
@@ -756,6 +757,10 @@ async def finalize_contract_on_payment_confirmed(
         return None
     if row["contract_status"] == "active":
         return row["contract_number"]
+    if str(row.get("payment_status") or "").lower() in {
+        "refunded", "chargeback", "disputed_lost", "failed", "cancelled", "canceled"
+    }:
+        return None
 
     now = datetime.now(timezone.utc)
     await db.execute(
@@ -764,9 +769,10 @@ async def finalize_contract_on_payment_confirmed(
             SET contract_status = 'active',
                 payment_status = 'confirmed',
                 subscription_status = 'active',
-                formalized_at = :now,
+                formalized_at = COALESCE(formalized_at, :now),
                 updated_at = :now
             WHERE id = :cid
+              AND payment_status NOT IN ('refunded','chargeback','disputed_lost','failed','cancelled','canceled')
         """),
         {"now": now, "cid": str(row["id"])},
     )
