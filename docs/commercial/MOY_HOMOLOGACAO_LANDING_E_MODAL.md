@@ -139,3 +139,12 @@ Mantida a homologação integrada de staging. A transferência não altera a con
 Priorizar os riscos de cobrança duplicada, eventos fora de ordem, consulta intercontas, tarifa e liquidação apontados na revisão independente. Depois completar as lacunas Playwright nas cinco resoluções usando as 21 cotações preservadas. O navegador Firefox foi iniciado, sem execução da matriz. A pilha moy-finance-qa-024 está parada com volume preservado. Nenhum novo pagamento.
 
 Consultar AGENT_HANDOFF.md para evidências, SHAs completos, verificação de exclusividade e rollback. Preservar os pares e volumes anteriores. Sem produção, cobranças, alterações compartilhadas, force-push ou merge em main. O ensaio final de publicação e reversão e a revisão independente de encerramento continuam pendentes.
+
+
+## Correções financeiras OpenCode em 29/12/2026 — 40/43 mantido
+
+Quatro commits locais após `a5f8685`: `5ec41e7` (checkout PIX: timeout 504, confirmação antes do vínculo, `external_id` estável, replay idempotente, tentativa ambígua bloqueia nova cobrança, finalização idempotente), `e950413` (status PIX intercontas só admin+MFA+`finance:read`; validação de ambiente/aprovação; reentrega com tarifa tardia; estorno antes/depois; disputa perdida), `56a1215` (liquidação manual exige data+prova; bloqueio de transação duplicada; desconto PIX exige lastro) e `bc5d385` (regressões).
+
+Validação isolada: 43 testes direcionados aprovados após o último diff; suíte ampliada com 134 testes aprovada na rodada anterior; exercício em PostgreSQL 16 descartável com `REAL_DB_OK`. Não houve push, merge em main, cobrança ou alteração produtiva.
+
+Permanecem pendentes: matriz financeira Playwright nas cinco resoluções (cenários suplementares separados dos ratificados); ensaio completo do item 40 (backup restaurável, 021→024 em clone autorizado, publicação por digest, validação, reversão, venda piloto e conciliação) e revisão independente de encerramento. Itens 42 e 43 seguem bloqueados. Total mantido em **40 de 43**. Procedimento operacional de referência no topo de `AGENT_HANDOFF.md`.

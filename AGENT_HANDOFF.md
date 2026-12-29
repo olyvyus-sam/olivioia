@@ -1,3 +1,49 @@
+# Correções financeiras OpenCode — 29/12/2026
+
+**NO-GO comercial mantido. 40 de 43 itens. Quatro commits locais após `a5f8685`.** Produção intocada, sem push, sem merge em main, sem cobrança real.
+
+## Commits locais (branch integration/moy-plg-pci-4079a3a)
+
+- `5ec41e7` fix(moy): harden PIX checkout confirmation and stable contract binding
+- `e950413` fix(moy): restrict cross-account PIX status and reconcile webhook reversals
+- `56a1215` fix(moy): require settlement proof and reject duplicate PIX discounts
+- `bc5d385` test(moy): cover PIX, webhook and manual revenue financial regressions
+
+## O que foi corrigido
+
+1. **Checkout PIX / contratos** — `external_id` estável `moy-contract-<contract_id>`, `confirm_before_bind`, consulta `/transparents/check` antes de vincular, timeout HTTP e ausência de `payment_id` retornam 504 `PAYMENT_CONFIRMATION_PENDING`, tentativa `initiated/ambiguous` bloqueia nova cobrança, replay devolve checkout já vinculado, eventos de tentativa registrados em `contract_events`, finalização idempotente com `FOR UPDATE OF c` e ignora estados terminais.
+2. **Webhook / assinaturas** — consulta intercontas de status PIX só com sessão admin real + MFA + `finance:read`; validação de ambiente e aprovação em todos os eventos MOY aceitos; fallback de contrato por `metadata.contract_id`; bloqueio de reativação após estado terminal; reconciliação de receita com tarifa tardia sem duplicar assinatura/acesso; estorno antes/depois e disputa perdida revogam assinatura, entitlement, contrato, PIX e receita.
+3. **Receita manual** — liquidação (`settled`) exige `settled_at` e prova (`settlement_proof` ou transação reconciliada); `gateway_tx_id` único (409); desconto PIX exige lastro em `pix_discount_usages`, validação do desconto canônico e bruto original.
+4. **Testes** — `backend/tests/test_finance_risk_regressions.py` criado; mocks antigos de `test_commercial_trial_golive.py` atualizados.
+
+## Validação executada (misscat, isolado, projeto descartável removido ao final)
+
+- Suíte direcionada final: **43 passed** (`test_finance_risk_regressions.py`, `test_commercial_trial_golive.py`, `test_moy_commercial_pricing_contract.py`).
+- Suíte ampliada: **134 passed** (`test_finance_risk_regressions`, `test_board_intelligence`, `test_plan_entitlements`, `test_commercial_access`, `test_b1_security_homologation`, `test_commercial_trial_golive`, `test_moy_commercial_pricing_contract`, `test_question_gateway`, `test_moy_mcp_gateway`, caso de `test_evidence_validation`) — executada antes do último refinamento de `admin_essential.py`; repetir antes de nova ratificação.
+- Exercício com PostgreSQL real descartável (SQL nativo): reentrega com tarifa tardia, estorno pós/pós, disputa perdida, receita manual com prova/data, transação duplicada e desconto PIX sem lastro — `REAL_DB_OK`.
+- `test_etapa02_essential_management.py` exige servidor HTTP ativo e permissões de admin no ambiente Compose; falhas 403 observadas em modo `run` não foram tratadas como regressão de código (não houve alteração em RBAC). Investigar em rodada com API ativa.
+
+## Pendências mantidas (não fecharam com esta rodada)
+
+- **Matriz financeira Playwright nas 5 resoluções** (1920×1080, 1366×768, 1024×768, 768×1024, 390×844): não executada; cenários suplementares seguem separados dos ratificados. Conferir mudanças desde `c87e75f` antes de reutilizar telas.
+- **Item 40**: procedimento executável consolidado abaixo, porém **não ensaiado do início ao fim** nesta rodada. Backup restaurável, transição 021→024 em clone autorizado, publicação por digest, validação, reversão, venda piloto e conciliação continuam pendentes de execução autorizada.
+- **Itens 42 e 43**: bloqueados (autorização do proprietário e 72 h reais). Sem janela iniciada.
+
+## Procedimento executável do item 40 (rascunho operacional, NÃO executar sem autorização)
+
+1. **Backup produtivo**: `pg_dump -Fc` do banco de produção 021 + dump do volume/arquivo de configuração; registrar SHA-256; restaurar em PostgreSQL 16 descartável e comparar catálogo/contagens; manter cópia off-host.
+2. **Ensaio 021→024**: clonar o dump restaurado em instância descartável, executar `backend/scripts/test_commercial_024.sh` e `alembic upgrade head` observando locks (limites 2 s/60 s); conferir `alembic_version=024_commercial_schema`, 88 tabelas, constraints e índices; testar downgrade 024→023 e reupgrade preservando dados longos.
+3. **Publicação por digest**: build por componente a partir do SHA aprovado, registrar `sha256` das imagens, referenciar por digest no compose produtivo (sem tag móvel). Validar `BUILD_GIT_SHA`, saúde dos 7 serviços, flag de contrato e versão `1.0-MOY` (hash `b82d4f10…`).
+4. **Configuração produtiva (executar só após autorização)**: definir privilégios admin/MFA, publicar `1.0-MOY` com `seed_moy_contract_version(activate=True)` após conferir hash, disponibilizar `ABACATEPAY_CHECKOUT_PUBLIC_KEY` da conta correta em cofre, `MOY_CARD_SANDBOX=false`, `MOY_CARD_PRODUCTION_ENABLED` somente com autorização explícita, manter webhooks ativos e `PAYMENTS_ENABLED` conforme janela.
+5. **Reversão**: suspender novas vendas, preservar recepção de webhooks, restaurar par anterior por digest validado contra o esquema vigente (não apontar imagens 021 para banco 024), reconciliar pagamentos pendentes e aceites; nunca restaurar dump sobre dados vivos.
+6. **Venda piloto e conciliação**: uma venda autorizada com aceite do total cotado; conferir evento autenticado único, assinatura, direito de acesso, vínculo rastreável, extrato de todas as parcelas, bruto/tarifa/líquido vs contrato e líquido mínimo; registrar `settled`/data apenas com prova de crédito; bloquear expansão e investigar divergência.
+
+## Rollback desta rodada
+
+Reverter os quatro commits de código em ordem inversa se necessário (`git revert bc5d385 56a1215 e950413 5ec41e7`), mantendo a documentação. Nenhum efeito produtivo.
+
+---
+
 ## Transferência operacional ao OpenCode — 29/12/2026, 16:22 UTC
 
 **NO-GO comercial. Homologação integrada ratificada em staging. 40 de 43 itens concluídos.** Este checkpoint substitui estados operacionais conflitantes no histórico abaixo. O proprietário interrompeu a preparação do go-live para transferir a execução. A próxima revisão independente deve examinar o resultado do OpenCode.
