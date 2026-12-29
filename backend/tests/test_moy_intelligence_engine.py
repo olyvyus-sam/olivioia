@@ -22,6 +22,7 @@ from app.models.intelligence_engine import (
     HistoricalQuestionAnalysis,
 )
 from app.models.question import Question, SimulatedExam
+from app.models.control_center import AdminRoleAssignment
 from app.models.user import User, UserRoleEnum
 from app.services.adversarial_validator import (
     classify_student_answer,
@@ -181,6 +182,14 @@ async def test_full_e2e_intelligence_engine_postgres():
             is_verified=True,
         )
         session.add_all([u1, u2])
+        await session.flush()
+        session.add(
+            AdminRoleAssignment(
+                user_id=u1.id,
+                rbac_role="superadmin",
+                reason="QA E2E Intelligence Engine admin session",
+            )
+        )
         await session.commit()
         u1_id, u2_id = u1.id, u2.id
 
@@ -190,15 +199,44 @@ async def test_full_e2e_intelligence_engine_postgres():
     h2 = {"Authorization": f"Bearer {tok2}"}
 
     transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://test") as client:
-        # 0. Segurança: STUDENT recebe 403 em /ufrn/import e /control-center/summary
+    async with (
+        AsyncClient(transport=transport, base_url="http://test") as client,
+        AsyncClient(transport=transport, base_url="http://test") as admin_client,
+    ):
+        # 0. Segurança: STUDENT recebe 403 em /ufrn/import e /control-center/summary (e token sem escopo admin também)
         r_stu_imp = await client.post("/api/v1/intelligence/ufrn/import", headers=h2)
         assert r_stu_imp.status_code == 403
         r_stu_cc = await client.get("/api/v1/intelligence/control-center/summary", headers=h2)
         assert r_stu_cc.status_code == 403
+        r_non_admin_scope = await client.post("/api/v1/intelligence/ufrn/import", headers=h1)
+        assert r_non_admin_scope.status_code == 403
 
-        # 1. Importação idempotente UFRN por ADMIN (rodar 2x e conferir zero duplicatas)
-        r_imp1 = await client.post("/api/v1/intelligence/ufrn/import", headers=h1)
+        # 0b. Sessão administrativa real com login admin + MFA TOTP + CSRF para operações administrativas
+        from app.services.admin_mfa_service import compute_totp_code
+
+        r_adm_login = await admin_client.post(
+            "/api/v1/auth/admin/login",
+            json={"email": u1_email, "password": "TestPass123!"},
+        )
+        assert r_adm_login.status_code == 200, r_adm_login.text
+        adm_csrf = admin_client.cookies.get("moy_csrf_token") or r_adm_login.cookies.get("moy_csrf_token") or ""
+        h1_admin = {
+            "Authorization": f"Bearer {r_adm_login.json()['access_token']}",
+            "X-CSRF-Token": adm_csrf,
+        }
+        r_mfa_setup = await admin_client.post("/api/v1/auth/admin/mfa/setup", headers=h1_admin)
+        assert r_mfa_setup.status_code == 200, r_mfa_setup.text
+        totp_code, _ = compute_totp_code(r_mfa_setup.json()["manual_entry_key"])
+        r_mfa_conf = await admin_client.post(
+            "/api/v1/auth/admin/mfa/confirm", headers=h1_admin, json={"code": totp_code}
+        )
+        assert r_mfa_conf.status_code == 200, r_mfa_conf.text
+        h1_admin["X-CSRF-Token"] = (
+            admin_client.cookies.get("moy_csrf_token") or r_mfa_conf.cookies.get("moy_csrf_token") or adm_csrf
+        )
+
+        # 1. Importação idempotente UFRN por ADMIN com sessão admin+MFA (rodar 2x e conferir zero duplicatas)
+        r_imp1 = await admin_client.post("/api/v1/intelligence/ufrn/import", headers=h1_admin)
         assert r_imp1.status_code == 200, r_imp1.text
         d1 = r_imp1.json()
         assert d1["counts"]["questions_total"] == 30
@@ -208,7 +246,10 @@ async def test_full_e2e_intelligence_engine_postgres():
         assert d1["counts"]["didactic_themes_total"] == 6
         assert d1["counts"]["documentary_gaps_total"] == 5
 
-        r_imp2 = await client.post("/api/v1/intelligence/ufrn/import", headers=h1)
+        r_cc_adm = await admin_client.get("/api/v1/intelligence/control-center/summary", headers=h1_admin)
+        assert r_cc_adm.status_code == 200, r_cc_adm.text
+
+        r_imp2 = await admin_client.post("/api/v1/intelligence/ufrn/import", headers=h1_admin)
         assert r_imp2.status_code == 200
         d2 = r_imp2.json()
         assert d2["counts"]["questions_total"] == 30
@@ -380,9 +421,9 @@ async def test_full_e2e_intelligence_engine_postgres():
         assert r_met.json()["didactic_rehearsals_count"] == 1
 
         # 14. Concurso distinto isolado (fixture sintética) — ZERO herança de UFRN!
-        r_iso = await client.post(
+        r_iso = await admin_client.post(
             "/api/v1/intelligence/contests/bootstrap",
-            headers=h1,
+            headers=h1_admin,
             json={
                 "institution": "Tribunal Sintético de Homologação",
                 "edital_number": f"SYNTH-{uuid.uuid4().hex[:6]}",
