@@ -125,3 +125,17 @@ Par local babccf6f74da4e735f86fbf46de6eaa9e0114990 aprovado em moy-commercial-au
 - [x] DNS no banco isolado, bancas com 401 anônimo e 200 autenticado, saúde integrada e rede versionada.
 
 Mantidos 40 de 43 itens. O item 40 segue pendente e os itens 42 e 43 continuam bloqueados. Nenhuma cobrança, publicação ou integração em main. Ver AGENT_HANDOFF.md e /home/olyvyus/moy/staging/evidence-commercial-plg-4079a3a/integration/antigravity-rescue-20261228/infra-access-20261229-authorized/.
+
+## Transferência ao OpenCode em 29/12/2026 — NO-GO comercial
+
+Mantida a homologação integrada de staging. A transferência não altera a contagem de **40/43**. Branch integration/moy-plg-pci-4079a3a, funcional babccf6, documentação anterior ec75eed, remoto ba8ea27, main 4ca9b9d. Sem push. O checkpoint é exclusivamente documental. Não há correções de código pendentes no worktree. Artefatos auxiliares não versionados permanecem em antigravity-rescue-20261228/go-live-20261229/.
+
+| Estado | Itens | Situação na transferência |
+|---|---|---|
+| Concluídos | 01–39 e 41 | Staging na 024, 118 testes aprovados, sete serviços verificados na rodada anterior e 52 evidências. Candidato moy-commercial-authz-024 ativo. |
+| Pendente | 40 | PROD na 021. Chave pública de checkout e contrato 1.0-MOY ausentes, outra versão vigente. Três superadmins, um com MFA confirmado. Pendentes transição, credenciais, privilégios, conciliação e piloto autorizado. |
+| Bloqueados | 42 e 43 | Publicação sem autorização e monitoramento de 72 horas ainda não iniciado. |
+
+Priorizar os riscos de cobrança duplicada, eventos fora de ordem, consulta intercontas, tarifa e liquidação apontados na revisão independente. Depois completar as lacunas Playwright nas cinco resoluções usando as 21 cotações preservadas. O navegador Firefox foi iniciado, sem execução da matriz. A pilha moy-finance-qa-024 está parada com volume preservado. Nenhum novo pagamento.
+
+Consultar AGENT_HANDOFF.md para evidências, SHAs completos, verificação de exclusividade e rollback. Preservar os pares e volumes anteriores. Sem produção, cobranças, alterações compartilhadas, force-push ou merge em main. O ensaio final de publicação e reversão e a revisão independente de encerramento continuam pendentes.

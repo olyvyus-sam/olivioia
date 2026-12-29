@@ -1,3 +1,43 @@
+## Transferência operacional ao OpenCode — 29/12/2026, 16:22 UTC
+
+**NO-GO comercial. Homologação integrada ratificada em staging. 40 de 43 itens concluídos.** Este checkpoint substitui estados operacionais conflitantes no histórico abaixo. O proprietário interrompeu a preparação do go-live para transferir a execução. A próxima revisão independente deve examinar o resultado do OpenCode.
+
+### Referências e exclusividade
+
+- Misscat, worktree /home/olyvyus/moy/staging/src-commercial-landing-p0, branch integration/moy-plg-pci-4079a3a.
+- Par homologado babccf6f74da4e735f86fbf46de6eaa9e0114990. Base documental ec75eedc823799f5b040e3b0814e019c5a2ad088. Migração consolidada em ebe27c5. O commit desta transferência modifica somente este arquivo e o checklist. Obter seu SHA com `git log -1 --format=%H -- AGENT_HANDOFF.md`.
+- GitHub observado com `git ls-remote` na branch dedicada ba8ea27a5373ac49b544181243d3e18dacc23e12 e main 4ca9b9d74a17c9e32eed1dcdfa8813d1852f4e93. Antes deste registro, sete commits exclusivos locais e zero exclusivos remotos. Sem push. Antes de sincronizar, confirmar ausência de divergência com `git fetch origin` e `git rev-list --left-right --count origin/integration/moy-plg-pci-4079a3a...HEAD`. Se a primeira contagem for positiva, parar para revisão. Push apenas autorizado, na branch dedicada, sem force.
+- Git limpo antes deste registro. Sem código pendente no worktree. Fora do Git ficaram somente artefatos de preparação, scripts auxiliares, cache de navegador e evidências no diretório restrito abaixo. Não importar esse diretório no repositório. Na checagem de exclusividade não houve outra operação visível no checkout nem lock Git. As montagens remanescentes do nginx usam somente leitura. Reconfirmar antes de editar.
+
+### Ambiente preservado e evidências
+
+Diretório base /home/olyvyus/moy/staging/evidence-commercial-plg-4079a3a/integration/antigravity-rescue-20261228/.
+
+- infra-access-20261229-authorized/ contém 52 artefatos conferidos por SHA256SUMS. Há 118 testes aprovados, 19 avisos, nenhuma falha ou omissão, sete serviços saudáveis na rodada ratificada e histórico pedagógico preservado. Reutilizar os resultados. Par, IDs e ressalvas na entrada seguinte.
+- moy-commercial-authz-024 permaneceu ativo, sem portas publicadas. Backend e PostgreSQL saudáveis segundo Docker, web, guard, Redis e Qdrant em execução, migrate terminou com 0. Banco privado moy_commercial_test no volume moy-commercial-authz-024_db, revisão 024_commercial_schema da rodada ratificada. Pagamentos e checkout desligados. Apenas a API participa também da rede compartilhada. Não houve nova sonda integrada.
+- go-live-20261229/ contém remote.log, prod.json, readiness.py, finance.yml, qa/mock.py, qa/quote.json, finance-start.log, api-start.log, firefox-install.log, pause.log e registros de estado. O primeiro arranque da API financeira falhou. Com python -m uvicorn a API ficou saudável. O Chromium recusou a sandbox do host. Firefox 162 via Playwright abriu e fechou com sucesso. Somente a raiz do guard temporário respondeu 200 nessa verificação HTTP. Nenhum cenário financeiro Playwright novo foi concluído.
+- A pilha temporária moy-finance-qa-024 ficou **parada**. Volume próprio moy-finance-qa-024_db preservado. migrate saiu com 0, Qdrant com 143 ao receber a parada. A configuração é exclusiva de teste com transporte simulado, credenciais fictícias e rede privada. Não usar esses parâmetros fora do isolamento. Para retomar, preferir outro nome de projeto e volume descartável com segredos novos em memória, MOY_SHA=babccf6 e G absoluto apontando ao diretório go-live. Combinar compose.moy-candidate.yml e finance.yml. Confirmar rede exclusivamente interna antes de iniciar. O mock só atende cotações. Não enviar uma criação de cobrança ao gateway.
+- Na pasta integration/ há public-c87e75f.log, modal-c87e75f.log, quote.json com 21 cotações e dev-final-1798458417/{final-idempotence,final-metrics-checked,unique.log,lifecycle2}. A confirmação DEV documentada foi de 13798 centavos brutos, 808 de tarifa e 12990 líquidos a receber. Cinco aprovações DEV antigas sem confirmação contratual continuam excluídas da receita. Não houve nova compra. Não extrapolar tarifa observada para outras parcelas nem confundir confirmação com liquidação.
+
+### Pendências e prioridade
+
+**Primeira tarefa técnica** — reproduzir com fixtures descartáveis e corrigir os riscos financeiros apontados na revisão independente do babccf6. São achados estáticos ainda sem correção ou regressão nesta rodada.
+
+1. Em contracts.py, contracts_service.py e access_control.py, tratar timeout, confirmação antes do vínculo e reenvio sem cobrança duplicada. Vincular a tentativa PIX ao contrato de forma estável.
+2. Em subscriptions.py, restringir consulta intercontas por sessão administrativa com MFA e finance:read. Validar ambiente e aprovação em todos os eventos aceitos. Exercer reentrega com tarifa inicialmente ausente, estorno anterior e posterior e disputa perdida, mantendo contrato, acesso e receita coerentes.
+3. Em admin_essential.py, impedir liquidação manual sem prova e data e desconto PIX em duplicidade. Depois consolidar somente as lacunas da matriz em 1920×1080, 1366×768, 1024×768, 768×1024 e 390×844. Conferir o que mudou desde c87e75f antes de reutilizar as telas. Manter os cenários suplementares separados dos itens já ratificados.
+4. Preparar e ensaiar backup restaurável, transição 021 → 024 em clone autorizado, publicação por digest, validação, reversão, venda piloto e conciliação. Faltam o procedimento executável final, sincronização autorizada e a revisão independente de encerramento.
+
+### Item 40 e limites operacionais
+
+Leitura de 29/12 em transação PostgreSQL somente leitura. Produção PostgreSQL 16 na 021_b5_contracts_parity, imagens de frontend e backend com tag 4f1d533. O runtime anterior tem pagamentos, checkout e flag contratual ativos, recorrência desligada. Configuração de API com marcador PROD, endpoint esperado e parâmetros de webhook presentes. Chave pública de checkout ausente. Flags específicas de cartão não declaradas no runtime consultado. Vínculo da conta e entrega produtiva não comprovados. Há uma versão MOY vigente diferente de 1.0-MOY. A 1.0-MOY está ausente, portanto não há hash produtivo dessa versão para validar. Não sobrescrever o contrato vigente nem ativar o seed às cegas. Três administradores ativos com superadmin, apenas um MFA confirmado.
+
+Dependem do proprietário a definição dos privilégios administrativos e regularização do MFA, a aprovação da versão contratual e da transição, a disponibilização segura da chave da conta correta e as autorizações de sincronização, implantação, ativação e piloto. Os itens 42 e 43 permanecem bloqueados até publicação autorizada e 72 horas reais de observação. Nenhuma janela foi iniciada.
+
+**Rollback do checkpoint** — nenhuma alteração produtiva a reverter. Manter o candidato homologado e a pilha financeira parada, sem remover volumes. Para desfazer somente este registro, usar git revert do commit documental após conferir o diff. Para regressão em staging, suspender o projeto afetado e usar o par anterior preservado por ID com o volume e configuração compatíveis. Não apontar imagens antigas automaticamente para a 024. Um rollback produtivo futuro exige backup restaurado em ensaio, imagens produtivas anteriores, suspensão de novas vendas, preservação dos webhooks e reconciliação das pendências antes de qualquer reversão de banco. Não executar downgrade ou restauração sobre dados vivos.
+
+Sem alterações em produção, Olivio AI, Dona Gata ou serviços compartilhados. Proibidos cobrança real, nova compra DEV desnecessária, migração produtiva, ativação, publicação, merge em main, force-push e exposição de segredos ou dados pessoais. Não repetir auditorias aprovadas sem justificativa técnica.
+
 ## Homologação integrada de 29/12/2026 — candidato babccf6 aprovado em ambiente isolado
 
 Esta entrada encerra os bloqueios técnicos registrados para b7ff8f5. Branch integration/moy-plg-pci-4079a3a, base ebe27c5, correção local babccf6f74da4e735f86fbf46de6eaa9e0114990. A revisão independente foi favorável após correção do resumo executivo e nova prova da sessão com MFA. As condições de aprovação foram cumpridas pela suíte final e pelas sondas. Sem liberação de produção.
