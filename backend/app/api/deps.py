@@ -55,7 +55,7 @@ async def get_current_user(
             await db.execute(select(AdminSession).where(AdminSession.jti == str(payload["jti"])))
         ).scalar_one_or_none()
         now = datetime.now(timezone.utc)
-        if not sess or sess.revoked_at is not None or sess.expires_at <= now:
+        if not sess or sess.user_id != user_uuid or sess.revoked_at is not None or sess.expires_at <= now:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Sessão administrativa expirada ou revogada",

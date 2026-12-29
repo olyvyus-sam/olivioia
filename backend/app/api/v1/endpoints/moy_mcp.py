@@ -11,8 +11,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.services.admin_rbac import require_admin_permission
-from app.api.deps import get_current_user, require_role
+from app.services.admin_rbac import require_admin_user
+from app.api.deps import require_active_access
 from app.core.database import get_db
 from app.models.admin_audit import AdminAuditLog
 from app.models.exam import Exam
@@ -23,7 +23,7 @@ from app.models.moy_mcp import (
     MoyMcpToolAuditLog,
     MoyMcpUserWatchlist,
 )
-from app.models.user import User, UserRoleEnum
+from app.models.user import User
 from app.services.moy_mcp.access_policy import SecurityPolicyViolation
 from app.services.moy_mcp.circuit_breaker import CircuitBreakerOpenError
 from app.services.moy_mcp.client import McpClientError
@@ -92,7 +92,7 @@ async def radar_list_contests(
     regiao: Optional[str] = Query(default=None, description="norte|nordeste|centro-oeste|sudeste|sul"),
     professores: Optional[bool] = Query(default=None, description="Filtrar apenas concursos docentes"),
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_active_access),
 ):
     try:
         return await moy_mcp_gateway.execute_pci_discovery(
@@ -110,7 +110,7 @@ async def radar_search_contests(
     termo: str = Query(..., min_length=2, max_length=120),
     uf: Optional[str] = Query(default=None, min_length=2, max_length=2),
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_active_access),
 ):
     try:
         return await moy_mcp_gateway.execute_pci_discovery(
@@ -129,7 +129,7 @@ async def radar_search_by_role(
     uf: Optional[str] = Query(default=None, min_length=2, max_length=2),
     expand_synonyms: bool = Query(default=False),
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_active_access),
 ):
     try:
         return await moy_mcp_gateway.execute_pci_discovery(
@@ -147,7 +147,7 @@ async def radar_search_by_city(
     uf: str = Query(..., min_length=2, max_length=2),
     cidade: str = Query(..., min_length=2, max_length=100),
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_active_access),
 ):
     try:
         return await moy_mcp_gateway.execute_pci_discovery(
@@ -164,7 +164,7 @@ async def radar_search_by_city(
 async def radar_search_past_exams(
     termo: str = Query(..., min_length=2, max_length=120),
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_active_access),
 ):
     try:
         return await moy_mcp_gateway.execute_pci_discovery(
@@ -184,7 +184,7 @@ async def radar_personalized(
     regiao: Optional[str] = Query(default=None),
     professores: Optional[bool] = Query(default=None),
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_active_access),
 ):
     """Usa preferências de busca minimizadas (zero PII enviado à PCI) e ordena aderência localmente."""
     try:
@@ -223,7 +223,7 @@ class WatchlistCreateRequest(BaseModel):
 @router.get("/watchlist", summary="Listar concursos salvos/monitorados pelo estudante autenticado")
 async def list_user_watchlist(
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_active_access),
 ):
     rows = (
         await db.execute(
@@ -269,7 +269,7 @@ async def list_user_watchlist(
 async def add_to_watchlist(
     payload: WatchlistCreateRequest,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_active_access),
 ):
     opp = (
         await db.execute(
@@ -310,7 +310,7 @@ async def add_to_watchlist(
 async def remove_from_watchlist(
     opportunity_id: UUID,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_active_access),
 ):
     wl = (
         await db.execute(
@@ -331,7 +331,7 @@ async def remove_from_watchlist(
 async def list_opportunity_rectifications(
     opportunity_id: UUID,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_active_access),
 ):
     events = (
         await db.execute(
@@ -368,7 +368,7 @@ async def validate_opportunity_official_url(
     opportunity_id: UUID,
     payload: OfficialUrlValidationRequest,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_active_access),
 ):
     opp = (
         await db.execute(
@@ -393,7 +393,7 @@ async def validate_opportunity_official_url(
 async def start_journey_from_opportunity(
     opportunity_id: UUID,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_active_access),
 ):
     """Conecta uma oportunidade descoberta pela PCI ao catálogo MOY/SSOT para upload e validação do edital."""
     opp = (
@@ -431,7 +431,7 @@ async def start_journey_from_opportunity(
 @router.get(
     "/admin/overview",
     summary="Visão consolidada do MOY MCP Intelligence Gateway para /gestao",
-    dependencies=[Depends(require_role([UserRoleEnum.ADMIN])), Depends(require_admin_permission("infra:read"))],
+    dependencies=[Depends(require_admin_user("infra:read"))],
 )
 async def admin_mcp_overview(db: AsyncSession = Depends(get_db)):
     providers = await ensure_default_providers(db)
@@ -455,7 +455,7 @@ async def admin_mcp_overview(db: AsyncSession = Depends(get_db)):
 @router.get(
     "/admin/providers",
     summary="Listar registro central de provedores MCP",
-    dependencies=[Depends(require_role([UserRoleEnum.ADMIN]))],
+    dependencies=[Depends(require_admin_user("infra:read"))],
 )
 async def admin_list_providers(db: AsyncSession = Depends(get_db)):
     providers = await ensure_default_providers(db)
@@ -469,7 +469,7 @@ async def admin_list_providers(db: AsyncSession = Depends(get_db)):
 async def admin_test_provider(
     provider_code: str,
     db: AsyncSession = Depends(get_db),
-    admin_user: User = Depends(require_role([UserRoleEnum.ADMIN])),
+    admin_user: User = Depends(require_admin_user("infra:operate")),
 ):
     try:
         res = await moy_mcp_gateway.test_provider_connection(db, provider_code, user_id=admin_user.id)
@@ -497,7 +497,7 @@ async def admin_test_provider(
 async def admin_discover_tools(
     provider_code: str,
     db: AsyncSession = Depends(get_db),
-    admin_user: User = Depends(require_role([UserRoleEnum.ADMIN])),
+    admin_user: User = Depends(require_admin_user("infra:operate")),
 ):
     try:
         res = await moy_mcp_gateway.discover_provider_tools(db, provider_code, user_id=admin_user.id)
@@ -535,7 +535,7 @@ async def admin_test_tool(
     provider_code: str,
     payload: AdminTestToolRequest,
     db: AsyncSession = Depends(get_db),
-    admin_user: User = Depends(require_role([UserRoleEnum.ADMIN])),
+    admin_user: User = Depends(require_admin_user("infra:operate")),
 ):
     if provider_code != "pci_concursos":
         raise HTTPException(status_code=400, detail="Teste direto de ferramenta MCP disponível para pci_concursos.")
@@ -565,7 +565,7 @@ async def admin_toggle_provider(
     provider_code: str,
     payload: AdminToggleProviderRequest,
     db: AsyncSession = Depends(get_db),
-    admin_user: User = Depends(require_role([UserRoleEnum.ADMIN])),
+    admin_user: User = Depends(require_admin_user("infra:operate")),
 ):
     prov = await get_provider_config(db, provider_code)
     if prov is None:
@@ -590,7 +590,7 @@ async def admin_toggle_provider(
 @router.get(
     "/admin/audit-logs",
     summary="Consultar trilha de auditoria do MOY MCP Intelligence Gateway",
-    dependencies=[Depends(require_role([UserRoleEnum.ADMIN]))],
+    dependencies=[Depends(require_admin_user("audit:read"))],
 )
 async def admin_audit_logs(
     provider_code: Optional[str] = Query(default=None),
@@ -627,7 +627,7 @@ async def admin_audit_logs(
 @router.get(
     "/admin/metrics",
     summary="Consultar métricas agregadas do MOY MCP Intelligence Gateway",
-    dependencies=[Depends(require_role([UserRoleEnum.ADMIN]))],
+    dependencies=[Depends(require_admin_user("infra:read"))],
 )
 async def admin_metrics(db: AsyncSession = Depends(get_db)):
     return await get_gateway_metrics(db)
@@ -639,7 +639,7 @@ async def admin_metrics(db: AsyncSession = Depends(get_db)):
 )
 async def admin_purge_cache(
     db: AsyncSession = Depends(get_db),
-    admin_user: User = Depends(require_role([UserRoleEnum.ADMIN])),
+    admin_user: User = Depends(require_admin_user("infra:operate")),
 ):
     res = await moy_mcp_gateway.purge_expired_cache(db)
     db.add(

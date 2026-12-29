@@ -11,8 +11,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.services.admin_rbac import require_admin_permission
-from app.api.deps import get_current_user, require_role
+from app.services.admin_rbac import require_admin_user
+from app.api.deps import require_active_access
 from app.core.database import get_db
 from app.models.question import Question
 from app.models.question_gateway import (
@@ -23,8 +23,7 @@ from app.models.question_gateway import (
     QuestionProviderAuditLog,
     TaxonomyProviderMapping,
 )
-from app.models.user import User, UserRoleEnum
-from app.services.access_control import access_control_service
+from app.models.user import User
 from app.services.question_gateway.base import (
     CanonicalQuestion,
     CanonicalSearchFilters,
@@ -35,7 +34,9 @@ from app.services.question_gateway.license_guard import (
     purge_all_provider_content,
     purge_expired_cache,
 )
-from app.services.question_gateway.quota_manager import ensure_provider_config
+from app.services.question_gateway.quota_manager import (
+    check_and_reserve_capacity, ensure_provider_config, record_provider_consumption,
+)
 from app.services.question_gateway.selection_engine import (
     SelectionRequest,
     select_questions_hybrid,
@@ -195,10 +196,9 @@ async def search_external_questions(
     origem: Optional[str] = Query(default="todas", pattern="^(acervo|proprias|todas)$"),
     sort: Optional[str] = Query(default="ano,desc"),
     seed: Optional[int] = Query(default=None),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_active_access),
     db: AsyncSession = Depends(get_db),
 ) -> Dict[str, Any]:
-    await access_control_service.enforce_active_access(db, current_user)
     filters = CanonicalSearchFilters(
         page=page,
         size=size,
@@ -242,10 +242,9 @@ async def search_external_questions(
 async def get_external_question(
     provider_code: str,
     external_id: int,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_active_access),
     db: AsyncSession = Depends(get_db),
 ) -> Dict[str, Any]:
-    await access_control_service.enforce_active_access(db, current_user)
     try:
         q = await question_gateway_service.get_question_by_id(
             db, external_id, provider_code=provider_code, user_id=current_user.id
@@ -262,7 +261,7 @@ async def answer_external_question(
     provider_code: str,
     external_id: int,
     payload: AnswerExternalQuestionRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_active_access),
     db: AsyncSession = Depends(get_db),
 ) -> Dict[str, Any]:
     """
@@ -271,7 +270,6 @@ async def answer_external_question(
     2. Registra histórico permanente APENAS com IDs em external_question_user_history (Cláusula 2).
     3. Em caso de erro do estudante, permite alimentar o Caderno de Erros sem violar a licença.
     """
-    await access_control_service.enforce_active_access(db, current_user)
     try:
         ans = await question_gateway_service.get_answer_key_on_demand(
             db, external_id, provider_code=provider_code, feature_origin="correcao", user_id=current_user.id
@@ -324,17 +322,19 @@ async def contest_external_question(
     provider_code: str,
     external_id: int,
     payload: ContestQuestionRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_active_access),
     db: AsyncSession = Depends(get_db),
 ) -> Dict[str, Any]:
     """Registra contestação do estudante, coloca em quarentena se crítico e opcionalmente reporta ao provedor."""
-    await access_control_service.enforce_active_access(db, current_user)
     provider_report_id: Optional[int] = None
     forwarded = False
 
     if payload.forward_to_provider and payload.reason_type in {"mal_formatada", "anulada", "gabarito_divergente"}:
         adapter = question_gateway_service.get_adapter(provider_code)
+        admitted = False
         try:
+            await check_and_reserve_capacity(db, provider_code, feature_origin="contest")
+            admitted = True
             rep = await adapter.report_question(
                 external_id=int(external_id),
                 mal_formatada=(payload.reason_type == "mal_formatada"),
@@ -346,6 +346,11 @@ async def contest_external_question(
                 provider_report_id = int(rep["report"]["id"])
         except ProviderError:
             forwarded = False
+        if admitted:
+            await record_provider_consumption(
+                db, provider_code, requests_delta=1, reports_delta=int(forwarded),
+                failed_delta=int(not forwarded), success=forwarded, feature_origin="contest",
+            )
 
     quarantine_now = payload.reason_type in {"gabarito_divergente", "anulada", "mal_formatada"}
     if quarantine_now:
@@ -389,7 +394,7 @@ async def get_reference_catalog(
     materia_id: Optional[int] = Query(default=None),
     formato: Optional[str] = Query(default=None),
     with_topics: bool = Query(default=False),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_active_access),
 ) -> Dict[str, Any]:
     """Catálogos abertos (bancas, bancas_em_uso, materias, topicos, instituicoes, areas, ambitos, cargos)."""
     try:
@@ -409,7 +414,7 @@ async def get_coverage_count(
     ano: Optional[str] = Query(default=None),
     cargo: Optional[str] = Query(default=None),
     agrupar_por: Optional[str] = Query(default=None, pattern="^(materia|topico|prova|exame|banca|cargo|ano)$"),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_active_access),
     db: AsyncSession = Depends(get_db),
 ) -> Dict[str, Any]:
     """Contagem oficial no acervo via /questoes/contagem (ZERO questões descontadas da cota!)."""
@@ -440,11 +445,10 @@ async def get_coverage_count(
 @router.post("/select")
 async def select_hybrid_questions(
     payload: HybridSelectRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_active_access),
     db: AsyncSession = Depends(get_db),
 ) -> Dict[str, Any]:
     """Executa o Motor Inteligente de Seleção Híbrida (interno MOY + cache 30d + externo sob demanda)."""
-    await access_control_service.enforce_active_access(db, current_user)
     sel = await select_questions_hybrid(
         db,
         SelectionRequest(
@@ -481,9 +485,9 @@ async def select_hybrid_questions(
 # Módulo: Acervo & Conhecimento -> Provedores de Questões
 # ==============================================================================
 
-@router.get("/admin/providers", dependencies=[Depends(require_admin_permission("repository:read"))])
+@router.get("/admin/providers")
 async def admin_list_providers(
-    admin_user: User = Depends(require_role([UserRoleEnum.ADMIN])),
+    admin_user: User = Depends(require_admin_user("repository:read")),
     db: AsyncSession = Depends(get_db),
 ) -> Dict[str, Any]:
     dash = await question_gateway_service.get_provider_dashboard(db, "api_das_questoes")
@@ -493,10 +497,13 @@ async def admin_list_providers(
 @router.post("/admin/providers/{provider_code}/test-connection")
 async def admin_test_provider_connection(
     provider_code: str,
-    admin_user: User = Depends(require_role([UserRoleEnum.ADMIN])),
+    admin_user: User = Depends(require_admin_user("repository:write")),
     db: AsyncSession = Depends(get_db),
 ) -> Dict[str, Any]:
-    res = await question_gateway_service.test_connection(db, provider_code, user_id=admin_user.id)
+    try:
+        res = await question_gateway_service.test_connection(db, provider_code, user_id=admin_user.id)
+    except ProviderError as err:
+        raise HTTPException(err.http_status or 503, detail={"code": err.code}) from err
     return {
         "provider_code": res.provider_code,
         "reachable": res.reachable,
@@ -512,7 +519,7 @@ async def admin_test_provider_connection(
 async def admin_update_provider_config(
     provider_code: str,
     payload: UpdateProviderConfigRequest,
-    admin_user: User = Depends(require_role([UserRoleEnum.ADMIN])),
+    admin_user: User = Depends(require_admin_user("repository:write")),
     db: AsyncSession = Depends(get_db),
 ) -> Dict[str, Any]:
     cfg = await ensure_provider_config(db, provider_code)
@@ -538,7 +545,7 @@ async def admin_update_provider_config(
 async def admin_purge_provider_cache(
     provider_code: str,
     payload: PurgeCacheRequest,
-    admin_user: User = Depends(require_role([UserRoleEnum.ADMIN])),
+    admin_user: User = Depends(require_admin_user("repository:write")),
     db: AsyncSession = Depends(get_db),
 ) -> Dict[str, Any]:
     if payload.scope == "full_provider_wipe":
@@ -550,7 +557,7 @@ async def admin_purge_provider_cache(
 async def admin_list_audit_logs(
     provider_code: str = Query(default="api_das_questoes"),
     limit: int = Query(default=50, ge=1, le=200),
-    admin_user: User = Depends(require_role([UserRoleEnum.ADMIN])),
+    admin_user: User = Depends(require_admin_user("audit:read")),
     db: AsyncSession = Depends(get_db),
 ) -> Dict[str, Any]:
     rows = (
@@ -589,7 +596,7 @@ async def admin_list_audit_logs(
 @router.get("/admin/taxonomy-mappings")
 async def admin_list_taxonomy_mappings(
     provider_code: str = Query(default="api_das_questoes"),
-    admin_user: User = Depends(require_role([UserRoleEnum.ADMIN])),
+    admin_user: User = Depends(require_admin_user("repository:read")),
     db: AsyncSession = Depends(get_db),
 ) -> Dict[str, Any]:
     rows = (
@@ -621,7 +628,7 @@ async def admin_list_taxonomy_mappings(
 @router.post("/admin/taxonomy-mappings", status_code=status.HTTP_201_CREATED)
 async def admin_upsert_taxonomy_mapping(
     payload: TaxonomyMappingUpsertRequest,
-    admin_user: User = Depends(require_role([UserRoleEnum.ADMIN])),
+    admin_user: User = Depends(require_admin_user("repository:write")),
     db: AsyncSession = Depends(get_db),
 ) -> Dict[str, Any]:
     row = TaxonomyProviderMapping(
@@ -644,7 +651,7 @@ async def admin_upsert_taxonomy_mapping(
 @router.get("/admin/authorial")
 async def admin_list_authorial_registry(
     provider_code: str = Query(default="api_das_questoes"),
-    admin_user: User = Depends(require_role([UserRoleEnum.ADMIN])),
+    admin_user: User = Depends(require_admin_user("repository:read")),
     db: AsyncSession = Depends(get_db),
 ) -> Dict[str, Any]:
     rows = (
@@ -678,7 +685,7 @@ async def admin_list_authorial_registry(
 @router.post("/admin/authorial/stage", status_code=status.HTTP_201_CREATED)
 async def admin_stage_authorial_question(
     payload: StageAuthorialRequest,
-    admin_user: User = Depends(require_role([UserRoleEnum.ADMIN])),
+    admin_user: User = Depends(require_admin_user("repository:write")),
     db: AsyncSession = Depends(get_db),
 ) -> Dict[str, Any]:
     """

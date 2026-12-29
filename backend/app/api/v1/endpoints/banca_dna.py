@@ -8,7 +8,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_user, require_role
+from app.services.admin_rbac import require_admin_user
+from app.api.deps import get_current_user
 from app.services.entitlement_service import entitlement_service
 from app.core.database import get_db
 from app.models.banca_dna import (
@@ -22,7 +23,7 @@ from app.models.banca_dna import (
     OfficialSource,
 )
 from app.models.exam import ExamBoard
-from app.models.user import User, UserRoleEnum
+from app.models.user import User
 from app.services.banca_dna_engine import (
     MANDATORY_DISTRACTOR_TAXONOMY,
     banca_dna_engine,
@@ -136,7 +137,7 @@ async def list_official_sources(
 @router.post("/sources", summary="Cadastrar Nova Fonte Oficial")
 async def create_official_source(
     payload: RegisterSourceRequest,
-    current_user: Annotated[User, Depends(require_role(UserRoleEnum.ADMIN))],
+    current_user: Annotated[User, Depends(require_admin_user("boards:curate"))],
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     """Cadastra nova URL oficial de banca organizadora no OfficialExamMonitor."""
@@ -157,7 +158,7 @@ async def create_official_source(
 @router.post("/sources/{source_id}/check-now", summary="Disparar Monitoramento de Fonte Oficial")
 async def check_official_source_now(
     source_id: uuid.UUID,
-    current_user: Annotated[User, Depends(require_role(UserRoleEnum.ADMIN))],
+    current_user: Annotated[User, Depends(require_admin_user("boards:curate"))],
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     """Dispara a checagem do OfficialExamMonitor sem esperar o agendamento."""
@@ -193,7 +194,7 @@ async def list_monitored_contests(
 @router.post("/contests", summary="Cadastrar Certame Manualmente com Links Oficiais")
 async def create_monitored_contest(
     payload: RegisterContestRequest,
-    current_user: Annotated[User, Depends(require_role(UserRoleEnum.ADMIN))],
+    current_user: Annotated[User, Depends(require_admin_user("academic:write"))],
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     """Cadastra um novo certame com URLs oficiais no ExamDiscoveryEngine."""
@@ -352,6 +353,7 @@ async def generate_banca_question(
 
         question = await banca_dna_engine.generate_and_validate_question(
             session=db,
+            commit=False,  # Persist with the quota reservation.
             board_id=real_board_id,
             discipline=discipline,
             topic=topic,

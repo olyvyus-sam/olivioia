@@ -14,6 +14,7 @@ from sqlalchemy import or_, select, text as sa_text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.services.admin_rbac import require_admin_user
 from app.api.deps import get_current_user
 from app.core.database import get_db
 from app.models.catalog import UserExam
@@ -412,7 +413,7 @@ async def get_current_contest_dna(
 
 @router.get("/admin/intelligence")
 async def get_admin_intelligence_dashboard(
-    current_user: Annotated[User, Depends(get_current_user)],
+    current_user: Annotated[User, Depends(require_admin_user("academic:read"))],
     db: AsyncSession = Depends(get_db),
 ) -> Dict[str, Any]:
     """Painel administrativo de inteligência dos concursos, deduplicação, tarefas e armazenamento."""
@@ -523,7 +524,7 @@ async def get_admin_intelligence_dashboard(
 @router.post("/admin/cleanup")
 async def trigger_admin_temp_cleanup(
     body: CleanupRunRequest,
-    current_user: Annotated[User, Depends(get_current_user)],
+    current_user: Annotated[User, Depends(require_admin_user("academic:write"))],
     db: AsyncSession = Depends(get_db),
 ) -> Dict[str, Any]:
     """Executa simulação (dry_run=true) ou limpeza efetiva segura dos arquivos temporários."""
@@ -541,7 +542,7 @@ async def trigger_admin_temp_cleanup(
 async def trigger_admin_reprocess_dna(
     dna_id: uuid.UUID,
     body: ReprocessRequest,
-    current_user: Annotated[User, Depends(get_current_user)],
+    current_user: Annotated[User, Depends(require_admin_user("academic:write"))],
     db: AsyncSession = Depends(get_db),
 ) -> Dict[str, Any]:
     """Permite reprocessamento seletivo de uma etapa do DNA do Concurso sem reenviar o edital."""

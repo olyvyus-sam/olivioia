@@ -10,7 +10,7 @@ from collections import deque
 from datetime import datetime, timedelta, timezone
 from typing import Any, Awaitable, Callable, Deque, Dict, Optional, Tuple, TypeVar
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -73,7 +73,7 @@ class RequestCoalescer:
                 self._inflight[key] = fut
 
         if is_follower:
-            res = await fut
+            res = await asyncio.shield(fut)
             return res, True
 
         try:
@@ -81,9 +81,13 @@ class RequestCoalescer:
             if not fut.done():
                 fut.set_result(result)
             return result, False
+        except asyncio.CancelledError:
+            fut.cancel()
+            raise
         except Exception as exc:
             if not fut.done():
                 fut.set_exception(exc)
+                fut.exception()  # Also observe failures without followers.
             raise
         finally:
             async with self._lock:
@@ -115,14 +119,31 @@ def get_current_cycle_bounds(now: Optional[datetime] = None) -> Tuple[str, datet
     return cycle_key, start, end
 
 
+async def _lock_budget(db: AsyncSession, provider_code: str) -> None:
+    """Serialize first creation, admission and accounting through commit/rollback."""
+    deadline = time.monotonic() + 3
+    while not await db.scalar(
+        text("SELECT pg_try_advisory_xact_lock(hashtext(:scope))"),
+        {"scope": "moy:question-provider:" + provider_code},
+    ):
+        if time.monotonic() >= deadline:
+            raise ProviderError(code="provider_budget_busy", message="Cota em uso. Tente novamente.",
+                                http_status=429, retryable=True, retry_after=1)
+        await asyncio.sleep(0.05)
+    # Production sessions disable autoflush and retain objects after commit.
+    # Preserve pending writes before refreshing a potentially stale identity map.
+    await db.flush()
+
+
 async def ensure_provider_config(
     db: AsyncSession,
     provider_code: str = "api_das_questoes",
 ) -> QuestionProviderConfig:
     """Garante existência idempotente da configuração do provedor com limites contratuais reais."""
+    await _lock_budget(db, provider_code)
     cfg = (
         await db.execute(
-            select(QuestionProviderConfig).where(QuestionProviderConfig.provider_code == provider_code)
+            select(QuestionProviderConfig).execution_options(populate_existing=True).where(QuestionProviderConfig.provider_code == provider_code)
         )
     ).scalar_one_or_none()
     if cfg is not None:
@@ -164,10 +185,11 @@ async def ensure_current_quota_cycle(
     cfg: Optional[QuestionProviderConfig] = None,
 ) -> QuestionProviderQuotaCycle:
     """Obtém ou cria atomicamente o ledger do ciclo mensal vigente."""
+    await _lock_budget(db, provider_code)
     cycle_key, start_at, end_at = get_current_cycle_bounds()
     cycle = (
         await db.execute(
-            select(QuestionProviderQuotaCycle).where(
+            select(QuestionProviderQuotaCycle).execution_options(populate_existing=True).where(
                 QuestionProviderQuotaCycle.provider_code == provider_code,
                 QuestionProviderQuotaCycle.cycle_key == cycle_key,
             )
@@ -206,6 +228,8 @@ async def check_and_reserve_capacity(
     cota de requisições (50k/mês), cota de questões (20k/mês) e burst (120/min).
     """
     cfg = await ensure_provider_config(db, provider_code)
+    if estimated_requests < 1 or estimated_questions < 0:
+        raise ValueError("Invalid provider quota estimate")
     if not cfg.is_enabled:
         raise ProviderError(
             code="provider_disabled",
@@ -256,8 +280,10 @@ async def check_and_reserve_capacity(
                 retryable=False,
             )
 
-    # 2. Cota mensal independente de REQUISIÇÕES (preferência: header oficial quando disponível)
-    effective_req_limit = cycle.official_requests_limit or cfg.monthly_request_limit
+    # 2. Respeitar o menor limite inclusive quando o provedor informa zero.
+    effective_req_limit = min(
+        v for v in (cfg.monthly_request_limit, cycle.official_requests_limit) if v is not None
+    )
     if cycle.official_requests_remaining is not None and cycle.official_requests_remaining < estimated_requests:
         raise ProviderError(
             code="monthly_request_quota_exhausted",
@@ -404,7 +430,7 @@ async def record_provider_consumption(
             cfg.last_official_synced_at = now
 
     # Circuit breaker update
-    if success:
+    if success and requests_delta > 0:
         cfg.consecutive_failures = 0
         cfg.circuit_breaker_state = "closed"
         cfg.circuit_opened_at = None

@@ -7,12 +7,13 @@ from datetime import datetime, timedelta, timezone
 from typing import Annotated, Any, Dict, List, Optional
 import uuid
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile, status
 from pydantic import BaseModel
 from sqlalchemy import delete, func, or_, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.services.admin_rbac import get_current_admin_context, require_admin_permission, require_admin_user
 from app.api.deps import get_current_user
 from app.core.database import get_db
 from app.models.adaptive import Flashcard, FlashcardReview, StudyPlan, StudyPlanItem
@@ -51,6 +52,21 @@ class ReviewDocumentOriginRequest(BaseModel):
 def _is_admin_user(user: User) -> bool:
     role_str = user.role.value if hasattr(user.role, "value") else str(user.role)
     return role_str == "admin" or user.role == UserRoleEnum.ADMIN
+
+
+def _catalog_user(permission: str):
+    """Validate administrative overrides on mixed owner/admin operations."""
+    authorize = require_admin_permission(permission)
+
+    async def check(request: Request, user: User = Depends(get_current_user),
+                    db: AsyncSession = Depends(get_db)) -> User:
+        if _is_admin_user(user):
+            ctx = await authorize(await get_current_admin_context(request, db))
+            if ctx.user.id != user.id:
+                raise HTTPException(403, detail="Sessões divergentes.")
+        return user
+
+    return check
 
 
 def _require_admin_user(user: User) -> None:
@@ -137,7 +153,7 @@ def _compute_next_recommendation(disciplines: list) -> dict | None:
 
 @router.get("/exams", response_model=List[Dict[str, Any]])
 async def list_catalog_exams(
-    current_user: Annotated[User, Depends(get_current_user)],
+    current_user: Annotated[User, Depends(_catalog_user("academic:read"))],
     db: AsyncSession = Depends(get_db),
     search: Optional[str] = Query(None, description="Pesquisar concurso pelo nome, órgão ou cargo"),
     board: Optional[str] = Query(None, description="Filtrar por banca organizadora"),
@@ -382,7 +398,7 @@ async def list_catalog_exams(
 @router.post("/exams/{exam_id}/join")
 async def join_catalog_exam(
     exam_id: uuid.UUID,
-    current_user: Annotated[User, Depends(get_current_user)],
+    current_user: Annotated[User, Depends(_catalog_user("academic:read"))],
     db: AsyncSession = Depends(get_db),
     payload: Optional[JoinExamRequest] = None,
 ):
@@ -522,7 +538,7 @@ async def list_my_exams(
 @router.get("/exams/{exam_id}/documents")
 async def list_exam_documents(
     exam_id: uuid.UUID,
-    current_user: Annotated[User, Depends(get_current_user)],
+    current_user: Annotated[User, Depends(_catalog_user("academic:read"))],
     db: AsyncSession = Depends(get_db),
 ):
     """Lista documentos do edital, complementares (programas/retificações) e livros/materiais de estudo ingeridos."""
@@ -619,7 +635,7 @@ async def verify_exam_document_origin(
     exam_id: uuid.UUID,
     document_id: uuid.UUID,
     payload: ReviewDocumentOriginRequest,
-    current_user: Annotated[User, Depends(get_current_user)],
+    current_user: Annotated[User, Depends(require_admin_user("academic:write"))],
     db: AsyncSession = Depends(get_db),
 ):
     _require_admin_user(current_user)
@@ -636,7 +652,7 @@ async def verify_exam_document_origin(
 async def delete_exam_document(
     exam_id: uuid.UUID,
     document_id: uuid.UUID,
-    current_user: Annotated[User, Depends(get_current_user)],
+    current_user: Annotated[User, Depends(_catalog_user("academic:write"))],
     db: AsyncSession = Depends(get_db),
 ):
     """Remove um documento complementar ou material de estudo enviado pelo próprio usuário (ou admin)."""
@@ -766,7 +782,7 @@ async def upload_catalog_notice(
 
 @router.get("/jobs", response_model=List[Dict[str, Any]])
 async def list_processing_jobs(
-    current_user: Annotated[User, Depends(get_current_user)],
+    current_user: Annotated[User, Depends(_catalog_user("academic:read"))],
     db: AsyncSession = Depends(get_db),
     all_users: bool = Query(False),
 ):
@@ -822,7 +838,7 @@ async def list_processing_jobs(
 @router.get("/jobs/{job_id}", response_model=Dict[str, Any])
 async def get_processing_job(
     job_id: uuid.UUID,
-    current_user: Annotated[User, Depends(get_current_user)],
+    current_user: Annotated[User, Depends(_catalog_user("academic:read"))],
     db: AsyncSession = Depends(get_db),
 ):
     """Retorna o estado detalhado e todos os eventos auditáveis de uma tarefa de processamento."""
@@ -875,7 +891,7 @@ async def get_processing_job(
 @router.post("/jobs/{job_id}/cancel")
 async def cancel_processing_job(
     job_id: uuid.UUID,
-    current_user: Annotated[User, Depends(get_current_user)],
+    current_user: Annotated[User, Depends(_catalog_user("academic:write"))],
     db: AsyncSession = Depends(get_db),
 ):
     """Cancela uma tarefa de ingestão que ainda não atingiu estado terminal."""
@@ -923,7 +939,7 @@ async def cancel_processing_job(
 @router.post("/jobs/{job_id}/retry")
 async def retry_processing_job(
     job_id: uuid.UUID,
-    current_user: Annotated[User, Depends(get_current_user)],
+    current_user: Annotated[User, Depends(_catalog_user("academic:write"))],
     db: AsyncSession = Depends(get_db),
 ):
     """Permite reprocessar uma tarefa que tenha falhado."""
@@ -999,7 +1015,7 @@ async def mark_notification_read(
 
 @router.get("/admin/diagnostics")
 async def get_admin_catalog_diagnostics(
-    current_admin: Annotated[User, Depends(get_current_user)],
+    current_admin: Annotated[User, Depends(require_admin_user("academic:read"))],
     db: AsyncSession = Depends(get_db),
 ):
     """
@@ -1093,7 +1109,7 @@ async def get_admin_catalog_diagnostics(
 @router.post("/admin/merge-exams")
 async def admin_merge_duplicate_exams(
     payload: MergeExamsRequest,
-    current_admin: Annotated[User, Depends(get_current_user)],
+    current_admin: Annotated[User, Depends(require_admin_user("academic:write"))],
     db: AsyncSession = Depends(get_db),
 ):
     """

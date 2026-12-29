@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select, text as sa_text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.admin_rbac import require_admin_user
 from app.api.deps import get_current_user
 from app.core.database import get_db
 from app.core.security import verify_password
@@ -556,7 +557,7 @@ async def delete_my_account(
 
 @router.get("/admin/dashboard")
 async def get_admin_privacy_dashboard(
-    current_user: Annotated[User, Depends(get_current_user)],
+    current_user: Annotated[User, Depends(require_admin_user("privacy:read"))],
     db: AsyncSession = Depends(get_db),
 ):
     """Painel gerencial de Privacidade & Conformidade LGPD (restrito a ADMIN)."""
@@ -675,7 +676,7 @@ async def get_admin_privacy_dashboard(
 @router.post("/admin/documents", status_code=status.HTTP_201_CREATED)
 async def admin_publish_legal_document(
     body: AdminPublishDocumentPayload,
-    current_user: Annotated[User, Depends(get_current_user)],
+    current_user: Annotated[User, Depends(require_admin_user("privacy:write"))],
     db: AsyncSession = Depends(get_db),
 ):
     """Publica uma nova versão imutável de Termos de Uso ou Política de Privacidade (arquivando a anterior sem sobrescrever)."""
@@ -716,7 +717,7 @@ async def admin_publish_legal_document(
 async def admin_update_privacy_request(
     protocol: str,
     body: AdminUpdateRequestPayload,
-    current_user: Annotated[User, Depends(get_current_user)],
+    current_user: Annotated[User, Depends(require_admin_user("privacy:write"))],
     db: AsyncSession = Depends(get_db),
 ):
     """Atualiza status, responsável e resposta de uma solicitação de titular LGPD."""

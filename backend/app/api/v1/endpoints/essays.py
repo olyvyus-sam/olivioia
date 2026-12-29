@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import get_current_user
 from app.core.database import get_db
 from app.models.essay import Essay
+from app.models.subscription import SubscriptionEvent
 from app.models.user import User
 from app.schemas.essay import (
     EssayEvaluateRequest,
@@ -60,7 +61,7 @@ async def suggest_essay_topics(
         f"para a área: {payload.area}. Cada proposta deve ter título objetivo, comando da questão e 3 aspectos obrigatórios."
     )
     raw = await ollama_service.generate_chat_response(
-        prompt=user_prompt, system_prompt=system_prompt, temperature=0.7
+        user_prompt=user_prompt, system_prompt=system_prompt, temperature=0.7
     )
     parsed = _extract_json_block(raw)
     if isinstance(parsed, list) and parsed:
@@ -98,7 +99,11 @@ async def evaluate_essay(
 ):
     """Avalia uma redação/discursiva segundo os critérios da banca e persiste no histórico."""
     await access_control_service.enforce_active_access(db, current_user)
-    await entitlement_service.enforce_quota(db, current_user, "essays_per_month")
+    async with entitlement_service.quota_reservation(db, current_user, "essays_per_month"):
+        return await _evaluate_reserved(payload, db, current_user)
+
+
+async def _evaluate_reserved(payload: EssayEvaluateRequest, db: AsyncSession, current_user: User):
 
     words = [w for w in re.split(r"\s+", payload.essay_text.strip()) if w]
     word_count = len(words)
@@ -119,28 +124,22 @@ async def evaluate_essay(
     )
 
     raw = await ollama_service.generate_chat_response(
-        prompt=user_prompt, system_prompt=system_prompt, temperature=0.2
+        user_prompt=user_prompt, system_prompt=system_prompt, temperature=0.2, contains_pii=True
     )
-    parsed = _extract_json_block(raw) or {}
-    raw_criteria = parsed.get("criteria_scores") if isinstance(parsed, dict) else None
+    parsed = _extract_json_block(raw)
+    criteria = parsed.get("criteria_scores") if isinstance(parsed, dict) else None
+    keys = ("dominio_tema", "estrutura_dissertativa", "coesao_coerencia", "norma_culta")
+    if not isinstance(criteria, dict) or not all(
+        type(criteria.get(key)) in (int, float) and 0 <= criteria[key] <= 25 for key in keys
+    ):
+        raise HTTPException(502, detail={"code": "ESSAY_EVALUATION_INVALID"})
 
-    def _clamp(val, default=18):
-        try:
-            return max(0, min(25, int(round(float(val)))))
-        except Exception:
-            return default
-
-    criteria_scores = {
-        "dominio_tema": _clamp((raw_criteria or {}).get("dominio_tema"), 18),
-        "estrutura_dissertativa": _clamp((raw_criteria or {}).get("estrutura_dissertativa"), 18),
-        "coesao_coerencia": _clamp((raw_criteria or {}).get("coesao_coerencia"), 18),
-        "norma_culta": _clamp((raw_criteria or {}).get("norma_culta"), 18),
-    }
+    criteria_scores = {key: round(criteria[key]) for key in keys}
     total_score = sum(criteria_scores.values())
-    strengths = [str(s) for s in (parsed.get("strengths") or ["Boa aderência inicial ao tema proposto."])][:5]
-    improvements = [str(s) for s in (parsed.get("improvements") or ["Aprofundar fundamentação normativa e conectivos interparágrafos."])][:6]
+    strengths = [str(s) for s in (parsed.get("strengths") or [])][:5]
+    improvements = [str(s) for s in (parsed.get("improvements") or [])][:6]
     rewritten_excerpt = str(parsed.get("rewritten_excerpt") or "").strip() or None
-    general_feedback = str(parsed.get("general_feedback") or raw or "Correção concluída.").strip()
+    general_feedback = str(parsed.get("general_feedback") or "").strip()
 
     essay = Essay(
         user_id=current_user.id,
@@ -158,7 +157,7 @@ async def evaluate_essay(
         general_feedback=general_feedback,
     )
     db.add(essay)
-    await db.commit()
+    await db.flush()
     await db.refresh(essay)
     return essay
 
@@ -193,9 +192,13 @@ async def delete_essay(
     current_user: User = Depends(get_current_user),
 ):
     essay = (
-        await db.execute(select(Essay).where(Essay.id == essay_id, Essay.user_id == current_user.id))
+        await db.execute(select(Essay).where(Essay.id == essay_id, Essay.user_id == current_user.id).with_for_update())
     ).scalar_one_or_none()
     if not essay:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Redação não encontrada.")
+    # Preserve only the unit of usage at the original cycle timestamp, never the text.
+    # Concurrent deletes must not create two units.
+    db.add(SubscriptionEvent(user_id=current_user.id, event_type="ESSAY_USAGE_RETAINED",
+                             created_at=essay.created_at, event_metadata={"amount": 1}))
     await db.delete(essay)
     await db.commit()

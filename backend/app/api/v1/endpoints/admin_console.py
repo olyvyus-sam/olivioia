@@ -6,8 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import desc, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.api.deps import require_role
-from app.services.admin_rbac import require_admin_permission
+from app.services.admin_rbac import AdminContext, require_admin_permission, require_admin_user
 from app.core.config import settings
 from app.core.database import get_db
 from app.models.admin_audit import AdminAuditLog
@@ -45,12 +44,14 @@ async def record_admin_audit(
     await db.flush()
 
 
-@router.get("/executive-summary", dependencies=[Depends(require_admin_permission("executive:read"))], summary="Visão Geral Executiva do Console Gerencial")
+@router.get("/executive-summary", summary="Visão Geral Executiva do Console Gerencial")
 async def get_executive_summary(
-    current_user: Annotated[User, Depends(require_role([UserRoleEnum.ADMIN]))],
+    ctx: Annotated[AdminContext, Depends(require_admin_permission("executive:read"))],
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     """Retorna KPIs reais consolidados da plataforma para o painel executivo /gestao."""
+    current_user = ctx.user
+    finance = "finance:read" in ctx.permissions
     now = datetime.now(timezone.utc)
     d7 = now - timedelta(days=7)
     d30 = now - timedelta(days=30)
@@ -121,41 +122,49 @@ async def get_executive_summary(
     other_active_users = max(0, int(active_users) - classified_active)
 
     # Receita PIX confirmada (honestidade de dados: nunca mascarar falha SQL como zero)
-    pix_confirmed_cents: Optional[int] = 0
-    pix_confirmed_count: Optional[int] = 0
-    pix_data_status = "observed"
-    pix_error_detail: Optional[str] = None
-    try:
-        async with db.begin_nested():
-            pix_res = await db.execute(
-                text(
-                    "SELECT count(*), COALESCE(SUM(coalesce(to_jsonb(p)->>'final_price_cents',to_jsonb(p)->>'discounted_price_cents')::bigint), 0) "
-                    "FROM pix_discount_usages p WHERE lower(status) IN ('confirmed','received','paid')"
+    if finance:
+        pix_confirmed_cents: Optional[int] = 0
+        pix_confirmed_count: Optional[int] = 0
+        pix_data_status = "observed"
+        pix_error_detail: Optional[str] = None
+        try:
+            async with db.begin_nested():
+                pix_res = await db.execute(
+                    text(
+                        "SELECT count(*), COALESCE(SUM(coalesce(to_jsonb(p)->>'final_price_cents',to_jsonb(p)->>'discounted_price_cents')::bigint), 0) "
+                        "FROM pix_discount_usages p WHERE lower(status) IN ('confirmed','received','paid')"
+                    )
                 )
-            )
-            row = pix_res.first()
-        if row:
-            pix_confirmed_count = int(row[0] or 0)
-            pix_confirmed_cents = int(row[1] or 0)
-    except Exception as exc:
-        pix_confirmed_count = None
-        pix_confirmed_cents = None
-        pix_data_status = "error"
-        pix_error_detail = f"Falha ao consultar pix_discount_usages: {type(exc).__name__}"
+                row = pix_res.first()
+            if row:
+                pix_confirmed_count = int(row[0] or 0)
+                pix_confirmed_cents = int(row[1] or 0)
+        except Exception as exc:
+            pix_confirmed_count = None
+            pix_confirmed_cents = None
+            pix_data_status = "error"
+            pix_error_detail = f"Falha ao consultar pix_discount_usages: {type(exc).__name__}"
 
-    recent_users_rows = (
-        await db.execute(
-            select(User.id, User.full_name, User.email, User.role, User.is_active, User.created_at)
-            .order_by(desc(User.created_at))
-            .limit(8)
-        )
-    ).all()
+    else:
+        pix_confirmed_count = pix_confirmed_cents = None
+        pix_data_status = "restricted"
+        pix_error_detail = "Acesso restrito ao financeiro."
+
+    recent_users_rows = []
+    if "users:read" in ctx.permissions:
+        recent_users_rows = (
+            await db.execute(
+                select(User.id, User.full_name, User.email, User.role, User.is_active, User.created_at)
+                .order_by(desc(User.created_at))
+                .limit(8)
+            )
+        ).all()
 
     denom = paid_active + trial_active + trial_expired
     conversion_rate_pct = round((paid_active / denom) * 100, 1) if denom > 0 else 0.0
 
     funnel = {}
-    if settings.BRAND_NAME.lower() == "moy":
+    if finance and settings.BRAND_NAME.lower() == "moy":
         async with db.begin_nested():
             funnel = dict((await db.execute(text("""
               WITH trials AS (SELECT user_id,min(starts_at) started,max(expires_at) expiry
@@ -281,7 +290,7 @@ async def update_user_status(
     target_user_id: uuid.UUID,
     payload: UpdateUserStatusRequest,
     request: Request,
-    current_user: Annotated[User, Depends(require_role([UserRoleEnum.ADMIN]))],
+    current_user: Annotated[User, Depends(require_admin_user("security:write"))],
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     """Permite ativar/desativar contas ou alterar papel com proteção contra auto-bloqueio."""
@@ -336,7 +345,7 @@ async def update_user_status(
 
 @router.get("/payments", summary="Listar Assinaturas e Cobranças PIX")
 async def list_admin_payments(
-    current_user: Annotated[User, Depends(require_role([UserRoleEnum.ADMIN]))],
+    current_user: Annotated[User, Depends(require_admin_user("finance:read"))],
     db: Annotated[AsyncSession, Depends(get_db)],
     limit: int = Query(50, ge=1, le=200),
 ):
@@ -402,7 +411,7 @@ async def list_admin_payments(
 
 @router.get("/feedbacks", summary="Listar Relatos e Feedbacks de Estudantes")
 async def list_admin_feedbacks(
-    current_user: Annotated[User, Depends(require_role([UserRoleEnum.ADMIN]))],
+    current_user: Annotated[User, Depends(require_admin_user("support:read"))],
     db: Annotated[AsyncSession, Depends(get_db)],
     status_filter: Optional[str] = Query(None),
     limit: int = Query(50, ge=1, le=200),
@@ -440,7 +449,7 @@ async def update_admin_feedback(
     feedback_id: uuid.UUID,
     payload: UpdateFeedbackStatusRequest,
     request: Request,
-    current_user: Annotated[User, Depends(require_role([UserRoleEnum.ADMIN]))],
+    current_user: Annotated[User, Depends(require_admin_user("support:write"))],
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     fb = (await db.execute(select(UserFeedback).where(UserFeedback.id == feedback_id))).scalar_one_or_none()
@@ -467,7 +476,7 @@ async def update_admin_feedback(
 
 @router.get("/audit-logs", summary="Trilha de Auditoria Administrativa")
 async def list_admin_audit_logs(
-    current_user: Annotated[User, Depends(require_role([UserRoleEnum.ADMIN]))],
+    current_user: Annotated[User, Depends(require_admin_user("audit:read"))],
     db: Annotated[AsyncSession, Depends(get_db)],
     limit: int = Query(60, ge=1, le=200),
 ):
@@ -491,7 +500,7 @@ async def list_admin_audit_logs(
 
 @router.get("/exams", summary="Listar Concursos do Catálogo com Contagem de Questões")
 async def list_admin_exams(
-    current_user: Annotated[User, Depends(require_role([UserRoleEnum.ADMIN]))],
+    current_user: Annotated[User, Depends(require_admin_user("academic:read"))],
     db: Annotated[AsyncSession, Depends(get_db)],
     limit: int = Query(100, ge=1, le=300),
 ):
@@ -530,7 +539,7 @@ async def list_admin_exams(
 async def toggle_admin_exam(
     exam_id: uuid.UUID,
     request: Request,
-    current_user: Annotated[User, Depends(require_role([UserRoleEnum.ADMIN]))],
+    current_user: Annotated[User, Depends(require_admin_user("academic:publish"))],
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     ex = (await db.execute(select(Exam).where(Exam.id == exam_id))).scalar_one_or_none()
@@ -576,7 +585,7 @@ class SecurityEventReviewPayload(BaseModel):
 @router.get("/security/overview")
 async def admin_security_overview(
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_role(UserRoleEnum.ADMIN)),
+    current_user: User = Depends(require_admin_user("security:read")),
 ):
     total_users = (await db.execute(select(func.count(User.id)))).scalar() or 0
     verified_users = (await db.execute(select(func.count(User.id)).where(User.is_verified.is_(True)))).scalar() or 0
@@ -618,7 +627,7 @@ async def admin_security_events(
     limit: int = 50,
     status_filter: Optional[str] = None,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_role(UserRoleEnum.ADMIN)),
+    current_user: User = Depends(require_admin_user("security:read")),
 ):
     stmt = select(SecurityEvent).order_by(SecurityEvent.created_at.desc()).limit(min(max(limit, 1), 200))
     if status_filter:
@@ -647,7 +656,7 @@ async def admin_review_security_event(
     event_id: uuid.UUID,
     payload: SecurityEventReviewPayload,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_role(UserRoleEnum.ADMIN)),
+    current_user: User = Depends(require_admin_user("security:write")),
 ):
     ev = (await db.execute(select(SecurityEvent).where(SecurityEvent.id == event_id))).scalar_one_or_none()
     if not ev:
@@ -669,7 +678,7 @@ async def admin_review_security_event(
 @router.get("/security/rules")
 async def admin_get_security_rules(
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_role(UserRoleEnum.ADMIN)),
+    current_user: User = Depends(require_admin_user("security:read")),
 ):
     cfg = await get_security_rules(db)
     await db.commit()
@@ -688,7 +697,7 @@ async def admin_get_security_rules(
 async def admin_update_security_rules(
     payload: SecurityRuleUpdatePayload,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_role(UserRoleEnum.ADMIN)),
+    current_user: User = Depends(require_admin_user("security:write")),
 ):
     cfg = await get_security_rules(db)
     cfg.max_registrations_per_ip_24h = payload.max_registrations_per_ip_24h
@@ -907,7 +916,7 @@ async def assign_admin_rbac_role(
     existing = (
         await db.execute(select(AdminRoleAssignment).where(AdminRoleAssignment.user_id == target_user_id))
     ).scalar_one_or_none()
-    previous_role = existing.rbac_role if existing else "superadmin"
+    previous_role = existing.rbac_role if existing else "readonly"
     if existing:
         existing.rbac_role = payload.rbac_role
         existing.assigned_by_id = ctx.user.id

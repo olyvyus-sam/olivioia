@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import and_, desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.admin_rbac import require_admin_user
 from app.api.deps import get_current_user, require_active_access
 from app.core.database import get_db
 from app.models.catalog import UserExam
@@ -211,7 +212,7 @@ async def get_ai_matrix(current_user: User = Depends(get_current_user)):
 @router.post("/ufrn/import")
 async def trigger_ufrn_import(
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_admin_user("academic:write")),
 ):
     """Importação administrativa (ADMIN-ONLY) e idempotente do concurso UFRN 151/2026-PROGESP."""
     if current_user.role != UserRoleEnum.ADMIN:
@@ -1350,6 +1351,7 @@ async def generate_ai_questions_endpoint(
         try:
             return await generate_new_ai_questions(
                 db,
+                commit=False,  # Persist with the quota reservation.
                 exam_id=resolved_exam_id,
                 quantity=payload.quantity,
                 question_format=payload.question_format,
@@ -1363,7 +1365,7 @@ async def generate_ai_questions_endpoint(
 @router.get("/control-center/summary")
 async def get_control_center_integration_summary(
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_admin_user("academic:read")),
 ):
     """Contrato de integração somente leitura para o MOY Control Center (ADMIN-ONLY)."""
     if current_user.role != UserRoleEnum.ADMIN:

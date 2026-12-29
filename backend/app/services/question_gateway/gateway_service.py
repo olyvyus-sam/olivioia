@@ -68,7 +68,7 @@ class MoyQuestionGatewayService:
     def get_adapter(self, provider_code: str = "api_das_questoes") -> QuestionProviderAdapter:
         if provider_code not in self._adapters:
             if provider_code == "api_das_questoes":
-                self._adapters[provider_code] = ApiDasQuestoesAdapter()
+                self._adapters[provider_code] = ApiDasQuestoesAdapter(max_retries=0)  # One HTTP attempt per admission.
             else:
                 raise ProviderError("unknown_provider", f"Provedor não registrado: {provider_code}", 404)
         return self._adapters[provider_code]
@@ -239,27 +239,30 @@ class MoyQuestionGatewayService:
     ) -> CanonicalPage:
         """Pesquisa paginada sob demanda com reserva de cota, coalescência e persistência em cache 30d."""
         adapter = self.get_adapter(provider_code)
-        cfg, _ = await check_and_reserve_capacity(
-            db,
-            provider_code,
-            estimated_requests=1,
-            estimated_questions=min(max(1, filters.size), 25),
-            feature_origin=feature_origin,
-        )
+        requested = False
+
+        async def fetch():
+            nonlocal requested
+            cfg, _ = await check_and_reserve_capacity(
+                db, provider_code, estimated_requests=1,
+                estimated_questions=min(max(1, filters.size), 25), feature_origin=feature_origin,
+            )
+            requested = True
+            return await adapter.search_questions(filters), cfg.cache_ttl_days
 
         coalesce_key = hashlib.sha256(
             json.dumps({"p": provider_code, "f": filters.__dict__}, sort_keys=True, default=str).encode()
         ).hexdigest()
 
         try:
-            page, coalesced = await request_coalescer.run(
-                coalesce_key, lambda: adapter.search_questions(filters)
-            )
+            (page, ttl), coalesced = await request_coalescer.run(coalesce_key, fetch)
         except ProviderError as err:
+            if not requested:  # Admission denied or another session made the request.
+                raise
             await record_provider_consumption(
                 db,
                 provider_code,
-                requests_delta=1 if err.http_status is not None else 0,
+                requests_delta=1,
                 failed_delta=1,
                 feature_origin=feature_origin,
                 quota_headers=err.quota_headers,
@@ -271,7 +274,7 @@ class MoyQuestionGatewayService:
                 endpoint="/questoes",
                 query_params=filters.__dict__,
                 http_status=err.http_status,
-                requests_charged=1 if err.http_status is not None else 0,
+                requests_charged=1,
                 feature_origin=feature_origin,
                 user_id=user_id,
                 exam_id=exam_id,
@@ -284,8 +287,9 @@ class MoyQuestionGatewayService:
             raise
 
         # Persistir no cache técnico 30d
-        for q in page.items:
-            await self._upsert_cache_question(db, q, ttl_days=cfg.cache_ttl_days)
+        if not coalesced:
+            for q in page.items:
+                await self._upsert_cache_question(db, q, ttl_days=ttl)
 
         q_charged = 0 if coalesced else len(page.items)
         r_charged = 0 if coalesced else 1
@@ -296,7 +300,7 @@ class MoyQuestionGatewayService:
             questions_delta=q_charged,
             cache_hit_delta=1 if coalesced else 0,
             feature_origin=feature_origin,
-            quota_headers=page.quota_headers,
+            quota_headers=None if coalesced else page.quota_headers,
             success=True,
             latency_ms=page.latency_ms,
         )
@@ -329,6 +333,7 @@ class MoyQuestionGatewayService:
         user_id: Optional[UUID] = None,
     ) -> Optional[CanonicalQuestion]:
         """Recupera questão priorizando cache técnico válido (<= 30d) para economizar cota."""
+        await ensure_provider_config(db, provider_code)  # Lock before checking the cache.
         now = datetime.now(timezone.utc)
         cached = (
             await db.execute(
@@ -410,6 +415,7 @@ class MoyQuestionGatewayService:
         Consulta gabarito sob demanda. Prioriza cache válido <= 30d (economia real de cota, pois
         cada chamada a /gabarito consome 1 requisição + 1 questão!).
         """
+        await ensure_provider_config(db, provider_code)  # Lock before checking the cache.
         now = datetime.now(timezone.utc)
         cached = (
             await db.execute(
@@ -603,7 +609,11 @@ class MoyQuestionGatewayService:
     ) -> ProviderHealthResult:
         """Executa teste real mínimo (0 questões consumidas) e atualiza telemetria no banco."""
         adapter = self.get_adapter(provider_code)
-        cfg = await ensure_provider_config(db, provider_code)
+        metered = adapter.is_configured()
+        if metered:
+            cfg, _ = await check_and_reserve_capacity(db, provider_code, feature_origin="health_check")
+        else:
+            cfg = await ensure_provider_config(db, provider_code)
         res = await adapter.health_check()
 
         now = datetime.now(timezone.utc)
@@ -611,7 +621,7 @@ class MoyQuestionGatewayService:
         cfg.last_health_status = res.status
         cfg.last_health_latency_ms = res.latency_ms
 
-        if res.authenticated:
+        if metered:
             await record_provider_consumption(
                 db,
                 provider_code,
@@ -620,16 +630,17 @@ class MoyQuestionGatewayService:
                 contagem_delta=1,
                 feature_origin="health_check",
                 quota_headers=res.quota_headers,
-                success=True,
+                success=res.authenticated,
+                failed_delta=int(not res.authenticated),
                 latency_ms=res.latency_ms,
             )
         await self._write_audit_log(
             db,
             provider_code=provider_code,
-            endpoint="/questoes/contagem" if res.authenticated else "/bancas/em-uso",
+            endpoint="/questoes/contagem" if metered else "/bancas/em-uso",
             http_status=200 if res.reachable else 503,
             latency_ms=res.latency_ms,
-            requests_charged=1 if res.authenticated else 0,
+            requests_charged=int(metered),
             questions_charged=0,
             feature_origin="health_check",
             user_id=user_id,

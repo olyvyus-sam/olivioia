@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.admin_rbac import require_admin_user
 from app.api.deps import get_current_user
 from app.core.config import settings
 from app.core.database import get_db
@@ -306,7 +307,7 @@ async def check_pix_payment_status(
 
 @router.get("/admin/overview")
 async def get_admin_access_overview(
-    current_user: Annotated[User, Depends(get_current_user)],
+    current_user: Annotated[User, Depends(require_admin_user("subscriptions:read"))],
     db: AsyncSession = Depends(get_db),
     search: Optional[str] = Query(default=None),
 ):
@@ -437,7 +438,7 @@ async def get_admin_access_overview(
 async def admin_update_plan(
     plan_code: str,
     payload: PlanAdminUpdateRequest,
-    current_user: Annotated[User, Depends(get_current_user)],
+    current_user: Annotated[User, Depends(require_admin_user("subscriptions:write"))],
     db: AsyncSession = Depends(get_db),
 ):
     """
@@ -493,7 +494,7 @@ async def admin_update_plan(
 async def admin_grant_manual_access(
     target_user_id: uuid.UUID,
     payload: AdminGrantAccessRequest,
-    current_user: Annotated[User, Depends(get_current_user)],
+    current_user: Annotated[User, Depends(require_admin_user("subscriptions:write"))],
     db: AsyncSession = Depends(get_db),
 ):
     """Concede acesso manual administrativo por período determinado (em dias)."""
@@ -548,7 +549,7 @@ async def admin_grant_manual_access(
 @router.post("/admin/users/{target_user_id}/revoke-access")
 async def admin_revoke_user_access(
     target_user_id: uuid.UUID,
-    current_user: Annotated[User, Depends(get_current_user)],
+    current_user: Annotated[User, Depends(require_admin_user("subscriptions:write"))],
     db: AsyncSession = Depends(get_db),
 ):
     """Revoga concessões administrativas e encerra o acesso ativo do usuário."""
@@ -583,7 +584,7 @@ async def admin_revoke_user_access(
 @router.put("/admin/quotas")
 async def admin_update_ai_quotas(
     payload: QuotaConfigUpdateRequest,
-    current_user: Annotated[User, Depends(get_current_user)],
+    current_user: Annotated[User, Depends(require_admin_user("ai:write"))],
     db: AsyncSession = Depends(get_db),
 ):
     """Atualiza os limites configuráveis de consumo de IA durante o período gratuito."""

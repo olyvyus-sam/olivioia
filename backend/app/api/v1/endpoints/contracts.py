@@ -6,6 +6,7 @@ import os
 import httpx
 from typing import Literal
 from pydantic import SecretStr
+from app.services.admin_rbac import require_admin_user
 from app.services.plan_pricing import verified_installments, card_checkout_available
 from app.models.subscription import SubscriptionEvent
 from typing import Annotated, Optional
@@ -400,7 +401,7 @@ async def download_my_contract_pdf(
 
 @router.get("/admin/dashboard")
 async def get_admin_contracts_dashboard(
-    current_user: Annotated[User, Depends(get_current_user)],
+    current_user: Annotated[User, Depends(require_admin_user("subscriptions:read"))],
     db: AsyncSession = Depends(get_db),
     search: Optional[str] = Query(default=None),
     status_filter: Optional[str] = Query(default=None),
@@ -529,7 +530,7 @@ async def get_admin_contracts_dashboard(
 @router.get("/admin/{contract_id}/pdf")
 async def admin_download_contract_pdf(
     contract_id: uuid.UUID,
-    current_user: Annotated[User, Depends(get_current_user)],
+    current_user: Annotated[User, Depends(require_admin_user("subscriptions:read"))],
     db: AsyncSession = Depends(get_db),
 ):
     _require_admin(current_user)
@@ -551,7 +552,7 @@ async def admin_download_contract_pdf(
 @router.post("/admin/versions", status_code=status.HTTP_201_CREATED)
 async def admin_create_contract_draft(
     body: AdminPublishContractVersionRequest,
-    current_user: Annotated[User, Depends(get_current_user)],
+    current_user: Annotated[User, Depends(require_admin_user("subscriptions:write"))],
     db: AsyncSession = Depends(get_db),
 ):
     """Cria rascunho imutável até publicação explícita; nunca troca a versão ativa."""
@@ -586,7 +587,7 @@ async def admin_create_contract_draft(
 async def admin_update_contract_draft(
     version_id: uuid.UUID,
     body: AdminPublishContractVersionRequest,
-    current_user: Annotated[User, Depends(get_current_user)],
+    current_user: Annotated[User, Depends(require_admin_user("subscriptions:write"))],
     db: AsyncSession = Depends(get_db),
 ):
     _require_admin(current_user)
@@ -623,19 +624,19 @@ async def _activate_contract_version(version_id: uuid.UUID, current_user: User, 
 
 
 @router.post("/admin/versions/{version_id}/publish")
-async def admin_publish_contract_version(version_id: uuid.UUID, current_user: Annotated[User, Depends(get_current_user)], db: AsyncSession = Depends(get_db)):
+async def admin_publish_contract_version(version_id: uuid.UUID, current_user: Annotated[User, Depends(require_admin_user("subscriptions:write"))], db: AsyncSession = Depends(get_db)):
     _require_admin(current_user)
     return await _activate_contract_version(version_id, current_user, db)
 
 
 @router.post("/admin/versions/{version_id}/activate")
-async def admin_activate_contract_version(version_id: uuid.UUID, current_user: Annotated[User, Depends(get_current_user)], db: AsyncSession = Depends(get_db)):
+async def admin_activate_contract_version(version_id: uuid.UUID, current_user: Annotated[User, Depends(require_admin_user("subscriptions:write"))], db: AsyncSession = Depends(get_db)):
     _require_admin(current_user)
     return await _activate_contract_version(version_id, current_user, db)
 
 
 @router.post("/admin/versions/{version_id}/deactivate")
-async def admin_deactivate_contract_version(version_id: uuid.UUID, current_user: Annotated[User, Depends(get_current_user)], db: AsyncSession = Depends(get_db)):
+async def admin_deactivate_contract_version(version_id: uuid.UUID, current_user: Annotated[User, Depends(require_admin_user("subscriptions:write"))], db: AsyncSession = Depends(get_db)):
     _require_admin(current_user)
     await ensure_contracts_schema(db)
     brand_slug = "assinatura-padrao-moy" if settings.BRAND_NAME.strip().casefold() == "moy" else "assinatura-padrao"

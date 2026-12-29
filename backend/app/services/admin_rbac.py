@@ -190,14 +190,14 @@ def extract_admin_token(request: Request) -> Optional[str]:
 
 
 async def resolve_admin_rbac_role(db: AsyncSession, user: User) -> str:
-    """Resolve o perfil RBAC do administrador (fallback superadmin para UserRoleEnum.ADMIN)."""
+    """Resolve o perfil RBAC do administrador (sem elevação por ausência de atribuição)."""
     res = await db.execute(
         select(AdminRoleAssignment).where(AdminRoleAssignment.user_id == user.id)
     )
     assignment = res.scalar_one_or_none()
     if assignment and assignment.rbac_role in RBAC_ROLES:
         return assignment.rbac_role
-    return "superadmin"
+    return "readonly"
 
 
 async def get_current_admin_context(
@@ -257,38 +257,39 @@ async def get_current_admin_context(
     now = datetime.now(timezone.utc)
     jti = payload.get("jti")
     session_obj: Optional[AdminSession] = None
-    if jti:
-        session_obj = (
-            await db.execute(select(AdminSession).where(AdminSession.jti == str(jti)))
-        ).scalar_one_or_none()
-        if not session_obj:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Sessão administrativa não registrada ou expirada.",
-            )
-        if session_obj.revoked_at is not None:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Sessão administrativa revogada.",
-            )
-        if session_obj.expires_at <= now:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Sessão administrativa expirada.",
-            )
-        inactivity_limit = timedelta(minutes=ADMIN_INACTIVITY_TIMEOUT_MINUTES)
-        if session_obj.last_seen_at and (now - session_obj.last_seen_at) > inactivity_limit:
-            session_obj.revoked_at = now
-            session_obj.revoked_reason = "inactivity_timeout"
-            await db.commit()
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Sessão administrativa encerrada por inatividade.",
-            )
-        # Atualiza last_seen_at de forma leve (a cada 60s para evitar writes excessivos)
-        if not session_obj.last_seen_at or (now - session_obj.last_seen_at).total_seconds() >= 60:
-            session_obj.last_seen_at = now
-            await db.flush()
+    if not jti:
+        raise HTTPException(401, detail="Sessão administrativa não registrada.")
+    session_obj = (
+        await db.execute(select(AdminSession).where(AdminSession.jti == str(jti)))
+    ).scalar_one_or_none()
+    if not session_obj or session_obj.user_id != user.id:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Sessão administrativa não registrada ou expirada.",
+        )
+    if session_obj.revoked_at is not None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Sessão administrativa revogada.",
+        )
+    if session_obj.expires_at <= now:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Sessão administrativa expirada.",
+        )
+    inactivity_limit = timedelta(minutes=ADMIN_INACTIVITY_TIMEOUT_MINUTES)
+    if session_obj.last_seen_at and (now - session_obj.last_seen_at) > inactivity_limit:
+        session_obj.revoked_at = now
+        session_obj.revoked_reason = "inactivity_timeout"
+        await db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Sessão administrativa encerrada por inatividade.",
+        )
+    # Atualiza last_seen_at de forma leve (a cada 60s para evitar writes excessivos)
+    if not session_obj.last_seen_at or (now - session_obj.last_seen_at).total_seconds() >= 60:
+        session_obj.last_seen_at = now
+        await db.flush()
 
     from app.core.csrf_protection import validate_csrf_and_origin
     validate_csrf_and_origin(request, expected_subject=str(user.id))
@@ -323,6 +324,14 @@ def require_admin_permission(required: str | Sequence[str]):
     return checker
 
 
+
+
+def require_admin_user(required: str):
+    """Reuse the console's session, MFA and RBAC for handlers expecting a User."""
+    async def checker(ctx: AdminContext = Depends(require_admin_permission(required))) -> User:
+        return ctx.user
+
+    return checker
 
 
 def enforce_admin_mfa_verified(session_obj: Optional[AdminSession]) -> None:

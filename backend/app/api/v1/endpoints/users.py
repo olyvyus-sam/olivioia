@@ -3,10 +3,11 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.api.deps import get_current_user, require_role
+from app.services.admin_rbac import require_admin_user
+from app.api.deps import get_current_user
 from app.core.database import get_db
 from app.core.security import get_password_hash, verify_password
-from app.models.user import User, UserPreference, UserRoleEnum
+from app.models.user import User, UserPreference
 from app.schemas.user import UserRead
 from app.services.cpf_security import mask_cpf
 
@@ -135,7 +136,7 @@ async def change_my_password(
 @router.get(
     "",
     response_model=List[UserRead],
-    dependencies=[Depends(require_role([UserRoleEnum.ADMIN, UserRoleEnum.AUDITOR]))],
+    dependencies=[Depends(require_admin_user("users:read"))],
 )
 async def list_users(
     db: AsyncSession = Depends(get_db),

@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import text as sa_text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_user
+from app.services.admin_rbac import require_admin_user
 from app.core.database import get_db
 from app.models.user import User, UserRoleEnum
 from app.services.ai_telemetry import (
@@ -43,7 +43,7 @@ class AiSettingsUpdateRequest(BaseModel):
 
 @router.get("/dashboard")
 async def get_ai_ops_dashboard(
-    current_user: Annotated[User, Depends(get_current_user)],
+    current_user: Annotated[User, Depends(require_admin_user("ai:read"))],
     db: AsyncSession = Depends(get_db),
 ) -> Dict[str, Any]:
     """Retorna status ao vivo da infraestrutura de IA, telemetria real e configurações dinâmicas."""
@@ -116,7 +116,7 @@ async def get_ai_ops_dashboard(
 @router.put("/settings")
 async def put_ai_ops_settings(
     body: AiSettingsUpdateRequest,
-    current_user: Annotated[User, Depends(get_current_user)],
+    current_user: Annotated[User, Depends(require_admin_user("ai:write"))],
     db: AsyncSession = Depends(get_db),
 ) -> Dict[str, Any]:
     """Atualiza em tempo real as regras operacionais do roteador de IA (ex.: Modo Custo Zero)."""
@@ -128,7 +128,7 @@ async def put_ai_ops_settings(
 
 @router.post("/benchmark-quick")
 async def run_quick_controlled_benchmark(
-    current_user: Annotated[User, Depends(get_current_user)],
+    current_user: Annotated[User, Depends(require_admin_user("ai:write"))],
 ) -> Dict[str, Any]:
     """Executa 1 teste controlado e leve comparando Ollama local vs provedor cloud em JSON estrito."""
     _require_admin(current_user)

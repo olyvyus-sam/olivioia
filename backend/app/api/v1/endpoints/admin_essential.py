@@ -69,7 +69,7 @@ async def _audit(
 @router.get("/executive", summary="Visão Executiva completa (Financeiro, Comercial, Pedagógico, IA e Operações)")
 async def get_executive_v2(
     competence_month: Optional[str] = Query(None, pattern=r"^\d{4}-\d{2}$"),
-    ctx: AdminContext = Depends(require_admin_permission("executive:read")),
+    ctx: AdminContext = Depends(require_admin_permission(["executive:read", "finance:read"])),
     db: AsyncSession = Depends(get_db),
 ):
     return await compute_executive_v2(db, competence_month=competence_month)
@@ -145,7 +145,11 @@ async def list_priority_actions(
     rows = (
         await db.execute(stmt.order_by(desc(PriorityAction.created_at)).offset(offset).limit(limit))
     ).scalars().all()
-    return {"total": total, "limit": limit, "offset": offset, "items": [_serialize_priority_action(r) for r in rows]}
+    items = [_serialize_priority_action(r) for r in rows]
+    if "users:read" not in ctx.permissions:
+        for item in items:
+            item.update(assignee_email=None, created_by_email=None, evidence={}, history=[])
+    return {"total": total, "limit": limit, "offset": offset, "items": items}
 
 
 @router.post("/priority-actions", status_code=201, summary="Registrar nova ação prioritária")
@@ -252,7 +256,7 @@ def _build_user_8_axes(
     sub_status = (sub.status.value if hasattr(sub.status, "value") else str(sub.status)) if sub else None
 
     # 1. Papel
-    role_axis = f"admin:{rbac_role or 'superadmin'}" if role_val == "admin" else "student"
+    role_axis = f"admin:{rbac_role or 'readonly'}" if role_val == "admin" else "student"
     # 2. Estado cadastral
     email_verified = bool(getattr(u, "email_verified", True))
     registration_axis = "blocked" if not u.is_active else ("regular" if email_verified else "pending_verification")
@@ -495,6 +499,8 @@ async def execute_user_admin_action(
     u = (await db.execute(select(User).where(User.id == target_user_id))).scalar_one_or_none()
     if not u:
         raise HTTPException(status_code=404, detail="Usuário não encontrado.")
+    if u.role.value == "admin" and "security:write" not in ctx.permissions:
+        raise HTTPException(403, detail="Permissão de segurança necessária para administrar esta conta.")
     if u.id == ctx.user.id and payload.action in ("block", "revoke_sessions"):
         raise HTTPException(status_code=400, detail="Não é permitido bloquear ou revogar sua própria sessão por esta rota.")
 

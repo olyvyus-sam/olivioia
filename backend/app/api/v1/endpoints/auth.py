@@ -820,9 +820,10 @@ async def admin_revoke_session(
 ):
     from app.models.admin_audit import AdminAuditLog
     from app.models.control_center import AdminSession
-    from app.services.admin_rbac import get_current_admin_context
+    from app.services.admin_rbac import enforce_admin_mfa_verified, get_current_admin_context
 
     ctx = await get_current_admin_context(request=request, db=db)
+    enforce_admin_mfa_verified(ctx.session)
     sess = (
         await db.execute(select(AdminSession).where(AdminSession.id == session_id))
     ).scalar_one_or_none()

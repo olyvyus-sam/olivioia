@@ -7,6 +7,7 @@ from datetime import datetime, date
 from typing import Any, Dict, List, Optional, Tuple
 from uuid import UUID, uuid4
 
+from fastapi import HTTPException
 from sqlalchemy import delete, desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -917,6 +918,7 @@ class BancaDNAEngineService:
         session: AsyncSession,
         board_id: UUID,
         discipline_name: Optional[str] = None,
+        *, commit: bool = True,
     ) -> BancaDNAProfile:
         """
         Calcula o BancaDNAProfile estruturado nas 5 Dimensões Obrigatórias:
@@ -1098,7 +1100,10 @@ class BancaDNAEngineService:
         }
         profile.calculated_at = datetime.utcnow()
 
-        await session.commit()
+        if commit:
+            await session.commit()
+        else:
+            await session.flush()
         await session.refresh(profile)
         return profile
 
@@ -1164,6 +1169,7 @@ class BancaDNAEngineService:
         exam_id: Optional[UUID] = None,
         position_id: Optional[UUID] = None,
         generated_by_user_id: Optional[UUID] = None,
+        *, commit: bool = True,
     ) -> GeneratedBancaQuestion:
         """
         Gerador Universal Real orientado ao edital:
@@ -1177,7 +1183,7 @@ class BancaDNAEngineService:
         from app.models.exam import Discipline, Topic, ExamNotice, ExamPosition
 
         # 1. Perfil da banca
-        profile = await cls.compute_or_update_dna_profile(session, board_id, discipline)
+        profile = await cls.compute_or_update_dna_profile(session, board_id, discipline, commit=commit)
 
         board_stmt = select(ExamBoard).where(ExamBoard.id == board_id)
         board_res = await session.execute(board_stmt)
@@ -1481,7 +1487,10 @@ class BancaDNAEngineService:
                 used_ai = True
                 break
         except Exception as ai_exc:
-            logger.error(f"[generate_question] Falha na geração com IA, acionando fallback: {ai_exc}")
+            logger.warning("Falha na geração com IA (%s)", type(ai_exc).__name__)
+
+        if not used_ai and not commit:
+            raise HTTPException(502, detail={"code": "QUESTION_GENERATION_FAILED"})
 
         if not used_ai:
             logger.warning("[generate_question] Fallback para AuthoritativeEditalItemFactory acionado.")
@@ -1537,7 +1546,10 @@ class BancaDNAEngineService:
             is_validated=True,
         )
         session.add(question)
-        await session.commit()
+        if commit:
+            await session.commit()
+        else:
+            await session.flush()
         await session.refresh(question)
 
         logger.info(

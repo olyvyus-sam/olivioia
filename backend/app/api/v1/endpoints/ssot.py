@@ -12,6 +12,7 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.admin_rbac import require_admin_user
 from app.api.deps import get_current_user, get_db
 from app.models.user import User
 from app.services.access_control import access_control_service
@@ -137,7 +138,7 @@ async def revalidate_exam_ssot(
 
 @router.get("/admin/overview")
 async def admin_ssot_overview(
-    current_user: Annotated[User, Depends(get_current_user)],
+    current_user: Annotated[User, Depends(require_admin_user("academic:read"))],
     db: AsyncSession = Depends(get_db),
 ) -> Dict[str, Any]:
     """Painel de Governança Documental (Admin): auditoria retroativa, pendências, conflitos e investigações."""
@@ -677,7 +678,7 @@ class ResolveConflictRequest(BaseModel):
 async def admin_resolve_conflict(
     conflict_id: uuid.UUID,
     payload: ResolveConflictRequest,
-    current_user: Annotated[User, Depends(get_current_user)],
+    current_user: Annotated[User, Depends(require_admin_user("academic:write"))],
     db: AsyncSession = Depends(get_db),
 ) -> Dict[str, Any]:
     """Resolução auditada de conflito documental (Admin) com revalidação imediata da SSOT."""

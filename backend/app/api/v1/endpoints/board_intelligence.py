@@ -6,7 +6,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, desc, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
-from app.api.deps import get_current_user, require_role
+from app.services.admin_rbac import require_admin_user
+from app.api.deps import get_current_user
 from app.core.database import get_db
 from app.models.banca_dna import BancaDNAProfile
 from app.models.board_intelligence import (
@@ -17,7 +18,7 @@ from app.models.board_intelligence import (
 )
 from app.models.exam import Discipline, ExamBoard, Topic
 from app.models.question import Question, QuestionTypeEnum
-from app.models.user import User, UserRoleEnum
+from app.models.user import User
 from app.services.board_classifier_gemini import board_classifier
 from app.services.board_statistical_engine import board_statistical_engine
 from app.services.entitlement_service import entitlement_service
@@ -450,6 +451,7 @@ async def generate_calibrated_board_questions(
         for _ in range(payload.quantity):
             gen_q = await banca_dna_engine.generate_and_validate_question(
                 session=db,
+                commit=False,  # Persist with the quota reservation.
                 board_id=board_id,
                 discipline=effective_discipline,
                 topic=effective_topic,
@@ -507,7 +509,6 @@ async def generate_calibrated_board_questions(
                 "taxonomic_metadata": new_q.taxonomic_metadata,
             })
 
-        await db.commit()
         logger.info(f"Geradas {len(generated_list)} novas questões no padrão {board_name} ({effective_discipline})")
         return generated_list
 
@@ -518,7 +519,7 @@ async def generate_calibrated_board_questions(
 @router.post("/admin/ingest", summary="Importação e Ingestão Administrativa de Provas Reais")
 async def admin_ingest_exam_paper(
     payload: IngestExamPaperRequest,
-    current_user: Annotated[User, Depends(require_role([UserRoleEnum.ADMIN]))],
+    current_user: Annotated[User, Depends(require_admin_user("boards:curate"))],
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     file_bytes = payload.paper_text.encode("utf-8")
@@ -649,7 +650,7 @@ async def admin_ingest_exam_paper(
 
 @router.get("/admin/stats", summary="Métricas de Supervisão do Motor de Bancas")
 async def get_admin_intelligence_stats(
-    current_user: Annotated[User, Depends(require_role([UserRoleEnum.ADMIN]))],
+    current_user: Annotated[User, Depends(require_admin_user("boards:read"))],
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     total_papers = (await db.execute(select(func.count(ExamPaper.id)))).scalar_one()
@@ -676,7 +677,7 @@ async def get_admin_intelligence_stats(
 
 @router.get("/admin/papers", summary="Listar Provas Ingeridas")
 async def list_admin_papers(
-    current_user: Annotated[User, Depends(require_role([UserRoleEnum.ADMIN]))],
+    current_user: Annotated[User, Depends(require_admin_user("boards:read"))],
     db: Annotated[AsyncSession, Depends(get_db)],
     status: Optional[str] = None,
     limit: int = 50,
@@ -707,7 +708,7 @@ async def list_admin_papers(
 
 @router.get("/admin/pending-review", summary="Questoes Pendentes de Revisao")
 async def list_pending_review(
-    current_user: Annotated[User, Depends(require_role([UserRoleEnum.ADMIN]))],
+    current_user: Annotated[User, Depends(require_admin_user("boards:read"))],
     db: Annotated[AsyncSession, Depends(get_db)],
     limit: int = 30,
     offset: int = 0,
@@ -754,7 +755,7 @@ class ReviewDecision(BaseModel):
 async def review_question_classification(
     question_id: uuid.UUID,
     decision: ReviewDecision,
-    current_user: Annotated[User, Depends(require_role([UserRoleEnum.ADMIN]))],
+    current_user: Annotated[User, Depends(require_admin_user("boards:curate"))],
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     result = await db.execute(select(Question).where(Question.id == question_id))
@@ -782,7 +783,7 @@ async def review_question_classification(
 @router.delete("/admin/papers/{paper_id}", summary="Remover Prova e suas Questoes")
 async def delete_exam_paper(
     paper_id: uuid.UUID,
-    current_user: Annotated[User, Depends(require_role([UserRoleEnum.ADMIN]))],
+    current_user: Annotated[User, Depends(require_admin_user("boards:curate"))],
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     result = await db.execute(select(ExamPaper).where(ExamPaper.id == paper_id))

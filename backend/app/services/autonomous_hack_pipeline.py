@@ -555,6 +555,7 @@ async def generate_new_ai_questions(
     question_format: str = "multipla_escolha_5",
     axis_code: Optional[str] = None,
     generated_by_user_id: Optional[UUID] = None,
+    commit: bool = True,
 ) -> Dict[str, Any]:
     """
     Geração REAL de questões inéditas fundamentadas (Seções 7 & 8 — IE-01-A):
@@ -807,7 +808,10 @@ async def generate_new_ai_questions(
             )
         )
 
-    await db.commit()
+    if commit:
+        await db.commit()
+    else:
+        await db.flush()
     return {
         "exam_id": str(exam_id),
         "prompt_version": MOY_QGEN_PROMPT_VERSION,

@@ -233,14 +233,17 @@ class EntitlementService:
         active_exams = (
             await db.execute(select(func.count(UserExam.id)).where(UserExam.user_id == user.id))
         ).scalar() or 0
-        essays_count = (
-            await db.execute(
-                select(func.count(Essay.id)).where(
-                    Essay.user_id == user.id,
-                    Essay.created_at >= cycle_start,
-                )
-            )
-        ).scalar() or 0
+        # A deletion moves a unit to the ledger atomically. Read both in one snapshot.
+        essays_count = await db.scalar(select(
+            select(func.count(Essay.id)).where(
+                Essay.user_id == user.id, Essay.created_at >= cycle_start,
+            ).scalar_subquery()
+            + select(func.count(SubscriptionEvent.id)).where(
+                SubscriptionEvent.user_id == user.id,
+                SubscriptionEvent.event_type == "ESSAY_USAGE_RETAINED",
+                SubscriptionEvent.created_at >= cycle_start,
+            ).scalar_subquery()
+        )) or 0
         # Questões inéditas geradas pelo usuário via BancaDNA no ciclo.
         # O fluxo por banca persiste Question com generated_by_user_id em metadata;
         # o fluxo direto BancaDNA persiste GeneratedBancaQuestion vinculada ao usuário.

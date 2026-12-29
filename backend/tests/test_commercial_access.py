@@ -155,6 +155,16 @@ async def test_admin_domains(candidate_user, role, allowed):
         for domain, path in paths.items():
             response = await client.get("/api/v1/admin/"+path)
             assert response.status_code == (200 if domain in allowed else 403), (role, domain)
+        response = await client.get("/api/v1/admin/executive-summary")
+        assert response.status_code == (200 if "E" in allowed else 403)
+        if "E" in allowed:
+            data = response.json()
+            assert bool(data["recent_users"]) == ("U" in allowed)
+            assert (data["operations"]["pix_data_status"] == "restricted") == ("F" not in allowed)
+            if "F" not in allowed:
+                assert data["operations"]["pix_confirmed_brl"] is None and not data["funnel"]
+                assert data["operations"]["pix_confirmed_count"] is None
+                assert (await client.get("/api/v1/admin/essential/executive")).status_code == 403
         if role in ("readonly", "auditor"):
             response = await client.post("/api/v1/admin/essential/priority-actions", json={})
             assert response.status_code == 403
@@ -244,3 +254,145 @@ async def test_paid_lifecycle_with_subscription(candidate_user, plan):
         response = await client.get("/api/v1/bancas")
         assert response.status_code == 403 and response.json()["detail"]["code"] == "ACCESS_EXPIRED"
         assert not (await client.get("/api/v1/subscriptions/my-entitlements")).json()["has_access"]
+
+
+@pytest.mark.parametrize("failure", [False, True])
+async def test_one_provider_request_per_concurrent_search(candidate_user, failure):
+    import asyncio
+    from types import SimpleNamespace
+    from app.services.question_gateway.base import CanonicalPage, CanonicalSearchFilters, ProviderError
+    from app.services.question_gateway.gateway_service import MoyQuestionGatewayService
+    from app.services.question_gateway.quota_manager import ensure_current_quota_cycle, ensure_provider_config
+
+    db, _ = candidate_user
+    code = "fixture_" + uuid.uuid4().hex
+    cfg = await ensure_provider_config(db, code)
+    cfg.is_enabled = cfg.enforce_homolog_budget = True
+    cfg.homolog_request_budget = cfg.homolog_question_budget = 1
+    cycle = await ensure_current_quota_cycle(db, code, cfg)
+    await db.commit()
+    gateway = MoyQuestionGatewayService()
+    calls = []
+
+    async def provider(filters):
+        calls.append(filters)
+        await asyncio.sleep(0.1)
+        if failure:
+            raise ProviderError("fixture", "failure", 503)
+        return CanonicalPage([], 0, 1, 0, 0, True, True)
+
+    gateway.register_adapter(SimpleNamespace(provider_code=code, search_questions=provider))
+
+    async def search():
+        async with AsyncSession(db.bind, expire_on_commit=False, autoflush=False) as worker:
+            try:
+                await gateway.search_questions(worker, CanonicalSearchFilters(size=1), provider_code=code)
+                return 200
+            except ProviderError as exc:
+                return exc.http_status
+
+    assert await asyncio.gather(search(), search()) == [503 if failure else 200] * 2
+    assert await search() == 429
+    assert len(calls) == 1
+    await db.refresh(cycle)
+    assert cycle.local_requests_used == 1
+    assert cycle.local_failed_requests == int(failure)
+    assert cycle.local_cache_hits == int(not failure)
+
+
+async def test_essay_invalid_retry_and_deletion(candidate_user, monkeypatch):
+    from app.api.v1.endpoints.essays import EssayEvaluateRequest, delete_essay, evaluate_essay, ollama_service
+
+    db, user = candidate_user
+    payload = EssayEvaluateRequest(topic_title="fixture", essay_text="fixture " * 20)
+    valid = ('{"criteria_scores":{"dominio_tema":20,"estrutura_dissertativa":19,'
+             '"coesao_coerencia":20,"norma_culta":19}}')
+    from unittest.mock import create_autospec
+    generate = create_autospec(ollama_service.generate_chat_response, side_effect=["{}", valid, valid])
+    monkeypatch.setattr(ollama_service, "generate_chat_response", generate)
+    with pytest.raises(HTTPException) as failed:
+        await evaluate_essay(payload, db, user)
+    assert failed.value.status_code == 502
+    await db.refresh(user)
+    first = await evaluate_essay(payload, db, user)
+    assert first.total_score == 78
+    await delete_essay(first.id, db, user)
+    await evaluate_essay(payload, db, user)
+    with pytest.raises(HTTPException) as exhausted:
+        await evaluate_essay(payload, db, user)
+    assert exhausted.value.detail["code"] == "PLAN_QUOTA_EXCEEDED"
+    assert exhausted.value.detail["used"] == 2
+    assert generate.await_count == 3
+
+
+async def test_legacy_admin_write_and_session_binding(candidate_user):
+    db, user = candidate_user
+    user.role = UserRoleEnum.ADMIN
+    other = User(email=f"{uuid.uuid4().hex}@example.invalid", full_name="Fixture",
+                 hashed_password="not-a-login", role=UserRoleEnum.ADMIN)
+    session = AdminSession(user_id=user.id, jti=uuid.uuid4().hex, rbac_role="superadmin",
+                           expires_at=datetime.now(timezone.utc)+timedelta(hours=1), mfa_verified=True)
+    db.add_all([session, other])
+    await db.commit()
+    path = "/api/v1/question-gateway/admin/providers/fixture/config"
+
+    def headers(subject):
+        token = create_access_token(subject, extra_claims={"scope": "admin", "jti": session.jti})
+        return {"Authorization": "Bearer " + token}
+
+    async with AsyncClient(base_url=BASE_URL) as client:
+        assert (await client.patch(path, headers=headers(other.id), json={})).status_code == 401
+        assert (await client.patch(path, headers=headers(user.id), json={})).status_code == 403
+        role = AdminRoleAssignment(user_id=user.id, rbac_role="auditor")
+        db.add(role)
+        await db.commit()
+        assert (await client.patch(path, headers=headers(user.id), json={})).status_code == 403
+        role.rbac_role = "academic_manager"
+        await db.commit()
+        assert (await client.patch(path, headers=headers(user.id), json={"cache_ttl_days": 2})).status_code == 200
+        session.mfa_verified = False
+        await db.commit()
+        assert (await client.patch(path, headers=headers(user.id), json={})).status_code == 403
+        for route in ("ssot/admin/overview", "catalog/admin/diagnostics", "bancas/admin/stats",
+                      "subscriptions/admin/overview", "contracts/admin/dashboard", "journey/admin/intelligence"):
+            assert (await client.get("/api/v1/"+route, headers=headers(user.id))).status_code == 403, route
+
+
+@pytest.mark.parametrize("outcome", ["invalid", "conflict", "success"])
+async def test_board_engine_transaction(candidate_user, monkeypatch, outcome):
+    import json
+    from unittest.mock import AsyncMock, create_autospec
+    from app.api.v1.endpoints.board_intelligence import (
+        GenerateBoardQuestionsRequest, generate_calibrated_board_questions,
+    )
+    from app.models.banca_dna import BancaDNAProfile, GeneratedBancaQuestion
+    from app.models.exam import ExamBoard
+    from app.models.question import Question
+    from app.services.ollama_client import ollama_service
+
+    db, user = candidate_user
+    marker = str(uuid.uuid4())
+    board = ExamBoard(name="fixture-" + marker)
+    db.add(board)
+    await db.commit()
+    board_id = board.id
+    result = json.dumps({"statement": marker, "correct_option": "A",
+                         "options": [{"key": k, "text": "fixture " + k} for k in "ABCDE"]})
+    generate = create_autospec(ollama_service.generate_chat_response,
+                               return_value="{}" if outcome == "invalid" else result)
+    monkeypatch.setattr(ollama_service, "generate_chat_response", generate)
+    if outcome == "conflict":
+        monkeypatch.setattr(type(service), "complete_quota_reservation", AsyncMock(side_effect=HTTPException(409)))
+    request = GenerateBoardQuestionsRequest(quantity=1, discipline_name="fixture", topic_title="fixture")
+    if outcome == "success":
+        await generate_calibrated_board_questions(board_id, request, user, db)
+        usage = await service.get_usage_in_cycle(db, user, user.created_at)
+        assert usage[KEY] == 1
+    else:
+        with pytest.raises(HTTPException) as exc:
+            await generate_calibrated_board_questions(board_id, request, user, db)
+        assert exc.value.status_code == (409 if outcome == "conflict" else 502)
+    assert generate.await_count >= 1
+    for model in (Question, GeneratedBancaQuestion, BancaDNAProfile):
+        row = await db.scalar(select(model.id).where(model.board_id == board_id))
+        assert (row is not None) == (outcome == "success")
