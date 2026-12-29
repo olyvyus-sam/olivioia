@@ -1,3 +1,32 @@
+# MOY • Investigação 403 Etapa 02 & Preparação para Ratificação Codex • 29/12/2026
+
+**NO-GO comercial mantido. 40 de 43 itens (93,0%). Pronto para ratificação independente pelo Codex.**
+Checkpoint remoto sincronizado: `e9c6c6904ad181712d28e5bf381fd51f355ac9b5`.
+Commit de correção de teste (sem alterar MFA nem RBAC): `ef81269569fa30499571f6427e23b919e5ad8c83`. Sem push automático, sem alteração produtiva, sem cobrança real.
+
+## Diagnóstico e resolução dos HTTP 403 em `test_etapa02_essential_management.py`
+
+- **Causa raiz comprovada**: o endurecimento fail-closed em `backend/app/services/admin_rbac.py` (`resolve_admin_rbac_role`) atribui o perfil efetivo `readonly` (somente `executive:read`, `reports:read`, `maintenance:read`, `infra:read`) a qualquer conta `User(role=ADMIN)` sem linha explícita em `admin_role_assignments`. O teste legado criava `User(role=ADMIN)` sem `AdminRoleAssignment`, recebendo corretamente `403 Forbidden` em `/api/v1/admin/essential/executive` (`finance:read`) e `/api/v1/admin/essential/users` (`users:read`), mesmo após MFA + CSRF.
+- **Correção aplicada (sem flexibilizar MFA ou RBAC)**:
+  - Atualizado `_mk_user` em `backend/tests/test_etapa02_essential_management.py` para aceitar `rbac_role` explícito e persistir `AdminRoleAssignment` nos testes operacionais (`superadmin`), mantendo fluxo real de TOTP MFA + rotação CSRF e adicionando suporte a API HTTP ativa (`MOY_TEST_API_BASE_URL`).
+  - Adicionado `test_etapa02_admin_without_rbac_assignment_is_readonly_and_blocked`, provando que admin sem `AdminRoleAssignment` continua bloqueado com `403` em `/executive`, `/users` e mutações mesmo após concluir MFA.
+- **Observação adicional**: `test_moy_intelligence_engine.py::test_full_e2e_intelligence_engine_postgres` ainda gera token de estudante para `/intelligence/ufrn/import` (rejeitado com `403 Sessão de estudante não autorizada no Console Administrativo`), confirmando que o bloqueio de escopo admin permanece íntegro.
+
+## Validação para ratificação Codex
+
+- **API HTTP ativa + PostgreSQL 16 descartável na `024_commercial_schema`**:
+  - `test_etapa02_essential_management.py`: **3 passed, 0 failed** contra API HTTP ativa (`moy-ratify-024-test-api`).
+  - Regressão ampliada (11 suítes: `test_etapa02_essential_management`, `test_finance_risk_regressions`, `test_commercial_trial_golive`, `test_plan_entitlements`, `test_moy_commercial_pricing_contract`, `test_moy_native_quote`, `test_b1_security_homologation`, `test_moy_mcp_gateway`, `test_question_gateway`, `test_board_intelligence`, `test_trial_and_subscriptions`): **140 passed, 0 failed, 0 skipped**.
+- **Playwright 5 resoluções** (`1920×1080`, `1366×768`, `1024×768`, `768×1024`, `390×844` em `/`, `/planos`, `/login`, `/register`, zero alterações de frontend desde `62d6468`, zero cobranças): **20/20 aprovadas (`MATRIX_5RES_FAILURES=0`)**.
+- **Evidências sanitizadas**: `/home/olyvyus/moy/staging/evidence-commercial-plg-4079a3a/integration/antigravity-rescue-20261228/ratification-20261229/` (`alembic-024-upgrade.log`, `test-etapa02-active-api.log`, `backend-regression-11suites.log`, `playwright-5res-matrix.log`, `SHA256SUMS`).
+
+## Pendências remanescentes (dependem de autorização do proprietário)
+
+- **Item 40 (PENDENTE)**: execução autorizada do procedimento de backup produtivo restaurável, ensaio `021 -> 024` em clone do banco produtivo, reconciliação de chaves AbacatePay (`ABACATEPAY_CHECKOUT_PUBLIC_KEY`) e versão contratual `1.0-MOY` em produção, publicação por digest e venda piloto.
+- **Itens 42 e 43 (BLOQUEADOS)**: deploy produtivo autorizado e janela real de 72 h.
+
+---
+
 # Correções financeiras OpenCode — 29/12/2026
 
 **NO-GO comercial mantido. 40 de 43 itens. Quatro commits locais após `a5f8685`.** Produção intocada, sem push, sem merge em main, sem cobrança real.
