@@ -1,3 +1,38 @@
+# MOY • Fechamento das Últimas Lacunas Técnicas (Pronto para Ratificação Codex) • 29/12/2026
+
+**NO-GO comercial mantido exclusivamente por decisões/autorizações do proprietário (Itens 40, 42 e 43). Todas as lacunas técnicas de staging foram fechadas. 40 de 43 itens (93,0%).**
+Branch `integration/moy-plg-pci-4079a3a`.
+**SHA funcional consolidado**: `116c18b03990bde17802259ca906b1c672f800a7` (`116c18b`).
+O commit deste arquivo é o checkpoint documental sincronizado via push fast-forward na branch dedicada (sem merge em `main`, sem alteração produtiva, sem cobrança real).
+
+## Par único reconstruído e validado (`116c18b`) + Rollback preservado
+
+- **Candidato ativo (`:3061`, `116c18b`)**:
+  - `moy-backend-commercial-p0:116c18b` `sha256:e5ca71f32272a6b26fac6921a4277d7641b6edd27aabe3de74f2aaca728f7307` (`BUILD_GIT_SHA=116c18b03990bde17802259ca906b1c672f800a7`)
+  - `moy-frontend-commercial-p0:116c18b` `sha256:c952a77f9e1fb6ed327e2b896e065aca3a9fe79704831cdb1b25217e93f871de`
+  - `/api/v1/health`: **7/7 serviços `healthy`** (`api`, `database`, `redis`, `qdrant`, `ollama`, `mcp`, `moy_mcp_pci`).
+- **Pares de rollback preservados**: `babccf6`, `62d6468`, `27744d9`.
+
+## Lacunas técnicas fechadas nesta rodada
+
+1. **Matriz Financeira Playwright nas 5 resoluções oficiais (`1920×1080`, `1366×768`, `1024×768`, `768×1024`, `390×844`) — `FINANCIAL_MATRIX_5RES_FAILURES=0`**:
+   - Executada em ambiente isolado com **transporte simulado (`SIMULATED_PLAYWRIGHT_ROUTE`)**, explicitamente distinto das evidências de webhooks DEV autênticos anteriores. Zero cobranças reais enviadas ao gateway; conta sintética removida ao final.
+   - Validados: bloqueio `403 ACCESS_EXPIRED` + modal de trial expirado; os 3 planos (`TRIMESTRAL` PIX `123,40`, `SEMESTRAL` PIX `220,71`, `ANUAL` PIX `359,91`); cotações de cartão com parcelas/tarifas/totais (`3x 141,71`, `6x 269,92`, `12x 484,69`) e 4 inputs do checkout transparente `#moy-card`; contrato eletrônico `1.0-MOY`; 10/10 combinações PIX + Cartão nas 5 resoluções (foco, viewport, sem interceptação, sem overflow, CTA habilitado, 0 `pageErrors`); estado de pagamento pendente simulado e recuperação simulada de acesso (`SUBSCRIPTION_ACTIVE`, modal encerrado).
+2. **Teste E2E Intelligence Engine (`backend/tests/test_moy_intelligence_engine.py`, commit `116c18b`)**:
+   - Corrigida a preparação das operações administrativas (`/ufrn/import`, `/control-center/summary`, `/contests/bootstrap`) para usar sessão administrativa real (`POST /api/v1/auth/admin/login` + `AdminRoleAssignment(rbac_role="superadmin")` + TOTP MFA + CSRF em cliente isolado), preservando os testes negativos de bloqueio `403` para sessão de estudante e token sem escopo admin. **Resultado: 5 passed, 0 failed**.
+3. **Ensaio completo `021 -> 024`, backup/restauração e rollback em banco descartável representativo (`TASK4_ALL_PASSED`)**:
+   - Banco descartável `021_b5_contracts_parity` semeado -> `pg_dump -Fc` (`366181` bytes, SHA-256 `fde8a270c33015f9f3c08294d3df45d5467e217161611416bbb589723f7e83e3`) -> restauração verificada (`96/96` tabelas, `rev=021_b5_contracts_parity`) -> `alembic upgrade head` (`021 -> 022 -> 023 -> 024_commercial_schema`, histórico `generated_by_user_id=NULL`, `text` em `study_plan_items/study_plans/topics`) -> `alembic downgrade 023_banca_question_user` -> re-`upgrade 024_commercial_schema` -> rollback integral via restauração do dump `021` (`rev=021_b5_contracts_parity`, `users=1`). Bancos descartáveis removidos ao final.
+4. **Evidências sanitizadas com `SHA256SUMS`**:
+   - `/home/olyvyus/moy/staging/evidence-commercial-plg-4079a3a/integration/antigravity-rescue-20261228/closure-20261229/` (`financial-matrix-5res-simulated.log`, `test-intelligence-engine-e2e.log`, `images-116c18b.txt`, `candidate-116c18b-health.log`, `rehearsal-021-to-024.log`, `SHA256SUMS`).
+
+## Pendências entregues ao Codex (exclusivamente decisões/autorizações do proprietário)
+
+- **Item 40 (PENDENTE — decisão do proprietário)**: disponibilizar `ABACATEPAY_CHECKOUT_PUBLIC_KEY` da conta PROD correta em cofre, definir privilégios administrativos/MFA das 3 contas admin em PROD, aprovar a transição da versão contratual MOY vigente em PROD para `1.0-MOY` (hash `b82d4f10…`) e autorizar o ensaio/execução do backup + transição `021 -> 024` + publicação por digest em produção.
+- **Item 42 (BLOQUEADO — autorização explícita)**: deploy produtivo, ativação comercial e venda piloto com liquidação real.
+- **Item 43 (BLOQUEADO — pós-publicação)**: monitoramento 72 h após o Item 42.
+
+---
+
 # MOY • Investigação 403 Etapa 02 & Preparação para Ratificação Codex • 29/12/2026
 
 **NO-GO comercial mantido. 40 de 43 itens (93,0%). Pronto para ratificação independente pelo Codex.**

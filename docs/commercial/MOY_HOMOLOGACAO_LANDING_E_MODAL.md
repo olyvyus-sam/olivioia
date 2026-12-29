@@ -148,3 +148,11 @@ Quatro commits locais após `a5f8685`: `5ec41e7` (checkout PIX: timeout 504, con
 Validação isolada: 43 testes direcionados aprovados após o último diff; suíte ampliada com 134 testes aprovada na rodada anterior; exercício em PostgreSQL 16 descartável com `REAL_DB_OK`. Não houve push, merge em main, cobrança ou alteração produtiva.
 
 Permanecem pendentes: matriz financeira Playwright nas cinco resoluções (cenários suplementares separados dos ratificados); ensaio completo do item 40 (backup restaurável, 021→024 em clone autorizado, publicação por digest, validação, reversão, venda piloto e conciliação) e revisão independente de encerramento. Itens 42 e 43 seguem bloqueados. Total mantido em **40 de 43**. Procedimento operacional de referência no topo de `AGENT_HANDOFF.md`.
+## Fechamento técnico para ratificação Codex — 29/12/2026 (`116c18b`)
+
+Todas as lacunas técnicas de staging encerradas sobre o SHA funcional `116c18b03990bde17802259ca906b1c672f800a7` (sem flexibilizar MFA/RBAC, sem alteração produtiva, sem cobrança real):
+- **Matriz Financeira Playwright (5 resoluções oficiais, transporte simulado)**: `FINANCIAL_MATRIX_5RES_FAILURES=0` (`1920×1080`, `1366×768`, `1024×768`, `768×1024`, `390×844`; modal trial expirado `403 ACCESS_EXPIRED`, 3 planos PIX/Cartão, parcelas/tarifas/totais `141,71` / `269,92` / `484,69`, contrato `1.0-MOY`, checkout transparente `#moy-card`, estado pendente simulado e recuperação simulada de acesso). Evidência separada dos webhooks DEV autênticos.
+- **E2E Intelligence Engine**: `test_moy_intelligence_engine.py` **5/5 passed** com sessão admin+MFA+RBAC e bloqueio `403` de estudante preservado (além dos **140/140** já ratificados em `ef81269`).
+- **Par único `116c18b`**: imagens reconstruídas com `BUILD_GIT_SHA=116c18b03990bde17802259ca906b1c672f800a7`, 7/7 serviços `healthy` em `:3061`, pares de rollback preservados.
+- **Ensaio `021 -> 024` + backup/restore + rollback**: `TASK4_ALL_PASSED` em banco descartável (`pg_dump -Fc`, restauração `96/96` tabelas, upgrade `021 -> 024`, downgrade `023`, re-upgrade `024`, rollback por restauração do dump `021`).
+- **Checklist mantido em 40/43 (93,0%)**: restam exclusivamente decisões/autorizações do proprietário (**40** pendente; **42** e **43** bloqueados). Evidências em `closure-20261229/SHA256SUMS`.
