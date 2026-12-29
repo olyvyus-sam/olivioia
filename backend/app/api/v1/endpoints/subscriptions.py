@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Annotated, Any, Dict, List, Optional
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -251,32 +251,54 @@ async def create_pix_checkout(
     return result
 
 
+async def _require_admin_finance_context(request: Request, db: AsyncSession, current_user: User) -> None:
+    """Toda consulta intercontas exige sessão administrativa real, MFA e finance:read."""
+    from app.services.admin_rbac import (
+        enforce_admin_mfa_verified,
+        get_current_admin_context,
+    )
+
+    if current_user.role != UserRoleEnum.ADMIN:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Acesso negado a esta cobrança PIX.")
+    ctx = await get_current_admin_context(request, db)
+    enforce_admin_mfa_verified(ctx.session)
+    if "finance:read" not in ctx.permissions:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Permissão finance:read obrigatória para consulta intercontas.",
+        )
+    if ctx.user.id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Sessão administrativa divergente.")
+
+
 @router.get("/pix/status/{payment_id}")
 async def check_pix_payment_status(
     payment_id: str,
+    request: Request,
     current_user: Annotated[User, Depends(get_current_user)],
     db: AsyncSession = Depends(get_db),
 ):
     """Consulta status em tempo real de uma cobrança PIX na AbacatePay e sincroniza estados terminais não pagos."""
-    # Garante isolamento entre contas: usuário comum só consulta cobranças próprias
-    if current_user.role != UserRoleEnum.ADMIN:
-        owner_row = (
-            await db.execute(
-                sa_text(
-                    "SELECT user_id FROM pix_discount_usages WHERE provider_payment_id = :pid "
-                    "UNION ALL "
-                    "SELECT user_id FROM customer_contracts WHERE external_payment_id = :pid "
-                    "UNION ALL "
-                    "SELECT user_id FROM subscriptions WHERE external_payment_id = :pid "
-                    "LIMIT 1"
-                ),
-                {"pid": payment_id},
-            )
-        ).mappings().first()
-        if not owner_row:
+    # Garante isolamento entre contas: usuário comum só consulta cobranças próprias.
+    # Consulta intercontas só é permitida com sessão administrativa + MFA + finance:read.
+    owner_row = (
+        await db.execute(
+            sa_text(
+                "SELECT user_id FROM pix_discount_usages WHERE provider_payment_id = :pid "
+                "UNION ALL "
+                "SELECT user_id FROM customer_contracts WHERE external_payment_id = :pid "
+                "UNION ALL "
+                "SELECT user_id FROM subscriptions WHERE external_payment_id = :pid "
+                "LIMIT 1"
+            ),
+            {"pid": payment_id},
+        )
+    ).mappings().first()
+    is_owner = bool(owner_row and str(owner_row["user_id"]) == str(current_user.id))
+    if not is_owner:
+        if not owner_row and current_user.role != UserRoleEnum.ADMIN:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Cobrança PIX não encontrada.")
-        if str(owner_row["user_id"]) != str(current_user.id):
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Acesso negado a esta cobrança PIX.")
+        await _require_admin_finance_context(request, db, current_user)
 
     result = await payment_provider.check_transparent_status(payment_id)
     raw_status = str(
@@ -291,6 +313,13 @@ async def check_pix_payment_status(
                 "WHERE provider_payment_id = :pid AND status = 'PENDING'"
             ),
             {"st": raw_status, "pid": payment_id},
+        )
+        await db.execute(
+            sa_text(
+                "UPDATE customer_contracts SET payment_status = :st, updated_at = NOW() "
+                "WHERE external_payment_id = :pid AND payment_status = 'pending'"
+            ),
+            {"st": raw_status.lower(), "pid": payment_id},
         )
         db.add(SubscriptionEvent(
             user_id=current_user.id,
@@ -654,19 +683,232 @@ def _verify_abacatepay_signature(raw_body: bytes, signature_header: str) -> bool
 
 
 _COMPLETED_EVENTS = {"transparent.completed", "checkout.completed", "billing.paid", "pix.paid"}
+_REFUND_EVENTS = {
+    "transparent.refunded", "checkout.refunded", "billing.refunded", "charge.refunded",
+    "transparent.chargeback", "checkout.chargeback", "billing.chargeback",
+}
+_LOST_EVENTS = {"checkout.lost", "transparent.lost", "billing.lost"}
+_TERMINAL_PAYMENT_STATES = {
+    "refunded", "chargeback", "disputed_lost", "failed", "cancelled", "canceled",
+}
+_APPROVED_PAYMENT_STATES = {"APPROVED", "PAID", "COMPLETED"}
 
 
-async def _check_duplicate_payment(db: AsyncSession, payment_id: str, event_name: str, moy: bool):
-    """Serialize events for one payment until the transaction finishes."""
-    if moy:
-        await db.execute(sa_text("SELECT pg_advisory_xact_lock(hashtext(:pid))"), {"pid":payment_id})
+def _payment_event_status(inner_obj: dict, data_obj: dict, payload: dict) -> str:
+    for obj in (inner_obj, data_obj, payload):
+        if isinstance(obj, dict) and obj.get("status") is not None:
+            return str(obj.get("status") or "").strip().upper()
+    return ""
+
+
+def _validate_moy_webhook_event(event_name: str, payload: dict, data_obj: dict, inner_obj: dict) -> None:
+    """Valida ambiente e aprovação para TODOS os eventos MOY aceitos, não só um subtipo."""
+    env_name = str(settings.ENVIRONMENT or "").strip().lower()
+    is_production = env_name == "production"
+    flags: list[bool] = []
+    if isinstance(payload, dict) and "devMode" in payload:
+        flags.append(bool(payload.get("devMode")))
+    for container in (data_obj, inner_obj):
+        if isinstance(container, dict) and "devMode" in container:
+            flags.append(bool(container.get("devMode")))
+    if is_production:
+        # Em produção nenhum evento sandbox pode ser aceito.
+        if any(flags):
+            raise HTTPException(status_code=400, detail="Ambiente da cobrança divergente.")
+    else:
+        # Fora de produção o evento precisa ser explicitamente sandbox (devMode=true).
+        if not flags or not all(flags):
+            raise HTTPException(status_code=400, detail="Ambiente da cobrança divergente.")
     if event_name in _COMPLETED_EVENTS:
-        existing_sub = (
-            await db.execute(select(Subscription).where(Subscription.external_payment_id == payment_id))
-        ).scalar_one_or_none()
-        if existing_sub:
-            return {"received": True, "action": "already_processed", "subscription_id": str(existing_sub.id)}
-    return None
+        if _payment_event_status(inner_obj, data_obj, payload) not in _APPROVED_PAYMENT_STATES:
+            raise HTTPException(status_code=409, detail="Pagamento sem aprovação.")
+
+
+async def _fetch_pix_row(db: AsyncSession, payment_id: str):
+    return (
+        await db.execute(
+            sa_text(
+                "SELECT id, user_id, plan_code, status, "
+                "coalesce(to_jsonb(p)->>'final_amount_cents',to_jsonb(p)->>'final_price_cents',"
+                "to_jsonb(p)->>'discounted_price_cents') AS final_amount_cents "
+                "FROM pix_discount_usages p WHERE provider_payment_id = :pid LIMIT 1"
+            ),
+            {"pid": payment_id},
+        )
+    ).mappings().first()
+
+
+async def _fetch_contract_row(db: AsyncSession, payment_id: str, contract_id: str | None = None):
+    params: dict = {"pid": payment_id}
+    clause = "c.external_payment_id = :pid"
+    if contract_id:
+        try:
+            normalized_cid = str(uuid.UUID(str(contract_id)))
+        except (TypeError, ValueError):
+            normalized_cid = None
+        if normalized_cid:
+            params["cid"] = normalized_cid
+            clause = "(c.external_payment_id = :pid OR (c.id = :cid AND c.external_payment_id IS NULL))"
+    return (
+        await db.execute(
+            sa_text(
+                "SELECT c.id, c.user_id, c.contract_number, c.contract_status, c.payment_status, "
+                "c.subscription_status, c.external_payment_id, o.plan_code, o.final_price_cents, "
+                "o.payment_method, o.original_price_cents, "
+                "EXISTS(SELECT 1 FROM contract_acceptances a WHERE a.contract_id=c.id "
+                "AND a.user_id=c.user_id AND a.content_sha256=c.content_sha256) accepted "
+                "FROM customer_contracts c JOIN commercial_offer_snapshots o ON o.id = c.offer_snapshot_id "
+                "WHERE " + clause + " LIMIT 1"
+            ),
+            params,
+        )
+    ).mappings().first()
+
+
+async def _bind_contract_payment_if_needed(db: AsyncSession, contract_row, payment_id: str):
+    if not contract_row:
+        return None
+    if contract_row.get("external_payment_id"):
+        return contract_row
+    await db.execute(
+        sa_text(
+            "UPDATE customer_contracts SET external_payment_id=:pid, updated_at=now() "
+            "WHERE id=:cid AND external_payment_id IS NULL"
+        ),
+        {"pid": payment_id, "cid": str(contract_row["id"])},
+    )
+    bound = dict(contract_row)
+    bound["external_payment_id"] = payment_id
+    return bound
+
+
+async def _reconcile_confirmed_revenue(
+    db: AsyncSession, *, user_id, plan_code: str, payment_id: str,
+    paid_amount_cents: int, fee: int | None, contract_row, now: datetime,
+) -> str:
+    from app.models.essential_ops import FinancialRevenue
+
+    existing = (
+        await db.execute(select(FinancialRevenue).where(FinancialRevenue.gateway_tx_id == payment_id))
+    ).scalar_one_or_none()
+    if existing is not None:
+        if fee is not None and existing.status == "confirmed" and int(existing.fee_cents) != fee:
+            existing.fee_cents = fee
+            existing.net_cents = max(0, int(existing.gross_cents) - fee)
+            return "revenue_updated"
+        return "revenue_exists"
+    if fee is None:
+        return "revenue_awaiting_fee"
+    original = int(contract_row.get("original_price_cents") or paid_amount_cents) if contract_row else paid_amount_cents
+    method = "pix" if contract_row and str(contract_row.get("payment_method") or "").startswith("PIX") else "card"
+    db.add(FinancialRevenue(
+        user_id=user_id, plan_code=plan_code, payment_method=method,
+        gateway_tx_id=payment_id, status="confirmed", gross_cents=paid_amount_cents,
+        fee_cents=fee, net_cents=max(0, paid_amount_cents - fee),
+        competence_date=now.date(), received_at=now,
+        discount_cents=max(0, original - paid_amount_cents),
+    ))
+    return "revenue_created"
+
+
+async def _apply_reversal_state(
+    db: AsyncSession, *, payment_id: str, event_name: str, now: datetime,
+    payment_status: str, pix_status: str, revenue_status: str, action_base: str,
+    contract_id: str | None = None,
+) -> dict:
+    """Coordena estorno/disputa perdida antes ou depois da confirmação, de forma idempotente."""
+    existing_sub = (
+        await db.execute(select(Subscription).where(Subscription.external_payment_id == payment_id))
+    ).scalar_one_or_none()
+    contract_row = await _fetch_contract_row(db, payment_id, contract_id)
+    contract_row = await _bind_contract_payment_if_needed(db, contract_row, payment_id)
+    pix_row = await _fetch_pix_row(db, payment_id)
+    target_user_id = (
+        existing_sub.user_id if existing_sub else
+        (contract_row.get("user_id") if contract_row else None) or
+        (pix_row.get("user_id") if pix_row else None)
+    )
+    changed = False
+    revoked = 0
+    if existing_sub and existing_sub.status != AccessStateEnum.SUBSCRIPTION_EXPIRED.value:
+        existing_sub.status = AccessStateEnum.SUBSCRIPTION_EXPIRED.value
+        changed = True
+    if existing_sub:
+        ents = list((await db.execute(
+            select(AccessEntitlement).where(
+                AccessEntitlement.user_id == existing_sub.user_id,
+                AccessEntitlement.source == f"abacatepay_webhook:{payment_id}",
+                AccessEntitlement.status == AccessStateEnum.SUBSCRIPTION_ACTIVE.value,
+            )
+        )).scalars().all())
+        for ent in ents:
+            ent.status = AccessStateEnum.SUBSCRIPTION_EXPIRED.value
+            if ent.expires_at and ent.expires_at > now:
+                ent.expires_at = now
+        revoked = len(ents)
+        if revoked:
+            changed = True
+    res_contract = await db.execute(
+        sa_text(
+            "UPDATE customer_contracts SET payment_status=:pst, contract_status='closed', "
+            "subscription_status='inactive', updated_at=:now "
+            "WHERE external_payment_id=:pid AND (payment_status IS DISTINCT FROM :pst "
+            "OR contract_status IS DISTINCT FROM 'closed' OR subscription_status IS DISTINCT FROM 'inactive')"
+        ),
+        {"pst": payment_status, "now": now, "pid": payment_id},
+    )
+    if (getattr(res_contract, "rowcount", 0) or 0) > 0:
+        changed = True
+    res_pix = await db.execute(
+        sa_text(
+            "UPDATE pix_discount_usages SET status = :st, updated_at = :now "
+            "WHERE provider_payment_id = :pid AND status IS DISTINCT FROM :st"
+        ),
+        {"st": pix_status, "now": now, "pid": payment_id},
+    )
+    if (getattr(res_pix, "rowcount", 0) or 0) > 0:
+        changed = True
+    res_rev = await db.execute(
+        sa_text(
+            "UPDATE financial_revenues SET status = :st, updated_at = :now "
+            "WHERE gateway_tx_id = :pid AND status IS DISTINCT FROM :st"
+        ),
+        {"st": revenue_status, "now": now, "pid": payment_id},
+    )
+    if (getattr(res_rev, "rowcount", 0) or 0) > 0:
+        changed = True
+    has_any_record = bool(existing_sub or contract_row or pix_row)
+    if not has_any_record:
+        return {"received": True, "action": f"{action_base}_unmatched_ignored", "payment_id": payment_id}
+    if not changed:
+        return {
+            "received": True,
+            "action": "already_reversed",
+            "payment_id": payment_id,
+            **({"subscription_id": str(existing_sub.id)} if existing_sub else {}),
+        }
+    db.add(SubscriptionEvent(
+        user_id=target_user_id,
+        event_type=f"ABACATEPAY_{event_name.upper().replace('.', '_')}",
+        event_metadata={
+            "payment_id": payment_id,
+            "payment_status": payment_status,
+            "pix_status": pix_status,
+            "revenue_status": revenue_status,
+            "revoked_entitlements": revoked,
+            "pre_confirmation": existing_sub is None,
+            **({"subscription_id": str(existing_sub.id)} if existing_sub else {}),
+        },
+    ))
+    await db.commit()
+    action = f"{action_base}_revoked" if existing_sub else f"{action_base}_recorded_before_confirmation"
+    return {
+        "received": True,
+        "action": action,
+        "payment_id": payment_id,
+        "revoked_entitlements": revoked,
+        **({"subscription_id": str(existing_sub.id)} if existing_sub else {}),
+    }
 
 
 @router.post("/webhooks/abacatepay", status_code=status.HTTP_200_OK)
@@ -721,7 +963,6 @@ async def abacatepay_payment_webhook(
             detail="Evento sandbox (devMode=true) rejeitado em ambiente de produção.",
         )
     data_obj = payload.get("data") or {}
-    # AbacatePay pode enviar o objeto direto em data ou aninhado em data.billing / data.transparent / data.checkout
     inner_obj = (
         data_obj.get("transparent")
         or data_obj.get("checkout")
@@ -735,50 +976,46 @@ async def abacatepay_payment_webhook(
         return {"received": True, "action": "ignored_no_payment_id"}
 
     now = datetime.now(timezone.utc)
-
     moy = settings.BRAND_NAME.strip().casefold() == "moy"
     if moy:
         if not x_webhook_signature:
             raise HTTPException(401, "Assinatura necessária.")
-        if event_name == "transparent.completed" and payload.get("apiVersion") == 2:
-            expected_dev = settings.ENVIRONMENT == "staging"
-            if payload.get("devMode") is not expected_dev or inner_obj.get("devMode", expected_dev) is not expected_dev:
-                raise HTTPException(400, "Ambiente da cobrança divergente.")
-            if inner_obj.get("status") not in {"APPROVED", "PAID"}:
-                raise HTTPException(409, "Pagamento sem aprovação.")
-        if settings.ENVIRONMENT == "staging" and not is_dev_mode:
-            raise HTTPException(400, "Evento fora do ambiente de teste.")
-    prior = await _check_duplicate_payment(db, payment_id, event_name, moy)
-    if prior is not None:
-        return prior
+        _validate_moy_webhook_event(event_name, payload, data_obj, inner_obj)
+        await db.execute(sa_text("SELECT pg_advisory_xact_lock(hashtext(:pid))"), {"pid": payment_id})
+
     if event_name in _COMPLETED_EVENTS:
-        pix_row = (
-            await db.execute(
-                sa_text("SELECT id, user_id, plan_code, coalesce(to_jsonb(p)->>'final_amount_cents',to_jsonb(p)->>'final_price_cents',to_jsonb(p)->>'discounted_price_cents') AS final_amount_cents FROM pix_discount_usages p WHERE provider_payment_id = :pid LIMIT 1"),
-                {"pid": payment_id},
-            )
-        ).mappings().first()
-
-        contract_row = (
-            await db.execute(
-                sa_text(
-                    "SELECT c.user_id, o.plan_code, o.final_price_cents, o.payment_method, o.original_price_cents, EXISTS(SELECT 1 FROM contract_acceptances a WHERE a.contract_id=c.id AND a.user_id=c.user_id AND a.content_sha256=c.content_sha256) accepted "
-                    "FROM customer_contracts c JOIN commercial_offer_snapshots o ON o.id = c.offer_snapshot_id "
-                    "WHERE c.external_payment_id = :pid LIMIT 1"
-                ),
-                {"pid": payment_id},
-            )
-        ).mappings().first()
-
+        pix_row = await _fetch_pix_row(db, payment_id)
+        contract_row = await _fetch_contract_row(db, payment_id, metadata.get("contract_id"))
         if moy:
-            if not contract_row or not contract_row["accepted"]:
+            if contract_row and metadata.get("contract_id") and str(contract_row.get("id")) != str(metadata.get("contract_id")):
+                raise HTTPException(400, "Contrato divergente no pagamento.")
+            contract_row = await _bind_contract_payment_if_needed(db, contract_row, payment_id)
+            if not contract_row or not contract_row.get("accepted"):
                 raise HTTPException(409, "Aceite não localizado.")
-            pix_row = None
             if type(inner_obj.get("amount")) is not int or inner_obj["amount"] != contract_row["final_price_cents"]:
                 raise HTTPException(400, "Valor pago divergente.")
-            if contract_row["payment_method"].startswith("Cartão"):
+            if str(contract_row.get("payment_method") or "").startswith("Cartão"):
                 if inner_obj.get("customerFee") != inner_obj["amount"] - contract_row["original_price_cents"]:
                     raise HTTPException(409, "Repasse divergente.")
+            # Estado terminal de estorno/disputa perdida nunca pode ser reativado por reentrega.
+            if str(contract_row.get("payment_status") or "").lower() in _TERMINAL_PAYMENT_STATES:
+                db.add(SubscriptionEvent(
+                    user_id=contract_row.get("user_id"),
+                    event_type="ABACATEPAY_COMPLETED_BLOCKED_BY_TERMINAL_STATE",
+                    event_metadata={
+                        "event": event_name, "payment_id": payment_id,
+                        "payment_status": str(contract_row.get("payment_status")),
+                    },
+                ))
+                await db.commit()
+                return {"received": True, "action": "terminal_state_preserved",
+                        "payment_status": str(contract_row.get("payment_status"))}
+            # Contrato é a fonte canônica MOY; não misturar com legado PIX.
+            pix_row = None
+        else:
+            if pix_row and str(pix_row.get("status") or "").upper() in {"REFUNDED", "DISPUTED_LOST", "CHARGEBACK"}:
+                return {"received": True, "action": "terminal_state_preserved"}
+
         user_id = (
             (pix_row["user_id"] if pix_row and pix_row.get("user_id") else None)
             or (contract_row["user_id"] if contract_row and contract_row.get("user_id") else None)
@@ -823,6 +1060,7 @@ async def abacatepay_payment_webhook(
         # Validação de valor pago contra preço canônico do plano/contrato (em centavos inteiros)
         from app.services.plan_pricing import pix_price_cents
         raw_paid_amount = inner_obj.get("amount") if inner_obj.get("amount") is not None else data_obj.get("amount")
+        paid_amount_cents = None
         if raw_paid_amount is not None:
             try:
                 paid_amount_cents = int(raw_paid_amount)
@@ -850,6 +1088,46 @@ async def abacatepay_payment_webhook(
                 ))
                 await db.commit()
                 raise HTTPException(status_code=400, detail="Valor pago divergente do plano contratado.")
+        if paid_amount_cents is None and contract_row and contract_row.get("final_price_cents") is not None:
+            paid_amount_cents = int(contract_row["final_price_cents"])
+        if paid_amount_cents is None:
+            raise HTTPException(status_code=400, detail="Valor de pagamento ausente no webhook.")
+
+        existing_sub = (
+            await db.execute(select(Subscription).where(Subscription.external_payment_id == payment_id))
+        ).scalar_one_or_none()
+        if existing_sub is not None:
+            if moy:
+                from app.services.contracts_service import finalize_contract_on_payment_confirmed
+                contract_number = contract_row.get("contract_number") if contract_row else None
+                if contract_row and str(contract_row.get("contract_status") or "") != "active":
+                    contract_number = await finalize_contract_on_payment_confirmed(db, payment_id, schema_ready=True)
+                    if not contract_number:
+                        raise HTTPException(409, "Contrato não formalizado.")
+                fee = _processing_fee(inner_obj, paid_amount_cents)
+                revenue_action = await _reconcile_confirmed_revenue(
+                    db, user_id=user_id, plan_code=plan_code, payment_id=payment_id,
+                    paid_amount_cents=paid_amount_cents, fee=fee, contract_row=contract_row, now=now,
+                )
+                if revenue_action in {"revenue_created", "revenue_updated"}:
+                    db.add(SubscriptionEvent(
+                        user_id=user_id,
+                        event_type="ABACATEPAY_REVENUE_RECONCILED",
+                        event_metadata={
+                            "payment_id": payment_id, "fee_cents": fee,
+                            "gross_cents": paid_amount_cents,
+                            "net_cents": max(0, paid_amount_cents - (fee or 0)),
+                            "source": "webhook_redelivery",
+                        },
+                    ))
+                    await db.commit()
+                    return {"received": True, "action": revenue_action,
+                            "subscription_id": str(existing_sub.id),
+                            "contract_number": contract_number}
+                return {"received": True, "action": "already_processed",
+                        "subscription_id": str(existing_sub.id),
+                        "contract_number": contract_number}
+            return {"received": True, "action": "already_processed", "subscription_id": str(existing_sub.id)}
 
         # Não ativa assinatura para conta bloqueada administrativamente
         target_user = (await db.execute(select(User).where(User.id == user_id))).scalar_one_or_none()
@@ -875,14 +1153,11 @@ async def abacatepay_payment_webhook(
             )
 
         if moy:
-            from app.models.essential_ops import FinancialRevenue
             fee = _processing_fee(inner_obj, paid_amount_cents)
-            if fee is not None:
-                db.add(FinancialRevenue(user_id=user_id,plan_code=plan_code,
-                    payment_method="pix" if contract_row["payment_method"].startswith("PIX") else "card",
-                    gateway_tx_id=payment_id,status="confirmed",gross_cents=paid_amount_cents,
-                    fee_cents=fee,net_cents=paid_amount_cents-fee,competence_date=now.date(),
-                    discount_cents=max(0,contract_row["original_price_cents"]-paid_amount_cents)))
+            await _reconcile_confirmed_revenue(
+                db, user_id=user_id, plan_code=plan_code, payment_id=payment_id,
+                paid_amount_cents=paid_amount_cents, fee=fee, contract_row=contract_row, now=now,
+            )
         db.add(Subscription(
             user_id=user_id, plan_id=plan.id, status="active",
             starts_at=now, expires_at=expires_at, payment_provider="abacatepay", external_payment_id=payment_id,
@@ -898,7 +1173,7 @@ async def abacatepay_payment_webhook(
         ))
         from app.services.contracts_service import finalize_contract_on_payment_confirmed
         if moy:
-            # A formalização confirma a transação junto com assinatura e acesso.
+            # Confirmação do contrato e ativação de assinatura/acesso/receita no mesmo commit.
             contract_number = await finalize_contract_on_payment_confirmed(db, payment_id, schema_ready=True)
             if not contract_number:
                 raise HTTPException(409, "Contrato não formalizado.")
@@ -916,62 +1191,31 @@ async def abacatepay_payment_webhook(
             "contract_number": contract_number,
         }
 
-    if event_name in ("transparent.refunded", "checkout.refunded", "billing.refunded", "charge.refunded"):
-        existing_sub = (
-            await db.execute(select(Subscription).where(Subscription.external_payment_id == payment_id))
-        ).scalar_one_or_none()
-        if not existing_sub:
-            return {"received": True, "action": "refund_unmatched_ignored", "payment_id": payment_id}
-        if existing_sub.status == AccessStateEnum.SUBSCRIPTION_EXPIRED.value:
-            return {"received": True, "action": "already_refunded", "subscription_id": str(existing_sub.id)}
-
-        # Atualiza assinatura, revoga SOMENTE o entitlement desta compra e marca uso PIX na MESMA transação
-        existing_sub.status = AccessStateEnum.SUBSCRIPTION_EXPIRED.value
-        target_source = f"abacatepay_webhook:{payment_id}"
-        ents_to_revoke = list(
-            (
-                await db.execute(
-                    select(AccessEntitlement).where(
-                        AccessEntitlement.user_id == existing_sub.user_id,
-                        AccessEntitlement.source == target_source,
-                        AccessEntitlement.status == AccessStateEnum.SUBSCRIPTION_ACTIVE.value,
-                    )
-                )
-            ).scalars().all()
+    is_refund_event = (
+        event_name in _REFUND_EVENTS
+        or event_name.endswith(".refunded")
+        or event_name.endswith(".chargeback")
+    )
+    is_lost_event = (
+        event_name in _LOST_EVENTS
+        or event_name.endswith(".lost")
+        or (("dispute" in event_name or "disputed" in event_name) and "lost" in event_name)
+    )
+    if is_refund_event and "chargeback" not in event_name:
+        return await _apply_reversal_state(
+            db, payment_id=payment_id, event_name=event_name, now=now,
+            payment_status="refunded", pix_status="REFUNDED", revenue_status="refunded",
+            action_base="refund", contract_id=metadata.get("contract_id"),
         )
-        for ent in ents_to_revoke:
-            ent.status = AccessStateEnum.SUBSCRIPTION_EXPIRED.value
-            if ent.expires_at and ent.expires_at > now:
-                ent.expires_at = now
 
-        await db.execute(
-            sa_text(
-                "UPDATE pix_discount_usages SET status = 'REFUNDED', updated_at = NOW() "
-                "WHERE provider_payment_id = :pid AND status IN ('PENDING', 'CONFIRMED')"
-            ),
-            {"pid": payment_id},
+    if is_lost_event or "chargeback" in event_name:
+        return await _apply_reversal_state(
+            db, payment_id=payment_id, event_name=event_name, now=now,
+            payment_status="disputed_lost", pix_status="DISPUTED_LOST", revenue_status="chargeback",
+            action_base="dispute_lost", contract_id=metadata.get("contract_id"),
         )
-        db.add(SubscriptionEvent(
-            user_id=existing_sub.user_id,
-            event_type=f"ABACATEPAY_{event_name.upper()}",
-            event_metadata={
-                "payment_id": payment_id,
-                "subscription_id": str(existing_sub.id),
-                "revoked_entitlements": len(ents_to_revoke),
-                "source_filter": target_source,
-            },
-        ))
-        await db.commit()
-        return {
-            "received": True,
-            "action": "subscription_and_entitlement_revoked",
-            "subscription_id": str(existing_sub.id),
-            "revoked_entitlements": len(ents_to_revoke),
-        }
 
     terminal_non_paid_map = {
-        "checkout.lost": "DISPUTED_LOST",
-        "transparent.lost": "DISPUTED_LOST",
         "transparent.expired": "EXPIRED",
         "checkout.expired": "EXPIRED",
         "billing.expired": "EXPIRED",

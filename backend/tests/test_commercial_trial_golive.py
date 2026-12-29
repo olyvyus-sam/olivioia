@@ -119,23 +119,25 @@ async def test_webhook_rejects_divergent_payment_amount():
         "data": {
             "id": "pay_tampered_1",
             "amount": 100,
+            "status": "PAID",
             "metadata": {"user_id": str(uid), "plan_code": "TRIMESTRAL"},
         },
     })
 
-    # Reserva de idempotência, assinatura, PIX, contrato aceito e plano.
-    r_none = MagicMock()
-    r_none.scalar_one_or_none.return_value = None
-    r_map_none = MagicMock()
-    r_map_none.mappings.return_value.first.return_value = None
-    r_plan = MagicMock()
-    r_plan.scalar_one_or_none.return_value = plan
+    def _res(mapping=None, scalar=None):
+        r = MagicMock()
+        r.mappings.return_value.first.return_value = mapping
+        r.scalar_one_or_none.return_value = scalar
+        return r
 
     db = AsyncMock()
-    contract = MagicMock()
-    contract.mappings.return_value.first.return_value = dict(user_id=uid, accepted=True,
-        plan_code="TRIMESTRAL", final_price_cents=12340, payment_method="PIX")
-    db.execute = AsyncMock(side_effect=[None, r_none, r_map_none, contract, r_plan])
+    contract = _res(mapping=dict(
+        id=uuid.uuid4(), user_id=uid, accepted=True, plan_code="TRIMESTRAL",
+        final_price_cents=12340, payment_method="PIX", original_price_cents=12990,
+        contract_status="awaiting_payment", payment_status="pending",
+        external_payment_id="pay_tampered_1", contract_number="OLV-2026-000001",
+    ))
+    db.execute = AsyncMock(side_effect=[None, _res(), contract])
     db.add = MagicMock()
 
     with patch.object(settings, "BRAND_NAME", "MOY"), patch.object(settings, "ABACATEPAY_WEBHOOK_SECRET", "test_wh_secret"):
@@ -162,27 +164,25 @@ async def test_webhook_rejects_cross_user_payment_mismatch():
         "data": {
             "id": "pay_cross_user_1",
             "amount": 12340,
+            "status": "PAID",
             "metadata": {"user_id": str(uid_b), "plan_code": "TRIMESTRAL"},
         },
     })
 
-    r_none = MagicMock()
-    r_none.scalar_one_or_none.return_value = None
-    r_pix = MagicMock()
-    r_pix.mappings.return_value.first.return_value = {
-        "id": uuid.uuid4(),
-        "user_id": uid_a,
-        "plan_code": "TRIMESTRAL",
-        "final_amount_cents": 12340,
-    }
-    r_map_none = MagicMock()
-    r_map_none.mappings.return_value.first.return_value = None
+    def _res(mapping=None, scalar=None):
+        r = MagicMock()
+        r.mappings.return_value.first.return_value = mapping
+        r.scalar_one_or_none.return_value = scalar
+        return r
 
     db = AsyncMock()
-    contract = MagicMock()
-    contract.mappings.return_value.first.return_value = dict(user_id=uid_a, accepted=True,
-        plan_code="TRIMESTRAL", final_price_cents=12340, payment_method="PIX")
-    db.execute = AsyncMock(side_effect=[None, r_none, r_map_none, contract])
+    contract = _res(mapping=dict(
+        id=uuid.uuid4(), user_id=uid_a, accepted=True, plan_code="TRIMESTRAL",
+        final_price_cents=12340, payment_method="PIX", original_price_cents=12990,
+        contract_status="awaiting_payment", payment_status="pending",
+        external_payment_id="pay_cross_user_1", contract_number="OLV-2026-000002",
+    ))
+    db.execute = AsyncMock(side_effect=[None, _res(), contract])
     db.add = MagicMock()
 
     with patch.object(settings, "BRAND_NAME", "MOY"), patch.object(settings, "ABACATEPAY_WEBHOOK_SECRET", "test_wh_secret"):
