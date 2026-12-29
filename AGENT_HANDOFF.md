@@ -1,3 +1,40 @@
+# Continuidade operacional pré-publicação — verificação de evidências (29/12/2026)
+
+**SHA inicial:** `5f53ecb2889cd5284e371b49f1cf1e1374663d5a` (funcional `116c18b03990bde17802259ca906b1c672f800a7`; docs em `5f53ecb`).
+**Branch:** `integration/moy-plg-pci-4079a3a`; worktree limpo; `origin` em `5f53ecb` e `main` em `4ca9b9d` (sem alteração). Nenhum push nesta rodada. Produção preservada (`moy-prod-backend`/`frontend:4f1d533`). Nenhuma cobrança real.
+
+## Verificações realizadas (reaproveitando auditorias concluídas)
+
+- **Evidências e hashes**: `SHA256SUMS` conferido com `sha256sum -c` em `ratification-20261229/` e `closure-20261229/` — 100% OK (5 e 6 arquivos).
+- **Testes administrativos**: `test_etapa02_essential_management.py` 3/3 passed com API HTTP ativa e Postgres descartável 024; regressão 11 suítes 140/140 passed, 19 avisos, 0 falhas/skips.
+- **Intelligence Engine**: `test_moy_intelligence_engine.py` 5/5 passed após `116c18b`; student 403 e token sem escopo admin preservados.
+- **MFA/CSRF/RBAC**: diffs de `ef81269` e `116c18b` alteram somente testes; nenhuma flexibilização em código de produção. Novo teste prova admin sem `AdminRoleAssignment` = readonly e 403 em `/executive`, `/users` e mutação mesmo com MFA+CSRF.
+- **Matriz Playwright 5 resoluções**: landing/login/register 20/20 ok (`MATRIX_5RES_FAILURES=0`); matriz financeira 10/10 combinações PIX+Cartão, 3 planos, modal trial expirado `403 ACCESS_EXPIRED`, checkout transparente e recuperação de acesso **com transporte simulado (`SIMULATED_PLAYWRIGHT_ROUTE`)**. Separar das evidências DEV autênticas (webhook de 13798/808/12990 e cartões DEV) — não equivalem a liquidação real.
+- **Migração/backup/rollback**: ensaio descartável `021 -> 024` com `pg_dump -Fc` (366183 bytes), restauração 96/96 tabelas, upgrade até `024_commercial_schema`, downgrade `023`, reupgrade `024`, restauração do dump `021` (`TASK4_ALL_PASSED`).
+- **Imagens/health**: par `116c18b` ativo em `:3061` com label OCI de revisão `116c18b…` nos dois componentes; health 7/7 `healthy`. **Correção documental:** digest real do backend `sha256:2a28c0423e6843ca8def637cff216505ed97a3bac75816923a3baf445ad79588` (coincide com `images-116c18b.txt`); frontend `sha256:c952a77f9e1fb6ed327e2b896e065aca3a9fe79704831cdb1b25217e93f871de`.
+- **Código financeiro**: diffs `5ec41e7`, `e950413`, `56a1215`, `bc5d385` permanecem os validados (43 testes direcionados + suíte ampliada + PostgreSQL descartável). Sem nova falha comprovada; nenhum teste adicional foi executado nesta rodada.
+
+## Sequência operacional de publicação (NÃO executada)
+
+**A. Requisitos técnicos atendidos (staging):** par `116c18b` com 7/7 serviços saudáveis, suíte 140/140, IE 5/5, matriz visual 5 resoluções e matriz financeira simulada, MFA/CSRF/RBAC fail-closed, ensaio completo 021→024 com backup/restauração/rollback em descartável, correções financeiras versionadas e testadas, evidências com SHA256SUMS.
+
+**B. Impedimentos técnicos reais:** nenhum bloqueio técnico conhecido em staging; porém a evidência não comprova ainda o clone obtido do dump produtivo real, a publicação por digest em produção, nem liquidação real. Revisão independente do Codex ainda não realizada.
+
+**C. Decisões pendentes do proprietário:** privilégios/MFA das 3 contas admin em PROD; aprovação da transição do contrato vigente para `1.0-MOY` (hash `b82d4f10…`); chave pública de checkout da conta PROD correta em cofre; autorização de backup/transição/publicação/ativação e do piloto; janela de 72 h (item 43).
+
+**D. Configurações necessárias em produção (somente após autorização):** `ABACATEPAY_CHECKOUT_PUBLIC_KEY` da conta correta, `MOY_CARD_SANDBOX=false`, `MOY_CARD_PRODUCTION_ENABLED` apenas com autorização explícita, flag contratual controlada, versão `1.0-MOY` publicada com hash conferido, segredo de webhook e vínculo da conta validados, imagens referenciadas por digest.
+
+**E. Validações financeiras com liquidação real (piloto):** uma venda autorizada com aceite do total cotado; evento autenticado único + assinatura; conferir assinatura/acesso/contrato; acompanhar todas as parcelas no extrato por vínculo rastreável; comparar bruto, tarifa e líquido ao contrato e ao líquido mínimo; registrar `settled`/data apenas com prova de crédito; bloquear expansão e reconciliar divergências, estornos e disputas.
+
+**F. Rollback:** suspender novas vendas; preservar webhooks; nunca restaurar dump sobre dados vivos; validar compatibilidade do par anterior por digest com o esquema vigente; restaurar par produtivo anterior por digest e reconciliar pagamentos/aceites pendentes; em staging, manter pares `babccf6`, `62d6468`, `27744d9` e volumes.
+
+## Parecer preliminar e pontos para revisão independente do Codex
+
+- **Parecer preliminar:** tecnicamente pronto em staging para revisão independente do Codex; **NO-GO comercial mantido** (40/43) até revisão independente e decisões/autorizações do proprietário (itens 40, 42, 43). Esta verificação não homologa a própria implementação.
+- **Pontos para o Codex:** (1) conferir a correção documental do digest do backend contra `images-116c18b.txt` e labels OCI; (2) validar a correspondência temporal dos logs (executados antes dos commits `ef81269`/`116c18b`, sobre a árvore de trabalho então validada); (3) confirmar que a matriz financeira é transporte simulado e não substitui eventos DEV autênticos nem liquidação; (4) revisar os diffs financeiros e de testes/RBAC; (5) executar o ensaio 021→024 sobre dump real de produção em clone autorizado e a revisão independente de encerramento.
+
+---
+
 # MOY • Fechamento das Últimas Lacunas Técnicas (Pronto para Ratificação Codex) • 29/12/2026
 
 **NO-GO comercial mantido exclusivamente por decisões/autorizações do proprietário (Itens 40, 42 e 43). Todas as lacunas técnicas de staging foram fechadas. 40 de 43 itens (93,0%).**
@@ -8,7 +45,7 @@ O commit deste arquivo é o checkpoint documental sincronizado via push fast-for
 ## Par único reconstruído e validado (`116c18b`) + Rollback preservado
 
 - **Candidato ativo (`:3061`, `116c18b`)**:
-  - `moy-backend-commercial-p0:116c18b` `sha256:e5ca71f32272a6b26fac6921a4277d7641b6edd27aabe3de74f2aaca728f7307` (`BUILD_GIT_SHA=116c18b03990bde17802259ca906b1c672f800a7`)
+  - `moy-backend-commercial-p0:116c18b` `sha256:2a28c0423e6843ca8def637cff216505ed97a3bac75816923a3baf445ad79588` (label OCI `org.opencontainers.image.revision=116c18b03990bde17802259ca906b1c672f800a7`; digest anteriormente registrado como `e5ca71…` era erro documental, corrigido em 29/12/2026)
   - `moy-frontend-commercial-p0:116c18b` `sha256:c952a77f9e1fb6ed327e2b896e065aca3a9fe79704831cdb1b25217e93f871de`
   - `/api/v1/health`: **7/7 serviços `healthy`** (`api`, `database`, `redis`, `qdrant`, `ollama`, `mcp`, `moy_mcp_pci`).
 - **Pares de rollback preservados**: `babccf6`, `62d6468`, `27744d9`.
