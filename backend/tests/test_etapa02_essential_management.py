@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import uuid
 from datetime import date, datetime, timezone
 
@@ -19,10 +20,23 @@ from app.models.essential_ops import (
     FinancialVendor,
     PriorityAction,
 )
+from app.models.control_center import AdminRoleAssignment
 from app.models.user import User, UserRoleEnum
 
 
-async def _mk_user(role: UserRoleEnum, prefix: str) -> tuple[str, str, uuid.UUID]:
+def _make_client() -> AsyncClient:
+    base_url = (os.getenv("MOY_TEST_API_BASE_URL") or "").strip().rstrip("/")
+    if base_url:
+        return AsyncClient(base_url=base_url, timeout=30.0)
+    return AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
+
+
+async def _mk_user(
+    role: UserRoleEnum,
+    prefix: str,
+    *,
+    rbac_role: str | None = None,
+) -> tuple[str, str, uuid.UUID]:
     s = uuid.uuid4().hex[:8]
     email = f"{prefix}_{s}@moy.ia.br"
     pwd = f"MoyE2!{s}"
@@ -35,6 +49,15 @@ async def _mk_user(role: UserRoleEnum, prefix: str) -> tuple[str, str, uuid.UUID
             is_active=True,
         )
         db.add(u)
+        await db.flush()
+        if rbac_role:
+            db.add(
+                AdminRoleAssignment(
+                    user_id=u.id,
+                    rbac_role=rbac_role,
+                    reason="QA Etapa 02 explicit RBAC assignment",
+                )
+            )
         await db.commit()
         await db.refresh(u)
         return email, pwd, u.id
@@ -66,9 +89,8 @@ async def _complete_admin_mfa_and_csrf(client, r_login):
 
 @pytest.mark.asyncio
 async def test_etapa02_executive_precision_and_priority_actions():
-    admin_email, admin_pwd, _ = await _mk_user(UserRoleEnum.ADMIN, "e2_exec")
-    transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://test") as client:
+    admin_email, admin_pwd, _ = await _mk_user(UserRoleEnum.ADMIN, "e2_exec", rbac_role="superadmin")
+    async with _make_client() as client:
         r_login = await client.post("/api/v1/auth/admin/login", json={"email": admin_email, "password": admin_pwd})
         assert r_login.status_code == 200
         hdrs = await _complete_admin_mfa_and_csrf(client, r_login)
@@ -129,11 +151,10 @@ async def test_etapa02_executive_precision_and_priority_actions():
 
 @pytest.mark.asyncio
 async def test_etapa02_users_8_axes_and_finance_and_commercial():
-    admin_email, admin_pwd, _ = await _mk_user(UserRoleEnum.ADMIN, "e2_fin")
+    admin_email, admin_pwd, _ = await _mk_user(UserRoleEnum.ADMIN, "e2_fin", rbac_role="superadmin")
     stu_email, _, stu_id = await _mk_user(UserRoleEnum.STUDENT, "e2_stu")
 
-    transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://test") as client:
+    async with _make_client() as client:
         r_login = await client.post("/api/v1/auth/admin/login", json={"email": admin_email, "password": admin_pwd})
         assert r_login.status_code == 200
         hdrs = await _complete_admin_mfa_and_csrf(client, r_login)
@@ -256,3 +277,33 @@ async def test_etapa02_users_8_axes_and_finance_and_commercial():
             await db.execute(delete(FinancialRevenue).where(FinancialRevenue.competence_date == date(2098, 6, 15)))
             await db.execute(delete(CommercialCoupon).where(CommercialCoupon.code == code))
             await db.commit()
+@pytest.mark.asyncio
+async def test_etapa02_admin_without_rbac_assignment_is_readonly_and_blocked():
+    """Prova RBAC fail-closed: admin sem AdminRoleAssignment cai em readonly e recebe 403 mesmo após MFA."""
+    admin_email, admin_pwd, _ = await _mk_user(UserRoleEnum.ADMIN, "e2_ro", rbac_role=None)
+    async with _make_client() as client:
+        r_login = await client.post("/api/v1/auth/admin/login", json={"email": admin_email, "password": admin_pwd})
+        assert r_login.status_code == 200, r_login.text
+        hdrs = await _complete_admin_mfa_and_csrf(client, r_login)
+
+        r_exec = await client.get("/api/v1/admin/essential/executive?competence_month=2099-01", headers=hdrs)
+        assert r_exec.status_code == 403, r_exec.text
+        assert "finance:read" in r_exec.text
+
+        r_users = await client.get("/api/v1/admin/essential/users", headers=hdrs)
+        assert r_users.status_code == 403, r_users.text
+        assert "users:read" in r_users.text
+
+        r_pa = await client.post(
+            "/api/v1/admin/essential/priority-actions",
+            headers=hdrs,
+            json={
+                "origin": "finance",
+                "category": "webhook",
+                "title": "Tentativa sem permissao",
+                "description": "Deve retornar 403 para admin readonly sem atribuicao RBAC",
+                "severity": "low",
+                "recommended_action": "Nenhuma",
+            },
+        )
+        assert r_pa.status_code == 403, r_pa.text
