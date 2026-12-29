@@ -1,3 +1,20 @@
+## Ratificação integrada de 29/12/2026 UTC — publicação bloqueada
+
+Base ebe27c5, par funcional de teste b7ff8f54e0ab5b431daa466cb15c30d2c238c497, branch integration/moy-plg-pci-4079a3a. Projeto Compose moy-commercial-integrated-024, sem portas publicadas. A API recriada manteve a rede externa moy-ai-shared-net declarada em compose.moy-candidate.yml. PostgreSQL, Redis e Qdrant próprios na rede privada. A imagem 62d6468 do candidato anterior e o rollback 27744d9 foram preservados.
+
+| Imagem | ID |
+| --- | --- |
+| moy-backend-commercial-p0:b7ff8f5 | sha256:44ecd055e11df0633b009331c4477f8ebd33d41a6d1705f9a0cd1b1d31acc6b4 |
+| moy-frontend-commercial-p0:b7ff8f5 | sha256:e4f51efed9137c1fdcf3f925ceed3cb4c829fb05722a02aa36b2caf3c47a756d |
+
+Build único por componente, retorno 0. Next compilou com avisos de hooks, imagens e falha de correção automática do lockfile SWC. Ambos os BUILD_GIT_SHA conferidos. A sonda inicial buscava git_sha em /api/v1/health (KeyError). Sonda corrigida via stdin, SHA na raiz do backend. HTTP 200 para frontend, API, planos, Qdrant, Ollama (3 modelos) e LiteLLM. PostgreSQL 024_commercial_schema, Redis PING, PCI healthy (5 ferramentas sem drift) e Question Gateway autenticado via contagem sem consumir questões. Nenhuma cobrança ou alteração produtiva.
+
+Testes integrados pelo serviço test do Compose, **109 passaram, 2 falharam, 19 avisos, nenhum skip**, saída 1. Os dois skips anteriores foram substituídos por testes com PostgreSQL privado e login de aluno sintético. A consulta de questões usa fixture transacional sintética, sem comprovar acervo oficial real. Sem autenticação /bancas retornou 401, autenticado 200. Passaram matriz trial, três planos, pausa, expiração, reativação, nove históricos, 12 perfis em quatro domínios, MFA nos três GETs corrigidos, isolamento dos simulados, TTL e concorrência das reservas BancaDNA. Respeitado Retry-After de cadastro. Sem atestado para todas as rotas legadas.
+
+Bloqueios reproduzidos em banco descartável. test_board_rollback_if_finalization_fails persiste a questão antes do fechamento da reserva. test_provider_last_slot permite duas admissões para a última vaga do provedor simulado. A revisão automática recusou mudanças amplas em transações, concorrência e RBAC por risco de perda de dados, deadlock ou permissões indevidas. Necessária autorização específica e nova regressão. Parecer independente parcial, sem homologação global. Não promover este par.
+
+Evidências em /home/olyvyus/moy/staging/evidence-commercial-plg-4079a3a/integration/antigravity-rescue-20261228/infra-access-20261229/ (health-final.json, results.log, network.log, identities.log, candidate.patch).
+
 # MOY • Consolidação estrutural comercial • 29/12/2026 UTC
 
 Worktree `/home/olyvyus/moy/staging/src-commercial-landing-p0`, branch `integration/moy-plg-pci-4079a3a`, base documental `0472f29`. A imagem em execução continua em `62d6468`. A nova cabeça do código é `024_commercial_schema`, filha direta da 023 imutável. A 024 completa só foi executada em PostgreSQL descartável. O candidato permanece na 023 com as correções diretas anteriores e as 20 validações abaixo. Nenhuma mudança em produção.

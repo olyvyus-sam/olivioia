@@ -37,7 +37,9 @@ async def main():
                 r = await client.get(url, follow_redirects=False)
                 statuses[key] = r.status_code
                 if key == "backend":
-                    statuses["sha"] = r.json()["git_sha"]
+                    statuses["services"] = r.json()["services"]
+                    root = await client.get("http://127.0.0.1:8000/")
+                    statuses["sha"] = root.json()["git_sha"]
                 if key == "ollama":
                     statuses["models"] = len(r.json()["models"])
             except Exception as exc:
@@ -50,6 +52,8 @@ async def main():
     statuses["question_gateway"] = qg.status
     statuses["authenticated"] = qg.authenticated
     print(json.dumps(statuses))
+    assert all(statuses["services"][k] == "healthy" for k in
+               ("api", "database", "redis", "qdrant", "ollama", "moy_mcp_pci"))
     assert statuses["postgres"] == "024_commercial_schema" and statuses["redis"]
     assert all(statuses[k] == 200 for k in ("qdrant", "ollama", "litellm", "frontend", "plans", "backend"))
     assert statuses["anonymous"] == 401 and statuses["sha"] == os.environ["GIT_COMMIT_SHA"]
