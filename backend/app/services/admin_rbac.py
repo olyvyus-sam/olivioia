@@ -23,6 +23,7 @@ ADMIN_INACTIVITY_TIMEOUT_MINUTES = 120
 # Permissões granulares por domínio funcional (Seção 22.2)
 ALL_PERMISSIONS: FrozenSet[str] = frozenset({
     "executive:read",
+    "executive:write",
     "reports:read",
     "reports:export",
     "users:read",

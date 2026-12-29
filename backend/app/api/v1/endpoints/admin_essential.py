@@ -152,7 +152,7 @@ async def list_priority_actions(
 async def create_priority_action(
     payload: PriorityActionCreate,
     request: Request,
-    ctx: AdminContext = Depends(require_admin_permission("executive:read")),
+    ctx: AdminContext = Depends(require_admin_permission("executive:write")),
     db: AsyncSession = Depends(get_db),
 ):
     now = datetime.now(timezone.utc)
@@ -182,7 +182,7 @@ async def transition_priority_action(
     action_id: uuid.UUID,
     payload: PriorityActionTransition,
     request: Request,
-    ctx: AdminContext = Depends(require_admin_permission("executive:read")),
+    ctx: AdminContext = Depends(require_admin_permission("executive:write")),
     db: AsyncSession = Depends(get_db),
 ):
     item = (await db.execute(select(PriorityAction).where(PriorityAction.id == action_id))).scalar_one_or_none()

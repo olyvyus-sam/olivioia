@@ -45,7 +45,7 @@ async def record_admin_audit(
     await db.flush()
 
 
-@router.get("/executive-summary", summary="Visão Geral Executiva do Console Gerencial")
+@router.get("/executive-summary", dependencies=[Depends(require_admin_permission("executive:read"))], summary="Visão Geral Executiva do Console Gerencial")
 async def get_executive_summary(
     current_user: Annotated[User, Depends(require_role([UserRoleEnum.ADMIN]))],
     db: Annotated[AsyncSession, Depends(get_db)],

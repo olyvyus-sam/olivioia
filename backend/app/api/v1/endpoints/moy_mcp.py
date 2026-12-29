@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.admin_rbac import require_admin_permission
 from app.api.deps import get_current_user, require_role
 from app.core.database import get_db
 from app.models.admin_audit import AdminAuditLog
@@ -430,7 +431,7 @@ async def start_journey_from_opportunity(
 @router.get(
     "/admin/overview",
     summary="Visão consolidada do MOY MCP Intelligence Gateway para /gestao",
-    dependencies=[Depends(require_role([UserRoleEnum.ADMIN]))],
+    dependencies=[Depends(require_role([UserRoleEnum.ADMIN])), Depends(require_admin_permission("infra:read"))],
 )
 async def admin_mcp_overview(db: AsyncSession = Depends(get_db)):
     providers = await ensure_default_providers(db)

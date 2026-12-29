@@ -1,6 +1,6 @@
 """
 Fase 9 — Testes automatizados do Motor de Inteligencia de Bancas.
-Execute com: docker exec -i -e PYTHONPATH=/app concurso-backend python -m pytest /app/tests/test_board_intelligence.py -v
+Execute com: Compose de homologação, serviço test com PostgreSQL descartável.
 """
 import pytest
 import asyncio
@@ -147,58 +147,48 @@ async def test_generate_student_strategy_no_attempts():
 
 
 # ---------------------------------------------------------------------------
-# TESTE 8 - Questoes oficiais existem no banco (regressao real)
-# ---------------------------------------------------------------------------
 @pytest.mark.asyncio
 async def test_official_questions_exist_in_db():
+    """Exercise the non-AI predicate on rolled-back, explicitly synthetic rows."""
+    from sqlalchemy import select, func, text
+    from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
+    from app.models.question import Question
+    from test_plan_entitlements import TEST_DATABASE_URL, _assert_isolated_test_database
+
+    _assert_isolated_test_database(TEST_DATABASE_URL)
+    engine = create_async_engine(TEST_DATABASE_URL)
     try:
-        from app.core.database import AsyncSessionLocal
-        from app.models.question import Question
-        from sqlalchemy import select, func
-        async with AsyncSessionLocal() as session:
-            count_result = await session.execute(
-                select(func.count(Question.id)).where(Question.is_ai_generated == False)
-            )
-            count = count_result.scalar_one()
-            assert count >= 12, f"Esperado >= 12 questoes oficiais, encontrado: {count}"
-            print(f"  Questoes oficiais no banco: {count}")
-    except Exception as e:
-        pytest.skip(f"DB nao disponivel: {e}")
+        async with AsyncSession(engine) as session:
+            marker = f"fixture-local-{uuid.uuid4()}"
+            await session.execute(text("""
+                INSERT INTO questions (id, statement, correct_option, justification,
+                                       source_reference, is_ai_generated, review_status)
+                SELECT gen_random_uuid(), 'fixture ' || n, 'A', 'fixture', :marker,
+                       n > 12, 'fixture'
+                FROM generate_series(1,13) n
+            """), {"marker": marker})
+            count = await session.scalar(select(func.count(Question.id)).where(
+                Question.source_reference == marker, Question.is_ai_generated.is_(False)
+            ))
+            assert count == 12
+            await session.rollback()
+    finally:
+        await engine.dispose()
 
 
-# ---------------------------------------------------------------------------
-# TESTE 9 - Endpoint /bancas retorna 200 (integracao)
-# ---------------------------------------------------------------------------
-def test_api_bancas_returns_200():
-    try:
-        from fastapi.testclient import TestClient
-        from app.main import app
-        client = TestClient(app)
-        response = client.get("/api/v1/bancas")
-        assert response.status_code == 200, f"Esperado 200, recebido {response.status_code}"
+@pytest.mark.asyncio
+async def test_api_bancas_returns_200():
+    from httpx import AsyncClient
+    from test_plan_entitlements import (
+        BASE_URL, _assert_isolated_test_api, _register_and_login, _seed_bancadna_usage,
+    )
+
+    _assert_isolated_test_api(BASE_URL)
+    async with AsyncClient(base_url=BASE_URL, timeout=20) as client:
+        assert (await client.get("/api/v1/bancas")).status_code == 401
+        email, headers = await _register_and_login(client, "boards")
+        await _seed_bancadna_usage(email)
+        response = await client.get("/api/v1/bancas", headers=headers)
+        assert response.status_code == 200
         data = response.json()
         assert isinstance(data, list) and len(data) >= 1
-        print(f"  Bancas retornadas: {len(data)}")
-    except Exception as e:
-        pytest.skip(f"TestClient nao disponivel: {e}")
-
-
-if __name__ == "__main__":
-    print("=" * 50)
-    print("Rodando testes sincronos...")
-    print("=" * 50)
-    test_parse_questions_basic()
-    print("PASS test_parse_questions_basic")
-    test_parse_answer_key_with_annulled()
-    print("PASS test_parse_answer_key_with_annulled")
-    test_content_hash_deterministic()
-    print("PASS test_content_hash_deterministic")
-    test_content_hash_deduplication_logic()
-    print("PASS test_content_hash_deduplication_logic")
-    test_parse_certo_errado()
-    print("PASS test_parse_certo_errado")
-    test_api_bancas_returns_200()
-    print("PASS test_api_bancas_returns_200")
-    print("\n" + "=" * 50)
-    print("TODOS OS TESTES SINCRONOS PASSARAM!")
-    print("=" * 50)

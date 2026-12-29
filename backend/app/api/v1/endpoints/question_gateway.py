@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.admin_rbac import require_admin_permission
 from app.api.deps import get_current_user, require_role
 from app.core.database import get_db
 from app.models.question import Question
@@ -480,7 +481,7 @@ async def select_hybrid_questions(
 # Módulo: Acervo & Conhecimento -> Provedores de Questões
 # ==============================================================================
 
-@router.get("/admin/providers")
+@router.get("/admin/providers", dependencies=[Depends(require_admin_permission("repository:read"))])
 async def admin_list_providers(
     admin_user: User = Depends(require_role([UserRoleEnum.ADMIN])),
     db: AsyncSession = Depends(get_db),

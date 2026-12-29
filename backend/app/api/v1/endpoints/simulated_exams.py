@@ -20,9 +20,11 @@ from app.schemas.question import (
 router = APIRouter()
 
 
-def _base_simulator_question_query(exam_id, snapshot_id=None, scoped_topic_ids=None):
+def _base_simulator_question_query(exam_id, snapshot_id=None, scoped_topic_ids=None, *, user_id=None):
     """Build a pool that cannot mix contest artifacts into free-study simulations."""
     stmt = select(Question.id, Question.discipline_id, Question.statement).where(Question.is_annulled == False, Question.answer_changed == False)  # noqa: E712
+    owner = Question.taxonomic_metadata["generated_by_user_id"].astext
+    stmt = stmt.where(owner.is_(None) if user_id is None else owner.is_(None) | (owner == str(user_id)))
     if exam_id is not None:
         return stmt.where(
             Question.exam_id == exam_id,
@@ -123,7 +125,7 @@ async def create_simulated_exam(
 
     excluded_ids, excluded_sigs = await get_user_excluded_ids_and_signatures(db, current_user.id)
 
-    base_stmt = _base_simulator_question_query(exam_in.exam_id, snapshot_id, scoped_topic_ids)
+    base_stmt = _base_simulator_question_query(exam_in.exam_id, snapshot_id, scoped_topic_ids, user_id=current_user.id)
     if exam_in.discipline_id:
         base_stmt = base_stmt.where(Question.discipline_id == exam_in.discipline_id)
     if exam_in.difficulty_level:
@@ -134,7 +136,7 @@ async def create_simulated_exam(
         # Fallback para o banco geral caso o filtro específico não tenha questões suficientes
         candidates = (
             await db.execute(
-                _base_simulator_question_query(None)
+                _base_simulator_question_query(None, user_id=current_user.id)
                 .order_by(func.random())
                 .limit(300)
             )

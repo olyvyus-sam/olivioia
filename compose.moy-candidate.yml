@@ -1,0 +1,118 @@
+# Dedicated commercial staging. No host ports, no persistent production volumes.
+x-backend: &backend
+  image: moy-backend-commercial-p0:${MOY_SHA:?functional SHA required}
+  environment: &runtime
+    ENVIRONMENT: staging
+    SECRET_KEY: ${MOY_TEST_SECRET:?ephemeral signing secret required}
+    DATABASE_URL: postgresql+asyncpg://postgres:${MOY_TEST_PG_PASSWORD:?use random hex}@moy-commercial-test-db/moy_commercial_test
+    REDIS_URL: redis://moy-commercial-test-cache:6379/0
+    CONCURSO_QDRANT_URL: http://moy-commercial-test-vectors:6333
+    CONCURSO_QDRANT_HOST: moy-commercial-test-vectors
+    CONCURSO_QDRANT_COLLECTION: moy_commercial_test
+    CONCURSO_OLLAMA_BASE_URL: http://concurso-ollama:11434
+    MOY_MCP_ENABLED: "true"
+    MOY_MCP_LEGACY_FALLBACK_ENABLED: "false"
+    PAYMENTS_ENABLED: "false"
+    CHECKOUT_ENABLED: "false"
+    RECURRING_BILLING_ENABLED: "false"
+    MOY_CARD_PRODUCTION_ENABLED: "false"
+    ABACATEPAY_API_URL: http://127.0.0.1:1
+    MOY_CONTRACT_ACTIVE: "false"
+    PYTHONDONTWRITEBYTECODE: "1"
+  cpus: 2
+  mem_limit: 1536m
+  networks: [private]
+  logging:
+    driver: none
+
+services:
+  moy-commercial-test-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: moy_commercial_test
+      POSTGRES_PASSWORD: ${MOY_TEST_PG_PASSWORD:?use random hex}
+    volumes: [db:/var/lib/postgresql/data]
+    networks: [private]
+    cpus: 1
+    mem_limit: 768m
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "moy_commercial_test"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+  moy-commercial-test-cache:
+    image: redis:7-alpine
+    networks: [private]
+    cpus: 0.5
+    mem_limit: 192m
+  moy-commercial-test-vectors:
+    image: qdrant/qdrant:v1.9.2
+    networks: [private]
+    cpus: 1
+    mem_limit: 512m
+  migrate:
+    <<: *backend
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      moy-commercial-test-db: {condition: service_healthy}
+  moy-commercial-test-api:
+    <<: *backend
+    env_file:
+      - path: ${MOY_QG_STAGING_ENV:-./.moy-qg-test.env}
+        required: false
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+    networks: [private, shared_ai]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      moy-commercial-test-cache: {condition: service_started}
+      moy-commercial-test-vectors: {condition: service_started}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  web:
+    image: moy-frontend-commercial-p0:${MOY_SHA:?functional SHA required}
+    networks: [private]
+    cpus: 1
+    mem_limit: 768m
+  guard:
+    image: nginx:alpine
+    networks: [private]
+    volumes: ["./nginx.moy-candidate.conf:/etc/nginx/conf.d/default.conf:ro"]
+    depends_on:
+      moy-commercial-test-api: {condition: service_healthy}
+      web: {condition: service_started}
+  test:
+    <<: *backend
+    profiles: [qa]
+    environment:
+      <<: *runtime
+      MOY_TEST_API_BASE_URL: http://moy-commercial-test-api:8000
+      MOY_TEST_DATABASE_URL: postgresql+asyncpg://postgres:${MOY_TEST_PG_PASSWORD:?use random hex}@moy-commercial-test-db/moy_commercial_test
+      API_DAS_QUESTOES_API_KEY: ""
+    volumes: ["./frontend/src:/app_frontend/src:ro"]
+    command:
+      - python
+      - -m
+      - pytest
+      - -q
+      - --tb=short
+      - -p
+      - "no:cacheprovider"
+      - tests/test_board_intelligence.py
+      - tests/test_plan_entitlements.py
+      - tests/test_commercial_access.py
+      - tests/test_b1_security_homologation.py
+      - tests/test_commercial_trial_golive.py
+      - tests/test_moy_commercial_pricing_contract.py
+      - tests/test_question_gateway.py
+      - tests/test_moy_mcp_gateway.py
+      - tests/test_evidence_validation.py::test_free_simulator_pool_excludes_exam_bound_or_snapshot_bound_questions
+volumes:
+  db:
+networks:
+  private: {internal: true}
+  shared_ai:
+    external: true
+    name: moy-ai-shared-net

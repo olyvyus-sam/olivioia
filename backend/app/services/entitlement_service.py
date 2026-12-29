@@ -164,6 +164,7 @@ class EntitlementService:
             .where(
                 AccessEntitlement.user_id == user_id,
                 AccessEntitlement.plan_code.isnot(None),
+                AccessEntitlement.starts_at <= now,
                 AccessEntitlement.expires_at > now,
                 AccessEntitlement.access_type != "blocked",
             )
@@ -189,14 +190,19 @@ class EntitlementService:
             return "ADMIN", None, access_info
 
         ent = await cls.get_latest_entitlement(db, user.id)
-        if ent and ent.plan_code and ent.plan_code.upper() in PLAN_TIERS:
+        now = datetime.now(timezone.utc)
+        if (ent and ent.plan_code and ent.plan_code.upper() in PLAN_TIERS
+                and ent.starts_at <= now < ent.expires_at
+                and ent.status not in (AccessStateEnum.ACCESS_BLOCKED.value, AccessStateEnum.SUBSCRIPTION_EXPIRED.value)
+                and ent.access_type != "blocked"):
             return ent.plan_code.upper(), ent, access_info
 
         # Fallback: busca Subscription ativa mais recente
         sub_stmt = (
             select(SubscriptionPlan.code)
             .join(Subscription, Subscription.plan_id == SubscriptionPlan.id)
-            .where(Subscription.user_id == user.id, Subscription.status == "active")
+            .where(Subscription.user_id == user.id, Subscription.status == "active",
+                   Subscription.starts_at <= now, Subscription.expires_at > now)
             .order_by(desc(Subscription.created_at))
             .limit(1)
         )
@@ -391,7 +397,7 @@ class EntitlementService:
     async def _pending_reserved_amount(
         cls, db: AsyncSession, user_id, quota_key: str, cycle_start: datetime
     ) -> int:
-        ttl_cutoff = datetime.now(timezone.utc) - timedelta(minutes=cls.QUOTA_RESERVATION_TTL_MINUTES)
+        ttl_cutoff = (await db.scalar(select(func.clock_timestamp()))) - timedelta(minutes=cls.QUOTA_RESERVATION_TTL_MINUTES)
         pending_since = max(cycle_start, ttl_cutoff)
         rows = await db.execute(
             select(SubscriptionEvent.event_metadata).where(
@@ -481,22 +487,26 @@ class EntitlementService:
 
     @classmethod
     async def _finalize_quota_reservation(cls, db: AsyncSession, reservation_id, status: str) -> None:
-        if not reservation_id:
-            return
-        try:
-            event = await db.get(SubscriptionEvent, reservation_id)
-            if event is None:
+        event = await db.get(SubscriptionEvent, reservation_id, populate_existing=True)
+        if not event or event.event_type != "QUOTA_RESERVATION":
+            raise HTTPException(409, detail={"code": "QUOTA_RESERVATION_INVALID"})
+
+        # Lock in the same order as reserve_quota, then read current row state.
+        key = event.event_metadata["quota_key"]
+        await db.execute(
+            text("SELECT pg_advisory_xact_lock(hashtext(:lock_key))"),
+            {"lock_key": f"entitlement:{event.user_id}:{key}"},
+        )
+        await db.refresh(event, with_for_update=True)
+        if event.event_metadata.get("status") != "pending":
+            if status == "released":
                 return
-            metadata = dict(event.event_metadata or {})
-            metadata["status"] = status
-            event.event_metadata = metadata
-            await db.commit()
-        except Exception as exc:
-            logger.warning("Falha ao finalizar reserva de cota %s: %s", reservation_id, exc)
-            try:
-                await db.rollback()
-            except Exception:
-                pass
+            raise HTTPException(409, detail={"code": "QUOTA_RESERVATION_CLOSED"})
+        expires = event.created_at + timedelta(minutes=cls.QUOTA_RESERVATION_TTL_MINUTES)
+        if status == "completed" and await db.scalar(select(func.clock_timestamp())) >= expires:
+            raise HTTPException(409, detail={"code": "QUOTA_RESERVATION_EXPIRED"})
+        event.event_metadata = {**event.event_metadata, "status": status}
+        await db.commit()
 
     @classmethod
     async def complete_quota_reservation(cls, db: AsyncSession, reservation_id) -> None:
@@ -511,19 +521,17 @@ class EntitlementService:
     async def quota_reservation(cls, db: AsyncSession, user: User, quota_key: str, increment: int = 1):
         """Reserva a cota, libera em caso de erro e conclui a reserva após persistir o consumo real."""
         reservation_id = await cls.reserve_quota(db, user, quota_key, increment=increment)
-        ok = False
         try:
             yield reservation_id
-            ok = True
-        finally:
-            if ok:
-                await cls.complete_quota_reservation(db, reservation_id)
-            else:
-                try:
-                    await db.rollback()
-                except Exception:
-                    pass
+            await cls.complete_quota_reservation(db, reservation_id)
+        except BaseException:
+            await db.rollback()
+            try:
                 await cls.release_quota_reservation(db, reservation_id)
+            except Exception:
+                logger.warning("Falha ao liberar reserva de cota. Expiração por TTL.")
+                await db.rollback()
+            raise
 
 
 entitlement_service = EntitlementService()

@@ -38,15 +38,26 @@ def _synthetic_valid_cpf() -> str:
     return "".join(map(str, digits))
 
 
+async def _auth_request(client, path, **kwargs):
+    # Registration and login share a 12/minute budget. Respect the real window.
+    response = await client.post(path, **kwargs)
+    if response.status_code == 429:
+        delay = int(response.headers["Retry-After"])
+        assert 0 < delay <= 60
+        await asyncio.sleep(delay + 1)
+        response = await client.post(path, **kwargs)
+    return response
+
+
 async def _register_and_login(client, prefix: str):
     email = f"qa_{prefix}_{uuid.uuid4().hex[:8]}@olivio.com.br"
     password = "QaStrongPassword@2026"
-    reg = await client.post(
+    reg = await _auth_request(client,
         "/api/v1/auth/register",
         json={"email": email, "password": password, "full_name": f"QA {prefix.upper()}", "cpf": _synthetic_valid_cpf(), "accepted_terms": True},
     )
     assert reg.status_code in (200, 201), reg.text
-    login = await client.post(
+    login = await _auth_request(client,
         "/api/v1/auth/login",
         data={"username": email, "password": password},
     )
@@ -734,8 +745,8 @@ async def test_item27_full_history_preserved_across_expiration_and_reactivation(
                 exam_row = (await conn.execute(text("SELECT id FROM exams ORDER BY created_at ASC LIMIT 1"))).first()
                 if exam_row is None:
                     exam_id = (await conn.execute(text("""
-                        INSERT INTO exams (id, title, board_id, status, created_at, updated_at)
-                        VALUES (gen_random_uuid(), :t, :bid, 'active', NOW(), NOW()) RETURNING id
+                        INSERT INTO exams (id, title, board_id, organization, year, is_active, created_at, updated_at)
+                        VALUES (gen_random_uuid(), :t, :bid, 'fixture', 2000, true, NOW(), NOW()) RETURNING id
                     """), {"t": f"Concurso27-{uuid.uuid4().hex[:6]}", "bid": board_id})).scalar_one()
                 else:
                     exam_id = exam_row[0]
