@@ -114,3 +114,14 @@ Principais fechamentos sobre o SHA funcional `62d64682c4ba0204948e2b8209a4a62a60
 - **38 · Ratificação integrada 29/12/2026** — infraestrutura do par b7ff8f5 verificada na 024, com rede persistente e saúde dos sete serviços confirmada. 109 testes aprovados, duas falhas impeditivas, 19 avisos e zero skips. Não liberar 42. O total anterior é histórico. Ver AGENT_HANDOFF.md e infra-access-20261229/results.log.
 - **40 (PENDENTE)**: Leitura não destrutiva do runtime `moy-prod-backend` confirmou `ABACATEPAY_CHECKOUT_PUBLIC_KEY` ausente (cartão desativado por padrão) e `MOY_CONTRACT_ACTIVE` ativa; reconciliação no painel e conferência/ativação da versão `1.0-MOY` em produção aguardam autorização explícita.
 - **Evidências sanitizadas**: `/home/olyvyus/moy/staging/evidence-commercial-plg-4079a3a/integration/antigravity-rescue-20261228/`. Regressão backend 10 suítes: `125 passed, 1 skipped, 0 failed`. Frontend: `tsc --noEmit` limpo, Vitest `54 passed`.
+
+## Ratificação dos itens 09, 15, 27 e 38 em 29/12/2026
+
+Par local babccf6f74da4e735f86fbf46de6eaa9e0114990 aprovado em moy-commercial-authz-024 com 024_commercial_schema. As duas falhas do par b7ff8f5 foram corrigidas. A suíte integrada concluiu 118 testes com sucesso, 19 avisos e nenhum caso ignorado. Revisão independente favorável, rede persistente após recriação, sete serviços confirmados, ambos os SHAs internos conferidos. Os pares 27744d9, 62d6468 e b7ff8f5 foram preservados.
+
+- [x] Trial, três planos, pausa e expiração, isolamento e histórico pós-reativação.
+- [x] MFA, sessão vinculada, 12 perfis, filtragem do resumo e bloqueio de escritas sem permissão.
+- [x] Reservas com TTL de 15 minutos, reversão do lote, consumo único, limite concorrente e falha do provedor simulado.
+- [x] DNS no banco isolado, bancas com 401 anônimo e 200 autenticado, saúde integrada e rede versionada.
+
+Mantidos 40 de 43 itens. O item 40 segue pendente e os itens 42 e 43 continuam bloqueados. Nenhuma cobrança, publicação ou integração em main. Ver AGENT_HANDOFF.md e /home/olyvyus/moy/staging/evidence-commercial-plg-4079a3a/integration/antigravity-rescue-20261228/infra-access-20261229-authorized/.

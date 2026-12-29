@@ -1,3 +1,22 @@
+## Homologação integrada de 29/12/2026 — candidato babccf6 aprovado em ambiente isolado
+
+Esta entrada encerra os bloqueios técnicos registrados para b7ff8f5. Branch integration/moy-plg-pci-4079a3a, base ebe27c5, correção local babccf6f74da4e735f86fbf46de6eaa9e0114990. A revisão independente foi favorável após correção do resumo executivo e nova prova da sessão com MFA. As condições de aprovação foram cumpridas pela suíte final e pelas sondas. Sem liberação de produção.
+
+| Componente | Imagem local | ID verificado no container |
+| --- | --- | --- |
+| Backend | moy-backend-commercial-p0:babccf6 | sha256:9ffb7188e07669bdcbbd1170c8f240dc073a4344a26ab481f664b04c7062ed78 |
+| Frontend | moy-frontend-commercial-p0:babccf6 | sha256:298e5e948c14e6ad3298f098ef7284279c71d442f4bd7e46285aa4763339748f |
+
+Um build por componente com git archive do SHA acima, sem push. A compilação do frontend inalterado usou cache. Conferidos BUILD_GIT_SHA e rótulo OCI nos dois serviços. Mantidos os pares 27744d9, 62d6468 e b7ff8f5 com os mesmos IDs. Projeto moy-commercial-authz-024 sem portas publicadas, banco e volume próprios, pagamentos e checkout desligados. A rede externa moy-ai-shared-net permaneceu declarada e ligada à API após recriação. PostgreSQL em 024_commercial_schema, Redis PING, Qdrant, Ollama com 3 modelos e LiteLLM responderam. MCP PCI saudável com 5 ferramentas e sem divergência. Question Gateway autenticado em uma consulta de contagem, sem entrega de questões. Interface, planos e API retornaram 200.
+
+A suíte final passou nos 118 casos, com 19 avisos, zero falhas e zero testes ignorados. DNS corrigido no ambiente Compose com PostgreSQL privado. O filtro de questões foi exercitado com registros sintéticos revertidos, sem atestar acervo oficial. O 401 decorria da chamada anônima. A mesma rota de bancas exige autenticação e respondeu 200 com trial válido. Testados trial, Trimestral, Semestral, Anual, pausa, expiração, reativação, nove grupos de histórico e isolamento entre alunos.
+
+Os geradores persistem com a conclusão da reserva. Falhas e expiração de 15 minutos impedem resultados parciais. Uma redação inválida não consome uso e apagar o texto preserva a unidade no ciclo de origem. A disputa pela última vaga do provedor foi serializada no PostgreSQL. A espera é limitada a três segundos com retorno 429. Chamadas de busca idênticas no mesmo processo compartilham o resultado ou erro e contam uma tentativa. Uma queda entre a requisição externa e o commit ainda exige conciliação com o provedor.
+
+Rotas administrativas exigem sessão do titular, escopo, MFA e permissão. Conferidos 12 perfis em quatro domínios e os campos pessoais e financeiros do resumo. Sem atribuição válida, o perfil efetivo é readonly. Antes de futura publicação, conferir as atribuições explícitas de administração, inclusive superadmin e auditor. Nenhuma conta real foi modificada.
+
+Evidências em /home/olyvyus/moy/staging/evidence-commercial-plg-4079a3a/integration/antigravity-rescue-20261228/infra-access-20261229-authorized/. Ver commands.md, rounds.log, targeted.log, boundary.log, REVIEW.md, candidate.patch, results.log, cases.log, health.json, network.log, identities.log e SHA256SUMS. As duas regressões originais e a falha intermediária de SSOT na API anterior constam no histórico. Os 76 testes direcionados e a rodada final passaram após reiniciar a API. Continuam fora da homologação a liquidação financeira, a publicação e o monitoramento em produção.
+
 ## Ratificação integrada de 29/12/2026 UTC — publicação bloqueada
 
 Base ebe27c5, par funcional de teste b7ff8f54e0ab5b431daa466cb15c30d2c238c497, branch integration/moy-plg-pci-4079a3a. Projeto Compose moy-commercial-integrated-024, sem portas publicadas. A API recriada manteve a rede externa moy-ai-shared-net declarada em compose.moy-candidate.yml. PostgreSQL, Redis e Qdrant próprios na rede privada. A imagem 62d6468 do candidato anterior e o rollback 27744d9 foram preservados.
