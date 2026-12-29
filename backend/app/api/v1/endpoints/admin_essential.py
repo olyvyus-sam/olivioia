@@ -13,7 +13,7 @@ from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import asc, desc, func, or_, select, update
+from sqlalchemy import asc, desc, func, or_, select, text as sa_text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -604,6 +604,8 @@ class RevenueCreatePayload(BaseModel):
     coupon_code: Optional[str] = None
     competence_date: date
     received_at: Optional[datetime] = None
+    settled_at: Optional[datetime] = None
+    settlement_proof: Optional[str] = Field(default=None, max_length=255)
     reconciliation_status: str = Field("unreconciled", pattern=r"^(unreconciled|reconciled|divergent)$")
     notes: Optional[str] = None
 
@@ -806,13 +808,87 @@ async def create_revenue(
     ctx: AdminContext = Depends(require_admin_permission("finance:write")),
     db: AsyncSession = Depends(get_db),
 ):
+    # Transação de gateway é única: impedir que a mesma cobrança seja registrada duas vezes
+    # (o que duplicaria receita/desconto). A restrição também é garantida no banco.
+    gateway_tx_id = (payload.gateway_tx_id or "").strip() or None
+    if gateway_tx_id:
+        duplicate = (
+            await db.execute(
+                select(FinancialRevenue.id).where(FinancialRevenue.gateway_tx_id == gateway_tx_id)
+            )
+        ).scalar_one_or_none()
+        if duplicate:
+            raise HTTPException(
+                status_code=409,
+                detail="Transação de gateway já registrada. Não duplique receita ou desconto.",
+            )
+
+    # Liquidação manual exige data objetiva e prova de liquidação (referência/extrato ou
+    # conciliação com transação identificada).
+    if payload.status == "settled":
+        if payload.settled_at is None:
+            raise HTTPException(
+                status_code=422,
+                detail="Liquidação manual exige data de liquidação (settled_at).",
+            )
+        proof = (payload.settlement_proof or "").strip()
+        has_reconciled_tx = bool(gateway_tx_id) and payload.reconciliation_status == "reconciled"
+        if not proof and not has_reconciled_tx:
+            raise HTTPException(
+                status_code=422,
+                detail="Liquidação manual exige prova (settlement_proof ou transação conciliada).",
+            )
+
+    # Desconto PIX precisa ter lastro na tabela de uso do desconto e não pode ser
+    # aplicado sobre valor bruto já descontado (dupla dedução).
+    if payload.payment_method == "pix" and payload.discount_cents > 0:
+        tx_id = gateway_tx_id
+        if not tx_id:
+            raise HTTPException(
+                status_code=422,
+                detail="Desconto PIX exige identificador da transação (gateway_tx_id).",
+            )
+        usage = (
+            await db.execute(
+                sa_text(
+                    "SELECT original_price_cents, discounted_price_cents, "
+                    "coalesce(final_amount_cents, discounted_price_cents) AS final_cents, status "
+                    "FROM pix_discount_usages WHERE provider_payment_id = :pid LIMIT 1"
+                ),
+                {"pid": tx_id},
+            )
+        ).mappings().first()
+        if not usage:
+            raise HTTPException(
+                status_code=409,
+                detail="Desconto PIX sem lastro em cobrança registrada (pix_discount_usages).",
+            )
+        expected_discount = max(
+            0,
+            int(usage["original_price_cents"]) - int(usage["final_cents"]),
+        )
+        if expected_discount <= 0 or int(payload.discount_cents) != expected_discount:
+            raise HTTPException(
+                status_code=409,
+                detail="Desconto PIX divergente ou em duplicidade.",
+            )
+        if int(payload.gross_cents) != int(usage["original_price_cents"]):
+            raise HTTPException(
+                status_code=409,
+                detail="Para desconto PIX, informe o valor bruto original e o desconto separadamente.",
+            )
+
+    settled_at = payload.settled_at if payload.status == "settled" else None
+    received_at = payload.received_at
+    if received_at is None and payload.status in ("confirmed", "settled"):
+        received_at = settled_at or datetime.now(timezone.utc)
     net_cents = max(0, payload.gross_cents - payload.fee_cents - payload.discount_cents)
     rev = FinancialRevenue(
         user_id=payload.user_id,
         plan_code=payload.plan_code,
         payment_method=payload.payment_method,
         gateway_provider=payload.gateway_provider,
-        gateway_tx_id=payload.gateway_tx_id,
+        gateway_tx_id=gateway_tx_id,
         status=payload.status,
         gross_cents=payload.gross_cents,
         fee_cents=payload.fee_cents,
@@ -820,15 +896,23 @@ async def create_revenue(
         net_cents=net_cents,
         coupon_code=payload.coupon_code,
         competence_date=payload.competence_date,
-        received_at=payload.received_at or (datetime.now(timezone.utc) if payload.status in ("confirmed", "settled") else None),
+        received_at=received_at,
+        settled_at=settled_at,
         reconciliation_status=payload.reconciliation_status,
         notes=payload.notes,
     )
     db.add(rev)
     await db.flush()
-    await _audit(db, ctx, "finance_revenue_created", "financial_revenue", str(rev.id), {"gross_cents": rev.gross_cents, "net_cents": net_cents, "status": rev.status}, request)
+    await _audit(db, ctx, "finance_revenue_created", "financial_revenue", str(rev.id), {"gross_cents": rev.gross_cents, "net_cents": net_cents, "status": rev.status, "settled_at": rev.settled_at.isoformat() if rev.settled_at else None}, request)
     await db.commit()
-    return {"id": str(rev.id), "gross_cents": rev.gross_cents, "net_cents": net_cents, "net_brl": cents_to_brl_str(net_cents)}
+    return {
+        "id": str(rev.id),
+        "gross_cents": rev.gross_cents,
+        "net_cents": net_cents,
+        "net_brl": cents_to_brl_str(net_cents),
+        "status": rev.status,
+        "settled_at": rev.settled_at.isoformat() if rev.settled_at else None,
+    }
 
 
 @router.get("/finance/webhooks", summary="Consultar eventos e fila de falhas de webhooks financeiros")
