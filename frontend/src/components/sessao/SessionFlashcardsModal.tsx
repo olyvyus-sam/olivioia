@@ -1,5 +1,7 @@
 "use client";
 
+import styles from "./session-workspace.module.css";
+
 import { useEffect, useRef, useState } from "react";
 import { X, Sparkles, CheckCircle2, Loader2, RotateCcw, Layers } from "lucide-react";
 import { fetchApi } from "@/lib/api";
@@ -35,8 +37,8 @@ const SM2_RATINGS = [
   { key: "errei", label: "Errei", tone: "bg-orange-50 border-orange-300 text-orange-700 hover:bg-orange-100" },
   { key: "dificil", label: "Difícil", tone: "bg-slate-100 border-slate-300 text-slate-700 hover:bg-slate-200" },
   { key: "regular", label: "Regular", tone: "bg-slate-100 border-slate-300 text-slate-700 hover:bg-slate-200" },
-  { key: "facil", label: "Fácil", tone: "bg-[#F4F1E8] border-[#D6B46A] text-[#142B45] hover:bg-[#E8D5A5]/60" },
-  { key: "perfeito", label: "Perfeito", tone: "bg-[#D6B46A] border-[#A9853F] text-[#142B45] hover:bg-[#c5a155]" },
+  { key: "facil", label: "Fácil", tone: "bg-[#F4F1E8] border-[#EA731A] text-[#082446] hover:bg-[#F4F1E8]/60" },
+  { key: "perfeito", label: "Perfeito", tone: "bg-[#EA731A] border-[#EA731A] text-white hover:bg-[#d86512]" },
 ] as const;
 
 export function SessionFlashcardsModal({
@@ -183,7 +185,7 @@ export function SessionFlashcardsModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5"
+      className={`${styles.workspace} fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5`}
       style={{ backgroundColor: "rgba(15, 33, 54, 0.65)", backdropFilter: "blur(4px)" }}
       onClick={onClose}
     >
@@ -198,7 +200,7 @@ export function SessionFlashcardsModal({
           <div className="p-6 space-y-5">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="text-xl font-bold text-[#142B45]">Gerar Flashcards</h2>
+                <h2 className="text-xl font-bold text-[#082446]">Gerar Flashcards</h2>
                 <p className="text-sm text-[#6B7280] mt-0.5">
                   Crie flashcards com IA e estude com revisão inteligente.
                 </p>
@@ -207,16 +209,16 @@ export function SessionFlashcardsModal({
                 type="button"
                 onClick={onClose}
                 aria-label="Fechar"
-                className="p-1.5 rounded-lg text-[#6B7280] hover:text-[#142B45] hover:bg-[#F4F1E8]"
+                className="p-1.5 rounded-lg text-[#6B7280] hover:text-[#082446] hover:bg-[#F4F1E8]"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="px-3.5 py-2.5 rounded-xl bg-[#F4F1E8] border border-[#E5E7EB] text-xs font-semibold text-[#142B45]">
+            <div className="px-3.5 py-2.5 rounded-xl bg-[#F4F1E8] border border-[#E5E7EB] text-xs font-semibold text-[#082446]">
               {topicTitle}
               {initialFocusContext && (
-                <span className="block text-[11px] font-medium text-[#174D3A] mt-1">
+                <span className="block text-[11px] font-medium text-[#082446] mt-1">
                   ✓ Foco automático nos erros do seu simulado
                 </span>
               )}
@@ -230,8 +232,8 @@ export function SessionFlashcardsModal({
 
             <div className="space-y-2">
               <div className="flex items-center justify-between text-sm">
-                <label className="font-semibold text-[#142B45]">Quantidade de Cards</label>
-                <span className="font-bold text-[#142B45] tabular-nums">{count}</span>
+                <label className="font-semibold text-[#082446]">Quantidade de Cards</label>
+                <span className="font-bold text-[#082446] tabular-nums">{count}</span>
               </div>
               <input
                 type="range"
@@ -239,7 +241,7 @@ export function SessionFlashcardsModal({
                 max={20}
                 value={count}
                 onChange={(e) => setCount(Number(e.target.value))}
-                className="w-full accent-[#D6B46A] cursor-pointer"
+                className="w-full accent-[#EA731A] cursor-pointer"
               />
               <p className="text-xs text-[#6B7280]">
                 Recomendado: 5–10 cards por sessão de estudo
@@ -247,7 +249,7 @@ export function SessionFlashcardsModal({
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-semibold text-[#142B45] block">Dificuldade</label>
+              <label className="text-sm font-semibold text-[#082446] block">Dificuldade</label>
               <div className="grid grid-cols-4 gap-2">
                 {(
                   [
@@ -263,8 +265,8 @@ export function SessionFlashcardsModal({
                     onClick={() => setDifficulty(d.id)}
                     className={`py-2 px-3 rounded-xl text-xs font-semibold border transition ${
                       difficulty === d.id
-                        ? "bg-[#142B45] text-[#F4F1E8] border-[#142B45]"
-                        : "bg-white text-[#292D32] border-[#E5E7EB] hover:border-[#D6B46A]"
+                        ? "bg-[#082446] text-[#F4F1E8] border-[#082446]"
+                        : "bg-white text-[#292D32] border-[#E5E7EB] hover:border-[#EA731A]"
                     }`}
                   >
                     {d.label}
@@ -287,7 +289,7 @@ export function SessionFlashcardsModal({
               <button
                 type="button"
                 onClick={handleGenerate}
-                className="px-5 py-2.5 rounded-xl bg-[#D6B46A] hover:bg-[#c5a155] text-[#142B45] font-bold text-sm flex items-center gap-2 shadow-sm transition"
+                className="px-5 py-2.5 rounded-xl bg-[#EA731A] hover:bg-[#d86512] text-white font-bold text-sm flex items-center gap-2 shadow-sm transition"
               >
                 <Sparkles className="w-4 h-4" />
                 Gerar Flashcards
@@ -301,7 +303,7 @@ export function SessionFlashcardsModal({
           <div className="p-6 space-y-5">
             <div className="flex items-start justify-between">
               <div>
-                <h2 className="text-lg font-bold text-[#142B45]">Gerando Flashcards</h2>
+                <h2 className="text-lg font-bold text-[#082446]">Gerando Flashcards</h2>
                 <p className="text-xs text-[#6B7280] mt-0.5">
                   Estamos criando seus flashcards. Isso pode levar alguns segundos.
                 </p>
@@ -312,7 +314,7 @@ export function SessionFlashcardsModal({
                   cancelledRef.current = true;
                   onClose();
                 }}
-                className="p-1.5 rounded-lg text-[#6B7280] hover:text-[#142B45]"
+                className="p-1.5 rounded-lg text-[#6B7280] hover:text-[#082446]"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -327,7 +329,7 @@ export function SessionFlashcardsModal({
                     {done ? (
                       <CheckCircle2 className="w-4 h-4 text-[#1CA45D] shrink-0" />
                     ) : active ? (
-                      <Loader2 className="w-4 h-4 text-[#A9853F] animate-spin shrink-0" />
+                      <Loader2 className="w-4 h-4 text-[#EA731A] animate-spin shrink-0" />
                     ) : (
                       <div className="w-4 h-4 rounded-full border-2 border-[#E5E7EB] shrink-0" />
                     )}
@@ -336,7 +338,7 @@ export function SessionFlashcardsModal({
                         done
                           ? "text-[#1CA45D] font-medium"
                           : active
-                          ? "text-[#142B45] font-semibold"
+                          ? "text-[#082446] font-semibold"
                           : "text-[#6B7280]/70"
                       }
                     >
@@ -354,13 +356,13 @@ export function SessionFlashcardsModal({
           <div className="p-6 space-y-5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Layers className="w-4 h-4 text-[#A9853F]" />
-                <span className="font-bold text-base text-[#142B45]">Flashcards</span>
+                <Layers className="w-4 h-4 text-[#EA731A]" />
+                <span className="font-bold text-base text-[#082446]">Flashcards</span>
               </div>
               <button
                 type="button"
                 onClick={onClose}
-                className="p-1.5 rounded-lg text-[#6B7280] hover:text-[#142B45]"
+                className="p-1.5 rounded-lg text-[#6B7280] hover:text-[#082446]"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -368,14 +370,14 @@ export function SessionFlashcardsModal({
 
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-xs text-[#6B7280]">
-                <span className="font-semibold text-[#142B45] tabular-nums">
+                <span className="font-semibold text-[#082446] tabular-nums">
                   Card {currentIdx + 1} de {queue.length}
                 </span>
                 <span className="truncate max-w-[70%]">{deckTitle}</span>
               </div>
-              <div className="w-full h-2 rounded-full bg-[#EAEDE5] overflow-hidden">
+              <div className="w-full h-2 rounded-full bg-[#F4F1E8] overflow-hidden">
                 <div
-                  className="h-2 rounded-full bg-[#D6B46A] transition-all duration-300"
+                  className="h-2 rounded-full bg-[#EA731A] transition-all duration-300"
                   style={{ width: `${progressPct}%` }}
                 />
               </div>
@@ -387,20 +389,20 @@ export function SessionFlashcardsModal({
               onClick={() => setFlipped((f) => !f)}
               className={`w-full min-h-[210px] rounded-2xl border-2 p-6 text-center flex flex-col items-center justify-center gap-3 transition-all shadow-sm ${
                 flipped
-                  ? "bg-[#F4F1E8] border-[#D6B46A]"
-                  : "bg-white border-[#E5E7EB] hover:border-[#142B45]"
+                  ? "bg-[#F4F1E8] border-[#EA731A]"
+                  : "bg-white border-[#E5E7EB] hover:border-[#082446]"
               }`}
             >
               <span
                 className={`text-[11px] font-extrabold uppercase tracking-widest px-2.5 py-0.5 rounded-full ${
                   flipped
-                    ? "bg-[#174D3A] text-[#F4F1E8]"
-                    : "bg-[#142B45] text-[#D6B46A]"
+                    ? "bg-[#082446] text-[#F4F1E8]"
+                    : "bg-[#082446] text-[#EA731A]"
                 }`}
               >
                 {flipped ? "RESPOSTA" : "PERGUNTA"}
               </span>
-              <p className="text-base sm:text-lg font-semibold text-[#142B45] leading-relaxed max-w-md">
+              <p className="text-base sm:text-lg font-semibold text-[#082446] leading-relaxed max-w-md">
                 {cleanFlashcardText(flipped ? currentCard.back : currentCard.front)}
               </p>
             </button>
@@ -411,7 +413,7 @@ export function SessionFlashcardsModal({
               </p>
             ) : (
               <div className="space-y-2.5">
-                <p className="text-center text-xs font-bold text-[#142B45]">
+                <p className="text-center text-xs font-bold text-[#082446]">
                   Quão bem você lembrou?
                 </p>
                 <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
@@ -444,7 +446,7 @@ export function SessionFlashcardsModal({
               <CheckCircle2 className="w-8 h-8" />
             </div>
             <div className="space-y-1.5">
-              <h2 className="text-xl font-bold text-[#142B45]">Revisão completa!</h2>
+              <h2 className="text-xl font-bold text-[#082446]">Revisão completa!</h2>
               <p className="text-sm text-[#6B7280] max-w-sm mx-auto">
                 Você revisou todos os {cards.length} flashcards desta sessão. Eles já estão agendados na
                 sua lista de Flashcards para revisar.
@@ -466,7 +468,7 @@ export function SessionFlashcardsModal({
               <button
                 type="button"
                 onClick={handleRestart}
-                className="px-4 py-2.5 rounded-xl border border-[#142B45] text-[#142B45] hover:bg-[#142B45] hover:text-[#F4F1E8] text-sm font-semibold flex items-center gap-2 transition"
+                className="px-4 py-2.5 rounded-xl border border-[#082446] text-[#082446] hover:bg-[#082446] hover:text-[#F4F1E8] text-sm font-semibold flex items-center gap-2 transition"
               >
                 <RotateCcw className="w-4 h-4" />
                 Revisar novamente
@@ -474,7 +476,7 @@ export function SessionFlashcardsModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-5 py-2.5 rounded-xl bg-[#D6B46A] hover:bg-[#c5a155] text-[#142B45] font-bold text-sm transition"
+                className="px-5 py-2.5 rounded-xl bg-[#EA731A] hover:bg-[#d86512] text-white font-bold text-sm transition"
               >
                 Voltar à sessão
               </button>

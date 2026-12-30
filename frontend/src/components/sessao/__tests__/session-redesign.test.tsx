@@ -11,8 +11,15 @@ const SESSION_PAGE_PATH = path.resolve(
   __dirname,
   "../../../app/(dashboard)/sessao/[id]/page.tsx"
 );
+const SESSION_CSS_PATH = path.resolve(__dirname, "../session-workspace.module.css");
+const MODALS = [
+  "../SessionCompleteModal.tsx",
+  "../SessionFlashcardsModal.tsx",
+  "../SessionSimuladoModal.tsx",
+  "../SessionTutorDrawer.tsx",
+];
 
-describe("Sessão de Estudos — Redesign Premium da Área Central", () => {
+describe("Sessão de Estudos — Arquitetura V4 (5 Faixas Horizontais + Aditivo Integral)", () => {
   it("remove prefixo redundante da disciplina no tópico sem alterar dados originais", () => {
     expect(
       formatCleanTopicTitle("Ciências Sociais", "Ciências Sociais: Tradição microinteracionista")
@@ -40,52 +47,66 @@ describe("Sessão de Estudos — Redesign Premium da Área Central", () => {
     expect(computeSafePercentage(0, -5)).toBe(0);
   });
 
-  it("implementa os 5 níveis de arquitetura, paleta MOY, estados obrigatórios e acessibilidade", () => {
+  it("neutraliza text-align: justify localmente sem alterar CSS global", () => {
+    const css = fs.readFileSync(SESSION_CSS_PATH, "utf-8");
+    expect(css).toContain("text-align: left !important;");
+    expect(css).toContain("word-spacing: normal !important;");
+    expect(css).toContain("hyphens: none !important;");
+  });
+
+  it("implementa as 5 faixas horizontais sem coluna auxiliar vertical sticky", () => {
     const content = fs.readFileSync(SESSION_PAGE_PATH, "utf-8");
 
-    // Paleta oficial MOY
+    // Abandono da coluna auxiliar sticky
+    expect(content).not.toContain("lg:col-span-4 lg:sticky");
+    expect(content).not.toContain("lg:col-span-8");
+
+    // Paleta oficial MOY e módulo CSS local
     expect(content).toContain("#082446");
     expect(content).toContain("#EA731A");
     expect(content).toContain("#F4F1E8");
+    expect(content).toContain("session-workspace.module.css");
 
-    // Nível 1 — Navegação contextual
+    // Faixa 1 — Cabeçalho + Progresso horizontal
     expect(content).toContain("Voltar ao cronograma");
-    expect(content).toContain("Pular sessão");
-
-    // Nível 2 — Cabeçalho e estados reais da sessão
     expect(content).toContain("Iniciar estudo");
     expect(content).toContain("Continuar estudo");
     expect(content).toContain("Concluir estudo");
-    expect(content).toContain("Pausar");
-    expect(content).toContain("Duração planejada");
-    expect(content).toContain("tabular-nums");
+    expect(content).toContain("Tempo estudado");
+    expect(content).toContain("Sessões hoje");
+    expect(content).toContain("Tópicos concluídos");
 
-    // Nível 3 — Tópicos
-    expect(content).toContain("Tópico desta sessão");
-
-    // Nível 4 — Guia de Estudo (vazio, carregando, erro recuperável, conteúdo)
+    // Faixa 2 — Guia de Estudo horizontal
     expect(content).toContain("Seu guia de estudo");
-    expect(content).toContain("Gerar guia de estudo");
+    expect(content).toContain("Gerar guia");
     expect(content).toContain("Não foi possível carregar o guia");
     expect(content).toContain("Tentar novamente");
-    expect(content).toContain("max-w-[72ch]");
 
-    // Progresso, Prática, Anotações e Ferramentas
-    expect(content).toContain("Seu progresso");
-    expect(content).toContain("Pratique o que aprendeu");
-    expect(content).toContain("Iniciar treino personalizado");
+    // Faixa 3 — 4 Ferramentas em grade horizontal (lg:grid-cols-4)
+    expect(content).toContain("Ferramentas de aprendizagem");
+    expect(content).toContain("lg:grid-cols-4");
+    expect(content).toContain("Treino");
+    expect(content).toContain("Flashcards");
+    expect(content).toContain("Simulado");
+    expect(content).toContain("Tutor Virtual");
+
+    // Faixa 4 — Anotações + Faixa 5 — Próxima sessão
     expect(content).toContain("Minhas anotações");
-    expect(content).toContain("Ferramentas de estudo");
-    expect(content).toContain("Criar Flashcards");
-    expect(content).toContain("Iniciar Simulado");
-    expect(content).toContain("Perguntar ao Tutor");
+    expect(content).toContain("Próxima sessão programada");
 
-    // Acessibilidade e prefers-reduced-motion
+    // Acessibilidade
     expect(content).toContain('role="progressbar"');
     expect(content).toContain('role="alert"');
     expect(content).toContain('role="status"');
     expect(content).toContain("focus-visible:ring-2");
-    expect(content).toContain("motion-reduce:transition-none");
     expect(content).toContain("min-h-[44px]");
+  });
+
+  it("alinha todos os 4 modais e drawer da sessão à paleta oficial MOY sem cores legadas", () => {
+    for (const rel of MODALS) {
+      const content = fs.readFileSync(path.resolve(__dirname, rel), "utf-8");
+      expect(content).toContain("session-workspace.module.css");
+      expect(content).not.toMatch(/#142B45|#A9853F|#D6B46A|#174D3A|#0F2136|#c5a155/i);
+    }
   });
 });

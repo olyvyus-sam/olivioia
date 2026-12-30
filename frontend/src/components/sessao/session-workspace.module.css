@@ -1,0 +1,16 @@
+/* Escopo estritamente local à área central da Sessão de Estudos e seus modais/drawers.
+   Neutraliza o text-align: justify !important herdado de globals.css sem tocar em estilos globais. */
+.workspace p,
+.workspace li,
+.workspace dd,
+.workspace td {
+  text-align: left !important;
+  text-justify: auto !important;
+  hyphens: none !important;
+  -webkit-hyphens: none !important;
+  word-spacing: normal !important;
+}
+
+.workspace .centeredText {
+  text-align: center !important;
+}

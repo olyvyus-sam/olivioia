@@ -1,5 +1,7 @@
 "use client";
 
+import styles from "./session-workspace.module.css";
+
 import { Clock, Check, AlertTriangle, Play, ArrowRight, X, RotateCw, Loader2 } from "lucide-react";
 import { NextSessionSummary } from "@/types/study-session";
 
@@ -45,7 +47,7 @@ export function SessionCompleteModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className={`${styles.workspace} fixed inset-0 z-50 flex items-center justify-center p-4`}
       style={{ backgroundColor: "rgba(15, 33, 54, 0.6)", backdropFilter: "blur(3px)" }}
       onClick={onClose}
     >
@@ -59,7 +61,7 @@ export function SessionCompleteModal({
           type="button"
           onClick={onClose}
           aria-label="Fechar"
-          className="absolute top-4 right-4 p-1.5 rounded-lg text-[#6B7280] hover:text-[#142B45] hover:bg-[#F4F1E8] transition"
+          className="absolute top-4 right-4 p-1.5 rounded-lg text-[#6B7280] hover:text-[#082446] hover:bg-[#F4F1E8] transition"
         >
           <X className="w-4 h-4" />
         </button>
@@ -67,12 +69,12 @@ export function SessionCompleteModal({
         {!completionResult ? (
           /* Estado 1: Confirmação enxuta */
           <div className="space-y-5 text-center">
-            <div className="w-12 h-12 rounded-full bg-[#D6B46A]/20 text-[#A9853F] flex items-center justify-center mx-auto">
+            <div className="w-12 h-12 rounded-full bg-[#EA731A]/20 text-[#EA731A] flex items-center justify-center mx-auto">
               <Clock className="w-6 h-6" />
             </div>
 
             <div className="space-y-1">
-              <h2 className="text-xl font-bold text-[#142B45]">Concluir sessão?</h2>
+              <h2 className="text-xl font-bold text-[#082446]">Concluir sessão?</h2>
               <p className="text-sm text-[#6B7280]">
                 Confirme para finalizar sua sessão de estudo.
               </p>
@@ -81,13 +83,13 @@ export function SessionCompleteModal({
             <div className="rounded-xl border border-[#E5E7EB] bg-[#F4F1E8]/50 divide-y divide-[#E5E7EB] text-sm">
               <div className="flex items-center justify-between px-4 py-3">
                 <span className="text-[#6B7280]">Tempo estudado</span>
-                <span className="font-bold text-[#142B45] tabular-nums">
+                <span className="font-bold text-[#082446] tabular-nums">
                   {formatMMSS(studySeconds)}
                 </span>
               </div>
               <div className="flex items-center justify-between px-4 py-3">
                 <span className="text-[#6B7280]">Meta</span>
-                <span className="font-bold text-[#142B45] tabular-nums">
+                <span className="font-bold text-[#082446] tabular-nums">
                   {allocatedMinutes} min
                 </span>
               </div>
@@ -107,7 +109,7 @@ export function SessionCompleteModal({
                 type="button"
                 onClick={onConfirmComplete}
                 disabled={isSubmitting}
-                className="w-full py-3 px-4 rounded-xl bg-[#D6B46A] hover:bg-[#c5a155] text-[#142B45] font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition disabled:opacity-60"
+                className="w-full py-3 px-4 rounded-xl bg-[#EA731A] hover:bg-[#d86512] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition disabled:opacity-60"
               >
                 {isSubmitting ? (
                   <>
@@ -126,7 +128,7 @@ export function SessionCompleteModal({
                 type="button"
                 onClick={onClose}
                 disabled={isSubmitting}
-                className="w-full py-2.5 px-4 rounded-xl text-sm font-semibold text-[#6B7280] hover:text-[#142B45] hover:bg-[#F4F1E8] transition"
+                className="w-full py-2.5 px-4 rounded-xl text-sm font-semibold text-[#6B7280] hover:text-[#082446] hover:bg-[#F4F1E8] transition"
               >
                 Continuar estudando
               </button>
@@ -140,10 +142,10 @@ export function SessionCompleteModal({
             </div>
 
             <div className="space-y-1">
-              <h2 className="text-xl font-bold text-[#142B45]">Sessão concluída!</h2>
+              <h2 className="text-xl font-bold text-[#082446]">Sessão concluída!</h2>
               <p className="text-sm text-[#6B7280]">
                 Você estudou por{" "}
-                <strong className="text-[#142B45]">
+                <strong className="text-[#082446]">
                   {completionResult.studied_minutes_ceil}{" "}
                   {completionResult.studied_minutes_ceil === 1 ? "minuto" : "minutos"}
                 </strong>
@@ -165,13 +167,13 @@ export function SessionCompleteModal({
                   <span className="text-[11px] font-bold uppercase tracking-wider text-[#6B7280]">
                     Próxima sessão
                   </span>
-                  <span className="text-xs font-semibold text-[#174D3A] bg-[#EAEDE5] px-2 py-0.5 rounded-full">
+                  <span className="text-xs font-semibold text-[#082446] bg-[#F4F1E8] px-2 py-0.5 rounded-full">
                     {completionResult.next_session.item_type === "revision" ? "Revisão" : "Teoria"} ·{" "}
                     {completionResult.next_session.allocated_minutes} min
                   </span>
                 </div>
                 <div>
-                  <p className="text-sm font-bold text-[#142B45] leading-snug">
+                  <p className="text-sm font-bold text-[#082446] leading-snug">
                     {completionResult.next_session.discipline_name}
                   </p>
                   <p className="text-xs text-[#6B7280] mt-0.5 line-clamp-2">
@@ -181,7 +183,7 @@ export function SessionCompleteModal({
                 <button
                   type="button"
                   onClick={() => onGoToNextSession(completionResult.next_session!.id)}
-                  className="w-full py-2.5 px-4 rounded-xl bg-[#D6B46A] hover:bg-[#c5a155] text-[#142B45] font-bold text-sm flex items-center justify-center gap-2 transition"
+                  className="w-full py-2.5 px-4 rounded-xl bg-[#EA731A] hover:bg-[#d86512] text-white font-bold text-sm flex items-center justify-center gap-2 transition"
                 >
                   <Play className="w-4 h-4 fill-current" />
                   Iniciar
@@ -192,7 +194,7 @@ export function SessionCompleteModal({
             <button
               type="button"
               onClick={onGoToPlan}
-              className="w-full py-2.5 px-4 rounded-xl border border-[#142B45] text-[#142B45] hover:bg-[#142B45] hover:text-[#F4F1E8] font-semibold text-sm flex items-center justify-center gap-2 transition"
+              className="w-full py-2.5 px-4 rounded-xl border border-[#082446] text-[#082446] hover:bg-[#082446] hover:text-[#F4F1E8] font-semibold text-sm flex items-center justify-center gap-2 transition"
             >
               Ver plano de estudos
               <ArrowRight className="w-4 h-4" />

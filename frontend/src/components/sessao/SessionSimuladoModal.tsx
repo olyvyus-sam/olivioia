@@ -1,5 +1,7 @@
 "use client";
 
+import styles from "./session-workspace.module.css";
+
 import { useEffect, useRef, useState } from "react";
 import {
   X,
@@ -344,7 +346,7 @@ export function SessionSimuladoModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5"
+      className={`${styles.workspace} fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5`}
       style={{ backgroundColor: "rgba(15, 33, 54, 0.65)", backdropFilter: "blur(4px)" }}
       onClick={onClose}
     >
@@ -361,7 +363,7 @@ export function SessionSimuladoModal({
           <div className="p-6 space-y-5 overflow-y-auto">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="text-xl font-bold text-[#142B45]">Configurar Simulado</h2>
+                <h2 className="text-xl font-bold text-[#082446]">Configurar Simulado</h2>
                 <p className="text-sm text-[#6B7280] mt-0.5">
                   Personalize o simulado de acordo com suas preferências.
                 </p>
@@ -370,14 +372,14 @@ export function SessionSimuladoModal({
                 type="button"
                 onClick={onClose}
                 aria-label="Fechar"
-                className="p-1.5 rounded-lg text-[#6B7280] hover:text-[#142B45] hover:bg-[#F4F1E8]"
+                className="p-1.5 rounded-lg text-[#6B7280] hover:text-[#082446] hover:bg-[#F4F1E8]"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <div className="px-3.5 py-2.5 rounded-xl bg-[#F4F1E8] border border-[#E5E7EB] text-xs text-[#292D32] font-medium">
-              <strong className="text-[#142B45]">{disciplineName}</strong>, tópico:{" "}
+              <strong className="text-[#082446]">{disciplineName}</strong>, tópico:{" "}
               <span>{topicTitle}</span>
             </div>
 
@@ -390,8 +392,8 @@ export function SessionSimuladoModal({
             {/* Quantidade de Questões */}
             <div className="space-y-2">
               <div className="flex items-center justify-between text-sm">
-                <label className="font-semibold text-[#142B45]">Quantidade de Questões</label>
-                <span className="font-bold text-[#142B45] tabular-nums">{quantity}</span>
+                <label className="font-semibold text-[#082446]">Quantidade de Questões</label>
+                <span className="font-bold text-[#082446] tabular-nums">{quantity}</span>
               </div>
               <input
                 type="range"
@@ -399,7 +401,7 @@ export function SessionSimuladoModal({
                 max={20}
                 value={quantity}
                 onChange={(e) => setQuantity(Number(e.target.value))}
-                className="w-full accent-[#D6B46A] cursor-pointer"
+                className="w-full accent-[#EA731A] cursor-pointer"
               />
               <p className="text-xs text-[#6B7280]">
                 Tempo estimado: ~{estimatedMinutes} minutos
@@ -408,7 +410,7 @@ export function SessionSimuladoModal({
 
             {/* Dificuldade */}
             <div className="space-y-2">
-              <label className="text-sm font-semibold text-[#142B45] block">Dificuldade</label>
+              <label className="text-sm font-semibold text-[#082446] block">Dificuldade</label>
               <div className="grid grid-cols-4 gap-2">
                 {(
                   [
@@ -424,8 +426,8 @@ export function SessionSimuladoModal({
                     onClick={() => setDifficulty(d.id)}
                     className={`py-2 px-3 rounded-xl text-xs font-semibold border transition ${
                       difficulty === d.id
-                        ? "bg-[#142B45] text-[#F4F1E8] border-[#142B45]"
-                        : "bg-white text-[#292D32] border-[#E5E7EB] hover:border-[#D6B46A]"
+                        ? "bg-[#082446] text-[#F4F1E8] border-[#082446]"
+                        : "bg-white text-[#292D32] border-[#E5E7EB] hover:border-[#EA731A]"
                     }`}
                   >
                     {d.label}
@@ -439,7 +441,7 @@ export function SessionSimuladoModal({
 
             {/* Formato das Questões */}
             <div className="space-y-2">
-              <label className="text-sm font-semibold text-[#142B45] block">
+              <label className="text-sm font-semibold text-[#082446] block">
                 Formato das Questões
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -448,12 +450,12 @@ export function SessionSimuladoModal({
                   onClick={() => setQuestionFormat("multipla_escolha_5")}
                   className={`p-3.5 rounded-xl border text-left transition ${
                     questionFormat === "multipla_escolha_5"
-                      ? "border-[#D6B46A] bg-[#F4F1E8]/70 ring-1 ring-[#D6B46A]"
-                      : "border-[#E5E7EB] bg-white hover:border-[#D6B46A]/60"
+                      ? "border-[#EA731A] bg-[#F4F1E8]/70 ring-1 ring-[#EA731A]"
+                      : "border-[#E5E7EB] bg-white hover:border-[#EA731A]/60"
                   }`}
                 >
-                  <div className="flex items-center gap-2 font-bold text-sm text-[#142B45]">
-                    <ListChecks className="w-4 h-4 text-[#A9853F]" />
+                  <div className="flex items-center gap-2 font-bold text-sm text-[#082446]">
+                    <ListChecks className="w-4 h-4 text-[#EA731A]" />
                     Múltipla Escolha
                   </div>
                   <p className="text-xs text-[#6B7280] mt-1">5 alternativas (A–E)</p>
@@ -464,12 +466,12 @@ export function SessionSimuladoModal({
                   onClick={() => setQuestionFormat("certo_errado")}
                   className={`p-3.5 rounded-xl border text-left transition ${
                     questionFormat === "certo_errado"
-                      ? "border-[#D6B46A] bg-[#F4F1E8]/70 ring-1 ring-[#D6B46A]"
-                      : "border-[#E5E7EB] bg-white hover:border-[#D6B46A]/60"
+                      ? "border-[#EA731A] bg-[#F4F1E8]/70 ring-1 ring-[#EA731A]"
+                      : "border-[#E5E7EB] bg-white hover:border-[#EA731A]/60"
                   }`}
                 >
-                  <div className="flex items-center gap-2 font-bold text-sm text-[#142B45]">
-                    <CheckSquare className="w-4 h-4 text-[#A9853F]" />
+                  <div className="flex items-center gap-2 font-bold text-sm text-[#082446]">
+                    <CheckSquare className="w-4 h-4 text-[#EA731A]" />
                     Certo ou Errado
                   </div>
                   <p className="text-xs text-[#6B7280] mt-1">
@@ -490,7 +492,7 @@ export function SessionSimuladoModal({
               <button
                 type="button"
                 onClick={handleStartGenerate}
-                className="px-5 py-2.5 rounded-xl bg-[#D6B46A] hover:bg-[#c5a155] text-[#142B45] font-bold text-sm flex items-center gap-2 shadow-sm transition"
+                className="px-5 py-2.5 rounded-xl bg-[#EA731A] hover:bg-[#d86512] text-white font-bold text-sm flex items-center gap-2 shadow-sm transition"
               >
                 <Sparkles className="w-4 h-4" />
                 Iniciar Simulado
@@ -504,7 +506,7 @@ export function SessionSimuladoModal({
           <div className="p-6 space-y-6">
             <div className="flex items-start justify-between">
               <div>
-                <h2 className="text-lg font-bold text-[#142B45]">Gerando Simulado</h2>
+                <h2 className="text-lg font-bold text-[#082446]">Gerando Simulado</h2>
                 <p className="text-xs text-[#6B7280] mt-0.5">
                   Estamos preparando suas questões. Isso pode levar alguns segundos.
                 </p>
@@ -515,7 +517,7 @@ export function SessionSimuladoModal({
                   cancelledRef.current = true;
                   onClose();
                 }}
-                className="p-1.5 rounded-lg text-[#6B7280] hover:text-[#142B45]"
+                className="p-1.5 rounded-lg text-[#6B7280] hover:text-[#082446]"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -530,7 +532,7 @@ export function SessionSimuladoModal({
                     {done ? (
                       <CheckCircle2 className="w-4 h-4 text-[#1CA45D] shrink-0" />
                     ) : active ? (
-                      <Loader2 className="w-4 h-4 text-[#A9853F] animate-spin shrink-0" />
+                      <Loader2 className="w-4 h-4 text-[#EA731A] animate-spin shrink-0" />
                     ) : (
                       <div className="w-4 h-4 rounded-full border-2 border-[#E5E7EB] shrink-0" />
                     )}
@@ -539,7 +541,7 @@ export function SessionSimuladoModal({
                         done
                           ? "text-[#1CA45D] font-medium"
                           : active
-                          ? "text-[#142B45] font-semibold"
+                          ? "text-[#082446] font-semibold"
                           : "text-[#6B7280]/70"
                       }
                     >
@@ -557,7 +559,7 @@ export function SessionSimuladoModal({
                   cancelledRef.current = true;
                   setStage("config");
                 }}
-                className="px-4 py-2 rounded-xl border border-[#E5E7EB] text-xs font-semibold text-[#6B7280] hover:text-[#142B45]"
+                className="px-4 py-2 rounded-xl border border-[#E5E7EB] text-xs font-semibold text-[#6B7280] hover:text-[#082446]"
               >
                 Cancelar
               </button>
@@ -572,12 +574,12 @@ export function SessionSimuladoModal({
             <div className="px-6 py-4 border-b border-[#E5E7EB] bg-white space-y-2.5 shrink-0">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <span className="font-bold text-base text-[#142B45]">Questões</span>
+                  <span className="font-bold text-base text-[#082446]">Questões</span>
                   <span className="text-xs font-semibold text-[#6B7280]">
                     Questão {currentIdx + 1} de {questions.length}
                   </span>
-                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#142B45] bg-[#F4F1E8] px-2 py-0.5 rounded-full tabular-nums">
-                    <Clock className="w-3.5 h-3.5 text-[#A9853F]" />
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#082446] bg-[#F4F1E8] px-2 py-0.5 rounded-full tabular-nums">
+                    <Clock className="w-3.5 h-3.5 text-[#EA731A]" />
                     {fmtTimer(questionSeconds)}
                   </span>
                 </div>
@@ -585,7 +587,7 @@ export function SessionSimuladoModal({
                   type="button"
                   onClick={onClose}
                   aria-label="Fechar simulado"
-                  className="p-1.5 rounded-lg text-[#6B7280] hover:text-[#142B45] hover:bg-[#F4F1E8]"
+                  className="p-1.5 rounded-lg text-[#6B7280] hover:text-[#082446] hover:bg-[#F4F1E8]"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -598,7 +600,7 @@ export function SessionSimuladoModal({
                   const isCurr = idx === currentIdx;
                   let color = "bg-[#E5E7EB]";
                   if (fb) color = fb.is_correct ? "bg-[#1CA45D]" : "bg-red-500";
-                  else if (isCurr) color = "bg-[#D6B46A]";
+                  else if (isCurr) color = "bg-[#EA731A]";
                   return (
                     <button
                       key={q.id}
@@ -625,8 +627,8 @@ export function SessionSimuladoModal({
                   {currentQ.discipline_name}
                 </span>
                 {currentQ.is_ai_generated && (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#F4F1E8] border border-[#D6B46A]/60 text-[#142B45]">
-                    <Sparkles className="w-3 h-3 text-[#A9853F]" />
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#F4F1E8] border border-[#EA731A]/60 text-[#082446]">
+                    <Sparkles className="w-3 h-3 text-[#EA731A]" />
                     Elaborada por IA
                   </span>
                 )}
@@ -648,7 +650,7 @@ export function SessionSimuladoModal({
                   const isStruck = (struckOptions[currentQ.id] || []).includes(letter);
                   const expl = currentFeedback?.distractor_explanations?.[letter];
 
-                  let boxStyle = "border-[#E5E7EB] bg-white hover:border-[#D6B46A]";
+                  let boxStyle = "border-[#E5E7EB] bg-white hover:border-[#EA731A]";
                   if (currentFeedback) {
                     if (isCorrectOpt) {
                       boxStyle = "border-[#1CA45D] bg-emerald-50/70";
@@ -658,7 +660,7 @@ export function SessionSimuladoModal({
                       boxStyle = "border-[#E5E7EB] bg-[#F8F9F7]";
                     }
                   } else if (isSelected) {
-                    boxStyle = "border-[#142B45] bg-[#F4F1E8]/80 ring-1 ring-[#142B45]";
+                    boxStyle = "border-[#082446] bg-[#F4F1E8]/80 ring-1 ring-[#082446]";
                   }
 
                   return (
@@ -683,8 +685,8 @@ export function SessionSimuladoModal({
                                 : currentFeedback && isWrongSelected
                                 ? "bg-red-500 text-white"
                                 : isSelected
-                                ? "bg-[#142B45] text-[#D6B46A]"
-                                : "bg-[#EAEDE5] text-[#142B45]"
+                                ? "bg-[#082446] text-[#EA731A]"
+                                : "bg-[#F4F1E8] text-[#082446]"
                             }`}
                           >
                             {letter}
@@ -705,8 +707,8 @@ export function SessionSimuladoModal({
                             title="Riscar alternativa"
                             className={`p-1.5 rounded-lg shrink-0 transition ${
                               isStruck
-                                ? "text-[#142B45] bg-[#EAEDE5]"
-                                : "text-[#6B7280]/50 hover:text-[#142B45] hover:bg-[#F4F1E8]"
+                                ? "text-[#082446] bg-[#F4F1E8]"
+                                : "text-[#6B7280]/50 hover:text-[#082446] hover:bg-[#F4F1E8]"
                             }`}
                           >
                             <Scissors className="w-3.5 h-3.5" />
@@ -725,7 +727,7 @@ export function SessionSimuladoModal({
                         >
                           <p
                             className={`font-bold mb-1 ${
-                              isCorrectOpt ? "text-[#174D3A]" : "text-red-700"
+                              isCorrectOpt ? "text-[#082446]" : "text-red-700"
                             }`}
                           >
                             {isCorrectOpt ? "✓ Por que está correta" : "✕ Por que está errada"}
@@ -751,9 +753,9 @@ export function SessionSimuladoModal({
                         )}..."\nGabarito: ${currentFeedback.correct_option}.`
                       )
                     }
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#142B45] bg-[#F4F1E8] hover:bg-[#E8D5A5]/60 border border-[#D6B46A] px-3 py-1.5 rounded-lg transition"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#082446] bg-[#F4F1E8] hover:bg-[#F4F1E8]/60 border border-[#EA731A] px-3 py-1.5 rounded-lg transition"
                   >
-                    <Sparkles className="w-3.5 h-3.5 text-[#A9853F]" />
+                    <Sparkles className="w-3.5 h-3.5 text-[#EA731A]" />
                     Perguntar ao Tutor sobre esta questão
                   </button>
                 </div>
@@ -767,7 +769,7 @@ export function SessionSimuladoModal({
                   type="button"
                   disabled={!hasPreviousPending}
                   onClick={handleBackToPending}
-                  className="px-3 py-2 rounded-xl text-xs font-semibold text-[#6B7280] hover:text-[#142B45] hover:bg-white border border-transparent hover:border-[#E5E7EB] disabled:opacity-40"
+                  className="px-3 py-2 rounded-xl text-xs font-semibold text-[#6B7280] hover:text-[#082446] hover:bg-white border border-transparent hover:border-[#E5E7EB] disabled:opacity-40"
                 >
                   Voltar
                 </button>
@@ -775,7 +777,7 @@ export function SessionSimuladoModal({
                   <button
                     type="button"
                     onClick={handleSkipQuestion}
-                    className="px-3 py-2 rounded-xl text-xs font-semibold text-[#6B7280] hover:text-[#142B45] hover:bg-white border border-transparent hover:border-[#E5E7EB]"
+                    className="px-3 py-2 rounded-xl text-xs font-semibold text-[#6B7280] hover:text-[#082446] hover:bg-white border border-transparent hover:border-[#E5E7EB]"
                   >
                     Pular questão
                   </button>
@@ -787,7 +789,7 @@ export function SessionSimuladoModal({
                   type="button"
                   disabled={!selectedOption || verifying}
                   onClick={handleConfirmAnswer}
-                  className="px-5 py-2.5 rounded-xl bg-[#D6B46A] hover:bg-[#c5a155] text-[#142B45] font-bold text-sm flex items-center gap-2 disabled:opacity-50 transition"
+                  className="px-5 py-2.5 rounded-xl bg-[#EA731A] hover:bg-[#d86512] text-white font-bold text-sm flex items-center gap-2 disabled:opacity-50 transition"
                 >
                   {verifying ? (
                     <>
@@ -803,7 +805,7 @@ export function SessionSimuladoModal({
                   type="button"
                   disabled={finishing}
                   onClick={handleNextOrFinish}
-                  className="px-5 py-2.5 rounded-xl bg-[#142B45] hover:bg-[#0F2136] text-[#F4F1E8] font-bold text-sm flex items-center gap-2 disabled:opacity-60 transition"
+                  className="px-5 py-2.5 rounded-xl bg-[#082446] hover:bg-[#0d3361] text-[#F4F1E8] font-bold text-sm flex items-center gap-2 disabled:opacity-60 transition"
                 >
                   {finishing ? (
                     <>
@@ -825,11 +827,11 @@ export function SessionSimuladoModal({
         {stage === "result" && result && (
           <div className="flex flex-col max-h-[90vh]">
             <div className="px-6 py-4 border-b border-[#E5E7EB] flex items-center justify-between">
-              <h2 className="text-lg font-bold text-[#142B45]">Resultado do Simulado</h2>
+              <h2 className="text-lg font-bold text-[#082446]">Resultado do Simulado</h2>
               <button
                 type="button"
                 onClick={onClose}
-                className="p-1.5 rounded-lg text-[#6B7280] hover:text-[#142B45]"
+                className="p-1.5 rounded-lg text-[#6B7280] hover:text-[#082446]"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -841,18 +843,18 @@ export function SessionSimuladoModal({
                 className={`rounded-2xl p-6 text-center space-y-2 border ${
                   result.total_score >= 70
                     ? "bg-emerald-50 border-emerald-200"
-                    : "bg-[#F4F1E8] border-[#D6B46A]"
+                    : "bg-[#F4F1E8] border-[#EA731A]"
                 }`}
               >
                 <Trophy
                   className={`w-10 h-10 mx-auto ${
-                    result.total_score >= 70 ? "text-[#1CA45D]" : "text-[#A9853F]"
+                    result.total_score >= 70 ? "text-[#1CA45D]" : "text-[#EA731A]"
                   }`}
                 />
-                <div className="text-4xl font-extrabold text-[#142B45] tabular-nums">
+                <div className="text-4xl font-extrabold text-[#082446] tabular-nums">
                   {result.total_score}%
                 </div>
-                <p className="text-sm font-semibold text-[#174D3A]">{result.headline}</p>
+                <p className="text-sm font-semibold text-[#082446]">{result.headline}</p>
                 {result.question_format === "certo_errado" && (
                   <p className="text-xs text-[#6B7280]">
                     Fator Certo/Errado aplicado (cada erro anula um acerto)
@@ -875,7 +877,7 @@ export function SessionSimuladoModal({
                   <div className="text-xs text-[#6B7280] font-medium mt-0.5">Erros</div>
                 </div>
                 <div className="rounded-xl border border-[#E5E7EB] p-4 text-center bg-white">
-                  <div className="text-xl font-bold text-[#142B45] tabular-nums">
+                  <div className="text-xl font-bold text-[#082446] tabular-nums">
                     {fmtTimer(result.time_spent_seconds)}
                   </div>
                   <div className="text-xs text-[#6B7280] font-medium mt-0.5">Tempo</div>
@@ -893,16 +895,16 @@ export function SessionSimuladoModal({
                       .join("\n");
                     onGenerateFlashcardsFromErrors(wrongItems);
                   }}
-                  className="w-full py-3 px-4 rounded-xl bg-[#174D3A] hover:bg-[#123d2e] text-[#F4F1E8] font-semibold text-sm flex items-center justify-center gap-2 transition"
+                  className="w-full py-3 px-4 rounded-xl bg-[#082446] hover:bg-[#123d2e] text-[#F4F1E8] font-semibold text-sm flex items-center justify-center gap-2 transition"
                 >
-                  <Layers className="w-4 h-4 text-[#D6B46A]" />
+                  <Layers className="w-4 h-4 text-[#EA731A]" />
                   Gerar Flashcards dos {result.incorrect_count} erros deste simulado
                 </button>
               )}
 
               {/* Revisão das Questões (Accordions) */}
               <div className="space-y-2.5">
-                <h3 className="text-sm font-bold text-[#142B45]">Revisão das Questões</h3>
+                <h3 className="text-sm font-bold text-[#082446]">Revisão das Questões</h3>
                 {result.review_items.map((item, idx) => {
                   const open = Boolean(expandedReviewIds[item.question_id]);
                   return (
@@ -926,7 +928,7 @@ export function SessionSimuladoModal({
                           ) : (
                             <XCircle className="w-4 h-4 text-red-500 shrink-0" />
                           )}
-                          <span className="text-sm font-semibold text-[#142B45] truncate">
+                          <span className="text-sm font-semibold text-[#082446] truncate">
                             Questão {idx + 1} ({item.discipline_name})
                           </span>
                         </div>
@@ -948,12 +950,12 @@ export function SessionSimuladoModal({
                             {item.selected_text ? ` — ${item.selected_text}` : ""}
                           </p>
                           <p>
-                            <strong className="text-[#174D3A]">Resposta correta:</strong>{" "}
+                            <strong className="text-[#082446]">Resposta correta:</strong>{" "}
                             {item.correct_option}
                             {item.correct_text ? ` — ${item.correct_text}` : ""}
                           </p>
                           <p className="text-[#292D32]">
-                            <strong className="text-[#142B45]">Explicação:</strong>{" "}
+                            <strong className="text-[#082446]">Explicação:</strong>{" "}
                             {item.justification}
                           </p>
                         </div>
@@ -968,7 +970,7 @@ export function SessionSimuladoModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 rounded-xl border border-[#142B45] text-[#142B45] hover:bg-[#142B45] hover:text-[#F4F1E8] text-sm font-semibold flex items-center gap-2 transition"
+                className="px-4 py-2 rounded-xl border border-[#082446] text-[#082446] hover:bg-[#082446] hover:text-[#F4F1E8] text-sm font-semibold flex items-center gap-2 transition"
               >
                 <ArrowLeft className="w-4 h-4" />
                 Voltar à sessão
