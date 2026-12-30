@@ -18,7 +18,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text as sa_text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -65,6 +65,7 @@ class ContractPreviewRequest(BaseModel):
 
 
 class AcceptAndCheckoutRequest(ContractPreviewRequest):
+    model_config = ConfigDict(extra="forbid")
     offer: str | None = Field(default=None, pattern=r"^PROP-[0-9]{8}-[A-F0-9]{6}$")
     digest: str | None = None
     version_id: uuid.UUID | None = None

@@ -162,8 +162,11 @@ def test_b1_5_secret_encrypted_at_rest_and_otpauth_uri():
     assert "issuer=MOY" in uri
 
 
-def test_b1_6_missing_csrf_rejected_for_cookie_mutation():
+def test_b1_6_missing_csrf_rejected_for_cookie_mutation(monkeypatch):
     """Cenário 6: Requisição mutável autenticada por cookie sem header X-CSRF-Token é rejeitada."""
+    from app.core.config import settings
+    monkeypatch.setattr(settings, "BRAND_NAME", "MOY")
+    monkeypatch.setattr(settings, "ALLOWED_ORIGINS", ["https://moy.ia.br"])
     uid = str(uuid.uuid4())
     csrf_tok = generate_csrf_token(uid)
     assert verify_csrf_signature(csrf_tok, subject=uid) is True

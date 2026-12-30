@@ -6,6 +6,7 @@ import { fetchApi } from "@/lib/api";
 type ConsentDocument = {
   id: string;
   doc_type: string;
+  identifier: string;
   version: string;
   title: string;
   content_markdown: string;
@@ -35,6 +36,7 @@ export function ConsentDocuments({ documents }: { documents: ConsentDocument[] }
   return <>{documents.map(doc => (
     <details key={doc.id} className="mb-2">
       <summary>{doc.title} · Versão {doc.version}</summary>
+      <small>{doc.identifier} · SHA-256 {doc.content_sha256}</small>
       <article style={{ whiteSpace: "pre-wrap" }}>{doc.content_markdown}</article>
     </details>
   ))}</>;

@@ -112,6 +112,8 @@ def clear_auth_cookies(response: Response) -> None:
 
 def _allowed_origins(request: Request) -> set[str]:
     if settings.BRAND_NAME.strip().casefold() == "moy":
+        if "ALLOWED_ORIGINS" not in settings.model_fields_set:
+            return set()
         return {origin.rstrip("/") for origin in settings.ALLOWED_ORIGINS}
     allowed = {
         "https://moy.ia.br",

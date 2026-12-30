@@ -390,6 +390,8 @@ async def record_user_acceptance(
     verified_documents: Optional[dict] = None,
 ) -> None:
     """Registra aceite dos Termos de Uso e ciência da Política de Privacidade de forma imutável."""
+    if settings.BRAND_NAME.strip().casefold() == "moy" and not verified_documents:
+        raise HTTPException(409, detail={"code": "LEGAL_DOCUMENTS_UNAVAILABLE_OR_CHANGED"})
     active_docs = verified_documents if verified_documents is not None else await get_active_documents(db)
     ip_h = hash_ip(ip_address)
     ua = (user_agent or "")[:250] or None

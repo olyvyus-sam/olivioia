@@ -112,6 +112,13 @@ async def test_contract_preview_uses_same_database_price_and_renders_clause(monk
         lambda _db: _async_value({"id": uuid.uuid4(), "version": "1.0-MOY", "title": "MOY 1.0-MOY", "content_template": STANDARD_CONTRACT_MOY_V1_TEMPLATE}),
     )
     monkeypatch.setattr(contracts_service, "get_active_documents", lambda _db: _async_value({}))
+    monkeypatch.setattr(settings, "BRAND_NAME", "MOY")
+    async def approved_documents(_db, *, checkout):
+        assert checkout
+        return {k: {"title": k, "id": uuid.uuid4(), "identifier": "MOY-QA-" + k,
+                    "version": "QA", "content_markdown": k, "content_sha256": contracts_service._sha256(k)}
+                for k in ("terms_of_use", "privacy_policy", "cancellation_refund")}
+    monkeypatch.setattr(contracts_service, "moy_consent_documents", approved_documents)
     plan = SimpleNamespace(code=plan_code, price_cents=DEFAULT_PLAN_PRICE_CENTS[plan_code], is_active=True)
     user = SimpleNamespace(
         id=uuid.uuid4(), full_name="Pessoa Sintética", cpf="00000000000", email="teste@example.invalid"
@@ -194,6 +201,10 @@ class _FakeSeedDb:
     async def execute(self, statement, _params=None):
         self.statements.append(str(statement))
         return _FakeSchemaResult()
+
+    async def scalar(self, statement, _params=None):
+        assert "contract_templates" in str(statement) and "FOR UPDATE" in str(statement)
+        return uuid.uuid4()
 
     async def commit(self):
         return None
