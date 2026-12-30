@@ -336,7 +336,7 @@ export function EditalToSessionWizard({
       const formData = new FormData();
       formData.append("file", recoveryFile);
       formData.append("doc_category", "EDITAL_COMPLEMENTAR");
-      formData.append("doc_subtype", "PROGRAMA_PROVAS");
+      formData.append("doc_subtype", "PROGRAMA_PROVA");
       formData.append("title", "Anexo complementar de programa (recuperação)");
       if (selectedPositionId) formData.append("position_id", selectedPositionId);
       if (ssot?.notice_id) formData.append("notice_id", ssot.notice_id);
@@ -357,12 +357,18 @@ export function EditalToSessionWizard({
         throw new Error(data.detail || "Não foi possível ingerir o programa complementar.");
       }
       setRecoveryFile(null);
+      const pagesCnt = Number(data?.total_pages ?? 0);
+      const chunksCnt = Number(data?.total_chunks ?? 0);
       setRecoveryFeedback({
         type: "success",
-        text: data.message || "Programa complementar ingerido e validado com sucesso!",
+        text:
+          data.message ||
+          `Documento extra vinculado e indexado (${pagesCnt} pág., ${chunksCnt} trechos). Atualizando cargos...`,
       });
       await loadExamPositions(examId);
-      await loadSyllabusAndSsot(examId, selectedPositionId);
+      if (selectedPositionId) {
+        await loadSyllabusAndSsot(examId, selectedPositionId);
+      }
       if (onRefreshParent) await onRefreshParent();
     } catch (err: unknown) {
       setRecoveryFeedback({

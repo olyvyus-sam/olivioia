@@ -262,9 +262,23 @@ async def list_catalog_exams(
         disciplines_list: List[Dict[str, Any]] = []
 
         from app.api.v1.endpoints.context import _is_selectable_position, _position_context_fields
+        ordered_notices = sorted(ex.notices, key=lambda n: n.version_sequence, reverse=True) if ex.notices else []
         for p in (latest_notice.positions if latest_notice else []):
             if _is_selectable_position(p):
                 positions_list.append(_position_context_fields(p))
+        if not positions_list and len(ordered_notices) > 1:
+            for fallback_notice in ordered_notices[1:]:
+                fb_positions = [
+                    _position_context_fields(p)
+                    for p in (fallback_notice.positions or [])
+                    if _is_selectable_position(p)
+                ]
+                if fb_positions:
+                    latest_notice = fallback_notice
+                    notice_number = fallback_notice.notice_number
+                    version_seq = fallback_notice.version_sequence
+                    positions_list = fb_positions
+                    break
 
         edu_label = "Não informado"
         job_info = latest_job_by_exam.get(ex.id)
