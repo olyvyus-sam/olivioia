@@ -322,7 +322,7 @@ export default function LeiSecaPage() {
               className={`btn btn-sm rounded-pill px-3 fw-semibold ${
                 category === cat
                   ? "btn-primary text-white"
-                  : "btn-outline-light border-secondary text-[#082446]/68"
+                  : "btn-outline-primary text-[#082446]"
               }`}
             >
               {cat}

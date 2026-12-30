@@ -467,7 +467,7 @@ export default function CronogramaPage() {
             <label className="text-xs font-semibold text-[#6B7280] shrink-0">
               Trocar Concurso:
             </label>
-            <select
+            <select aria-label="Selecionar opção"
               value={selectedExamId}
               onChange={(e) => setSelectedExamId(e.target.value)}
               className="rounded-lg border moy-surface-notice px-3 py-1.5 text-xs font-semibold text-navy focus:outline-none focus:ring-2 focus:ring-orange-500"
@@ -742,7 +742,7 @@ export default function CronogramaPage() {
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold">Horas de Estudo / Dia</label>
-                    <select
+                    <select aria-label="Selecionar opção"
                       value={hoursPerDay}
                       onChange={(e) => setHoursPerDay(Number(e.target.value))}
                       className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -757,7 +757,7 @@ export default function CronogramaPage() {
 
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold">Dias por Semana</label>
-                    <select
+                    <select aria-label="Selecionar opção"
                       value={daysPerWeek}
                       onChange={(e) => setDaysPerWeek(Number(e.target.value))}
                       className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"

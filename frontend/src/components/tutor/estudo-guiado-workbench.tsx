@@ -517,7 +517,7 @@ export default function AgentesPage() {
                   <label className="text-xs font-extrabold uppercase tracking-wider text-[#EA731A]">
                     Escolher o concurso:
                   </label>
-                  <select
+                  <select aria-label="Selecionar opção"
                     value={selectedExamId}
                     onChange={(e) => {
                       const newExId = e.target.value;
@@ -567,7 +567,7 @@ export default function AgentesPage() {
       <div className="rounded-2xl bg-white dark:bg-slate-900 border-2 border-[#082446]/15 dark:border-slate-800 p-5 sm:p-6 shadow-md space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
           <div>
-            <span className="text-[11px] font-extrabold uppercase tracking-widest text-[#d86512]">
+            <span className="text-[11px] font-extrabold uppercase tracking-widest text-[#9A4206]">
               Estudo Guiado pelo Edital
             </span>
             <h2 className="text-base sm:text-lg font-extrabold text-[#082446] dark:text-slate-100">
@@ -585,7 +585,7 @@ export default function AgentesPage() {
             <label className="text-xs font-bold text-[#082446] dark:text-slate-300">
               Disciplina do Edital
             </label>
-            <select
+            <select aria-label="Selecionar opção"
               value={currentDiscipline?.id || ""}
               onChange={(e) => {
                 const newId = e.target.value;
@@ -610,7 +610,7 @@ export default function AgentesPage() {
             <label className="text-xs font-bold text-[#082446] dark:text-slate-300">
               Tópico Programático Oficial
             </label>
-            <select
+            <select aria-label="Selecionar opção"
               value={currentTopic?.id || ""}
               onChange={(e) => setSelectedTopicId(e.target.value)}
               className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-[#F4F1E8]/50 dark:bg-slate-800 px-3.5 py-2.5 text-xs sm:text-sm font-medium text-[#292D32] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#082446]"
@@ -697,10 +697,10 @@ export default function AgentesPage() {
               className="p-3.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-[#F4F1E8] border-2 border-[#EA731A]/60 disabled:opacity-50 text-[#082446] dark:text-slate-100 text-left transition-all shadow-sm flex flex-col justify-between"
             >
               <div className="flex items-center justify-between mb-2">
-                <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-[#EA731A]/25 text-[#d86512]">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-[#FEF5EC] text-[#9A4206] border border-[#EA731A]/25">
                   Organização de Rotina
                 </span>
-                <Calendar className="w-4 h-4 text-[#d86512]" />
+                <Calendar className="w-4 h-4 text-[#9A4206]" />
               </div>
               <p className="font-extrabold text-xs sm:text-sm">
                 Organizar no Meu Cronograma
@@ -726,7 +726,7 @@ export default function AgentesPage() {
           {messages.length === 0 && !isLoading && (
             <div className="text-center py-12 space-y-3 max-w-lg mx-auto">
               <div className="w-12 h-12 rounded-2xl bg-[#082446]/10 text-[#082446] flex items-center justify-center mx-auto">
-                <Sparkles className="w-6 h-6 text-[#d86512]" />
+                <Sparkles className="w-6 h-6 text-[#9A4206]" />
               </div>
               <h3 className="text-base font-extrabold text-[#082446] dark:text-slate-100">
                 Selecione um tópico acima e clique em uma das 4 ferramentas práticas

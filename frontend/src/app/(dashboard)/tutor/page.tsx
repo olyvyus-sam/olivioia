@@ -426,7 +426,7 @@ export default function TutorPage() {
             {/* Seletor de Modo de Estudo */}
             <div className="d-flex align-items-center gap-2 align-self-start align-self-md-center">
               <span className="small text-[#EA731A]-light fw-bold">Modo:</span>
-              <select
+              <select aria-label="Selecionar opção"
                 value={studyMode}
                 onChange={(e) => setStudyMode(e.target.value as any)}
                 className="form-select form-select-sm bg-[#082446] text-white border-[#082446]/12 fw-semibold"
@@ -460,7 +460,7 @@ export default function TutorPage() {
                   <GraduationCap className="w-4 h-4 me-1.5" />
                   Concurso:
                 </span>
-                <select
+                <select aria-label="Selecionar opção"
                   value={selectedExamId}
                   onChange={(e) => {
                     const val = e.target.value;
@@ -485,7 +485,7 @@ export default function TutorPage() {
                 <span className="input-group-text bg-[#082446] text-[#EA731A] border-[#082446]/12 fw-bold">
                   Matéria:
                 </span>
-                <select
+                <select aria-label="Selecionar opção"
                   value={selectedDisciplineId}
                   onChange={(e) => setSelectedDisciplineId(e.target.value)}
                   className="form-select bg-white text-charcoal border-[#082446]/12"

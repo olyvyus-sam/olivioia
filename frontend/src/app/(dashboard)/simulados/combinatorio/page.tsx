@@ -217,7 +217,7 @@ export default function SimuladoCombinatorioPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          <select
+          <select aria-label="Selecionar opção"
             value={genCount}
             onChange={(e) => setGenCount(Number(e.target.value))}
             className="rounded-lg border border-slate-300 px-2 py-1.5 text-xs text-[#082446]"

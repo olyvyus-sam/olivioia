@@ -763,7 +763,7 @@ export default function QuestoesPage() {
                       <label className="text-xs font-bold uppercase tracking-wider text-secondary">
                         Banca Examinadora
                       </label>
-                      <select
+                      <select aria-label="Selecionar opção"
                         value={boardName}
                         onChange={(e) => setBoardName(e.target.value)}
                         className="form-select text-sm font-medium"
@@ -781,7 +781,7 @@ export default function QuestoesPage() {
                       <label className="text-xs font-bold uppercase tracking-wider text-secondary">
                         Nível de Dificuldade
                       </label>
-                      <select
+                      <select aria-label="Selecionar opção"
                         value={difficultyLevel}
                         onChange={(e) => setDifficultyLevel(Number(e.target.value))}
                         className="form-select text-sm font-medium"

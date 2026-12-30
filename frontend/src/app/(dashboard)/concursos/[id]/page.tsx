@@ -364,7 +364,7 @@ export default function ExamDetailPage() {
   };
 
   if (loading || !exam) {
-    return <div className="py-20 text-center text-slate-500">Carregando dados do concurso...</div>;
+    return <div className="py-20 text-center text-[#082446]/75">Carregando dados do concurso...</div>;
   }
 
   const hasNotices = exam.notices.length > 0;
@@ -376,7 +376,7 @@ export default function ExamDetailPage() {
   return (
     <div className={`${subscriberStyles.workspace} space-y-6 max-w-[1440px] mx-auto pb-10`}>
       {/* Botão Voltar */}
-      <Link href="/concursos/disponiveis" className="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-[#082446] transition-colors">
+      <Link href="/concursos/disponiveis" className="inline-flex items-center gap-2 text-xs font-semibold text-[#082446]/75 hover:text-[#082446] transition-colors">
         <ArrowLeft className="w-4 h-4" />
         Voltar para Concursos Disponíveis
       </Link>
@@ -427,7 +427,7 @@ export default function ExamDetailPage() {
 
         {/* Barra de Progresso do Conteúdo Programático */}
         <div className="bg-navy-deep rounded-xl p-4 border border-[#EA731A]/30 space-y-2">
-          <div className="flex justify-between text-xs font-medium text-[#082446]">
+          <div className="flex justify-between text-xs font-medium text-white/90">
             <span>Progresso no Edital Verticalizado</span>
             <span className="text-[#EA731A] font-bold">{completedTopicsCount} de {totalTopics} tópicos concluídos ({progressPercent}%)</span>
           </div>
@@ -558,7 +558,7 @@ export default function ExamDetailPage() {
           className={`pb-3 transition-colors flex items-center gap-2 ${
             activeTab === "verticalizado"
               ? "border-b-2 border-[#EA731A] text-[#082446] dark:text-[#EA731A] font-bold"
-              : "text-slate-500 hover:text-[#082446]"
+              : "text-[#082446]/75 hover:text-[#082446]"
           }`}
         >
           <FileCheck2 className="w-4 h-4" />
@@ -570,7 +570,7 @@ export default function ExamDetailPage() {
           className={`pb-3 transition-colors flex items-center gap-2 ${
             activeTab === "cargos"
               ? "border-b-2 border-[#EA731A] text-[#082446] dark:text-[#EA731A] font-bold"
-              : "text-slate-500 hover:text-[#082446]"
+              : "text-[#082446]/75 hover:text-[#082446]"
           }`}
         >
           <Users className="w-4 h-4" />
@@ -582,7 +582,7 @@ export default function ExamDetailPage() {
           className={`pb-3 transition-colors flex items-center gap-2 ${
             activeTab === "retificacoes"
               ? "border-b-2 border-[#EA731A] text-[#082446] dark:text-[#EA731A] font-bold"
-              : "text-slate-500 hover:text-[#082446]"
+              : "text-[#082446]/75 hover:text-[#082446]"
           }`}
         >
           <GitCompare className="w-4 h-4" />
@@ -599,7 +599,7 @@ export default function ExamDetailPage() {
               <h3 className="text-base font-bold text-[#082446] dark:text-slate-200">
                 Nenhum conteúdo programático importado ainda
               </h3>
-              <p className="text-sm text-slate-500 max-w-md mx-auto">
+              <p className="text-sm text-[#082446]/75 max-w-md mx-auto">
                 Envie o PDF do edital no formulário acima para gerar automaticamente a lista de disciplinas e tópicos deste concurso.
               </p>
               {!uploadNoticeOpen && (
@@ -616,7 +616,7 @@ export default function ExamDetailPage() {
           ) : (
             <>
               <div className="flex items-center justify-between">
-                <p className="text-sm text-slate-500">
+                <p className="text-sm text-[#082446]/75">
                   Assinale os tópicos conforme for avançando nas leituras e resolução de questões.
                 </p>
                 <Button
@@ -650,7 +650,7 @@ export default function ExamDetailPage() {
                           <h3 className="font-bold text-base text-[#082446] dark:text-slate-100">
                             {disc.name}
                           </h3>
-                          <p className="text-xs text-slate-500 mt-0.5">
+                          <p className="text-xs text-[#082446]/75 mt-0.5">
                             Peso: {disc.weight} • {disc.topics.length} Tópicos
                           </p>
                         </div>
@@ -758,7 +758,7 @@ export default function ExamDetailPage() {
                       <p className="font-semibold text-sm text-slate-800 dark:text-slate-200">
                         {n.notice_number} (Versão {n.version_sequence})
                       </p>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-[#082446]/75">
                         {n.is_rectification ? "Edital Retificador" : "Edital de Abertura Original"}
                       </p>
                     </div>

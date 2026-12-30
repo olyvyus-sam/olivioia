@@ -307,7 +307,7 @@ export default function EstudarBancaPage() {
               <Building2 className="w-3.5 h-3.5" />
               Banca Examinadora:
             </label>
-            <select
+            <select aria-label="Selecionar opção"
               value={selectedBoardId}
               onChange={(e) => handleBoardChange(e.target.value)}
               className="w-full bg-[#0d1f33] text-[#F4F1E8] text-xs font-bold p-3 rounded-xl border border-[#082446] focus:outline-none focus:border-[#EA731A] transition-colors"
@@ -330,7 +330,7 @@ export default function EstudarBancaPage() {
               <Briefcase className="w-3.5 h-3.5" />
               Cargo Efetivo do Edital:
             </label>
-            <select
+            <select aria-label="Selecionar opção"
               disabled={switchingPosition}
               value={selectedPositionId}
               onChange={(e) => handlePositionChange(e.target.value)}
@@ -432,7 +432,7 @@ export default function EstudarBancaPage() {
             <label className="text-xs font-bold text-[#EA731A] uppercase tracking-wider block">
               Disciplina do Cargo:
             </label>
-            <select
+            <select aria-label="Selecionar opção"
               value={discipline}
               onChange={(e) => {
                 setDiscipline(e.target.value);
@@ -459,7 +459,7 @@ export default function EstudarBancaPage() {
             <label className="text-xs font-bold text-[#EA731A] uppercase tracking-wider block">
               Tópico do Edital:
             </label>
-            <select
+            <select aria-label="Selecionar opção"
               value={topic}
               onChange={(e) => setTopic(e.target.value)}
               className="w-full bg-[#0d1f33] text-[#F4F1E8] text-xs font-bold p-2.5 rounded-xl border border-[#082446] focus:outline-none focus:border-[#EA731A] truncate"
@@ -478,7 +478,7 @@ export default function EstudarBancaPage() {
             <label className="text-xs font-bold text-[#EA731A] uppercase tracking-wider block">
               Dificuldade Psicométrica:
             </label>
-            <select
+            <select aria-label="Selecionar opção"
               value={difficulty}
               onChange={(e) => setDifficulty(Number(e.target.value))}
               className="w-full bg-[#0d1f33] text-[#F4F1E8] text-xs font-bold p-2.5 rounded-xl border border-[#082446] focus:outline-none focus:border-[#EA731A]"

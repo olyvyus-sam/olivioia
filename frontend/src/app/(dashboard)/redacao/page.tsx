@@ -155,7 +155,7 @@ export default function RedacaoPage() {
             <div className="row g-3 mb-3">
               <div className="col-12 col-md-4">
                 <label className="form-label small fw-bold text-navy">Banca Examinadora</label>
-                <select value={boardName} onChange={(e) => setBoardName(e.target.value)} className="form-select rounded-3">
+                <select aria-label="Selecionar opção" value={boardName} onChange={(e) => setBoardName(e.target.value)} className="form-select rounded-3">
                   {BOARDS.map((b) => <option key={b} value={b}>{b}</option>)}
                 </select>
               </div>
