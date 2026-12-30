@@ -1,3 +1,39 @@
+# MOY • Operação MOY-D2.1 — Continuidade Emergencial (Pronto para Homologação Independente do Codex) • 29/12/2026
+
+**NO-GO comercial mantido. Checklist comercial mantido em 40/43 (93,0%). Sem push, sem merge em `main`, sem alteração em produção, sem cobrança ou estorno real, sem ativação de contratos/políticas jurídicas e sem flexibilização de MFA/CSRF/RBAC.**
+
+- **Worktree:** `/home/olyvyus/moy/staging/src-commercial-landing-p0`
+- **Branch dedicada:** `integration/moy-plg-pci-4079a3a` (`origin/integration/moy-plg-pci-4079a3a` permanece em `5f53ecb`; `main` inalterada)
+- **SHA funcional anterior:** `116c18b03990bde17802259ca906b1c672f800a7` (`116c18b`)
+- **Último commit documental anterior:** `4bf8b76` (`docs(moy): add D2 legal document review and draft proposals`)
+- **Novo SHA funcional MOY-D2.1 (local):** `a007ec8993b33793381bd52be04e4986ea4a03ed` (`a007ec8`)
+- **Snapshot imutável das alterações pré-existentes do OpenCode (antes de qualquer intervenção):** `/home/olyvyus/moy/staging/backups/opencode-d21-snapshot-20261229/` (`git-status.txt`, `uncommitted.patch`, `untracked.tar.gz`, `SHA256SUMS`)
+- **Evidências sanitizadas desta rodada (com `SHA256SUMS`):** `/home/olyvyus/moy/staging/evidence-commercial-plg-4079a3a/integration/d21-continuity-20261229/` (`frontend-validation.log`, `backend-regression-7suites.log`, `pg16-migration-025.log`, `SHA256SUMS`)
+
+## 1. Estado encontrado antes da intervenção (OpenCode interrompido por limite)
+
+- Branch `integration/moy-plg-pci-4079a3a` em `4bf8b76`, com **39 arquivos modificados** (unstaged) e **7 arquivos novos não rastreados** (`025_cancellation_requests.py`, `cancellation_service.py`, `commercial_rules.py`, `legal_documents.py`, `test_d21_legal_governance_cancellation.py`, `politica-de-cancelamento-e-reembolso/page.tsx`, `d21-legal-commercial.test.ts`). Nenhuma alteração staged, nenhum stash, nenhum container ou migração interrompida.
+- Todo o trabalho do OpenCode foi preservado integralmente (snapshot gravado antes de qualquer edição).
+
+## 2. Correções e validações executadas pelo Antigravity (continuidade MOY-D2.1)
+
+1. **Bug crítico corrigido em PostgreSQL 16 (`backend/app/services/privacy_service.py`):** `ensure_privacy_schema()` executava `ALTER TABLE user_legal_acceptances ALTER COLUMN document_version TYPE VARCHAR(32)` antes de `CREATE TABLE IF NOT EXISTS user_legal_acceptances`, causando `UndefinedTableError` em banco limpo. Ordem corrigida e coluna criada já como `VARCHAR(32)`.
+2. **Eliminação dos remanescentes públicos obsoletos (`olivio.com.br` / `"Moy IA"`) — Diretriz Permanente de Identidade:** atualizados `frontend/src/app/concurso/[id]/page.tsx`, `frontend/src/lib/landing-seo.ts`, `frontend/src/lib/landing-types.ts`, `frontend/src/app/sitemap.ts`, `frontend/src/app/robots.ts` (incluindo `/politica-de-cancelamento-e-reembolso` em `PRIVATE_DISALLOW`) e `frontend/src/lib/tracking.ts`. Documentos históricos (`legal-documents.ts`, `1.0-MOY`, `assinatura-padrao`) preservados intactos.
+3. **Reforço de testes de segurança e identidade:** adicionados testes de bloqueio `HTTP 409 UNRESOLVED_DRAFT_MARKERS` na publicação de documentos com marcadores `{{...}}`/`[DEFINIR`, verificação explícita de `require_admin_user(...)` (RBAC+MFA) em todas as novas rotas admin de `privacy.py` e `contracts.py`, e regressão de ausência de `olivio.com.br`/`Moy IA` em rotas/SEO públicos.
+4. **Validação completa em ambiente isolado:**
+   - **Frontend:** `tsc --noEmit` (EXIT=0), `vitest run` (**10 arquivos / 59 passed, 0 failed**), `next build` (EXIT=0).
+   - **Backend (7 suítes `--network none`):** **95 passed, 0 failed, 0 skipped** (`test_d21_legal_governance_cancellation.py`, `test_moy_commercial_pricing_contract.py`, `test_moy_native_quote.py`, `test_finance_risk_regressions.py`, `test_b1_security_homologation.py`, `test_commercial_trial_golive.py`, `test_trial_and_subscriptions.py`).
+   - **PostgreSQL 16 descartável (`pg16-migration-025.log`):** `alembic upgrade head` (`001 -> 025_cancellation_requests`), `alembic downgrade 024_commercial_schema`, `alembic upgrade head`, mais exercício real (`PG16_D21_ALL_PASSED`) de `ensure_privacy_schema`, 3 rascunhos jurídicos `draft`, preservação do SHA-256 de `1.0-MOY` (`b82d4f10…`), seed `1.1-MOY-DRAFT` como `draft`, criação idempotente de cancelamento/arrependimento CDC, aprovação administrativa e registro de reembolso manual controlado (sem estorno automático).
+
+## 3. Pendências reais (bloqueios de decisão do proprietário / revisão jurídica / homologação Codex)
+
+- **Não alterar nem publicar ainda:** rascunhos `1.1-MOY-DRAFT` (contrato, termos, privacidade) e `1.0-MOY-DRAFT` (cancelamento e reembolso) permanecem `draft`/`noindex` com bloqueio técnico `409 UNRESOLVED_DRAFT_MARKERS` até aprovação do proprietário e revisão jurídica (D2).
+- **Canais externos pendentes de homologação:** `suporte@moy.ia.br`, `privacidade@moy.ia.br` e WhatsApp não são publicados em UI/documentos enquanto não houver confirmação de recebimento e responsável.
+- **Inventário de IA e exclusão de conta:** definição final pelo proprietário/jurídico dos provedores de IA ativos em produção, retenção/transferência internacional, DPO e escopo de anonimização além de `users`.
+- **Reconstrução do par de imagens staging (`a007ec8`) e homologação independente:** próximo passo é a revisão independente do Codex sobre o diff `4bf8b76..a007ec8`, validação das evidências em `d21-continuity-20261229/SHA256SUMS` e eventual rebuild do par staging (se autorizado) antes de qualquer decisão comercial (Itens 40, 42, 43 mantidos pendentes/bloqueados).
+
+---
+
 # Painel consolidado de decisões do proprietário e preparação final — 29/12/2026
 
 **NO-GO comercial mantido. 40/43. Nenhuma ação em produção, cobrança, cópia de dados reais, push ou merge nesta rodada.** Material preparado para revisão independente do Codex.
