@@ -720,7 +720,7 @@ export function EditalToSessionWizard({
                   <button
                     type="button"
                     disabled={!recoveryFile || recovering || !examId}
-                    onClick={handleUploadRecoveryPdf}
+                    onClick={handleUploadRecoverySyllabus}
                     className="btn btn-sm btn-outline-primary fw-bold"
                   >
                     {recovering ? "Enviando..." : "Carregar documento extra"}
