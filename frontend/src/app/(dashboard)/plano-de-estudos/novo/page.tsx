@@ -254,7 +254,7 @@ function NovoPlanoWizardInner() {
     setCatalogLoading(true);
     setCatalogError(null);
     try {
-      const list = await fetchApi<any[]>(`/catalog/exams?exam_id=${encodeURIComponent(examId)}`);
+      const list = await fetchApi<any[]>("/catalog/exams");
       setCatalogExams(Array.isArray(list) ? list : []);
     } catch (err: any) {
       setCatalogError(err?.message || "Não foi possível carregar o catálogo de editais.");
@@ -266,7 +266,7 @@ function NovoPlanoWizardInner() {
   const loadExamAndPositions = useCallback(async (examId: string) => {
     setPositionsLoading(true);
     try {
-      const list = await fetchApi<any[]>("/catalog/exams");
+      const list = await fetchApi<any[]>(`/catalog/exams?exam_id=${encodeURIComponent(examId)}`);
       const found = (list || []).find((e) => e.id === examId) || null;
       if (found) {
         setExamDetail(found);
