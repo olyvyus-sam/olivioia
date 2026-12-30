@@ -2013,11 +2013,13 @@ class CatalogPipelineService:
         # queries indexed page numbers below, so persist pending chunks first.
         await db.flush()
 
+        positions_added = 0
         disciplines_added = 0
         topics_added = 0
 
-        # Para documentos complementares do edital, extrai automaticamente disciplinas e tópicos reais via IA
-        if verified_source_url and category == "EDITAL_COMPLEMENTAR" and target_notice is not None and extract_syllabus:
+        # Para qualquer documento complementar do edital (portal oficial ou enviado pelo usuário),
+        # lê, extrai e estrutura automaticamente cargos, disciplinas e tópicos reais via IA.
+        if category == "EDITAL_COMPLEMENTAR" and target_notice is not None and extract_syllabus:
             try:
                 from app.services.contest_dna_service import _extract_positions_and_syllabus_with_gemini
 
@@ -2025,7 +2027,28 @@ class CatalogPipelineService:
                     "exam_title": exam_obj.title,
                     "organization": exam_obj.organization,
                 }
-                _, ai_disciplines, _ = await _extract_positions_and_syllabus_with_gemini(pages, header_hint)
+                ai_positions, ai_disciplines, _ = await _extract_positions_and_syllabus_with_gemini(pages, header_hint)
+
+                existing_pos_keys = {
+                    cls.normalize_text(p.title) for p in (target_notice.positions or []) if getattr(p, "title", None)
+                }
+                for p_raw in (ai_positions or []):
+                    p_title = str(p_raw.get("title") or p_raw.get("name") or "").strip() if isinstance(p_raw, dict) else str(p_raw).strip()
+                    p_key = cls.normalize_text(p_title)
+                    if not p_key or p_key in existing_pos_keys:
+                        continue
+                    existing_pos_keys.add(p_key)
+                    db.add(
+                        ExamPosition(
+                            notice_id=target_notice.id,
+                            title=p_title[:250],
+                            education_level=(str(p_raw.get("education_level") or "Superior")[:80] if isinstance(p_raw, dict) else "Superior"),
+                            vacancies_direct=(int(p_raw.get("vacancies_direct") or 0) if isinstance(p_raw, dict) else 0),
+                            vacancies_cr=bool(p_raw.get("vacancies_cr", False)) if isinstance(p_raw, dict) else False,
+                            validation_status="VERIFIED_OFFICIAL" if verified_source_url else "EXTRACTED_FROM_COMPLEMENTARY_PDF",
+                        )
+                    )
+                    positions_added += 1
 
                 existing_disc_map = {
                     cls.normalize_text(d.name): d for d in (target_notice.disciplines or [])
@@ -2079,6 +2102,7 @@ class CatalogPipelineService:
 
         doc.metadata_payload = {
             **doc_meta,
+            "extracted_positions_count": positions_added,
             "extracted_disciplines_count": disciplines_added,
             "extracted_topics_count": topics_added,
         }
