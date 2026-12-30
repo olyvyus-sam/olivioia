@@ -200,3 +200,7 @@ Consolidado em `AGENT_HANDOFF.md` sem alteração de código, produção, cobran
 - Classificação: **FINALIZAÇÃO TÉCNICA PARCIAL — EXISTEM PENDÊNCIAS**.
 - Status comercial: **LANÇAMENTO COMERCIAL NÃO AUTORIZADO — AGUARDANDO AUDITORIA INDEPENDENTE DO CODEX E AUTORIZAÇÃO EXPRESSA DO RESPONSÁVEL.**
 - Detalhes e evidências: `docs/finalizacao-tecnica/`.
+
+## Saneamento de pendências bloqueantes — 30/12/2026 (40/43 mantido; NO-GO comercial)
+
+Suíte de referência backend 170/170 (10 falhas corrigidas sem enfraquecer segurança) e expansão 178 passed; frontend 59/59 e tsc 0; ensaio descartável de migração/restauração até `025_cancellation_requests` (97 tabelas). Itens 40 (pendente), 42 e 43 (bloqueados) inalterados; textos jurídicos finais aprovados seguem ausentes (apenas rascunhos). Detalhes em `docs/finalizacao-tecnica/16_SANEAMENTO_PENDENCIAS_20261230.md` e `evidence-commercial-plg-4079a3a/integration/saneamento-pendencias-20261230/`. **LANÇAMENTO COMERCIAL NÃO AUTORIZADO — AGUARDANDO AUDITORIA INDEPENDENTE DO CODEX E AUTORIZAÇÃO EXPRESSA DO RESPONSÁVEL.**

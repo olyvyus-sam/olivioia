@@ -467,3 +467,13 @@ O commit deste arquivo é o checkpoint documental (`git log -1 --format=%H -- AG
 - **Sem alteração:** `main`, produção, volumes/containers produtivos, documentos jurídicos (rascunhos preservados), regras comerciais, MFA/CSRF/RBAC, integrações reais; sem push/merge/deploy, sem cobrança/estorno real.
 - **Pendências bloqueantes:** textos jurídicos finais/hashes ausentes; itens 40/42/43 de produção; ensaio protegido de migração em clone real não executado; falhas de testes backend; integrações IA/MCP/AbacatePay/e-mail não homologadas ponta a ponta.
 - **Handoff:** `docs/finalizacao-tecnica/14_HANDOFF_PARA_CODEX.md`.
+
+## Saneamento de pendências bloqueantes — 30/12/2026 (commit `62c69df`; 40/43 mantido)
+
+- Stage A: suíte de referência 22 arquivos **170/170 passed** (10/10 falhas anteriores corrigidas sem enfraquecer MFA/CSRF/RBAC/legal); expansão honesta **178 passed** (26 arquivos). Divergência 174 vs 170 reconciliada no doc 16.
+- Frontend: `tsc --noEmit` RC=0; Vitest **59/59**.
+- Ensaio isolado PG16 descartável: `alembic upgrade head` RC=0, dump/restore RC=0, `025_cancellation_requests`, 97 tabelas (sem dados reais).
+- Integrações controladas MCP+D21: 34 passed; nenhuma chamada real/cobrança/e-mail/PII.
+- Textos jurídicos finais aprovados não localizados; somente rascunhos (hashes em `saneamento-pendencias-20261230/legal-search-manifest.txt`). Nada inventado/promovido.
+- Itens 40 (PENDENTE), 42 e 43 (BLOQUEADOS) inalterados; checklist **40/43**. Evidências novas com `SHA256SUMS` em `evidence-commercial-plg-4079a3a/integration/saneamento-pendencias-20261230/`. Sem push/merge/produção.
+- **LANÇAMENTO COMERCIAL NÃO AUTORIZADO — AGUARDANDO AUDITORIA INDEPENDENTE DO CODEX E AUTORIZAÇÃO EXPRESSA DO RESPONSÁVEL.**
