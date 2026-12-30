@@ -59,6 +59,7 @@ services:
       moy-commercial-test-db: {condition: service_healthy}
   moy-commercial-test-api:
     <<: *backend
+    volumes: [contracts:/app/storage/contracts]
     env_file:
       - path: ${MOY_QG_STAGING_ENV:-./.moy-qg-test.env}
         required: false
@@ -113,6 +114,7 @@ services:
       - tests/test_evidence_validation.py::test_free_simulator_pool_excludes_exam_bound_or_snapshot_bound_questions
 volumes:
   db:
+  contracts:
 networks:
   private: {internal: true}
   shared_ai:
