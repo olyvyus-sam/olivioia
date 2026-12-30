@@ -30,6 +30,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { fetchApi, getCsrfHeaders } from "@/lib/api";
 import { formatDateBR, slugifyExamTitle } from "@/lib/utils";
+import { subscriberStyles } from "@/components/subscriber";
 
 interface ExamDetail {
   id: string;
@@ -373,29 +374,29 @@ export default function ExamDetailPage() {
   const progressPercent = totalTopics > 0 ? Math.round((completedTopicsCount / totalTopics) * 100) : 0;
 
   return (
-    <div className="space-y-8 max-w-7xl mx-auto">
+    <div className={`${subscriberStyles.workspace} space-y-6 max-w-[1440px] mx-auto pb-10`}>
       {/* Botão Voltar */}
-      <Link href="/concursos/disponiveis" className="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-[#142B45] transition-colors">
+      <Link href="/concursos/disponiveis" className="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-[#082446] transition-colors">
         <ArrowLeft className="w-4 h-4" />
         Voltar para Concursos Disponíveis
       </Link>
 
       {/* Banner Principal do Concurso — Padrão Moy IA (Navy & Gold) */}
-      <div className="bg-navy text-cream border border-gold rounded-2xl p-6 lg:p-8 shadow-md space-y-6">
+      <div className="bg-white text-[#082446] border border-[#082446]/10 rounded-2xl p-5 sm:p-6 shadow-[0_1px_2px_rgba(8,36,70,0.04)] space-y-5">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="outline" className="text-[#D6B46A] border-[#D6B46A]/50 bg-[#174D3A]/60">
+              <Badge variant="outline" className="text-[#EA731A] border-[#EA731A]/25 bg-[#EA731A]/10">
                 {exam.organization}
               </Badge>
               {latestNotice?.parsed_metadata?.exam_board && (
-                <Badge variant="secondary" className="bg-white/10 text-[#F4F1E8] border border-white/15">
+                <Badge variant="secondary" className="bg-white/10 text-[#082446] border border-white/15">
                   Banca: {latestNotice.parsed_metadata.exam_board}
                 </Badge>
               )}
             </div>
-            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-[#F4F1E8]">{exam.title}</h1>
-            <p className="text-[#F4F1E8]/80 text-xs">
+            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-[#082446]">{exam.title}</h1>
+            <p className="text-[#082446]/68 text-xs">
               {latestNotice
                 ? `Última versão ativa: ${latestNotice.notice_number} • Data da Prova: ${latestNotice.test_date ? formatDateBR(latestNotice.test_date) : "A definir"}`
                 : "Nenhum edital PDF importado ainda — envie o PDF abaixo para extrair disciplinas, cargos e tópicos automaticamente."}
@@ -416,19 +417,19 @@ export default function ExamDetailPage() {
             </button>
             <Link
               href="/tutor"
-              className="btn btn-forest text-cream border border-gold d-inline-flex align-items-center gap-2 px-3.5 py-2 rounded-3 small fw-semibold"
+              className="btn btn-forest text-cream border border-[#EA731A]/25 d-inline-flex align-items-center gap-2 px-3.5 py-2 rounded-3 small fw-semibold"
             >
-              <Sparkles className="w-4 h-4 text-gold" />
+              <Sparkles className="w-4 h-4 text-[#EA731A]" />
               <span>Estudar com Tutor IA</span>
             </Link>
           </div>
         </div>
 
         {/* Barra de Progresso do Conteúdo Programático */}
-        <div className="bg-navy-deep rounded-xl p-4 border border-[#D6B46A]/30 space-y-2">
-          <div className="flex justify-between text-xs font-medium text-[#F4F1E8]">
+        <div className="bg-navy-deep rounded-xl p-4 border border-[#EA731A]/30 space-y-2">
+          <div className="flex justify-between text-xs font-medium text-[#082446]">
             <span>Progresso no Edital Verticalizado</span>
-            <span className="text-[#D6B46A] font-bold">{completedTopicsCount} de {totalTopics} tópicos concluídos ({progressPercent}%)</span>
+            <span className="text-[#EA731A] font-bold">{completedTopicsCount} de {totalTopics} tópicos concluídos ({progressPercent}%)</span>
           </div>
           <div className="w-full bg-white/15 h-2.5 rounded-full overflow-hidden">
             <div className="bg-[#1CA45D] h-full rounded-full transition-all duration-300" style={{ width: `${progressPercent}%` }} />
@@ -438,7 +439,7 @@ export default function ExamDetailPage() {
 
       {/* Feedback de sucesso */}
       {uploadSuccess && (
-        <div className="p-4 rounded-xl bg-emerald-50 border border-[#1CA45D]/40 text-[#174D3A] text-sm font-medium flex items-center justify-between gap-3">
+        <div className="p-4 rounded-xl bg-emerald-50 border border-[#1CA45D]/40 text-[#082446] text-sm font-medium flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="w-5 h-5 text-[#1CA45D] shrink-0" />
             <span>{uploadSuccess}</span>
@@ -455,9 +456,9 @@ export default function ExamDetailPage() {
 
       {/* Card Funcional de Importação de Edital PDF */}
       {uploadNoticeOpen && (
-        <Card className="border-2 border-[#D6B46A] bg-[#F4F1E8]/50 dark:bg-slate-900 shadow-md rounded-2xl">
+        <Card className="border-2 border-[#EA731A] bg-[#F4F1E8]/50 dark:bg-slate-900 shadow-md rounded-2xl">
           <CardHeader>
-            <CardTitle className="text-lg font-bold text-[#142B45] dark:text-[#F4F1E8] flex items-center gap-2">
+            <CardTitle className="text-lg font-bold text-[#082446] dark:text-[#082446] flex items-center gap-2">
               <UploadCloud className="w-5 h-5 text-[#A9853F]" />
               {hasNotices ? "Enviar Nova Versão ou Retificação do Edital" : "Importar Edital PDF deste Concurso"}
             </CardTitle>
@@ -476,7 +477,7 @@ export default function ExamDetailPage() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-sm font-semibold text-[#142B45] dark:text-slate-200">
+                  <label className="text-sm font-semibold text-[#082446] dark:text-slate-200">
                     Número / Identificação do Edital
                   </label>
                   <Input
@@ -490,7 +491,7 @@ export default function ExamDetailPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-sm font-semibold text-[#142B45] dark:text-slate-200">
+                  <label className="text-sm font-semibold text-[#082446] dark:text-slate-200">
                     Arquivo do Edital (PDF ou TXT)
                   </label>
                   <Input
@@ -504,12 +505,12 @@ export default function ExamDetailPage() {
               </div>
 
               {hasNotices && (
-                <label className="inline-flex items-center gap-2 text-sm text-[#142B45] dark:text-slate-300 cursor-pointer">
+                <label className="inline-flex items-center gap-2 text-sm text-[#082446] dark:text-slate-300 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={isRectification}
                     onChange={(e) => setIsRectification(e.target.checked)}
-                    className="w-4 h-4 rounded border-slate-300 accent-[#174D3A]"
+                    className="w-4 h-4 rounded border-slate-300 accent-[#082446]"
                   />
                   <span>Este arquivo é uma retificação de um edital anterior</span>
                 </label>
@@ -519,7 +520,7 @@ export default function ExamDetailPage() {
                 <button
                   type="submit"
                   disabled={uploading || !fileToUpload}
-                  className="btn btn-navy text-gold fw-bold d-inline-flex align-items-center gap-2 px-4 py-2 rounded-3 shadow-sm disabled:opacity-50"
+                  className="btn btn-navy text-[#EA731A] fw-bold d-inline-flex align-items-center gap-2 px-4 py-2 rounded-3 shadow-sm disabled:opacity-50"
                 >
                   {uploading ? (
                     <>
@@ -556,8 +557,8 @@ export default function ExamDetailPage() {
           onClick={() => setActiveTab("verticalizado")}
           className={`pb-3 transition-colors flex items-center gap-2 ${
             activeTab === "verticalizado"
-              ? "border-b-2 border-[#D6B46A] text-[#142B45] dark:text-[#D6B46A] font-bold"
-              : "text-slate-500 hover:text-[#142B45]"
+              ? "border-b-2 border-[#EA731A] text-[#082446] dark:text-[#EA731A] font-bold"
+              : "text-slate-500 hover:text-[#082446]"
           }`}
         >
           <FileCheck2 className="w-4 h-4" />
@@ -568,8 +569,8 @@ export default function ExamDetailPage() {
           onClick={() => setActiveTab("cargos")}
           className={`pb-3 transition-colors flex items-center gap-2 ${
             activeTab === "cargos"
-              ? "border-b-2 border-[#D6B46A] text-[#142B45] dark:text-[#D6B46A] font-bold"
-              : "text-slate-500 hover:text-[#142B45]"
+              ? "border-b-2 border-[#EA731A] text-[#082446] dark:text-[#EA731A] font-bold"
+              : "text-slate-500 hover:text-[#082446]"
           }`}
         >
           <Users className="w-4 h-4" />
@@ -580,8 +581,8 @@ export default function ExamDetailPage() {
           onClick={() => setActiveTab("retificacoes")}
           className={`pb-3 transition-colors flex items-center gap-2 ${
             activeTab === "retificacoes"
-              ? "border-b-2 border-[#D6B46A] text-[#142B45] dark:text-[#D6B46A] font-bold"
-              : "text-slate-500 hover:text-[#142B45]"
+              ? "border-b-2 border-[#EA731A] text-[#082446] dark:text-[#EA731A] font-bold"
+              : "text-slate-500 hover:text-[#082446]"
           }`}
         >
           <GitCompare className="w-4 h-4" />
@@ -593,9 +594,9 @@ export default function ExamDetailPage() {
       {activeTab === "verticalizado" && (
         <div className="space-y-6">
           {!latestNotice || latestNotice.disciplines.length === 0 ? (
-            <Card className="p-8 text-center space-y-3 border-dashed border-[#D6B46A]">
+            <Card className="p-8 text-center space-y-3 border-dashed border-[#EA731A]">
               <FileText className="w-10 h-10 text-[#A9853F] mx-auto" />
-              <h3 className="text-base font-bold text-[#142B45] dark:text-slate-200">
+              <h3 className="text-base font-bold text-[#082446] dark:text-slate-200">
                 Nenhum conteúdo programático importado ainda
               </h3>
               <p className="text-sm text-slate-500 max-w-md mx-auto">
@@ -646,7 +647,7 @@ export default function ExamDetailPage() {
                           <ChevronRight className="w-5 h-5 text-slate-400" />
                         )}
                         <div>
-                          <h3 className="font-bold text-base text-[#142B45] dark:text-slate-100">
+                          <h3 className="font-bold text-base text-[#082446] dark:text-slate-100">
                             {disc.name}
                           </h3>
                           <p className="text-xs text-slate-500 mt-0.5">
@@ -655,7 +656,7 @@ export default function ExamDetailPage() {
                         </div>
                       </div>
 
-                      <Badge variant="secondary" className="bg-[#F4F1E8] text-[#142B45] border border-[#D6B46A]/50">
+                      <Badge variant="secondary" className="bg-[#F4F1E8] text-[#082446] border border-[#EA731A]/50">
                         {disc.topics.filter((t) => checkedTopics[t.id]).length} / {disc.topics.length} dominados
                       </Badge>
                     </div>
@@ -671,7 +672,7 @@ export default function ExamDetailPage() {
                                   type="checkbox"
                                   checked={isDone}
                                   onChange={() => toggleTopicCheck(t.id)}
-                                  className="w-4 h-4 rounded accent-[#174D3A] border-slate-300"
+                                  className="w-4 h-4 rounded accent-[#082446] border-slate-300"
                                 />
                                 <span className={isDone ? "line-through text-slate-400" : "text-slate-700 dark:text-slate-300"}>
                                   {t.title}
@@ -679,7 +680,7 @@ export default function ExamDetailPage() {
                               </label>
 
                               <Link href={`/tutor`}>
-                                <Button variant="ghost" size="sm" className="h-7 text-xs text-[#142B45] hover:text-[#174D3A] gap-1">
+                                <Button variant="ghost" size="sm" className="h-7 text-xs text-[#082446] hover:text-[#082446] gap-1">
                                   <Sparkles className="w-3 h-3 text-[#A9853F]" />
                                   Estudar
                                 </Button>

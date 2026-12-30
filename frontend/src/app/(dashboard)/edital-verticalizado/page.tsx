@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { fetchApi } from "@/lib/api";
 import { useStudyContext } from "@/contexts/study-context";
+import { subscriberStyles } from "@/components/subscriber";
 
 interface TopicRow {
   id: string;
@@ -116,14 +117,14 @@ export default function EditalVerticalizadoPage() {
       data-active-exam-id={activeContext?.exam?.id || ""}
       data-active-position-id={activeContext?.position?.id || ""}
     >
-      <div className="card bg-navy text-cream border border-navy rounded-4 p-4 shadow-sm">
+      <div className="card bg-navy text-[#082446] border border-[#082446]/10 rounded-4 p-4 shadow-sm">
         <div className="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
           <div>
-            <div className="d-inline-flex align-items-center gap-2 badge rounded-pill bg-white bg-opacity-10 text-cream border border-white border-opacity-25 px-3 py-1 mb-2">
+            <div className="d-inline-flex align-items-center gap-2 badge rounded-pill bg-white bg-opacity-10 text-[#082446] border border-white border-opacity-25 px-3 py-1 mb-2">
               <ListChecks className="w-3.5 h-3.5" />
               <span>EDITAL VERTICALIZADO VIVO</span>
             </div>
-            <h1 className="h4 fw-extrabold text-cream mb-1">
+            <h1 className="h4 fw-extrabold text-[#082446] mb-1">
               {data?.exam?.title || activeContext?.exam?.title || "Mapa Item a Item do Seu Edital"}
             </h1>
             {(data?.position?.title || activeContext?.position?.title) && (
@@ -150,27 +151,27 @@ export default function EditalVerticalizadoPage() {
                 )}
               </div>
             )}
-            <p className="small text-cream opacity-75 mb-0">
+            <p className="small text-[#082446]/68 mb-0">
               Acompanhe a cobertura real de cada tópico do conteúdo programático cruzada com seu domínio em questões e cronograma.
             </p>
           </div>
-          <Link href="/cronograma" className="btn btn-sm moy-btn-accent fw-extrabold px-3">
+          <Link href="/cronograma" className="btn btn-sm btn-primary text-white text-nowrap fw-extrabold px-3">
             Abrir Meu Cronograma →
           </Link>
         </div>
 
         {/* Barra de Cobertura */}
         {data?.summary && (
-          <div className="mt-3 pt-3 border-top border-secondary border-opacity-25">
+          <div className="mt-3 pt-3 border-top border-[#082446]/10">
             <div className="d-flex justify-content-between small fw-bold mb-1">
-              <span className="text-cream opacity-85">Cobertura no Cronograma</span>
-              <span className="text-cream">
+              <span className="text-[#082446]/70">Cobertura no Cronograma</span>
+              <span className="text-[#082446]">
                 {data.summary.scheduled_topics} de {data.summary.total_topics} tópicos ({data.summary.coverage_pct}%)
               </span>
             </div>
-            <div className="progress bg-navy-deep" style={{ height: "8px" }}>
+            <div className="progress bg-[#F4F1E8]" style={{ height: "8px" }}>
               <div
-                className="progress-bar moy-btn-accent"
+                className="progress-bar btn-primary text-white text-nowrap"
                 style={{ width: `${data.summary.coverage_pct}%` }}
               />
             </div>
@@ -181,25 +182,25 @@ export default function EditalVerticalizadoPage() {
       {/* KPIs */}
       <div className="row g-3">
         <div className="col-6 col-lg-3">
-          <div className="card bg-white border border-navy rounded-4 p-3 shadow-sm h-100">
+          <div className="card bg-white border border-[#082446]/10 rounded-4 p-3 shadow-sm h-100">
             <div className="small text-secondary fw-bold">TOTAL DE TÓPICOS</div>
             <div className="h3 fw-extrabold text-navy mb-0">{data?.summary.total_topics ?? 0}</div>
           </div>
         </div>
         <div className="col-6 col-lg-3">
-          <div className="card bg-white border border-navy rounded-4 p-3 shadow-sm h-100">
+          <div className="card bg-white border border-[#082446]/10 rounded-4 p-3 shadow-sm h-100">
             <div className="small text-secondary fw-bold">NO CRONOGRAMA</div>
             <div className="h3 fw-extrabold text-navy mb-0">{data?.summary.scheduled_topics ?? 0}</div>
           </div>
         </div>
         <div className="col-6 col-lg-3">
-          <div className="card bg-white border border-navy rounded-4 p-3 shadow-sm h-100">
+          <div className="card bg-white border border-[#082446]/10 rounded-4 p-3 shadow-sm h-100">
             <div className="small text-secondary fw-bold">CONCLUÍDOS</div>
-            <div className="h3 fw-extrabold text-forest mb-0">{data?.summary.completed_topics ?? 0}</div>
+            <div className="h3 fw-extrabold text-[#1CA45D] mb-0">{data?.summary.completed_topics ?? 0}</div>
           </div>
         </div>
         <div className="col-6 col-lg-3">
-          <div className="card bg-white border border-navy rounded-4 p-3 shadow-sm h-100">
+          <div className="card bg-white border border-[#082446]/10 rounded-4 p-3 shadow-sm h-100">
             <div className="small text-secondary fw-bold">DOMINADOS (≥80%)</div>
             <div className="h3 fw-extrabold text-navy mb-0">{data?.summary.mastered_topics ?? 0}</div>
           </div>
@@ -219,7 +220,7 @@ export default function EditalVerticalizadoPage() {
             type="button"
             onClick={() => setFilter(f.key as any)}
             className={`btn btn-sm rounded-pill px-3 fw-bold ${
-              filter === f.key ? "btn-navy text-cream" : "btn-outline-secondary"
+              filter === f.key ? "btn-dark bg-[#082446] text-white border-[#082446] text-[#082446]" : "btn-outline-secondary"
             }`}
           >
             {f.label}
@@ -228,18 +229,18 @@ export default function EditalVerticalizadoPage() {
       </div>
 
       {loading ? (
-        <div className="card bg-white border border-navy rounded-4 p-5 text-center text-secondary">
+        <div className="card bg-white border border-[#082446]/10 rounded-4 p-5 text-center text-secondary">
           Carregando edital verticalizado...
         </div>
       ) : !data || data.disciplines.length === 0 ? (
-        <div className="card bg-white border border-navy rounded-4 p-5 text-center shadow-sm">
+        <div className="card bg-white border border-[#082446]/10 rounded-4 p-5 text-center shadow-sm">
           <FileCheck2 className="w-10 h-10 text-navy mx-auto mb-3" />
           <h2 className="h5 fw-extrabold text-navy mb-2">Nenhum edital ativo encontrado</h2>
           <p className="small text-secondary mb-3">
             Escolha um concurso no catálogo ou envie seu edital em PDF para desbloquear o mapeamento item a item.
           </p>
           <div>
-            <Link href="/concursos" className="btn moy-btn-accent fw-bold">
+            <Link href="/concursos" className="btn btn-primary text-white text-nowrap fw-bold">
               Explorar Concursos Disponíveis →
             </Link>
           </div>
@@ -253,13 +254,13 @@ export default function EditalVerticalizadoPage() {
             if (visibleTopics.length === 0) return null;
             const isOpen = openDiscs[disc.id] ?? false;
             return (
-              <div key={disc.id} className="card bg-white border border-navy rounded-4 overflow-hidden shadow-sm">
+              <div key={disc.id} className="card bg-white border border-[#082446]/10 rounded-4 overflow-hidden shadow-sm">
                 <button
                   type="button"
                   onClick={() =>
                     setOpenDiscs((prev) => ({ ...prev, [disc.id]: !isOpen }))
                   }
-                  className="w-100 text-start px-4 py-3 bg-navy text-cream border-0 d-flex align-items-center justify-content-between gap-2"
+                  className="w-100 text-start px-4 py-3 bg-navy text-[#082446] border-0 d-flex align-items-center justify-content-between gap-2"
                 >
                   <div className="d-flex align-items-center gap-2">
                     {isOpen ? (
@@ -268,11 +269,11 @@ export default function EditalVerticalizadoPage() {
                       <ChevronRight className="w-4 h-4 text-navy" />
                     )}
                     <span className="fw-extrabold">{disc.name}</span>
-                    <span className="badge bg-white bg-opacity-10 text-cream border border-white border-opacity-25">
+                    <span className="badge bg-white bg-opacity-10 text-[#082446] border border-white border-opacity-25">
                       Peso {disc.weight}
                     </span>
                   </div>
-                  <span className="small text-cream opacity-85 fw-bold">
+                  <span className="small text-[#082446]/70 fw-bold">
                     {disc.completed_topics}/{disc.total_topics} concluídos
                   </span>
                 </button>
@@ -310,7 +311,7 @@ export default function EditalVerticalizadoPage() {
                             href={`/tutor?q=${encodeURIComponent(
                               `Explique o tópico "${t.name}" da disciplina ${disc.name} com foco em prova e pegadinhas de banca.`
                             )}`}
-                            className="btn btn-sm btn-navy text-cream fw-bold d-inline-flex align-items-center gap-1"
+                            className="btn btn-sm btn-dark bg-[#082446] text-white border-[#082446] text-[#082446] fw-bold d-inline-flex align-items-center gap-1"
                             style={{ fontSize: "11px" }}
                           >
                             <Bot className="w-3.5 h-3.5" />

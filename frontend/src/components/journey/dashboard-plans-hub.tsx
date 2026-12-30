@@ -142,11 +142,21 @@ export function DashboardPlansHub({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div
+            className={
+              data.in_progress_sessions.length === 1
+                ? "grid grid-cols-1 gap-4"
+                : "grid grid-cols-1 md:grid-cols-2 gap-4"
+            }
+          >
             {data.in_progress_sessions.slice(0, 2).map((sess) => (
               <div
                 key={sess.session_id}
-                className="rounded-2xl bg-white border border-[#082446]/12 p-4 shadow-sm flex flex-col justify-between gap-3"
+                className={
+                  data.in_progress_sessions.length === 1
+                    ? "rounded-2xl bg-white border border-[#082446]/10 p-5 sm:p-6 shadow-[0_1px_3px_rgba(8,36,70,0.05)] flex flex-col md:flex-row md:items-center justify-between gap-5"
+                    : "rounded-2xl bg-white border border-[#082446]/10 p-5 shadow-[0_1px_2px_rgba(8,36,70,0.04)] flex flex-col justify-between gap-4"
+                }
               >
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
@@ -172,7 +182,7 @@ export function DashboardPlansHub({
                   </p>
                 </div>
 
-                <div className="space-y-2 pt-1">
+                <div className={data.in_progress_sessions.length === 1 ? "space-y-2.5 md:min-w-[260px] shrink-0" : "space-y-2 pt-1"}>
                   <div className="flex items-center justify-between text-[11px] text-[#082446]/70">
                     <span>{sess.elapsed_minutes} min estudados</span>
                     <span className="font-semibold tabular-nums">{sess.progress_percent}%</span>
@@ -187,7 +197,7 @@ export function DashboardPlansHub({
                     <Link
                       href={`/sessao/${sess.session_id}`}
                       data-testid="continue-session-cta"
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#EA731A] hover:bg-[#d86512] text-[#082446] font-bold text-xs shadow-sm transition"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#EA731A] hover:bg-[#d86512] text-white font-bold text-sm px-5 py-2.5 min-h-[44px] shadow-sm transition whitespace-nowrap"
                     >
                       <Play className="w-3.5 h-3.5 fill-current" />
                       Continuar
@@ -202,7 +212,7 @@ export function DashboardPlansHub({
 
       {/* 2 & 3. Todos os Meus Concursos + Dropdown obrigatório com Cargo + Novo Plano de Estudos */}
       <div
-        className="rounded-2xl bg-[#F4F1E8]/60 border border-[#082446]/12 p-5 space-y-4"
+        className="rounded-2xl bg-white border border-[#082446]/10 p-5 sm:p-6 shadow-[0_1px_2px_rgba(8,36,70,0.04)] space-y-4"
         data-testid="all-my-exams-section"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -218,7 +228,7 @@ export function DashboardPlansHub({
           <Link
             href="/plano-de-estudos/novo"
             data-testid="novo-plano-de-estudos-btn"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#EA731A] hover:bg-[#d86512] text-[#082446] font-bold text-sm shadow-sm transition"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#EA731A] hover:bg-[#d86512] text-white font-bold text-sm min-h-[44px] shadow-sm transition whitespace-nowrap"
           >
             <Plus className="w-4 h-4 stroke-[2.5]" />
             Novo Plano de Estudos

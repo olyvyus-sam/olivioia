@@ -35,6 +35,7 @@ import { StudentPedagogicalHub } from "@/components/dashboard/student-pedagogica
 import { useStudyContext } from "@/contexts/study-context";
 import { OnboardingJourneyModal } from "@/components/journey/onboarding-journey-modal";
 import { DashboardPlansHub } from "@/components/journey/dashboard-plans-hub";
+import { subscriberStyles } from "@/components/subscriber";
 
 interface TopicItem {
   id: string;
@@ -429,7 +430,7 @@ export default function DashboardPage() {
 
   if (!contextLoading && !hasActiveExam) {
     return (
-      <div className="container-fluid px-0 pb-5" data-dashboard-state="no_exam">
+      <div className={`${subscriberStyles.workspace} max-w-[1440px] mx-auto w-full px-0 pb-8 space-y-6`} data-dashboard-state="no_exam">
         <section
           aria-label="Escolha do seu concurso"
           className="card moy-surface-notice rounded-4 overflow-hidden mb-4 shadow-sm"
@@ -501,7 +502,7 @@ export default function DashboardPage() {
 
   return (
     <div
-      className="container-fluid px-0 pb-5"
+      className={`${subscriberStyles.workspace} max-w-[1440px] mx-auto w-full px-0 pb-8 space-y-6`}
       data-dashboard-state="active_exam"
       data-active-exam-id={activeContext?.exam?.id || ""}
       data-active-position-id={activeContext?.position?.id || ""}
@@ -548,7 +549,7 @@ export default function DashboardPage() {
 
           <Link
             href="/concursos/disponiveis"
-            className="btn btn-gold d-inline-flex align-items-center gap-2 px-3 py-2 rounded-3 shadow-sm align-self-start align-self-sm-auto text-decoration-none"
+            className="btn btn-primary d-inline-flex align-items-center gap-2 px-3 py-2 rounded-3 shadow-sm align-self-start align-self-sm-auto text-decoration-none"
           >
             <Plus className="w-4 h-4" />
             <span>Adicionar Concurso</span>
@@ -574,7 +575,7 @@ export default function DashboardPage() {
                   onKeyDown={(e) => e.key === "Enter" && setSelectedExamId(exam.id)}
                   className={`card h-100 rounded-4 p-3.5 transition-all cursor-pointer ${
                     isSelected
-                      ? "bg-navy text-cream border-2 border-secondary border-opacity-25 shadow-lg"
+                      ? "bg-navy text-cream border-2 border-white border-opacity-10 shadow-sm"
                       : "bg-white text-charcoal border border-secondary-subtle shadow-sm card-premium"
                   }`}
                   style={{ cursor: "pointer" }}
@@ -622,7 +623,7 @@ export default function DashboardPage() {
                       className={`pt-2 border-top d-flex align-items-center justify-content-between small ${
                         isSelected
                           ? "border-secondary border-opacity-25 text-white"
-                          : "border-light text-forest"
+                          : "border-light text-success"
                       }`}
                     >
                       <span className="fw-semibold">
@@ -713,14 +714,14 @@ export default function DashboardPage() {
                 <div className="d-flex flex-wrap gap-2">
                   <Link
                     href="/cronograma"
-                    className="btn btn-gold fw-bold d-inline-flex align-items-center justify-content-center gap-2 rounded-3 shadow-sm px-4 py-2"
+                    className="btn btn-primary fw-bold d-inline-flex align-items-center justify-content-center gap-2 rounded-3 shadow-sm px-4 py-2"
                   >
                     <Play className="w-4 h-4" />
                     <span>Começar Estudo de Hoje</span>
                   </Link>
                   <Link
                     href="/tutor"
-                    className="btn btn-forest d-inline-flex align-items-center justify-content-center gap-1.5 rounded-3 px-3 py-2 small"
+                    className="btn btn-outline-light d-inline-flex align-items-center justify-content-center gap-1.5 rounded-3 px-3 py-2 small"
                   >
                     <Sparkles className="w-4 h-4 text-white" />
                     <span>Tutor Virtual</span>
@@ -771,7 +772,7 @@ export default function DashboardPage() {
                       <button
                         type="submit"
                         disabled={savingDate}
-                        className="btn btn-sm btn-gold text-navy fw-bold"
+                        className="btn btn-sm btn-primary fw-bold"
                       >
                         Salvar
                       </button>
@@ -861,7 +862,7 @@ export default function DashboardPage() {
                       <button
                         type="button"
                         onClick={() => setEditingDate(true)}
-                        className="btn btn-sm btn-gold text-navy fw-bold"
+                        className="btn btn-sm btn-primary fw-bold"
                       >
                         Definir Data da Prova para Contagem Regressiva
                       </button>
@@ -902,7 +903,7 @@ export default function DashboardPage() {
                 <div className="h3 fw-extrabold text-navy mb-1">
                   {realStats ? realStats.questions.total_in_bank : 0}
                 </div>
-                <div className="small text-forest fw-semibold">
+                <div className="small text-success fw-semibold">
                   {realStats
                     ? realStats.questions.user_attempts_count > 0
                       ? `Taxa de acerto: ${realStats.questions.user_accuracy_percent}% (${realStats.questions.user_correct_count}/${realStats.questions.user_attempts_count})`
@@ -1432,7 +1433,7 @@ export default function DashboardPage() {
           style={{ backgroundColor: "rgba(20, 43, 69, 0.75)", zIndex: 1055 }}
         >
           <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content bg-cream text-charcoal border border-secondary border-opacity-25 rounded-4 shadow-lg">
+            <div className="modal-content bg-white text-navy border rounded-4 shadow">
               <div className="modal-header border-bottom border-navy px-4 pt-4 pb-3">
                 <div>
                   <h5 className="modal-title fw-extrabold text-navy mb-0">
@@ -1542,7 +1543,7 @@ export default function DashboardPage() {
                   <button
                     type="submit"
                     disabled={creating}
-                    className="btn btn-gold rounded-3 px-4"
+                    className="btn btn-primary rounded-3 px-4"
                   >
                     {creating ? "Criando..." : "Salvar e Abrir Caixa"}
                   </button>

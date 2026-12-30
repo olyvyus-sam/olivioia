@@ -33,6 +33,7 @@ import {
 import { fetchApi, getCsrfHeaders } from "@/lib/api";
 import { EditalToSessionWizard } from "@/components/concursos/edital-to-session-wizard";
 import { AlignmentBadge } from "@/components/ui/alignment-badge";
+import { subscriberStyles } from "@/components/subscriber";
 
 interface PositionItem {
   id: string | null;
@@ -653,12 +654,12 @@ export default function ConcursosCatalogPage() {
       <div className="card border-navy bg-navy text-white rounded-4 shadow-sm mb-4">
         <div className="card-body p-4 d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3">
           <div>
-            <div className="d-inline-flex align-items-center gap-2 badge bg-navy text-cream border border-white border-opacity-25 fw-bold px-3 py-1 rounded-pill mb-2">
+            <div className="d-inline-flex align-items-center gap-2 inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.09em] text-[#EA731A] mb-1.5">
               <Award className="w-3.5 h-3.5" />
               BASE DE CONHECIMENTO COMPARTILHADA & CUMULATIVA
             </div>
-            <h1 className="h3 fw-extrabold text-cream mb-1">Concursos Disponíveis</h1>
-            <p className="text-cream opacity-75 mb-0 small">
+            <h1 className="text-xl sm:text-2xl lg:text-[26px] font-extrabold text-[#082446] leading-tight tracking-tight mb-1">Concursos Disponíveis</h1>
+            <p className="text-xs sm:text-sm text-[#082446]/68 mb-0 max-w-3xl leading-relaxed">
               Consulte todos os concursos públicos cadastrados e validados no catálogo da plataforma,
               adicione um certame existente aos seus estudos ou envie um novo edital para processamento autônomo.
             </p>
@@ -668,7 +669,7 @@ export default function ConcursosCatalogPage() {
             <button
               type="button"
               onClick={() => setShowUploadForm((prev) => !prev)}
-              className="btn moy-btn-accent d-inline-flex align-items-center gap-2 px-4 py-2 rounded-3 shadow-sm"
+              className="btn btn-primary d-inline-flex align-items-center gap-2 px-4 py-2.5 rounded-3 shadow-sm text-nowrap min-h-[44px]"
             >
               <Upload className="w-4 h-4" />
               Enviar edital
@@ -694,7 +695,7 @@ export default function ConcursosCatalogPage() {
                   className={`badge rounded-pill px-2.5 py-1 ${
                     hasReachedPlanLimit
                       ? "moy-surface-subtle fw-bold"
-                      : "bg-forest text-cream fw-bold"
+                      : "bg-[#082446] text-cream fw-bold"
                   }`}
                 >
                   {isUnlimitedPlan
@@ -1010,11 +1011,11 @@ export default function ConcursosCatalogPage() {
           <div className="card border-0 shadow-sm rounded-4 mb-4 bg-white">
             <div className="card-body p-3 p-md-4">
               <div className="d-flex align-items-center gap-2 mb-3 text-navy fw-bold small">
-                <Filter className="w-4 h-4 text-cream" />
+                <Filter className="w-4 h-4 text-[#EA731A]" />
                 PESQUISAR E FILTRAR CONCURSOS NO CATÁLOGO
               </div>
               <div className="row g-2">
-                <div className="col-12 col-md-4">
+                <div className="col-12 col-md-6 col-xl-4">
                   <div className="input-group input-group-sm">
                     <span className="input-group-text bg-cream border-end-0">
                       <Search className="w-4 h-4 text-navy" />
@@ -1028,7 +1029,7 @@ export default function ConcursosCatalogPage() {
                     />
                   </div>
                 </div>
-                <div className="col-6 col-md-2">
+                <div className="col-12 col-sm-6 col-md-3 col-xl-2">
                   <input
                     type="text"
                     value={filterBoard}
@@ -1037,7 +1038,7 @@ export default function ConcursosCatalogPage() {
                     className="form-control form-control-sm"
                   />
                 </div>
-                <div className="col-6 col-md-2">
+                <div className="col-12 col-sm-6 col-md-3 col-xl-2">
                   <input
                     type="text"
                     value={filterOrg}
@@ -1046,7 +1047,7 @@ export default function ConcursosCatalogPage() {
                     className="form-control form-control-sm"
                   />
                 </div>
-                <div className="col-6 col-md-2">
+                <div className="col-12 col-sm-6 col-md-3 col-xl-2">
                   <input
                     type="text"
                     value={filterPosition}
@@ -1330,7 +1331,7 @@ export default function ConcursosCatalogPage() {
                         {isExpanded && (
                           <div className="mt-4 pt-3 border-top">
                             <div className="row g-3">
-                              <div className="col-12 col-md-4">
+                              <div className="col-12 col-md-6 col-xl-4">
                                 <h3 className="h6 fw-bold text-navy mb-2">
                                   Cargos Vinculados ao Concurso ({ex.positions.length})
                                 </h3>

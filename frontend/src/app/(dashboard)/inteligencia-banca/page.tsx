@@ -37,6 +37,7 @@ import { normalizeQuestion as normalizeModalQuestion } from "@/types/question-mo
 import { useEntitlements } from "@/contexts/entitlements-context";
 import { useStudyContext } from "@/contexts/study-context";
 import EstudarBancaContent from "@/components/banca/estudar-banca-content";
+import { subscriberStyles } from "@/components/subscriber";
 
 interface BoardSummary {
   id: string;
@@ -587,16 +588,16 @@ export default function InteligenciaBancaPage() {
   }, []);
 
   return (
-    <div className="mx-auto pb-5" style={{ maxWidth: "1180px" }}>
+    <div className={`${subscriberStyles.workspace} max-w-[1440px] mx-auto w-full pb-10 space-y-5`}>
       <div className="mb-8"><MoyRaioXHub /></div>
       {/* Seletor Unificado: Raio-X da Banca vs Treinar no Padrão da Banca */}
       <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-        <div className="d-inline-flex p-1 rounded-3 bg-white border border-navy shadow-sm">
+        <div className="d-inline-flex p-1 rounded-3 bg-white border border-[#082446]/12 shadow-sm">
           <button
             type="button"
             onClick={() => setViewMode("raiox")}
             className={`btn btn-sm fw-bold rounded-3 px-3 py-2 d-inline-flex align-items-center gap-2 ${
-              viewMode === "raiox" ? "btn-navy text-gold" : "btn-link text-navy text-decoration-none"
+              viewMode === "raiox" ? "bg-[#082446] text-white" : "btn-link text-navy text-decoration-none"
             }`}
           >
             <Compass className="w-4 h-4" />
@@ -606,7 +607,7 @@ export default function InteligenciaBancaPage() {
             type="button"
             onClick={() => setViewMode("padrao")}
             className={`btn btn-sm fw-bold rounded-3 px-3 py-2 d-inline-flex align-items-center gap-2 ${
-              viewMode === "padrao" ? "btn-navy text-gold" : "btn-link text-navy text-decoration-none"
+              viewMode === "padrao" ? "bg-[#082446] text-white" : "btn-link text-navy text-decoration-none"
             }`}
           >
             <Target className="w-4 h-4" />
@@ -625,7 +626,7 @@ export default function InteligenciaBancaPage() {
         style={{
           backgroundColor: "var(--navy)",
           color: "#F4F1E8",
-          border: "1px solid rgba(214, 180, 106, 0.35)",
+          border: "1px solid rgba(8, 36, 70, 0.12)",
         }}
       >
         <div className="d-flex flex-column flex-lg-row justify-content-between align-items-start gap-4 mb-4">
@@ -633,7 +634,7 @@ export default function InteligenciaBancaPage() {
             <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
               <span
                 className="badge rounded-pill px-3 py-2 fw-bold d-inline-flex align-items-center gap-1.5"
-                style={{ backgroundColor: "rgba(23, 77, 58, 0.9)", color: "#DFC079", fontSize: "0.78rem" }}
+                style={{ backgroundColor: "rgba(234, 115, 26, 0.14)", color: "#EA731A", fontSize: "0.78rem" }}
               >
                 <Cpu className="w-3.5 h-3.5" />
                 Raio-X da Banca • Padrão de Cobrança
@@ -643,14 +644,14 @@ export default function InteligenciaBancaPage() {
                   className="badge rounded-pill px-3 py-2 fw-medium d-inline-flex align-items-center gap-1.5"
                   style={{ backgroundColor: "rgba(255,255,255,0.1)", color: "#F4F1E8", fontSize: "0.78rem" }}
                 >
-                  <ShieldCheck className="w-3.5 h-3.5 text-gold" />
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#EA731A]" />
                   {activeContext.exam.title}
                 </span>
               )}
             </div>
 
             <h1 className="h2 fw-extrabold mb-2 d-flex align-items-center gap-2.5" style={{ color: "#F4F1E8" }}>
-              <Compass className="w-7 h-7 text-gold flex-shrink-0" />
+              <Compass className="w-7 h-7 text-[#EA731A] flex-shrink-0" />
               <span>Raio-X da Banca</span>
             </h1>
             {(!activeContext?.exam?.board_name || /não informada|indefinid/i.test(activeContext.exam.board_name)) && (
@@ -683,10 +684,10 @@ export default function InteligenciaBancaPage() {
             </button>
             <Link
               href="/simulados"
-              className="btn btn-forest px-3 py-2 border border-navy d-inline-flex align-items-center gap-2"
+              className="btn btn-forest px-3 py-2 border border-[#082446]/12 d-inline-flex align-items-center gap-2"
               style={{ minHeight: "44px" }}
             >
-              <Target className="w-4 h-4 text-gold" />
+              <Target className="w-4 h-4 text-[#EA731A]" />
               Criar Simulado
             </Link>
             <button
@@ -709,7 +710,7 @@ export default function InteligenciaBancaPage() {
             <label
               htmlFor="select-banca"
               className="form-label fw-bold mb-1.5"
-              style={{ fontSize: "0.875rem", color: "#DFC079" }}
+              style={{ fontSize: "0.875rem", color: "#EA731A" }}
             >
               Banca Examinadora
             </label>
@@ -739,7 +740,7 @@ export default function InteligenciaBancaPage() {
             <label
               htmlFor="select-disciplina"
               className="form-label fw-bold mb-1.5"
-              style={{ fontSize: "0.875rem", color: "#DFC079" }}
+              style={{ fontSize: "0.875rem", color: "#EA731A" }}
             >
               Disciplina
             </label>
@@ -818,7 +819,7 @@ export default function InteligenciaBancaPage() {
             style={{ backgroundColor: "var(--navy)", color: "#F4F1E8" }}
           >
             <div className="d-flex align-items-center gap-2 fw-bold" style={{ fontSize: "1rem" }}>
-              <Sparkles className="w-5 h-5 text-gold" />
+              <Sparkles className="w-5 h-5 text-[#EA731A]" />
               Gerar Questões Inéditas • {currentBoard?.name || "Banca"}
             </div>
             <button
@@ -941,7 +942,7 @@ export default function InteligenciaBancaPage() {
       {/* LOADING INICIAL */}
       {(loadingBoards || (loadingDetails && !profile)) && (
         <div className="rounded-4 p-5 text-center mb-4 shadow-sm" style={surfaceCardStyle}>
-          <RefreshCw className="w-8 h-8 text-gold animate-spin mx-auto mb-3" />
+          <RefreshCw className="w-8 h-8 text-[#EA731A] animate-spin mx-auto mb-3" />
           <p className="fw-semibold mb-0" style={{ fontSize: "1rem" }}>
             Calculando estatísticas reais da banca examinadora...
           </p>
@@ -955,7 +956,7 @@ export default function InteligenciaBancaPage() {
             <div className="col-6 col-lg-3">
               <div className="rounded-4 p-4 h-100 shadow-sm" style={surfaceCardStyle}>
                 <div className="d-flex align-items-center gap-2 mb-2" style={{ fontSize: "0.875rem", color: "var(--muted-text)", fontWeight: 600 }}>
-                  <Target className="w-4 h-4 text-gold flex-shrink-0" />
+                  <Target className="w-4 h-4 text-[#EA731A] flex-shrink-0" />
                   <span>Questões Analisadas</span>
                 </div>
                 <div className="fw-extrabold mb-1" style={{ fontSize: "1.65rem", lineHeight: 1.2 }}>
@@ -987,7 +988,7 @@ export default function InteligenciaBancaPage() {
             <div className="col-6 col-lg-3">
               <div className="rounded-4 p-4 h-100 shadow-sm" style={surfaceCardStyle}>
                 <div className="d-flex align-items-center gap-2 mb-2" style={{ fontSize: "0.875rem", color: "var(--muted-text)", fontWeight: 600 }}>
-                  <BarChart3 className="w-4 h-4 text-gold flex-shrink-0" />
+                  <BarChart3 className="w-4 h-4 text-[#EA731A] flex-shrink-0" />
                   <span>Dificuldade Média</span>
                 </div>
                 <div className="fw-extrabold mb-1" style={{ fontSize: "1.65rem", lineHeight: 1.2 }}>
@@ -1047,7 +1048,7 @@ export default function InteligenciaBancaPage() {
                   }`}
                   style={
                     isActive
-                      ? { minHeight: "44px", fontSize: "0.9375rem", color: "#DFC079" }
+                      ? { minHeight: "44px", fontSize: "0.9375rem", color: "#EA731A" }
                       : {
                           minHeight: "44px",
                           fontSize: "0.9375rem",
@@ -1077,7 +1078,7 @@ export default function InteligenciaBancaPage() {
                       <h2 className="h4 fw-extrabold mb-0">{profile.board_name}</h2>
                       <span
                         className="badge rounded-pill px-3 py-1.5"
-                        style={{ backgroundColor: "var(--navy)", color: "#DFC079", fontSize: "0.8rem" }}
+                        style={{ backgroundColor: "var(--navy)", color: "#EA731A", fontSize: "0.8rem" }}
                       >
                         {profile.discipline_name}
                       </span>
@@ -1104,7 +1105,7 @@ export default function InteligenciaBancaPage() {
                                   height: "24px",
                                   fontSize: "0.78rem",
                                   backgroundColor: "var(--navy)",
-                                  color: "#DFC079",
+                                  color: "#EA731A",
                                 }}
                               >
                                 {i + 1}
@@ -1130,7 +1131,7 @@ export default function InteligenciaBancaPage() {
                     <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 pb-3" style={{ borderBottom: "1px solid var(--border-subtle)" }}>
                       <div>
                         <h3 className="h5 fw-extrabold mb-1 d-flex align-items-center gap-2">
-                          <BookOpen className="w-5 h-5 text-gold" />
+                          <BookOpen className="w-5 h-5 text-[#EA731A]" />
                           Assuntos Mais Cobrados
                         </h3>
                         <p className="mb-0" style={{ fontSize: "0.875rem", color: "var(--muted-text)" }}>
@@ -1204,7 +1205,7 @@ export default function InteligenciaBancaPage() {
                                 <div className="d-flex flex-column align-items-end gap-1 flex-shrink-0">
                                   <span
                                     className="badge rounded-pill px-3 py-1.5 fw-extrabold"
-                                    style={{ backgroundColor: "var(--navy)", color: "#DFC079", fontSize: "0.875rem" }}
+                                    style={{ backgroundColor: "var(--navy)", color: "#EA731A", fontSize: "0.875rem" }}
                                   >
                                     {tData.percentage}%
                                   </span>
@@ -1241,7 +1242,7 @@ export default function InteligenciaBancaPage() {
                                   className="btn btn-sm btn-navy px-3 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5"
                                   style={{ fontSize: "0.85rem" }}
                                 >
-                                  <Target className="w-3.5 h-3.5 text-gold" />
+                                  <Target className="w-3.5 h-3.5 text-[#EA731A]" />
                                   Treinar este tema
                                 </button>
                                 <button
@@ -1255,7 +1256,7 @@ export default function InteligenciaBancaPage() {
                                     border: "1px solid var(--border-subtle)",
                                   }}
                                 >
-                                  <Sparkles className="w-3.5 h-3.5 text-gold" />
+                                  <Sparkles className="w-3.5 h-3.5 text-[#EA731A]" />
                                   Gerar inéditas
                                 </button>
                               </div>
@@ -1291,7 +1292,7 @@ export default function InteligenciaBancaPage() {
                 <div className="col-12 col-lg-5 d-flex flex-column gap-4">
                   <div className="rounded-4 p-4 p-md-5 shadow-sm" style={surfaceCardStyle}>
                     <h3 className="h5 fw-extrabold mb-4 pb-3 d-flex align-items-center gap-2" style={{ borderBottom: "1px solid var(--border-subtle)" }}>
-                      <BarChart3 className="w-5 h-5 text-gold" />
+                      <BarChart3 className="w-5 h-5 text-[#EA731A]" />
                       Como a Banca Cobra
                     </h3>
 
@@ -1334,7 +1335,7 @@ export default function InteligenciaBancaPage() {
                   {/* Padrão de Distratores */}
                   <div className="rounded-4 p-4 p-md-5 shadow-sm" style={surfaceCardStyle}>
                     <h3 className="h5 fw-extrabold mb-3 d-flex align-items-center gap-2">
-                      <Lightbulb className="w-5 h-5 text-gold" />
+                      <Lightbulb className="w-5 h-5 text-[#EA731A]" />
                       Pegadinhas &amp; Distratores
                     </h3>
                     <p className="mb-3" style={{ fontSize: "0.95rem", lineHeight: 1.65, color: "var(--muted-text)" }}>
@@ -1368,7 +1369,7 @@ export default function InteligenciaBancaPage() {
               <div className="rounded-4 p-4 shadow-sm d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3" style={surfaceCardStyle}>
                 <div style={{ maxWidth: "64ch" }}>
                   <h2 className="h5 fw-extrabold mb-1 d-flex align-items-center gap-2">
-                    <Award className="w-5 h-5 text-gold" />
+                    <Award className="w-5 h-5 text-[#EA731A]" />
                     Matriz de Prioridades — {profile.board_name}
                   </h2>
                   <p className="mb-0" style={{ fontSize: "0.95rem", lineHeight: 1.6, color: "var(--muted-text)" }}>
@@ -1417,7 +1418,7 @@ export default function InteligenciaBancaPage() {
                                     </h4>
                                     <span
                                       className="badge rounded-pill px-2.5 py-1.5 fw-bold flex-shrink-0"
-                                      style={{ backgroundColor: "var(--navy)", color: "#DFC079", fontSize: "0.82rem" }}
+                                      style={{ backgroundColor: "var(--navy)", color: "#EA731A", fontSize: "0.82rem" }}
                                     >
                                       {item.frequencia_banca_pct}%
                                     </span>
@@ -1438,7 +1439,7 @@ export default function InteligenciaBancaPage() {
                                     onClick={() => jumpToTrainTopic(item.assunto)}
                                     className="btn btn-sm btn-navy px-3 py-1.5 fw-bold d-inline-flex align-items-center gap-1"
                                   >
-                                    Treinar agora <ArrowRight className="w-3.5 h-3.5 text-gold" />
+                                    Treinar agora <ArrowRight className="w-3.5 h-3.5 text-[#EA731A]" />
                                   </button>
                                 </div>
                               </div>
@@ -1565,7 +1566,7 @@ export default function InteligenciaBancaPage() {
                         onClick={() => setAppliedSearch(searchTerm.trim())}
                         aria-label="Buscar questões"
                       >
-                        <Search className="w-4 h-4 text-gold" />
+                        <Search className="w-4 h-4 text-[#EA731A]" />
                       </button>
                     </div>
                   </div>
@@ -1636,12 +1637,12 @@ export default function InteligenciaBancaPage() {
                     {activeTopicFilter && (
                       <span
                         className="badge rounded-pill px-3 py-2 d-inline-flex align-items-center gap-1.5"
-                        style={{ backgroundColor: "var(--forest)", color: "#DFC079", fontSize: "0.825rem" }}
+                        style={{ backgroundColor: "var(--forest)", color: "#EA731A", fontSize: "0.825rem" }}
                       >
                         {splitTopicTitle(activeTopicFilter).shortTitle}
                         <button
                           type="button"
-                          className="btn btn-link p-0 text-gold"
+                          className="btn btn-link p-0 text-[#EA731A]"
                           onClick={() => setActiveTopicFilter("")}
                           aria-label="Remover assunto"
                         >
@@ -1689,7 +1690,7 @@ export default function InteligenciaBancaPage() {
               {/* Lista de Questões com Leitura Confortável (16px, line-height 1.7) */}
               {loadingQuestions ? (
                 <div className="rounded-4 p-5 text-center shadow-sm" style={surfaceCardStyle}>
-                  <RefreshCw className="w-7 h-7 text-gold animate-spin mx-auto mb-2" />
+                  <RefreshCw className="w-7 h-7 text-[#EA731A] animate-spin mx-auto mb-2" />
                   <p className="mb-0" style={{ fontSize: "0.95rem", color: "var(--muted-text)" }}>
                     Carregando questões da {profile.board_name}...
                   </p>
@@ -1752,7 +1753,7 @@ export default function InteligenciaBancaPage() {
                           <div className="d-flex flex-wrap align-items-center gap-2 mb-1">
                             <span
                               className="badge rounded-pill px-2.5 py-1 fw-bold"
-                              style={{ backgroundColor: "var(--navy)", color: "#DFC079", fontSize: "0.75rem" }}
+                              style={{ backgroundColor: "var(--navy)", color: "#EA731A", fontSize: "0.75rem" }}
                             >
                               Questão {idx + 1}
                             </span>
@@ -1796,7 +1797,7 @@ export default function InteligenciaBancaPage() {
                         disabled={loadingMore}
                         onClick={() => loadBoardQuestions(questionsOffset, true)}
                         className="btn btn-navy px-5 py-2.5 fw-bold"
-                        style={{ minHeight: "46px", color: "#DFC079" }}
+                        style={{ minHeight: "46px", color: "#EA731A" }}
                       >
                         {loadingMore ? "Carregando mais..." : "Carregar mais questões"}
                       </button>
@@ -1815,7 +1816,7 @@ export default function InteligenciaBancaPage() {
               <div className="col-12 col-lg-7">
                 <div className="rounded-4 p-4 p-md-5 shadow-sm h-100" style={surfaceCardStyle}>
                   <h2 className="h5 fw-extrabold mb-4 pb-3 d-flex align-items-center gap-2" style={{ borderBottom: "1px solid var(--border-subtle)" }}>
-                    <Sparkles className="w-5 h-5 text-gold" />
+                    <Sparkles className="w-5 h-5 text-[#EA731A]" />
                     Plano Tático Individual
                   </h2>
 
@@ -1825,7 +1826,7 @@ export default function InteligenciaBancaPage() {
                         <div key={idx} className="rounded-4 p-3 p-md-4 d-flex align-items-start gap-3" style={subtleBlockStyle}>
                           <span
                             className="rounded-circle fw-bold d-inline-flex align-items-center justify-content-center flex-shrink-0"
-                            style={{ width: "28px", height: "28px", backgroundColor: "var(--navy)", color: "#DFC079", fontSize: "0.85rem" }}
+                            style={{ width: "28px", height: "28px", backgroundColor: "var(--navy)", color: "#EA731A", fontSize: "0.85rem" }}
                           >
                             {idx + 1}
                           </span>
@@ -1842,7 +1843,7 @@ export default function InteligenciaBancaPage() {
                   )}
 
                   <div className="d-flex flex-wrap gap-2 pt-3" style={{ borderTop: "1px solid var(--border-subtle)" }}>
-                    <Link href="/simulados" className="btn btn-navy px-3 py-2 fw-bold" style={{ color: "#DFC079" }}>
+                    <Link href="/simulados" className="btn btn-navy px-3 py-2 fw-bold" style={{ color: "#EA731A" }}>
                       Simulado Inteligente
                     </Link>
                     <Link href="/caderno-erros" className="btn btn-outline-danger px-3 py-2 fw-semibold">
@@ -1901,7 +1902,7 @@ export default function InteligenciaBancaPage() {
                         type="button"
                         onClick={() => setActiveTab("treinar")}
                         className="btn btn-navy px-4 py-2 fw-bold"
-                        style={{ color: "#DFC079" }}
+                        style={{ color: "#EA731A" }}
                       >
                         Treinar Questões Agora
                       </button>

@@ -1,0 +1,168 @@
+/* MOY Premium UX/UI 360° — Escopo estritamente local às páginas da área do assinante.
+   Preserva integralmente o menu lateral, cabeçalho global, barra de contexto e /gestao. */
+
+.workspace {
+  color: #082446;
+  overflow-x: clip;
+  width: 100%;
+  font-family: "Inter", system-ui, -apple-system, sans-serif;
+}
+
+/* Neutraliza text-align: justify !important herdado de globals.css */
+.workspace p,
+.workspace li,
+.workspace dd,
+.workspace td,
+.workspace th,
+.workspace blockquote {
+  text-align: left !important;
+  text-justify: auto !important;
+  hyphens: none !important;
+  -webkit-hyphens: none !important;
+  word-spacing: normal !important;
+}
+
+.workspace .centeredText,
+.workspace .text-center,
+.workspace .text-center p {
+  text-align: center !important;
+}
+
+.workspace .text-right,
+.workspace .text-end {
+  text-align: right !important;
+}
+
+/* Tipografia de títulos com identidade MOY */
+.workspace h1,
+.workspace h2,
+.workspace h3,
+.workspace h4 {
+  font-family: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+  color: #082446;
+  letter-spacing: -0.02em;
+}
+
+/* Harmonização de componentes legados (Bootstrap / Olivio) dentro da área central do assinante */
+.workspace :global(.card) {
+  border-radius: 16px !important;
+  border: 1px solid rgba(8, 36, 70, 0.1) !important;
+  box-shadow: 0 1px 2px rgba(8, 36, 70, 0.04) !important;
+  background-color: #ffffff;
+}
+
+.workspace :global(.card-header) {
+  background-color: #faf8f3 !important;
+  border-bottom: 1px solid rgba(8, 36, 70, 0.08) !important;
+  border-top-left-radius: 15px !important;
+  border-top-right-radius: 15px !important;
+}
+
+.workspace :global(.btn) {
+  border-radius: 12px;
+  font-weight: 600;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+}
+
+.workspace :global(.btn-primary) {
+  background-color: #ea731a !important;
+  border-color: #ea731a !important;
+  color: #ffffff !important;
+}
+
+.workspace :global(.btn-primary:hover),
+.workspace :global(.btn-primary:focus-visible) {
+  background-color: #d86512 !important;
+  border-color: #d86512 !important;
+  color: #ffffff !important;
+}
+
+.workspace :global(.btn-outline-primary) {
+  color: #082446 !important;
+  border-color: rgba(8, 36, 70, 0.2) !important;
+  background-color: #ffffff !important;
+}
+
+.workspace :global(.btn-outline-primary:hover) {
+  background-color: #f4f1e8 !important;
+  border-color: #082446 !important;
+  color: #082446 !important;
+}
+
+.workspace :global(.form-control),
+.workspace :global(.form-select) {
+  border-radius: 12px !important;
+  border: 1px solid rgba(8, 36, 70, 0.16) !important;
+  min-height: 44px;
+  font-size: 0.9375rem;
+  color: #082446 !important;
+  background-color: #ffffff;
+}
+
+.workspace :global(.form-control:focus),
+.workspace :global(.form-select:focus) {
+  border-color: #ea731a !important;
+  box-shadow: 0 0 0 3px rgba(234, 115, 26, 0.16) !important;
+}
+
+.workspace :global(.table) {
+  color: #082446;
+}
+
+.workspace :global(.table thead th) {
+  background-color: #faf8f3;
+  color: rgba(8, 36, 70, 0.68);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  border-bottom: 1px solid rgba(8, 36, 70, 0.1);
+}
+
+.workspace :global(.nav-tabs) {
+  border-bottom: 1px solid rgba(8, 36, 70, 0.1);
+  gap: 0.25rem;
+}
+
+.workspace :global(.nav-tabs .nav-link) {
+  border: none !important;
+  border-bottom: 2px solid transparent !important;
+  color: rgba(8, 36, 70, 0.65);
+  font-weight: 600;
+  border-radius: 10px 10px 0 0;
+  padding: 0.625rem 1rem;
+  min-height: 44px;
+}
+
+.workspace :global(.nav-tabs .nav-link.active) {
+  color: #082446 !important;
+  border-bottom-color: #ea731a !important;
+  background-color: rgba(234, 115, 26, 0.06) !important;
+}
+
+/* Elimina sombras excessivas e cores legadas dourado/floresta quando presentes */
+.workspace :global(.shadow-lg),
+.workspace :global(.shadow-xl) {
+  box-shadow: 0 4px 16px rgba(8, 36, 70, 0.08) !important;
+}
+
+/* Scrollbar sutil em barras horizontais mobile */
+.noScrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.noScrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Proteção mobile contra tabelas ou blocos de código causando scroll horizontal */
+.workspace :global(pre),
+.workspace :global(table) {
+  max-width: 100%;
+}
+
+@media (max-width: 640px) {
+  .workspace :global(.btn) {
+    min-height: 44px;
+  }
+}
