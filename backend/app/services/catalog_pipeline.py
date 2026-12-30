@@ -2076,7 +2076,40 @@ class CatalogPipelineService:
                     return default_page, (find_contextual_excerpt(page_texts_map.get(default_page, ""), needle) or needle)
 
                 validated_status = InfoValidationStatusEnum.VALIDATED.value
-                if selected_position is not None and ai_disciplines:
+                has_ai_topics = bool(
+                    selected_position is not None
+                    and any(
+                        isinstance(d, dict) and any(str(t).strip() for t in (d.get("topics") or []))
+                        for d in (ai_disciplines or [])
+                    )
+                )
+                if has_ai_topics:
+                    from app.services.document_provenance import (
+                        build_document_provenance as _build_pre_prov,
+                        is_real_institutional_url as _is_real_url,
+                        is_synthetic_document as _is_syn_doc,
+                    )
+                    _pre_real_url = verified_source_url if _is_real_url(verified_source_url) else None
+                    _pre_syn = _is_syn_doc(doc.title, pages[0][1] if pages else "")
+                    _pre_prov = _build_pre_prov(
+                        declared_origin="official_portal" if _pre_real_url else "user_upload",
+                        sha256_hash=doc.sha256_hash,
+                        official_source_url=_pre_real_url,
+                        extraction_status="completed",
+                        structural_validation_status="valid",
+                        syllabus_validation_status="validated",
+                        human_review_status="not_reviewed",
+                        is_synthetic=_pre_syn,
+                    )
+                    doc.official_notice_id = target_notice.id
+                    doc.metadata_payload = {
+                        **doc_meta,
+                        "notice_id": str(target_notice.id),
+                        "provenance": _pre_prov,
+                        "is_synthetic": _pre_syn,
+                        "complete_syllabus_positions": [str(selected_position.id)],
+                    }
+                    await db.flush()
                     await ensure_ssot_schema(db)
 
                 existing_disc_map = {
