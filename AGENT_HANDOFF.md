@@ -1,3 +1,51 @@
+# MOY • Operação D2.4 — Transferência para OpenCode e preparação da revisão independente • 30/12/2026
+
+**NO-GO comercial mantido. Checklist em 40/43 (93,0%). Sem push, sem merge em `main`, sem alteração em produção, sem cobrança/estorno real, sem ativação de documentos jurídicos reais, sem dados reais e sem flexibilização de MFA/CSRF/RBAC.**
+
+- **Worktree:** `/home/olyvyus/moy/staging/src-commercial-landing-p0`
+- **Branch:** `integration/moy-plg-pci-4079a3a`
+- **SHA inicial da retomada:** `583b121d863ad5f568cd04ec1ebda5ef47284308`
+- **SHA funcional final:** `e3012a38470e1f08b3daba54a628ad74a05e5b90` (`e3012a3`)
+- **Candidato jurídico anterior reaproveitado:** `9213a78067eedf38640e14b297496c5c232149b5` (`9213a78`)
+- **Commit de volume persistente:** `583b121d863ad5f568cd04ec1ebda5ef47284308` (somente `compose.moy-candidate.yml`: volume `contracts` em `/app/storage/contracts`)
+- **Commit documental desta retomada:** obter com `git log -1 --format=%H -- AGENT_HANDOFF.md`
+- **Evidências consolidadas:** `/home/olyvyus/moy/staging/evidence-commercial-plg-4079a3a/integration/d23-executable-20261230/d24/` (`EVIDENCE_MANIFEST.md`, `SHA256SUMS`, logs de build/regressões/persistência/ratificação jurídica/executável)
+- **Documentos consolidados:** `docs/commercial/MOY_HOMOLOGACAO_D2_3_D2_4.md`, `docs/commercial/MOY_D2_1_MATRIZ_SANEAMENTO.md`, `docs/commercial/MOY_HANDOFF_CODEX_D2_4.md`, `docs/commercial/MOY_HOMOLOGACAO_LANDING_E_MODAL.md`
+
+## Estado recuperado e preservado
+
+- HEAD `583b121`; worktree limpo (sem staged/unstaged/untracked rastreado, sem stash). Alterações auxiliares fora do Git preservadas (`.d24-private/`, compose/nginx candidates não rastreados).
+- Processos/containers preservados: stack isolada `moy-d24-legal` migrou de `9213a78` para `e3012a3` mantendo volumes `moy-d24-legal_db` e `moy-d24-legal_contracts`; demais pilhas (`moy-d23-a007ec8`, `moy-commercial-authz-024`, `moy-commercial-integrated-024`, produção) não foram alteradas. Nenhum comando destrutivo/descarte.
+
+## Atividades concluídas
+
+1. **Build (A):** builds de `e3012a3` já concluídos com `.rc = 0` para backend e frontend; imagens reaproveitadas sem rebuild. Tags/IDs/OCI/digests confirmados:
+   - backend `moy-backend-commercial-p0:e3012a3` = `sha256:db2fd23293d2f55d9de78e96bf6ba34975a4b7e630b24d1f6ca1310c80675e68`
+   - frontend `moy-frontend-commercial-p0:e3012a3` = `sha256:dad14e792351fabb1c4540edf283644792c6e6d6ed123ea65003fe41f4e1fa12`
+   - `ORG.opencontainers.image.revision` e `BUILD_GIT_SHA` = `e3012a38470e1f08b3daba54a628ad74a05e5b90`.
+2. **Quatro regressões (B):** falhas em `test_moy_commercial_pricing_contract.py` (3 casos paramétricos de prévia + 1 seed inativo). Fixtures de `e3012a3` revisadas: documentos aprovados sintéticos explícitos e `_FakeSeedDb.scalar()` com assert de `contract_templates ... FOR UPDATE`; sem afrouxar segurança/assertions. Resultado no candidato final: **4/4 passed, 0 failed (19 warnings)**. Três arquivos impactados (`test_b1_security_homologation.py`, `test_d21_legal_governance_cancellation.py`, `test_moy_commercial_pricing_contract.py`): **34 passed, 0 failed** com source frontend same-SHA read-only.
+3. **Persistência (C):** PDF sintético preservado `.d24-private/pdf-backup/Contrato_MOY_MOY-2026-000001.pdf`, SHA-256 original `56cb8626fd91d535ffcdef4124a70333a886435ac88319d448457b528c6ec7ec`. Fluxo autenticado confirmado; recriação exclusiva do backend com volume `moy-d24-legal_contracts` preservado; novo download autenticado 200 com hash idêntico; três anexos íntegros; outro assinante negado 403/404. Nota de transparência: o `d24/compose.yml` auxiliar (gerado antes de `583b121`) não montava o volume; o harness foi alinhado ao commit `583b121`, o PDF foi restaurado do backup preservado (mesmo hash) e o ciclo antes/depois foi revalidado com sucesso. O compose versionado em `583b121` foi validado com `docker compose config` (RC=0).
+4. **Ratificação jurídica (D):** diff `9213a78..e3012a3` revisado (mais restritivo: `extra="forbid"`, CSRF MOY fail-closed sem `ALLOWED_ORIGINS` explícito, aceite MOY exige documentos verificados, UI exibe identificador/SHA, teste B1 ajustado; `583b121` só volume). Checks direcionados na stack final (`legal-ratification-e3012a3.log`, RC=0): correspondência exibido/ativo/hash, par antigo 409, prévia com digest e 3 anexos/hashes, digest adulterado 409, versão inexistente 409, campo extra 422, publicação sem MFA/role/CSRF/origem 403, versão ativa imutável 409, contrato histórico preservado. Verificações anteriores de `9213a78` reaproveitadas.
+5. **Executável (E):** stack isolada `moy-d24-legal` executa `e3012a3`; migrator exit 0; `alembic_version=025_cancellation_requests`; 115 tabelas; PostgreSQL saudável; Redis PONG; Qdrant `all shards are ready`; guard `/`, `/planos`, `/register`, `/api/v1/health` 200; home MOY sem menções Olívio AI; API/frontend integrados. Saúde global `degraded` apenas por `ollama` deliberadamente inacessível e `mcp` desligado no isolamento; `api`, `database`, `redis`, `qdrant`, `moy_mcp_pci` saudáveis.
+
+## Testes reaproveitados
+
+Fluxo jurídico Firefox ponta a ponta, correspondência de documentos/hashes, aceite contratual, PDF com três anexos, invalidação por versão, hash adulterado, documento inexistente, ativação sem aprovação, MFA/CSRF/RBAC, cancelamento, consulta administrativa, isolamento, idempotência concorrente, reembolso manual simulado, frontend (tsc/vitest 59/next build), migração PG16 025 e QA legal D2.4 em `9213a78` (setup/negative/rotate/browser). Não repetidos salvo impacto das alterações.
+
+## Riscos remanescentes e pendências do proprietário
+
+- **Itens 40 (PENDENTE), 42 e 43 (BLOQUEADOS)** inalterados: configuração/MFA de admins em PROD, aprovação jurídica/versão contratual e Termos/Privacidade comerciais, chave pública AbacatePay da conta correta em cofre, autorização de backup restaurável e ensaio `021→024` em clone protegido, publicação produtiva por digest, ativação comercial/piloto com liquidação real e monitoramento 72 h.
+- Ollama/MCP fora do escopo integrado do isolamento; geração de IA/MCP não testada.
+- Persistência validada para recriação isolada do backend; não houve destruição de volume nem teste de produção.
+- Revisão independente do Codex obrigatória; este registro não homologa a própria implementação.
+
+## Reprodução, rollback e revisão independente
+
+- Procedimentos reproduzíveis e rollback completos em `docs/commercial/MOY_HOMOLOGACAO_D2_3_D2_4.md`; handoff específico do Codex em `docs/commercial/MOY_HANDOFF_CODEX_D2_4.md`; matriz D2.1 em `docs/commercial/MOY_D2_1_MATRIZ_SANEAMENTO.md`.
+- Rollback documental: `git revert` do commit documental. Rollback de aplicação isolada: imagens `9213a78`/`ae29fb0` preservadas, mantendo schema 025 e volumes; nunca remover volumes. Produção intocada.
+
+---
+
 # MOY • Operação MOY-D2.1 — Continuidade Emergencial (Pronto para Homologação Independente do Codex) • 29/12/2026
 
 **NO-GO comercial mantido. Checklist comercial mantido em 40/43 (93,0%). Sem push, sem merge em `main`, sem alteração em produção, sem cobrança ou estorno real, sem ativação de contratos/políticas jurídicas e sem flexibilização de MFA/CSRF/RBAC.**

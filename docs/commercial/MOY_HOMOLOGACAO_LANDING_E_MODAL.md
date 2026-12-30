@@ -166,3 +166,19 @@ Worktree limpo em `5f53ecb` (funcional `116c18b`), branch `integration/moy-plg-p
 ## Painel de decisões do proprietário e prontidão operacional — 29/12/2026 (40/43)
 
 Consolidado em `AGENT_HANDOFF.md` sem alteração de código, produção, cobranças, dados reais, push ou merge. Itens 40/42/43 delimitados: **40** (configuração produtiva, backup/clone 021→024, publicação por digest, reversão e piloto/conciliação), **42** (autorização explícita de deploy/ativação/venda piloto) e **43** (72 h reais de monitoramento). Painel D1–D7 com autorização, justificativa, alternativas, recomendação, riscos e reversão. Contrato `1.0-MOY` localizado em `contracts_service.py` (hash `b82d4f10…`); Termos de Uso e Política de Privacidade `1.0-MOY (Institucional)` em `frontend/src/lib/legal-documents-moy.ts` precisam de aprovação e revisão para a fase comercial. Roteiros de MFA/RBAC, verificação do gateway, ensaio protegido 021→024, piloto, monitoramento 72 h e critérios objetivos de interrupção/rollback documentados no handoff. **NO-GO comercial mantido**; material pronto para revisão independente do Codex.
+
+## Consolidação técnica D2.4 — 30/12/2026 (40/43 mantido; NO-GO comercial)
+
+**NO-GO comercial mantido; 40/43 (93,0%).** Itens 40 (PENDENTE), 42 e 43 (BLOQUEADOS) permanecem inalterados; nenhuma produção/cobrança/dado real/push/merge. Consolidação detalhada em `docs/commercial/MOY_HOMOLOGACAO_D2_3_D2_4.md`, matriz em `docs/commercial/MOY_D2_1_MATRIZ_SANEAMENTO.md` e handoff do Codex em `docs/commercial/MOY_HANDOFF_CODEX_D2_4.md`.
+
+- [x] Estado anterior recuperado e preservado (`583b121`, worktree limpo, volumes/containers não destrutivos).
+- [x] Build final confirmado: `e3012a3` backend/frontend `.rc=0`, OCI revision/digests e `BUILD_GIT_SHA` conferidos; imagens preservadas.
+- [x] Quatro regressões executadas no candidato final: **4/4 passed, 0 failed**; 34/34 nos 3 arquivos impactados; fixtures revisadas sem enfraquecer segurança ou assertions.
+- [x] Persistência do PDF comprovada: SHA-256 `56cb8626…` idêntico antes/depois de recriar exclusivamente o backend, volume `moy-d24-legal_contracts` preservado, três anexos íntegros, peer negado.
+- [x] Integração jurídica preservada: diff `9213a78..e3012a3` mais restritivo; par antigo rejeitado, hash/versão adulterados rejeitados, contrato histórico legível, MFA/CSRF/RBAC/origem 403.
+- [x] Segurança preservada (sem flexibilização de MFA/CSRF/RBAC; CSRF fail-closed; `extra="forbid"`).
+- [x] Candidato executável corresponde ao SHA final: stack `moy-d24-legal` em `e3012a3`; migração `025_cancellation_requests`, PostgreSQL/Redis/Qdrant/guard/frontend/backend validados; Ollama/MCP limitação deliberada do isolamento.
+- [x] Evidências consolidadas em `d23-executable-20261230/d24/` com `EVIDENCE_MANIFEST.md` e `SHA256SUMS` validado.
+- [x] `AGENT_HANDOFF.md`, checklist, matriz D2.1 e consolidação D2.3/D2.4 atualizados; commit documental local criado.
+- [x] Handoff específico para auditoria independente do Codex preparado.
+- [ ] Revisão independente do Codex e autorizações/decisões do proprietário (Itens 40, 42, 43) — **pendentes/bloqueados**.
