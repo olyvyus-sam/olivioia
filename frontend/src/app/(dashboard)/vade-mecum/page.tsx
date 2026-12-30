@@ -19,6 +19,7 @@ import { fetchApi } from "@/lib/api";
 import { useQuestionModal } from "@/contexts/question-modal-context";
 import { normalizeQuestion } from "@/types/question-modal";
 import { PlanLockBadge, useEntitlements } from "@/contexts/entitlements-context";
+import { subscriberStyles } from "@/components/subscriber";
 
 interface LegalNormSummary {
   id: string;
@@ -258,19 +259,19 @@ export default function LeiSecaPage() {
   ];
 
   return (
-    <div className="d-flex flex-column gap-4">
+    <div className={`${subscriberStyles.workspace} max-w-[1440px] mx-auto w-full pb-10 d-flex flex-column gap-4`}>
       {/* Cabeçalho */}
-      <div className="card bg-navy text-cream border border-gold rounded-4 p-4 shadow-sm">
+      <div className="rounded-2xl bg-white text-[#082446] border border-[#082446]/10 p-5 sm:p-6 shadow-[0_1px_2px_rgba(8,36,70,0.04)]">
         <div className="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
           <div>
-            <div className="d-inline-flex align-items-center gap-2 badge rounded-pill bg-forest text-gold border border-gold px-3 py-1 mb-2">
+            <div className="d-inline-flex align-items-center gap-2 badge rounded-pill bg-[#EA731A]/12 text-[#B8540D] border border-[#EA731A]/25 px-3 py-1 mb-2">
               <Scale className="w-3.5 h-3.5" />
               <span>VADE MECUM INTERATIVO • LEGISLAÇÃO</span>
             </div>
-            <h1 className="h4 fw-extrabold text-cream mb-1">
+            <h1 className="text-xl sm:text-2xl lg:text-[26px] font-extrabold text-[#082446] tracking-tight mb-1">
               Vade Mecum
             </h1>
-            <p className="small text-cream opacity-75 mb-0">
+            <p className="small text-[#082446]/68 mb-0">
               Leia os artigos mais cobrados em concursos, marque seu progresso, faça anotações e transforme qualquer artigo em flashcard com 1 clique.
             </p>
           </div>
@@ -283,7 +284,7 @@ export default function LeiSecaPage() {
             style={{ minWidth: "min(280px, 100%)" }}
           >
             <div className="input-group input-group-sm">
-              <span className="input-group-text bg-navy-deep border-gold text-gold">
+              <span className="input-group-text bg-navy-deep border-[#082446]/12 text-[#EA731A]">
                 <Search className="w-4 h-4" />
               </span>
               <input
@@ -291,16 +292,16 @@ export default function LeiSecaPage() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Buscar lei ou texto de artigo..."
-                className="form-control bg-navy-deep text-cream border-gold"
+                className="form-control bg-navy-deep text-cream border-[#082446]/12"
               />
             </div>
-            <button type="submit" className="btn btn-sm btn-gold fw-bold px-3">
+            <button type="submit" className="btn btn-sm btn-primary fw-bold px-3">
               Buscar
             </button>
             <button
               type="button"
               onClick={() => setShowImportModal(true)}
-              className="btn btn-sm btn-outline-light border-gold text-gold fw-bold d-inline-flex align-items-center gap-1 flex-shrink-0"
+              className="btn btn-sm btn-outline-light border-[#082446]/12 text-[#EA731A] fw-bold d-inline-flex align-items-center gap-1 flex-shrink-0"
             >
               <Plus className="w-4 h-4" />
               <span>Importar Lei</span>
@@ -320,8 +321,8 @@ export default function LeiSecaPage() {
               }}
               className={`btn btn-sm rounded-pill px-3 fw-semibold ${
                 category === cat
-                  ? "btn-gold text-navy"
-                  : "btn-outline-light border-secondary text-cream opacity-75"
+                  ? "btn-primary text-white"
+                  : "btn-outline-light border-secondary text-[#082446]/68"
               }`}
             >
               {cat}
@@ -340,13 +341,13 @@ export default function LeiSecaPage() {
       <div className="row g-4">
         {/* Lista de Normas */}
         <div className="col-12 col-lg-4">
-          <div className="card bg-white border border-gold rounded-4 p-3 shadow-sm">
+          <div className="card bg-white border border-[#082446]/12 rounded-4 p-3 shadow-sm">
             <h2 className="h6 fw-extrabold text-navy mb-3 d-flex align-items-center justify-content-between">
               <span className="d-flex align-items-center gap-2">
-                <BookOpen className="w-4 h-4 text-gold" />
+                <BookOpen className="w-4 h-4 text-[#EA731A]" />
                 Normas Disponíveis
               </span>
-              <span className="badge bg-navy text-gold rounded-pill">{norms.length}</span>
+              <span className="badge bg-navy text-[#EA731A] rounded-pill">{norms.length}</span>
             </h2>
 
             {loadingNorms ? (
@@ -366,17 +367,17 @@ export default function LeiSecaPage() {
                       onClick={() => loadNormDetail(norm.id)}
                       className={`text-start p-3 rounded-3 border transition-all ${
                         active
-                          ? "bg-navy text-cream border-gold shadow-sm"
-                          : "bg-cream text-charcoal border-light hover:border-gold"
+                          ? "bg-navy text-cream border-[#082446]/12 shadow-sm"
+                          : "bg-cream text-charcoal border-light hover:border-[#082446]/12"
                       }`}
                     >
                       <div className="d-flex align-items-center justify-content-between gap-2 mb-1">
-                        <span className={`fw-extrabold small ${active ? "text-gold" : "text-navy"}`}>
+                        <span className={`fw-extrabold small ${active ? "text-[#EA731A]" : "text-navy"}`}>
                           {norm.short_name}
                         </span>
                         <span
                           className={`badge rounded-pill ${
-                            active ? "bg-forest text-emerald" : "bg-white text-secondary border"
+                            active ? "bg-[#082446] text-emerald" : "bg-white text-secondary border"
                           }`}
                           style={{ fontSize: "10px" }}
                         >
@@ -403,14 +404,14 @@ export default function LeiSecaPage() {
         {/* Leitor de Artigos */}
         <div className="col-12 col-lg-8">
           {loadingDetail || !selectedNorm ? (
-            <div className="card bg-white border border-gold rounded-4 p-5 text-center text-secondary shadow-sm">
+            <div className="card bg-white border border-[#082446]/12 rounded-4 p-5 text-center text-secondary shadow-sm">
               {loadingDetail ? "Carregando artigos da norma..." : "Selecione uma norma ao lado para iniciar a leitura."}
             </div>
           ) : (
-            <div className="card bg-white border border-gold rounded-4 p-4 shadow-sm">
+            <div className="card bg-white border border-[#082446]/12 rounded-4 p-4 shadow-sm">
               <div className="d-flex flex-column flex-md-row align-items-md-start justify-content-between gap-3 pb-3 mb-4 border-bottom">
                 <div>
-                  <span className="badge bg-forest text-gold border border-gold mb-2">
+                  <span className="badge bg-[#EA731A]/12 text-[#B8540D] border border-[#EA731A]/25 mb-2">
                     {selectedNorm.category} • {selectedNorm.sphere} ({selectedNorm.year})
                   </span>
                   <h2 className="h5 fw-extrabold text-navy mb-1">{selectedNorm.title}</h2>
@@ -432,10 +433,10 @@ export default function LeiSecaPage() {
               </div>
 
               {/* Progresso da Lei */}
-              <div className="p-3 rounded-3 bg-cream border border-gold mb-4">
+              <div className="p-3 rounded-3 bg-cream border border-[#082446]/12 mb-4">
                 <div className="d-flex justify-content-between small fw-bold text-navy mb-1">
                   <span>Progresso de Leitura</span>
-                  <span className="text-forest">
+                  <span className="text-[#1CA45D]">
                     {selectedNorm.read_articles} de {selectedNorm.total_articles} artigos ({selectedNorm.progress_pct}%)
                   </span>
                 </div>
@@ -477,7 +478,7 @@ export default function LeiSecaPage() {
 
                       <div className="d-flex align-items-center gap-2">
                         <span
-                          className="badge bg-navy text-gold"
+                          className="badge bg-navy text-[#EA731A]"
                           style={{ fontSize: "10px" }}
                           title="Incidência em provas"
                         >
@@ -504,7 +505,7 @@ export default function LeiSecaPage() {
                         <button
                           type="button"
                           onClick={() => handleToFlashcard(art.id)}
-                          className="btn btn-sm btn-gold text-navy fw-bold d-inline-flex align-items-center gap-1"
+                          className="btn btn-sm btn-primary text-white fw-bold d-inline-flex align-items-center gap-1"
                           style={{ fontSize: "11px" }}
                         >
                           <Layers className="w-3.5 h-3.5" />
@@ -515,7 +516,7 @@ export default function LeiSecaPage() {
                           href={`/tutor?q=${encodeURIComponent(
                             `Explique o ${art.article_number} da ${selectedNorm.short_name} com exemplo prático e as principais pegadinhas de banca: "${art.text.slice(0, 350)}"`
                           )}`}
-                          className="btn btn-sm btn-navy text-gold fw-bold d-inline-flex align-items-center gap-1"
+                          className="btn btn-sm bg-[#082446] text-white fw-bold d-inline-flex align-items-center gap-1"
                           style={{ fontSize: "11px" }}
                         >
                           <Bot className="w-3.5 h-3.5" />
@@ -529,7 +530,7 @@ export default function LeiSecaPage() {
                     </p>
 
                     {art.note && openNoteId !== art.id && (
-                      <div className="mt-2 p-2 rounded bg-cream border border-gold small text-navy">
+                      <div className="mt-2 p-2 rounded bg-cream border border-[#082446]/12 small text-navy">
                         <strong>Minha nota:</strong> {art.note}
                       </div>
                     )}
@@ -556,7 +557,7 @@ export default function LeiSecaPage() {
                           <button
                             type="button"
                             onClick={() => handleSaveNote(art.id)}
-                            className="btn btn-sm btn-navy text-gold fw-bold"
+                            className="btn btn-sm bg-[#082446] text-white fw-bold"
                           >
                             Salvar Anotação
                           </button>
@@ -578,13 +579,13 @@ export default function LeiSecaPage() {
           onClick={() => setShowImportModal(false)}
         >
           <div
-            className="card bg-white border-2 border-gold rounded-4 shadow-lg w-100 overflow-hidden"
+            className="card bg-white border-2 border-[#082446]/12 rounded-4 shadow-lg w-100 overflow-hidden"
             style={{ maxWidth: "640px" }}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="card-header bg-navy text-cream d-flex align-items-center justify-content-between py-3 px-4">
               <span className="fw-extrabold small d-flex align-items-center gap-2">
-                <Scale className="w-4 h-4 text-gold" />
+                <Scale className="w-4 h-4 text-[#EA731A]" />
                 Importar Nova Lei / Norma no Vade Mecum
               </span>
               <button
@@ -676,7 +677,7 @@ export default function LeiSecaPage() {
                 <button
                   type="submit"
                   disabled={importing}
-                  className="btn btn-sm btn-gold text-navy fw-extrabold px-4"
+                  className="btn btn-sm btn-primary text-white fw-extrabold px-4"
                 >
                   {importing ? "Importando artigos..." : "Importar e Estruturar Artigos"}
                 </button>

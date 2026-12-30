@@ -18,6 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { fetchApi } from "@/lib/api";
 import { AudioSummaryPlayer, InteractiveMindMap, SummaryViewModeTabs } from "@/components/resumos/summary-studio-tools";
+import { subscriberStyles } from "@/components/subscriber";
 
 interface SummaryDetail {
   id: string;
@@ -247,7 +248,7 @@ export default function ResumoDetailPage() {
   const exportUrl = `/api/v1/summaries/${summary.id}/export-pdf`;
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto">
+    <div className={`${subscriberStyles.workspace} space-y-5 max-w-[1100px] mx-auto w-full pb-10`}>
       <Link
         href="/resumos"
         className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 hover:text-[#082446] transition-colors"

@@ -22,6 +22,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { fetchApi, getCsrfHeaders } from "@/lib/api";
+import { subscriberStyles } from "@/components/subscriber";
 
 interface DocumentItem {
   id: string;
@@ -174,9 +175,9 @@ export default function BibliotecaPage() {
   };
 
   return (
-    <div className="space-y-8 max-w-7xl mx-auto">
+    <div className={`${subscriberStyles.workspace} space-y-5 max-w-[1440px] mx-auto w-full pb-10`}>
       {/* Cabeçalho */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="rounded-2xl bg-white border border-[#082446]/10 px-5 py-5 sm:px-6 shadow-[0_1px_2px_rgba(8,36,70,0.04)] flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100 flex items-center gap-3">
             <BookOpen className="w-8 h-8 text-[#082446] dark:text-[#EA731A]" />
@@ -191,7 +192,7 @@ export default function BibliotecaPage() {
         <div className="flex items-center gap-2">
           <a
             href="/concursos/disponiveis?importar=1"
-            className="btn btn-sm btn-gold text-navy fw-bold rounded-3 px-3 py-2"
+            className="btn btn-sm btn-primary text-white fw-bold rounded-3 px-3 py-2"
           >
             Enviar Edital de Concurso →
           </a>

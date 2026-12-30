@@ -23,6 +23,7 @@ import { Input } from "@/components/ui/input";
 import { fetchApi } from "@/lib/api";
 import { formatDateBR } from "@/lib/utils";
 import { useStudyContext } from "@/contexts/study-context";
+import { subscriberStyles } from "@/components/subscriber";
 
 interface ExamSummary {
   id: string;
@@ -401,9 +402,9 @@ export default function CronogramaPage() {
   };
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto pb-16">
+    <div className={`${subscriberStyles.workspace} space-y-5 max-w-[1440px] mx-auto w-full pb-10`}>
       {/* Top Header */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-[#E5E7EB] pb-5">
+      <div className="rounded-2xl bg-white border border-[#082446]/10 px-5 py-5 sm:px-6 shadow-[0_1px_2px_rgba(8,36,70,0.04)] flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-navy flex items-center gap-3">
             <CalendarIcon className="w-7 h-7" style={{ color: "#EA731A" }} aria-hidden="true" />

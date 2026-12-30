@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import { fetchApi } from "@/lib/api";
 import { useEntitlements } from "@/contexts/entitlements-context";
 import EstudoGuiadoWorkbench from "@/components/tutor/estudo-guiado-workbench";
+import { subscriberStyles } from "@/components/subscriber";
 
 interface Citation {
   document_title: string;
@@ -76,7 +77,7 @@ function renderInlineMarkdown(text: string): React.ReactNode[] {
     }
     if (part.startsWith("`") && part.endsWith("`")) {
       return (
-        <code key={idx} className="px-1.5 py-0.5 rounded bg-navy text-gold font-monospace small">
+        <code key={idx} className="px-1.5 py-0.5 rounded bg-navy text-[#EA731A] font-monospace small">
           {part.slice(1, -1)}
         </code>
       );
@@ -349,15 +350,15 @@ export default function TutorPage() {
   }, []);
 
   return (
-    <div className="max-w-7xl mx-auto space-y-4">
+    <div className={`${subscriberStyles.workspace} max-w-[1440px] mx-auto w-full space-y-5 pb-10`}>
       {/* Seletor Unificado: Tirar Dúvidas (Chat) vs Estudo Guiado por Tópico */}
       <div className="d-flex flex-wrap align-items-center justify-content-between gap-2">
-        <div className="d-inline-flex p-1 rounded-3 bg-white border border-gold shadow-sm">
+        <div className="d-inline-flex p-1 rounded-3 bg-white border border-[#082446]/12 shadow-sm">
           <button
             type="button"
             onClick={() => setTutorTab("chat")}
             className={`btn btn-sm fw-bold rounded-3 px-3 py-2 d-inline-flex align-items-center gap-2 ${
-              tutorTab === "chat" ? "btn-navy text-gold" : "btn-link text-navy text-decoration-none"
+              tutorTab === "chat" ? "bg-[#082446] text-white" : "btn-link text-navy text-decoration-none"
             }`}
           >
             <Sparkles className="w-4 h-4" />
@@ -367,7 +368,7 @@ export default function TutorPage() {
             type="button"
             onClick={() => setTutorTab("guiado")}
             className={`btn btn-sm fw-bold rounded-3 px-3 py-2 d-inline-flex align-items-center gap-2 ${
-              tutorTab === "guiado" ? "btn-navy text-gold" : "btn-link text-navy text-decoration-none"
+              tutorTab === "guiado" ? "bg-[#082446] text-white" : "btn-link text-navy text-decoration-none"
             }`}
           >
             <Bot className="w-4 h-4" />
@@ -383,11 +384,11 @@ export default function TutorPage() {
       {/* Área Principal de Chat */}
       <div className="flex-grow-1 d-flex flex-column bg-white border border-navy rounded-4 overflow-hidden shadow-sm">
         {/* Header Navy & Gold com Seletor de Certame, Banca Setada e Modo Pedagógico */}
-        <div className="p-3 p-sm-4 bg-navy text-cream border-bottom border-gold">
+        <div className="p-3 p-sm-4 bg-navy text-cream border-bottom border-[#082446]/12">
           <div className="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
             <div className="d-flex align-items-start gap-3">
               <div
-                className="rounded-3 bg-forest border border-gold d-flex align-items-center justify-content-center text-gold shrink-0 mt-1"
+                className="rounded-3 bg-[#082446] border border-[#082446]/12 d-flex align-items-center justify-content-center text-[#EA731A] shrink-0 mt-1"
                 style={{ width: "42px", height: "42px" }}
               >
                 <Sparkles className="w-5 h-5" />
@@ -424,11 +425,11 @@ export default function TutorPage() {
 
             {/* Seletor de Modo de Estudo */}
             <div className="d-flex align-items-center gap-2 align-self-start align-self-md-center">
-              <span className="small text-gold-light fw-bold">Modo:</span>
+              <span className="small text-[#EA731A]-light fw-bold">Modo:</span>
               <select
                 value={studyMode}
                 onChange={(e) => setStudyMode(e.target.value as any)}
-                className="form-select form-select-sm bg-forest text-cream border-gold fw-semibold"
+                className="form-select form-select-sm bg-[#082446] text-white border-[#082446]/12 fw-semibold"
                 style={{ width: "auto" }}
               >
                 <option value="iniciante">Didático (Iniciante)</option>
@@ -444,18 +445,18 @@ export default function TutorPage() {
             <div className="col-12 col-md-7">
               {activeContext?.position && (
                 <div className="mb-2 d-flex align-items-center gap-2">
-                  <span className="badge bg-gold text-navy fw-bold px-2.5 py-1 rounded-pill small">
+                  <span className="badge bg-[#EA731A] text-navy fw-bold px-2.5 py-1 rounded-pill small">
                     🎯 Cargo Ativo: {activeContext.position.title}
                   </span>
                   {activeContext.position.salary_raw && (
-                    <span className="badge bg-forest text-gold fw-semibold px-2 py-1 rounded-pill small">
+                    <span className="badge bg-[#082446] text-[#EA731A] fw-semibold px-2 py-1 rounded-pill small">
                       {activeContext.position.salary_raw}
                     </span>
                   )}
                 </div>
               )}
               <div className="input-group input-group-sm">
-                <span className="input-group-text bg-forest text-gold border-gold fw-bold">
+                <span className="input-group-text bg-[#082446] text-[#EA731A] border-[#082446]/12 fw-bold">
                   <GraduationCap className="w-4 h-4 me-1.5" />
                   Concurso:
                 </span>
@@ -467,7 +468,7 @@ export default function TutorPage() {
                     setSelectedExamId(val);
                     setSelectedDisciplineId("");
                   }}
-                  className="form-select bg-white text-navy fw-bold border-gold"
+                  className="form-select bg-white text-navy fw-bold border-[#082446]/12"
                 >
                   <option value="">Modo livre (sem concurso selecionado)</option>
                   {exams.map((ex) => (
@@ -481,13 +482,13 @@ export default function TutorPage() {
 
             <div className="col-12 col-md-5">
               <div className="input-group input-group-sm">
-                <span className="input-group-text bg-forest text-gold border-gold fw-bold">
+                <span className="input-group-text bg-[#082446] text-[#EA731A] border-[#082446]/12 fw-bold">
                   Matéria:
                 </span>
                 <select
                   value={selectedDisciplineId}
                   onChange={(e) => setSelectedDisciplineId(e.target.value)}
-                  className="form-select bg-white text-charcoal border-gold"
+                  className="form-select bg-white text-charcoal border-[#082446]/12"
                 >
                   <option value="">Todas as disciplinas do concurso</option>
                   {currentExam?.disciplines?.map((d) => (
@@ -510,7 +511,7 @@ export default function TutorPage() {
             >
               {msg.sender === "tutor" && (
                 <div
-                  className="rounded-3 bg-navy text-gold d-flex align-items-center justify-content-center shrink-0 mt-1 shadow-sm"
+                  className="rounded-3 bg-navy text-[#EA731A] d-flex align-items-center justify-content-center shrink-0 mt-1 shadow-sm"
                   style={{ width: "34px", height: "34px" }}
                 >
                   <Bot className="w-4 h-4" />
@@ -520,7 +521,7 @@ export default function TutorPage() {
               <div
                 className={`rounded-4 p-3.5 p-sm-4 ${
                   msg.sender === "user"
-                    ? "bg-navy text-cream border border-gold"
+                    ? "bg-navy text-cream border border-[#082446]/12"
                     : "bg-cream text-charcoal border border-navy"
                 }`}
                 style={{ maxWidth: "780px" }}
@@ -536,7 +537,7 @@ export default function TutorPage() {
                   <div className="mt-3 pt-2.5 border-top border-secondary border-opacity-25">
                     <div className="d-flex align-items-center gap-1.5 mb-2">
                       <ShieldCheck className="w-3.5 h-3.5 text-emerald" />
-                      <span className="fw-bold text-uppercase text-forest" style={{ fontSize: "10px" }}>
+                      <span className="fw-bold text-uppercase text-[#1CA45D]" style={{ fontSize: "10px" }}>
                         Fontes Documentais Verificadas (Clique para inspecionar a página):
                       </span>
                     </div>
@@ -546,10 +547,10 @@ export default function TutorPage() {
                           key={idx}
                           type="button"
                           onClick={() => setActiveChunk(chunk)}
-                          className="btn btn-sm bg-white border border-gold text-navy d-inline-flex align-items-center gap-1 py-1 px-2.5 rounded-pill small fw-semibold shadow-sm"
+                          className="btn btn-sm bg-white border border-[#082446]/12 text-navy d-inline-flex align-items-center gap-1 py-1 px-2.5 rounded-pill small fw-semibold shadow-sm"
                           style={{ fontSize: "11px" }}
                         >
-                          <BookOpen className="w-3 h-3 text-forest" />
+                          <BookOpen className="w-3 h-3 text-[#1CA45D]" />
                           <span>
                             {chunk.title} (Pág. {chunk.page})
                           </span>
@@ -562,7 +563,7 @@ export default function TutorPage() {
 
               {msg.sender === "user" && (
                 <div
-                  className="rounded-3 bg-forest text-cream d-flex align-items-center justify-content-center shrink-0 mt-1"
+                  className="rounded-3 bg-[#082446] text-white d-flex align-items-center justify-content-center shrink-0 mt-1"
                   style={{ width: "34px", height: "34px" }}
                 >
                   <User className="w-4 h-4" />
@@ -574,12 +575,12 @@ export default function TutorPage() {
           {loading && (
             <div className="d-flex gap-3">
               <div
-                className="rounded-3 bg-navy text-gold d-flex align-items-center justify-content-center shrink-0"
+                className="rounded-3 bg-navy text-[#EA731A] d-flex align-items-center justify-content-center shrink-0"
                 style={{ width: "34px", height: "34px" }}
               >
                 <Bot className="w-4 h-4" />
               </div>
-              <div className="bg-cream border border-gold rounded-4 p-3 text-xs text-navy fw-semibold d-flex align-items-center gap-2">
+              <div className="bg-cream border border-[#082446]/12 rounded-4 p-3 text-xs text-navy fw-semibold d-flex align-items-center gap-2">
                 <span className="spinner-border spinner-border-sm text-navy" />
                 <span>
                   {contextMode === "free_mode" || !currentExam?.title
@@ -610,7 +611,7 @@ export default function TutorPage() {
                     className="w-100 text-start p-2.5 rounded-3 border border-navy bg-white hover:bg-cream text-xs text-charcoal fw-medium d-flex align-items-center justify-content-between gap-2 transition-all shadow-sm"
                   >
                     <span className="text-truncate">{q}</span>
-                    <ChevronRight className="w-4 h-4 text-gold-deep shrink-0" />
+                    <ChevronRight className="w-4 h-4 text-[#EA731A]-deep shrink-0" />
                   </button>
                 </div>
               ))}
@@ -664,7 +665,7 @@ export default function TutorPage() {
               className="flex-grow-1"
             />
             <Button type="submit" disabled={loading || !inputQuery.trim()} className="gap-2 px-4">
-              <Send className="w-4 h-4 text-gold" />
+              <Send className="w-4 h-4 text-[#EA731A]" />
               <span>Enviar</span>
             </Button>
           </form>
@@ -673,10 +674,10 @@ export default function TutorPage() {
 
       {/* Painel Lateral de Evidências RAG / Citações */}
       {activeChunk && (
-        <div className="bg-white border border-gold rounded-4 p-4 shadow-md d-flex flex-column space-y-3" style={{ width: "min(340px, 100%)" }}>
+        <div className="bg-white border border-[#082446]/12 rounded-4 p-4 shadow-md d-flex flex-column space-y-3" style={{ width: "min(340px, 100%)" }}>
           <div className="d-flex align-items-center justify-content-between pb-2 border-bottom">
             <h3 className="fw-extrabold text-sm text-navy d-flex align-items-center gap-2 mb-0">
-              <FileText className="w-4 h-4 text-forest" />
+              <FileText className="w-4 h-4 text-[#1CA45D]" />
               Trecho Original da Apostila
             </h3>
             <button
@@ -703,7 +704,7 @@ export default function TutorPage() {
             {activeChunk.text}
           </div>
 
-          <div className="small text-forest fw-semibold d-flex align-items-center gap-1.5">
+          <div className="small text-[#1CA45D] fw-semibold d-flex align-items-center gap-1.5">
             <CheckCircle2 className="w-4 h-4 text-emerald" />
             Fonte verificada no seu acervo
           </div>

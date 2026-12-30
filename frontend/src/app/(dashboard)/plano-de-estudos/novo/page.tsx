@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { fetchApi, getCsrfHeaders, getCsrfToken } from "@/lib/api";
 import { useStudyContext } from "@/contexts/study-context";
+import { subscriberStyles } from "@/components/subscriber";
 
 type WizardStep =
   | "upload"
@@ -741,7 +742,7 @@ function NovoPlanoWizardInner() {
 
   return (
     <div
-      className="min-h-screen bg-[#F4F1E8]/40 py-6 px-4 sm:px-6"
+      className={`${subscriberStyles.workspace} py-2 sm:py-4 pb-10`}
       data-testid="novo-plano-wizard"
     >
       <div className="max-w-3xl mx-auto space-y-6">

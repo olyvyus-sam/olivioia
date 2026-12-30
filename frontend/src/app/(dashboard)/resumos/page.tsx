@@ -26,6 +26,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { fetchApi } from "@/lib/api";
 import { useStudyContext } from "@/contexts/study-context";
+import { subscriberStyles } from "@/components/subscriber";
 
 interface SummaryItem {
   id: string;
@@ -131,12 +132,12 @@ export default function ResumosPage() {
   };
 
   return (
-    <div className="space-y-8 max-w-7xl mx-auto">
+    <div className={`${subscriberStyles.workspace} space-y-5 max-w-[1440px] mx-auto w-full pb-10`}>
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="rounded-2xl bg-white border border-[#082446]/10 px-5 py-5 sm:px-6 shadow-[0_1px_2px_rgba(8,36,70,0.04)] flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100 flex items-center gap-3">
-            <FileText className="w-8 h-8 text-blue-600" />
+            <FileText className="w-8 h-8 text-[#EA731A]" />
             Resumos Práticos
           </h1>
             <div className="mt-1"><AlignmentBadge variant="official" /></div>
@@ -271,7 +272,7 @@ export default function ResumosPage() {
           <Card className="w-full max-w-lg shadow-xl">
             <CardHeader>
               <CardTitle className="text-xl font-bold flex items-center gap-2">
-                <Sparkles className="w-5 h-5 text-blue-600" />
+                <Sparkles className="w-5 h-5 text-[#EA731A]" />
                 Gerar Novo Resumo com Inteligência Artificial
               </CardTitle>
               <CardDescription>

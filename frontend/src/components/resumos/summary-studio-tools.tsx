@@ -263,17 +263,17 @@ export function AudioSummaryPlayer({
   };
 
   return (
-    <div className="card bg-navy text-cream border border-gold rounded-4 p-3 shadow-sm">
+    <div className="card bg-navy text-cream border border-[#082446]/12 rounded-4 p-3 shadow-sm">
       <div className="d-flex flex-wrap align-items-center justify-content-between gap-2">
         <div className="d-flex align-items-center gap-2 min-w-0">
           <div
-            className="rounded-3 bg-forest border border-gold text-gold d-flex align-items-center justify-content-center flex-shrink-0"
+            className="rounded-3 bg-[#082446] border border-[#082446]/12 text-[#EA731A] d-flex align-items-center justify-content-center flex-shrink-0"
             style={{ width: "38px", height: "38px" }}
           >
             <Headphones className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <div className="small fw-extrabold text-gold d-flex align-items-center gap-1.5">
+            <div className="small fw-extrabold text-[#EA731A] d-flex align-items-center gap-1.5">
               <Volume2 className="w-3.5 h-3.5 flex-shrink-0" />
               <span>Resumo em Áudio</span>
             </div>
@@ -293,7 +293,7 @@ export function AudioSummaryPlayer({
               disabled={loadingAudio}
               onClick={() => handleVoiceChange("thalita")}
               className={`btn fw-bold ${
-                voice === "thalita" ? "btn-gold text-navy" : "btn-outline-light border-gold text-cream"
+                voice === "thalita" ? "btn-primary text-white" : "btn-outline-light border-[#082446]/12 text-cream"
               }`}
               style={{ fontSize: "11px" }}
             >
@@ -304,7 +304,7 @@ export function AudioSummaryPlayer({
               disabled={loadingAudio}
               onClick={() => handleVoiceChange("antonio")}
               className={`btn fw-bold ${
-                voice === "antonio" ? "btn-gold text-navy" : "btn-outline-light border-gold text-cream"
+                voice === "antonio" ? "btn-primary text-white" : "btn-outline-light border-[#082446]/12 text-cream"
               }`}
               style={{ fontSize: "11px" }}
             >
@@ -371,7 +371,7 @@ export function AudioSummaryPlayer({
             value={rate}
             onChange={(e) => setRate(Number(e.target.value))}
             aria-label="Velocidade do áudio"
-            className="form-select form-select-sm bg-navy-deep text-gold border-gold fw-bold"
+            className="form-select form-select-sm bg-navy-deep text-[#EA731A] border-[#082446]/12 fw-bold"
             style={{ width: "78px" }}
           >
             <option value={1}>1.0x</option>
@@ -389,7 +389,7 @@ export function AudioSummaryPlayer({
 
       {audioUrl && (
         <div className="mt-2.5 d-flex align-items-center gap-2">
-          <span className="font-monospace text-gold-light" style={{ fontSize: "11px", minWidth: "38px" }}>
+          <span className="font-monospace text-[#EA731A]-light" style={{ fontSize: "11px", minWidth: "38px" }}>
             {formatClock(currentTime)}
           </span>
           <input
@@ -452,15 +452,15 @@ export function InteractiveMindMap({
   };
 
   const palette = [
-    "border-gold bg-navy text-cream",
-    "border-success bg-forest text-cream",
-    "border-gold bg-navy-deep text-cream",
+    "border-[#082446]/12 bg-navy text-cream",
+    "border-success bg-[#082446] text-white",
+    "border-[#082446]/12 bg-navy-deep text-cream",
   ];
 
   return (
     <div className="d-flex flex-column gap-4">
       <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 pb-2 border-bottom">
-        <div className="d-inline-flex align-items-center gap-2 px-4 py-2 rounded-pill bg-navy text-gold border-2 border-gold fw-extrabold shadow-sm">
+        <div className="d-inline-flex align-items-center gap-2 px-4 py-2 rounded-pill bg-navy text-[#EA731A] border-2 border-[#082446]/12 fw-extrabold shadow-sm">
           <Network className="w-4 h-4" />
           <span>{title}</span>
         </div>
@@ -488,7 +488,7 @@ export function InteractiveMindMap({
           const headerClass = palette[idx % palette.length];
           return (
             <div className="col-12 col-md-6" key={branch.id}>
-              <div className="card border border-gold rounded-4 overflow-hidden shadow-sm h-100 bg-white">
+              <div className="card border border-[#082446]/12 rounded-4 overflow-hidden shadow-sm h-100 bg-white">
                 <button
                   type="button"
                   onClick={() =>
@@ -497,13 +497,13 @@ export function InteractiveMindMap({
                   className={`w-100 text-start px-3 py-2.5 border-0 d-flex align-items-center justify-content-between fw-extrabold small ${headerClass}`}
                 >
                   <span className="d-flex align-items-center gap-2">
-                    <span className="badge rounded-pill bg-gold text-navy">{idx + 1}</span>
+                    <span className="badge rounded-pill bg-[#EA731A] text-navy">{idx + 1}</span>
                     <span>{branch.title}</span>
                   </span>
                   {isOpen ? (
-                    <ChevronDown className="w-4 h-4 text-gold flex-shrink-0" />
+                    <ChevronDown className="w-4 h-4 text-[#EA731A] flex-shrink-0" />
                   ) : (
-                    <ChevronRight className="w-4 h-4 text-gold flex-shrink-0" />
+                    <ChevronRight className="w-4 h-4 text-[#EA731A] flex-shrink-0" />
                   )}
                 </button>
 
@@ -547,12 +547,12 @@ export function SummaryViewModeTabs({
   onChange: (m: "markdown" | "mindmap") => void;
 }) {
   return (
-    <div className="d-inline-flex p-1 rounded-3 bg-cream border border-gold gap-1">
+    <div className="d-inline-flex p-1 rounded-3 bg-cream border border-[#082446]/12 gap-1">
       <button
         type="button"
         onClick={() => onChange("markdown")}
         className={`btn btn-sm rounded-2 fw-bold d-inline-flex align-items-center gap-1.5 ${
-          mode === "markdown" ? "btn-navy text-gold shadow-sm" : "btn-link text-navy text-decoration-none"
+          mode === "markdown" ? "bg-[#082446] text-white shadow-sm" : "btn-link text-navy text-decoration-none"
         }`}
       >
         <FileText className="w-3.5 h-3.5" />
@@ -562,7 +562,7 @@ export function SummaryViewModeTabs({
         type="button"
         onClick={() => onChange("mindmap")}
         className={`btn btn-sm rounded-2 fw-bold d-inline-flex align-items-center gap-1.5 ${
-          mode === "mindmap" ? "btn-navy text-gold shadow-sm" : "btn-link text-navy text-decoration-none"
+          mode === "mindmap" ? "bg-[#082446] text-white shadow-sm" : "btn-link text-navy text-decoration-none"
         }`}
       >
         <Network className="w-3.5 h-3.5" />

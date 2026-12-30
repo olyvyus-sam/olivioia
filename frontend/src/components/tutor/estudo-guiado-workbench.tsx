@@ -567,7 +567,7 @@ export default function AgentesPage() {
       <div className="rounded-2xl bg-white dark:bg-slate-900 border-2 border-[#082446]/15 dark:border-slate-800 p-5 sm:p-6 shadow-md space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
           <div>
-            <span className="text-[11px] font-extrabold uppercase tracking-widest text-[#A9853F]">
+            <span className="text-[11px] font-extrabold uppercase tracking-widest text-[#d86512]">
               Estudo Guiado pelo Edital
             </span>
             <h2 className="text-base sm:text-lg font-extrabold text-[#082446] dark:text-slate-100">
@@ -697,10 +697,10 @@ export default function AgentesPage() {
               className="p-3.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-[#F4F1E8] border-2 border-[#EA731A]/60 disabled:opacity-50 text-[#082446] dark:text-slate-100 text-left transition-all shadow-sm flex flex-col justify-between"
             >
               <div className="flex items-center justify-between mb-2">
-                <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-[#EA731A]/25 text-[#A9853F]">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-[#EA731A]/25 text-[#d86512]">
                   Organização de Rotina
                 </span>
-                <Calendar className="w-4 h-4 text-[#A9853F]" />
+                <Calendar className="w-4 h-4 text-[#d86512]" />
               </div>
               <p className="font-extrabold text-xs sm:text-sm">
                 Organizar no Meu Cronograma
@@ -726,7 +726,7 @@ export default function AgentesPage() {
           {messages.length === 0 && !isLoading && (
             <div className="text-center py-12 space-y-3 max-w-lg mx-auto">
               <div className="w-12 h-12 rounded-2xl bg-[#082446]/10 text-[#082446] flex items-center justify-center mx-auto">
-                <Sparkles className="w-6 h-6 text-[#A9853F]" />
+                <Sparkles className="w-6 h-6 text-[#d86512]" />
               </div>
               <h3 className="text-base font-extrabold text-[#082446] dark:text-slate-100">
                 Selecione um tópico acima e clique em uma das 4 ferramentas práticas
@@ -945,7 +945,7 @@ export default function AgentesPage() {
           style={{ backgroundColor: "rgba(20, 43, 69, 0.75)", zIndex: 1055 }}
         >
           <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content bg-cream text-charcoal border border-gold rounded-4 shadow-lg">
+            <div className="modal-content bg-cream text-charcoal border border-[#082446]/12 rounded-4 shadow-lg">
               <div className="modal-header border-bottom border-navy px-4 pt-4 pb-3">
                 <div>
                   <h5 className="modal-title fw-extrabold text-navy mb-0">
@@ -1046,7 +1046,7 @@ export default function AgentesPage() {
                   <button
                     type="submit"
                     disabled={creatingExam}
-                    className="btn btn-gold rounded-3 px-4"
+                    className="btn btn-primary rounded-3 px-4"
                   >
                     {creatingExam ? "Salvando..." : "Adicionar Concurso"}
                   </button>
