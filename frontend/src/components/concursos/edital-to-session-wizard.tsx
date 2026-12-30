@@ -118,7 +118,7 @@ type WizardStep =
   | "finish";
 
 const STEP_ORDER: Array<{ key: WizardStep; label: string }> = [
-  { key: "job", label: "1. Job" },
+  { key: "job", label: "1. Análise" },
   { key: "position", label: "2. Cargo" },
   { key: "syllabus", label: "3. Programa" },
   { key: "confirm", label: "4. Confirmar" },
@@ -227,7 +227,7 @@ export function EditalToSessionWizard({
     try {
       const [myExams, catalogExams] = await Promise.all([
         fetchApi<any[]>("/catalog/my-exams").catch(() => []),
-        fetchApi<any[]>("/catalog/exams").catch(() => []),
+        fetchApi<any[]>(`/catalog/exams?exam_id=${encodeURIComponent(targetExamId)}`).catch(() => []),
       ]);
       const found =
         (Array.isArray(myExams) ? myExams.find((e) => e.id === targetExamId) : null) ||
@@ -361,6 +361,7 @@ export function EditalToSessionWizard({
         type: "success",
         text: data.message || "Programa complementar ingerido e validado com sucesso!",
       });
+      await loadExamPositions(examId);
       await loadSyllabusAndSsot(examId, selectedPositionId);
       if (onRefreshParent) await onRefreshParent();
     } catch (err: unknown) {
@@ -603,7 +604,7 @@ export function EditalToSessionWizard({
 
                 {job?.events && job.events.length > 0 && (
                   <div className="border-top pt-2 mt-1">
-                    <div className="small fw-bold text-navy mb-1">Etapas auditáveis do job:</div>
+                    <div className="small fw-bold text-navy mb-1">Etapas da análise do edital:</div>
                     <ul className="list-unstyled mb-0 small text-secondary d-flex flex-column gap-1">
                       {job.events.slice(-5).map((ev) => (
                         <li key={ev.id} className="d-flex align-items-center gap-1.5">
@@ -704,6 +705,38 @@ export function EditalToSessionWizard({
                 </div>
               )}
 
+              <div className="p-3 rounded-3 border bg-white d-flex flex-column gap-2">
+                <div className="small fw-bold text-navy">
+                  Faltam cargos, anexo de vagas ou conteúdo programático? Carregue um documento extra (PDF)
+                </div>
+                <div className="d-flex flex-wrap align-items-center gap-2">
+                  <input
+                    type="file"
+                    accept=".pdf"
+                    onChange={(e) => setRecoveryFile(e.target.files?.[0] || null)}
+                    className="form-control form-control-sm"
+                    style={{ maxWidth: "340px" }}
+                  />
+                  <button
+                    type="button"
+                    disabled={!recoveryFile || recovering || !examId}
+                    onClick={handleUploadRecoveryPdf}
+                    className="btn btn-sm btn-outline-primary fw-bold"
+                  >
+                    {recovering ? "Enviando..." : "Carregar documento extra"}
+                  </button>
+                </div>
+                {recoveryFeedback && (
+                  <div
+                    className={`small fw-semibold ${
+                      recoveryFeedback.type === "error" ? "text-danger" : "text-success"
+                    }`}
+                  >
+                    {recoveryFeedback.text}
+                  </div>
+                )}
+              </div>
+
               <div className="d-flex justify-content-between gap-2 pt-1">
                 {initialJobId ? (
                   <button
@@ -712,7 +745,7 @@ export function EditalToSessionWizard({
                     className="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1"
                   >
                     <ArrowLeft className="w-4 h-4" />
-                    <span>Voltar ao Job</span>
+                    <span>Voltar à Análise</span>
                   </button>
                 ) : (
                   <span />
@@ -1021,7 +1054,7 @@ export function EditalToSessionWizard({
                 <dl className="row small mb-0">
                   {initialJobId && (
                     <>
-                      <dt className="col-sm-4 text-secondary">Job de Ingestão</dt>
+                      <dt className="col-sm-4 text-secondary">Análise do Edital</dt>
                       <dd className="col-sm-8">
                         <code>{initialJobId}</code>
                       </dd>
