@@ -697,6 +697,27 @@ class AgentOrchestratorService:
                     "created_artifacts": created_artifacts,
                 }
 
+        # 2b. Ferramentas MCP de fundamentação jurídica e edital (sem efeitos colaterais)
+        q_low = query.lower()
+        if agent.id == "scholar" or any(
+            term in q_low
+            for term in ["artigo", "art.", "constituição", "constituicao", "lei ", "código", "codigo", "súmula", "sumula"]
+        ):
+            law_query = query
+            if "37" in query and ("constitui" in q_low or "cf" in q_low):
+                law_query = "cf88_art37"
+            law_res = await mcp_client.call_tool("get_law_articles", {"law_query": law_query})
+            tool_calls_executed.append(
+                {"tool": "get_law_articles", "args": {"law_query": law_query}, "result": law_res}
+            )
+        if any(term in q_low for term in ["edital", "concurso", "tj-sp", "escrevente", "syllabus", "conteúdo programático"]):
+            syllabus_res = await mcp_client.call_tool(
+                "search_exam_syllabus", {"exam_title": query[:120], "query": query[:120]}
+            )
+            tool_calls_executed.append(
+                {"tool": "search_exam_syllabus", "args": {"exam_title": query[:120]}, "result": syllabus_res}
+            )
+
         # 3. Auditoria MCP
         audit_res = await mcp_client.call_tool(
             "audit_agent_action",

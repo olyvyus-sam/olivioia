@@ -136,6 +136,8 @@ Apresente em árvore estruturada mostrando os ramos principais, conceitos deriva
 
             SummaryTypeEnum.REVISAO_ULTIMA_HORA: f"""Crie uma REVISÃO DE VÉSPERA / ÚLTIMA HORA sobre "{topic_title}".
 Foco exclusivo em:
+- Mnemônicos de memorização rápida
+- Prazos e datas que costumam ser cobrados
 - Palavras-chave indispensáveis associadas a cada autor/conceito
 - Distinções rápidas (o que não confundir na hora da prova)
 - Pegadinhas clássicas de banca""",

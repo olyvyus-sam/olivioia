@@ -52,7 +52,8 @@ def get_law_articles(query: str) -> Dict[str, Any]:
         if not q or any(tok in hay for tok in q.split()):
             matches.append({"id": key, **item})
     return {
+        "status": "success",
         "query": query,
         "total_matches": len(matches),
-        "articles": matches[:5] if matches else list(LAW_DATABASE.values())[:3],
+        "articles": matches[:5] if matches else [{"id": k, **v} for k, v in list(LAW_DATABASE.items())[:3]],
     }

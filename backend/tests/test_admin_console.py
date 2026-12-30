@@ -1,14 +1,17 @@
 import uuid
+from app.services.admin_mfa_service import compute_totp_code
+from app.services.contracts_service import ensure_contracts_schema
 import pytest
-from httpx import AsyncClient
+from httpx import ASGITransport, AsyncClient
+from app.main import app
+from app.models.control_center import AdminRoleAssignment
 from sqlalchemy import text
 from app.core.database import AsyncSessionLocal
 from app.core.security import decode_token
 
-BASE_URL = "http://127.0.0.1:8000"
 
 
-async def _register_temp_user(client: AsyncClient, prefix: str = "qa_gestao") -> tuple[str, str, str]:
+async def _register_temp_user(client: AsyncClient, presented_documents: dict, prefix: str = "qa_gestao") -> tuple[str, str, str]:
     suffix = uuid.uuid4().hex[:8]
     email = f"{prefix}_{suffix}@olivio.com.br"
     password = "StrongQaPassword123!"
@@ -23,7 +26,7 @@ async def _register_temp_user(client: AsyncClient, prefix: str = "qa_gestao") ->
 
     reg = await client.post(
         "/api/v1/auth/register",
-        json={"email": email, "full_name": "QA Gestao User", "password": password, "cpf": cpf},
+        json={"email": email, "full_name": "QA Gestao User", "password": password, "cpf": cpf, "accepted_terms": True, "presented_documents": presented_documents},
     )
     assert reg.status_code in (200, 201), reg.text
     user_id = reg.json()["id"]
@@ -31,10 +34,13 @@ async def _register_temp_user(client: AsyncClient, prefix: str = "qa_gestao") ->
 
 
 @pytest.mark.asyncio
-async def test_admin_login_blocks_student_and_allows_admin_with_audit_trail():
+async def test_admin_login_blocks_student_and_allows_admin_with_audit_trail(moy_test_legal_documents):
     """Valida isolamento de /auth/admin/login, RBAC em /admin/*, anti-auto-bloqueio e auditoria."""
-    async with AsyncClient(base_url=BASE_URL, timeout=20.0) as client:
-        student_id, student_email, student_pw = await _register_temp_user(client, "qa_gestao_stu")
+    async with AsyncSessionLocal() as schema_session:
+        await ensure_contracts_schema(schema_session)
+        await schema_session.commit()
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test", timeout=20.0) as client:
+        student_id, student_email, student_pw = await _register_temp_user(client, moy_test_legal_documents, "qa_gestao_stu")
 
         # 1. Estudante comum não pode autenticar no console gerencial
         res_stu = await client.post(
@@ -50,16 +56,22 @@ async def test_admin_login_blocks_student_and_allows_admin_with_audit_trail():
         )
         assert stu_login.status_code == 200
         stu_headers = {"Authorization": f"Bearer {stu_login.json()['access_token']}"}
+        client.cookies.clear()
         res_forbid = await client.get("/api/v1/admin/executive-summary", headers=stu_headers)
         assert res_forbid.status_code == 403
 
         # 2. Promove usuário temporário a ADMIN no DB para testar fluxo completo do console /gestao
-        admin_id, admin_email, admin_pw = await _register_temp_user(client, "qa_gestao_adm")
+        admin_id, admin_email, admin_pw = await _register_temp_user(client, moy_test_legal_documents, "qa_gestao_adm")
         async with AsyncSessionLocal() as s:
             await s.execute(
                 text("UPDATE users SET role = 'admin' WHERE id = :uid"),
                 {"uid": uuid.UUID(admin_id)},
             )
+            s.add(AdminRoleAssignment(
+                user_id=uuid.UUID(admin_id),
+                rbac_role="superadmin",
+                reason="Fixture isolada de teste do console administrativo",
+            ))
             await s.commit()
 
         adm_login = await client.post(
@@ -68,11 +80,29 @@ async def test_admin_login_blocks_student_and_allows_admin_with_audit_trail():
         )
         assert adm_login.status_code == 200, adm_login.text
         token = adm_login.json()["access_token"]
+        client.cookies.clear()
         payload = decode_token(token)
         assert payload is not None
         assert payload.get("scope") == "admin"
 
         adm_headers = {"Authorization": f"Bearer {token}"}
+
+        # MFA é obrigatório para o console administrativo: sessão sem segundo fator é bloqueada.
+        pre_mfa = await client.get("/api/v1/admin/executive-summary", headers=adm_headers)
+        assert pre_mfa.status_code == 403, pre_mfa.text
+        assert pre_mfa.json()["detail"]["code"] == "ADMIN_MFA_REQUIRED"
+
+        # Ativa MFA TOTP real da conta temporária e confirma com código válido.
+        setup = await client.post("/api/v1/auth/admin/mfa/setup", headers=adm_headers)
+        assert setup.status_code == 200, setup.text
+        totp_secret = setup.json()["secret"]
+        confirm = await client.post(
+            "/api/v1/auth/admin/mfa/confirm",
+            headers=adm_headers,
+            json={"code": compute_totp_code(totp_secret)[0]},
+        )
+        assert confirm.status_code == 200, confirm.text
+        assert confirm.json()["mfa_enabled"] is True
 
         # 3. Valida endpoints executivos do console /gestao
         exec_sum = await client.get("/api/v1/admin/executive-summary", headers=adm_headers)

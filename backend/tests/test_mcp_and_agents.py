@@ -1,4 +1,5 @@
 import asyncio
+import pytest
 import sys
 from pathlib import Path
 
@@ -61,6 +62,7 @@ def test_mcp_tools():
     print("✓ MCP audit_agent_action OK:", a_res["audit_id"])
 
 
+@pytest.mark.asyncio
 async def test_agent_orchestrator():
     # 1. Consulta com viés de planejamento (deve selecionar Coach)
     r1 = await agent_orchestrator.execute_task("Como devo organizar meu cronograma e rotina de estudos para o TJ-SP?")

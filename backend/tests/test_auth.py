@@ -1,15 +1,30 @@
+import uuid
 import pytest
 from httpx import AsyncClient
 
 
+def _valid_cpf() -> str:
+    nums = [int(d) for d in f"{uuid.uuid4().int % 1000000000:09d}"]
+    if len(set(nums)) == 1:
+        nums[0] = (nums[0] + 1) % 10
+    s1 = sum(nums[i] * (10 - i) for i in range(9))
+    nums.append((s1 * 10 % 11) % 10)
+    s2 = sum(nums[i] * (11 - i) for i in range(10))
+    nums.append((s2 * 10 % 11) % 10)
+    return "".join(str(x) for x in nums)
+
+
 @pytest.mark.asyncio
-async def test_register_and_login_flow(client: AsyncClient):
+async def test_register_and_login_flow(client: AsyncClient, moy_test_legal_documents):
     # 1. Cadastro de novo usuário
     user_data = {
-        "email": "estudante.teste@concurso.com",
+        "email": f"estudante.teste.{uuid.uuid4().hex[:8]}@concurso.com",
         "password": "SenhaSegura123!",
         "full_name": "Estudante de Concurso",
         "role": "student",
+        "cpf": _valid_cpf(),
+        "accepted_terms": True,
+        "presented_documents": moy_test_legal_documents,
     }
     register_response = await client.post("/api/v1/auth/register", json=user_data)
     assert register_response.status_code == 201
