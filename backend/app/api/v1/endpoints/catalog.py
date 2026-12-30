@@ -711,6 +711,17 @@ async def remove_exam_from_my_studies(
         )
     except Exception:
         pass
+
+    # Oculta o card de Concursos Disponíveis quando não restar aluno vinculado (ou ação admin),
+    # preservando 100% do banco de dados, documentos, questões e embeddings.
+    remaining_links = (
+        await db.execute(select(func.count(UserExam.id)).where(UserExam.exam_id == exam_id))
+    ).scalar() or 0
+    if remaining_links == 0 or _is_admin_user(current_user):
+        exam_obj = (await db.execute(select(Exam).where(Exam.id == exam_id))).scalar_one_or_none()
+        if exam_obj:
+            exam_obj.is_active = False
+
     await db.commit()
 
     remaining_questions = (
