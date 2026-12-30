@@ -1,4 +1,5 @@
 "use client";
+import { subscriberStyles } from "@/components/subscriber";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -121,20 +122,20 @@ export default function TutoriaisPage() {
   const pct = Math.round((doneIds.length / LESSONS.length) * 100);
 
   return (
-    <div className="d-flex flex-column gap-4">
-      <div className="card bg-navy text-cream border border-gold rounded-4 p-4 shadow-sm">
-        <div className="d-inline-flex align-items-center gap-2 badge rounded-pill bg-forest text-gold border border-gold px-3 py-1 mb-2" style={{ width: "fit-content" }}>
+    <div className={`${subscriberStyles.workspace} max-w-[1440px] mx-auto w-full pb-10 d-flex flex-column gap-4`}>
+      <div className="rounded-2xl bg-white text-[#082446] border border-[#082446]/10 p-5 sm:p-6 shadow-[0_1px_2px_rgba(8,36,70,0.04)]">
+        <div className="d-inline-flex align-items-center gap-2 badge rounded-pill bg-[#EA731A]/12 text-[#B8540D] border border-[#EA731A]/25 px-3 py-1 mb-2" style={{ width: "fit-content" }}>
           <PlayCircle className="w-3.5 h-3.5" />
           <span>CENTRAL DE TUTORIAIS • GUIA RÁPIDO</span>
         </div>
-        <h1 className="h4 fw-extrabold text-cream mb-1">
+        <h1 className="text-xl sm:text-2xl lg:text-[26px] font-extrabold text-[#082446] tracking-tight mb-1">
           Tutoriais
         </h1>
-        <p className="small text-cream opacity-75 mb-3">
+        <p className="small text-[#082446]/68 mb-3">
           Siga o roteiro abaixo e marque cada etapa concluída para extrair o máximo da sua preparação.
         </p>
         <div className="d-flex justify-content-between small fw-bold mb-1">
-          <span className="text-gold-light">Seu Progresso no Guia</span>
+          <span className="text-[#EA731A]-light">Seu Progresso no Guia</span>
           <span>
             {doneIds.length} de {LESSONS.length} concluídos ({pct}%)
           </span>
@@ -152,11 +153,11 @@ export default function TutoriaisPage() {
             <div className="col-12 col-md-6" key={lesson.id}>
               <div
                 className={`card h-100 rounded-4 p-4 shadow-sm border ${
-                  isDone ? "bg-success bg-opacity-10 border-success" : "bg-white border-gold"
+                  isDone ? "bg-success bg-opacity-10 border-success" : "bg-white border-[#082446]/12"
                 }`}
               >
                 <div className="d-flex align-items-start justify-content-between gap-2 mb-2">
-                  <span className="badge bg-cream text-navy border border-gold" style={{ fontSize: "10px" }}>
+                  <span className="badge bg-cream text-navy border border-[#082446]/12" style={{ fontSize: "10px" }}>
                     {lesson.module}
                   </span>
                   <button
@@ -174,7 +175,7 @@ export default function TutoriaisPage() {
 
                 <div className="d-flex align-items-center gap-2 mb-2">
                   <div
-                    className="rounded-3 bg-navy text-gold border border-gold d-flex align-items-center justify-content-center flex-shrink-0"
+                    className="rounded-3 bg-navy text-[#EA731A] border border-[#082446]/12 d-flex align-items-center justify-content-center flex-shrink-0"
                     style={{ width: "36px", height: "36px" }}
                   >
                     <Icon className="w-4 h-4" />
@@ -190,7 +191,7 @@ export default function TutoriaisPage() {
                 <div>
                   <Link
                     href={lesson.href}
-                    className="btn btn-sm btn-gold text-navy fw-extrabold d-inline-flex align-items-center gap-1"
+                    className="btn btn-sm btn-primary text-white fw-extrabold d-inline-flex align-items-center gap-1"
                   >
                     <span>{lesson.actionLabel}</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -202,9 +203,9 @@ export default function TutoriaisPage() {
         })}
       </div>
 
-      <div className="card bg-forest text-cream border border-gold rounded-4 p-4 d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+      <div className="card bg-[#082446] text-white border border-[#082446]/12 rounded-4 p-4 d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
         <div className="d-flex align-items-center gap-3">
-          <Sparkles className="w-6 h-6 text-gold flex-shrink-0" />
+          <Sparkles className="w-6 h-6 text-[#EA731A] flex-shrink-0" />
           <div>
             <div className="fw-extrabold">Dica Pro: use Ctrl+K em qualquer tela</div>
             <div className="small text-cream opacity-80">
@@ -212,7 +213,7 @@ export default function TutoriaisPage() {
             </div>
           </div>
         </div>
-        <Link href="/tutor" className="btn btn-gold text-navy fw-extrabold flex-shrink-0">
+        <Link href="/tutor" className="btn btn-primary text-white fw-extrabold flex-shrink-0">
           Falar com o Tutor Virtual →
         </Link>
       </div>

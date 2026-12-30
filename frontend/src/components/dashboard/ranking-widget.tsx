@@ -52,7 +52,7 @@ export function RankingWidget() {
         </div>
         <Link
           href="/questoes"
-          className="btn btn-sm btn-gold text-white fw-bold d-inline-flex align-items-center gap-1"
+          className="btn btn-sm btn-primary text-white fw-bold d-inline-flex align-items-center gap-1"
         >
           <span>Subir no Ranking</span>
           <ArrowRight className="w-3.5 h-3.5" />

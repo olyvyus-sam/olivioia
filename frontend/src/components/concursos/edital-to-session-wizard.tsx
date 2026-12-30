@@ -533,7 +533,7 @@ export function EditalToSessionWizard({
             type="button"
             onClick={onClose}
             aria-label="Fechar assistente de preparação"
-            className="btn btn-sm btn-outline-light border-gold text-cream d-inline-flex align-items-center gap-1"
+            className="btn btn-sm btn-outline-light border-[#082446]/12 text-cream d-inline-flex align-items-center gap-1"
           >
             <X className="w-4 h-4" />
             <span>Fechar</span>

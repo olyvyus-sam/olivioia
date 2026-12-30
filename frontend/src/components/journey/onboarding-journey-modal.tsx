@@ -340,13 +340,13 @@ export function OnboardingJourneyModal({
       aria-labelledby="onboarding-journey-title"
     >
       <div
-        className="bg-white rounded-4 border border-gold shadow-lg w-100 d-flex flex-column"
+        className="bg-white rounded-4 border border-[#082446]/12 shadow-lg w-100 d-flex flex-column"
         style={{ maxWidth: "780px", maxHeight: "92vh" }}
       >
         {/* Cabeçalho */}
         <div className="p-3 p-md-4 bg-navy text-cream rounded-top-4 d-flex align-items-start justify-content-between gap-3">
           <div>
-            <div className="small text-gold fw-bold text-uppercase d-inline-flex align-items-center gap-1 mb-1">
+            <div className="small text-[#EA731A] fw-bold text-uppercase d-inline-flex align-items-center gap-1 mb-1">
               <Sparkles className="w-4 h-4" />
               <span>Assistente de Preparação MOY</span>
             </div>
@@ -388,13 +388,13 @@ export function OnboardingJourneyModal({
                     }}
                     className={`w-100 p-3 rounded-3 border text-start h-100 ${
                       activeTab === "pdf"
-                        ? "bg-cream border-2 border-gold text-navy"
+                        ? "bg-cream border-2 border-[#082446]/12 text-navy"
                         : "bg-white text-secondary"
                     }`}
                   >
                     <div className="d-flex align-items-center justify-content-between mb-1">
-                      <FileUp className="w-5 h-5 text-gold" />
-                      <span className="badge bg-gold text-navy" style={{ fontSize: "10px" }}>
+                      <FileUp className="w-5 h-5 text-[#EA731A]" />
+                      <span className="badge bg-[#EA731A] text-navy" style={{ fontSize: "10px" }}>
                         Recomendado
                       </span>
                     </div>
@@ -412,11 +412,11 @@ export function OnboardingJourneyModal({
                     }}
                     className={`w-100 p-3 rounded-3 border text-start h-100 ${
                       activeTab === "url"
-                        ? "bg-cream border-2 border-gold text-navy"
+                        ? "bg-cream border-2 border-[#082446]/12 text-navy"
                         : "bg-white text-secondary"
                     }`}
                   >
-                    <Globe className="w-5 h-5 text-gold mb-1" />
+                    <Globe className="w-5 h-5 text-[#EA731A] mb-1" />
                     <div className="fw-bold small text-navy">2. Informar o link do edital</div>
                     <div style={{ fontSize: "0.75rem" }}>Cole o link oficial publicado pela banca.</div>
                   </button>
@@ -432,11 +432,11 @@ export function OnboardingJourneyModal({
                     }}
                     className={`w-100 p-3 rounded-3 border text-start h-100 ${
                       activeTab === "catalog"
-                        ? "bg-cream border-2 border-gold text-navy"
+                        ? "bg-cream border-2 border-[#082446]/12 text-navy"
                         : "bg-white text-secondary"
                     }`}
                   >
-                    <Search className="w-5 h-5 text-gold mb-1" />
+                    <Search className="w-5 h-5 text-[#EA731A] mb-1" />
                     <div className="fw-bold small text-navy">3. Escolher um concurso disponível</div>
                     <div style={{ fontSize: "0.75rem" }}>Concursos já organizados na plataforma.</div>
                   </button>
@@ -444,7 +444,7 @@ export function OnboardingJourneyModal({
               </div>
 
               {activeTab === "pdf" && (
-                <div className="p-4 rounded-4 bg-cream border border-gold text-center">
+                <div className="p-4 rounded-4 bg-cream border border-[#082446]/12 text-center">
                   <input
                     ref={fileInputRef}
                     type="file"
@@ -455,7 +455,7 @@ export function OnboardingJourneyModal({
                       if (f) handleUploadPdf(f);
                     }}
                   />
-                  <FileUp className="w-10 h-10 text-gold mx-auto mb-2" />
+                  <FileUp className="w-10 h-10 text-[#EA731A] mx-auto mb-2" />
                   <h3 className="h6 fw-bold text-navy mb-1">Envie o edital oficial em PDF</h3>
                   <p className="small text-secondary mb-3">
                     Lemos o edital completo, identificamos os cargos, disciplinas e organizamos todo o seu plano automaticamente.
@@ -464,7 +464,7 @@ export function OnboardingJourneyModal({
                     type="button"
                     disabled={busy}
                     onClick={() => fileInputRef.current?.click()}
-                    className="btn btn-gold text-navy fw-extrabold px-4"
+                    className="btn btn-primary text-white fw-extrabold px-4"
                   >
                     {busy ? (
                       <span className="d-inline-flex align-items-center gap-2">
@@ -479,7 +479,7 @@ export function OnboardingJourneyModal({
               )}
 
               {activeTab === "url" && (
-                <form onSubmit={handleIngestUrl} className="p-4 rounded-4 bg-cream border border-gold">
+                <form onSubmit={handleIngestUrl} className="p-4 rounded-4 bg-cream border border-[#082446]/12">
                   <label className="form-label small fw-bold text-navy">
                     Endereço oficial do edital (PDF publicado pela banca ou órgão):
                   </label>
@@ -565,7 +565,7 @@ export function OnboardingJourneyModal({
                               {ex.organization} • Banca: {ex.board_name} • {ex.positions.length} cargo(s)
                             </div>
                           </div>
-                          <span className="badge bg-cream text-navy border border-gold">Selecionar →</span>
+                          <span className="badge bg-cream text-navy border border-[#082446]/12">Selecionar →</span>
                         </button>
                       ))
                     )}
@@ -578,7 +578,7 @@ export function OnboardingJourneyModal({
           {/* ETAPA 2 — SELEÇÃO PESQUISÁVEL DE CARGO */}
           {step === "select_position" && selectedExam && (
             <div className="d-flex flex-column gap-3">
-              <div className="p-3 rounded-3 bg-cream border border-gold small">
+              <div className="p-3 rounded-3 bg-cream border border-[#082446]/12 small">
                 <div className="fw-bold text-navy">{selectedExam.title}</div>
                 <div className="text-secondary">
                   {selectedExam.organization} • Banca: <strong>{selectedExam.board_name}</strong>
@@ -621,7 +621,7 @@ export function OnboardingJourneyModal({
                         type="button"
                         onClick={() => setSelectedPositionId(p.id)}
                         className={`p-3 rounded-3 border text-start ${
-                          active ? "bg-navy text-cream border-gold" : "bg-white text-navy"
+                          active ? "bg-navy text-cream border-[#082446]/12" : "bg-white text-navy"
                         }`}
                       >
                         <div className="fw-bold small">{p.title}</div>
@@ -651,7 +651,7 @@ export function OnboardingJourneyModal({
                   type="button"
                   disabled={!selectedPositionId || busy}
                   onClick={handleConfirmPosition}
-                  className="btn btn-gold text-navy fw-extrabold px-4"
+                  className="btn btn-primary text-white fw-extrabold px-4"
                 >
                   {busy ? "Configurando cargo..." : "Confirmar Cargo e Continuar →"}
                 </button>
@@ -728,7 +728,7 @@ export function OnboardingJourneyModal({
                   type="button"
                   disabled={busy}
                   onClick={() => handleSaveDiagnostic(false)}
-                  className="btn btn-gold text-navy fw-extrabold px-4"
+                  className="btn btn-primary text-white fw-extrabold px-4"
                 >
                   Salvar e Preparar Meu Ambiente →
                 </button>
@@ -748,14 +748,14 @@ export function OnboardingJourneyModal({
                     <div
                       key={item.key}
                       className={`p-2 px-3 rounded-3 border d-flex align-items-center justify-content-between small ${
-                        isDone ? "bg-cream border-gold text-navy fw-semibold" : "bg-white text-secondary"
+                        isDone ? "bg-cream border-[#082446]/12 text-navy fw-semibold" : "bg-white text-secondary"
                       }`}
                     >
                       <span className="d-inline-flex align-items-center gap-2">
                         {isDone ? (
                           <CheckCircle2 className="w-4 h-4 text-success" />
                         ) : isRunning ? (
-                          <Loader2 className="w-4 h-4 text-gold animate-spin" />
+                          <Loader2 className="w-4 h-4 text-[#EA731A] animate-spin" />
                         ) : (
                           <Circle className="w-4 h-4 text-secondary opacity-50" />
                         )}
@@ -770,8 +770,8 @@ export function OnboardingJourneyModal({
               </div>
 
               {envReady && (
-                <div className="p-3 rounded-4 bg-forest text-cream border border-gold">
-                  <div className="fw-extrabold text-gold mb-1">
+                <div className="p-3 rounded-4 bg-[#082446] text-white border border-[#082446]/12">
+                  <div className="fw-extrabold text-[#EA731A] mb-1">
                     Seu ambiente de estudos já está disponível.
                   </div>
                   <p className="small mb-3 opacity-90">
@@ -783,7 +783,7 @@ export function OnboardingJourneyModal({
                       onCompleted();
                       onClose(false);
                     }}
-                    className="btn btn-gold text-navy fw-extrabold"
+                    className="btn btn-primary text-white fw-extrabold"
                   >
                     Começar meus estudos agora →
                   </button>

@@ -204,7 +204,7 @@ export function ContactModal({ isOpen, onClose }: ContactModalProps) {
         <div
           className="px-4 py-3.5 d-flex align-items-start justify-content-between gap-3"
           style={{
-            backgroundColor: "#142B45",
+            backgroundColor: "#082446",
             borderBottom: "1px solid rgba(214, 180, 106, 0.35)",
           }}
         >
@@ -216,7 +216,7 @@ export function ContactModal({ isOpen, onClose }: ContactModalProps) {
                 height: "40px",
                 backgroundColor: "rgba(214, 180, 106, 0.16)",
                 border: "1px solid rgba(214, 180, 106, 0.45)",
-                color: "#D6B46A",
+                color: "#EA731A",
               }}
             >
               <Mail size={20} strokeWidth={1.8} aria-hidden="true" />
@@ -269,18 +269,18 @@ export function ContactModal({ isOpen, onClose }: ContactModalProps) {
                   size={20}
                   strokeWidth={1.8}
                   className="flex-shrink-0 mt-1"
-                  style={{ color: "#142B45" }}
+                  style={{ color: "#082446" }}
                   aria-hidden="true"
                 />
                 <div className="small" style={{ color: "#292D32", lineHeight: 1.6 }}>
-                  <p className="fw-semibold mb-1" style={{ color: "#142B45" }}>
+                  <p className="fw-semibold mb-1" style={{ color: "#082446" }}>
                     Seu aplicativo de e-mail foi aberto para concluir o envio.
                   </p>
                   <p className="mb-0">
                     A mensagem ainda <strong>não foi enviada automaticamente</strong>.
                     Confira os dados preenchidos no seu cliente de e-mail e clique em
                     enviar para{" "}
-                    <span className="fw-semibold" style={{ color: "#142B45" }}>
+                    <span className="fw-semibold" style={{ color: "#082446" }}>
                       {CONTACT_EMAIL}
                     </span>
                     .
@@ -291,7 +291,7 @@ export function ContactModal({ isOpen, onClose }: ContactModalProps) {
               <div className="d-flex flex-column flex-sm-row gap-2">
                 <a
                   href={mailtoHref}
-                  className="btn btn-gold flex-grow-1 d-inline-flex align-items-center justify-content-center gap-2 py-2.5"
+                  className="btn btn-primary flex-grow-1 d-inline-flex align-items-center justify-content-center gap-2 py-2.5"
                 >
                   <ExternalLink size={16} strokeWidth={1.8} aria-hidden="true" />
                   <span>Abrir aplicativo de e-mail</span>
@@ -302,7 +302,7 @@ export function ContactModal({ isOpen, onClose }: ContactModalProps) {
                   className="btn d-inline-flex align-items-center justify-content-center gap-2 py-2.5 px-3"
                   style={{
                     backgroundColor: "#F4F1E8",
-                    color: "#142B45",
+                    color: "#082446",
                     border: "1px solid rgba(20, 43, 69, 0.22)",
                     fontWeight: 600,
                   }}
@@ -326,7 +326,7 @@ export function ContactModal({ isOpen, onClose }: ContactModalProps) {
                   type="button"
                   onClick={handleBackToForm}
                   className="btn btn-link btn-sm text-decoration-none px-0 fw-semibold"
-                  style={{ color: "#142B45" }}
+                  style={{ color: "#082446" }}
                 >
                   Editar mensagem
                 </button>
@@ -393,7 +393,7 @@ export function ContactModal({ isOpen, onClose }: ContactModalProps) {
                 <label
                   htmlFor="contact-full-name"
                   className="form-label small fw-semibold mb-1"
-                  style={{ color: "#142B45" }}
+                  style={{ color: "#082446" }}
                 >
                   Nome completo <span className="text-danger">*</span>
                 </label>
@@ -427,7 +427,7 @@ export function ContactModal({ isOpen, onClose }: ContactModalProps) {
                 <label
                   htmlFor="contact-email"
                   className="form-label small fw-semibold mb-1"
-                  style={{ color: "#142B45" }}
+                  style={{ color: "#082446" }}
                 >
                   E-mail <span className="text-danger">*</span>
                 </label>
@@ -460,7 +460,7 @@ export function ContactModal({ isOpen, onClose }: ContactModalProps) {
                 <label
                   htmlFor="contact-subject"
                   className="form-label small fw-semibold mb-1"
-                  style={{ color: "#142B45" }}
+                  style={{ color: "#082446" }}
                 >
                   Assunto <span className="text-danger">*</span>
                 </label>
@@ -497,7 +497,7 @@ export function ContactModal({ isOpen, onClose }: ContactModalProps) {
                   <label
                     htmlFor="contact-message"
                     className="form-label small fw-semibold mb-0"
-                    style={{ color: "#142B45" }}
+                    style={{ color: "#082446" }}
                   >
                     Mensagem <span className="text-danger">*</span>
                   </label>
@@ -546,13 +546,13 @@ export function ContactModal({ isOpen, onClose }: ContactModalProps) {
                   size={15}
                   strokeWidth={1.8}
                   className="flex-shrink-0 mt-0.5"
-                  style={{ color: "#174D3A" }}
+                  style={{ color: "#082446" }}
                   aria-hidden="true"
                 />
                 <span>
                   Ao clicar em <strong>Enviar mensagem</strong>, seu aplicativo de e-mail
                   será aberto com destinatário{" "}
-                  <span className="fw-semibold" style={{ color: "#142B45" }}>
+                  <span className="fw-semibold" style={{ color: "#082446" }}>
                     {CONTACT_EMAIL}
                   </span>
                   . Seus dados pessoais são usados exclusivamente para retorno ao contato
@@ -575,7 +575,7 @@ export function ContactModal({ isOpen, onClose }: ContactModalProps) {
                 </button>
                 <button
                   type="submit"
-                  className="btn btn-gold px-4 py-2 d-inline-flex align-items-center justify-content-center gap-2"
+                  className="btn btn-primary px-4 py-2 d-inline-flex align-items-center justify-content-center gap-2"
                 >
                   <Send size={16} strokeWidth={1.8} aria-hidden="true" />
                   <span>Enviar mensagem</span>

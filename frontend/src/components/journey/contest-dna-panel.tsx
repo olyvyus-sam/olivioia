@@ -91,10 +91,10 @@ export function ContestDnaPanel({ onContextUpdated }: { onContextUpdated?: () =>
 
   return (
     <>
-      <div className="card bg-white border border-gold rounded-4 p-4 shadow-sm mb-4">
+      <div className="card bg-white border border-[#082446]/12 rounded-4 p-4 shadow-sm mb-4">
         <div className="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
           <div>
-            <div className="small text-gold fw-bold text-uppercase d-inline-flex align-items-center gap-1">
+            <div className="small text-[#EA731A] fw-bold text-uppercase d-inline-flex align-items-center gap-1">
               <Compass className="w-4 h-4" />
               <span>Central Inteligente do Concurso</span>
             </div>
@@ -107,7 +107,7 @@ export function ContestDnaPanel({ onContextUpdated }: { onContextUpdated?: () =>
           <button
             type="button"
             onClick={() => setModalOpen(true)}
-            className="btn btn-sm btn-gold text-navy fw-extrabold d-inline-flex align-items-center gap-1"
+            className="btn btn-sm btn-primary text-white fw-extrabold d-inline-flex align-items-center gap-1"
           >
             <Sparkles className="w-4 h-4" />
             <span>{dna?.has_dna ? "Trocar ou Enviar Novo Edital" : "Vamos preparar sua aprovação?"}</span>
@@ -132,9 +132,9 @@ export function ContestDnaPanel({ onContextUpdated }: { onContextUpdated?: () =>
           <>
             {/* Destaque principal: O que estudar agora? */}
             {topPriority && (
-              <div className="p-3 rounded-3 bg-navy text-cream border border-gold mb-3 d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+              <div className="p-3 rounded-3 bg-navy text-cream border border-[#082446]/12 mb-3 d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
                 <div>
-                  <div className="small text-gold fw-bold text-uppercase mb-1 d-inline-flex align-items-center gap-1">
+                  <div className="small text-[#EA731A] fw-bold text-uppercase mb-1 d-inline-flex align-items-center gap-1">
                     <Target className="w-4 h-4" />
                     <span>O que estudar agora?</span>
                   </div>
@@ -142,7 +142,7 @@ export function ContestDnaPanel({ onContextUpdated }: { onContextUpdated?: () =>
                   <div className="small opacity-80">{topPriority.rationale}</div>
                 </div>
                 <div className="d-flex flex-wrap gap-2">
-                  <Link href="/cronograma" className="btn btn-sm btn-gold text-navy fw-bold">
+                  <Link href="/cronograma" className="btn btn-sm btn-primary text-white fw-bold">
                     Abrir Plano de Estudos
                   </Link>
                   <Link href="/questoes" className="btn btn-sm btn-outline-light fw-semibold">
@@ -223,7 +223,7 @@ export function ContestDnaPanel({ onContextUpdated }: { onContextUpdated?: () =>
                     </div>
                     {(dna.board_xray.patterns_observed || []).map((pat, i) => (
                       <div key={i} className="p-2 rounded bg-white border">
-                        <span className="badge bg-forest text-gold me-2">Padrão observado</span>
+                        <span className="badge bg-[#EA731A]/12 text-[#EA731A] me-2">Padrão observado</span>
                         <strong className="text-navy">{pat.title}:</strong>{" "}
                         <span className="text-secondary">{pat.evidence}</span>
                       </div>
@@ -259,7 +259,7 @@ export function ContestDnaPanel({ onContextUpdated }: { onContextUpdated?: () =>
                           {m.discipline} • {m.source} • {m.material_type}
                         </div>
                       </div>
-                      <span className="badge bg-navy text-gold d-inline-flex align-items-center gap-1 flex-shrink-0">
+                      <span className="badge bg-navy text-[#EA731A] d-inline-flex align-items-center gap-1 flex-shrink-0">
                         <span>{m.category}</span>
                         <ExternalLink className="w-3 h-3" />
                       </span>

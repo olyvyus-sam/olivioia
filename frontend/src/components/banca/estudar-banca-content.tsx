@@ -269,18 +269,18 @@ export default function EstudarBancaPage() {
   return (
     <div className="max-w-5xl mx-auto space-y-8 pb-16">
       {/* BANNER DO EDITAL & SELEÇÃO DE BANCA E CARGO */}
-      <div className="bg-[#142B45] border border-[#174D3A] rounded-2xl p-6 shadow-xl relative overflow-hidden">
-        <div className="absolute -right-10 -bottom-10 w-48 h-48 bg-[#D6B46A]/5 rounded-full blur-3xl pointer-events-none" />
+      <div className="bg-[#082446] border border-[#082446] rounded-2xl p-6 shadow-xl relative overflow-hidden">
+        <div className="absolute -right-10 -bottom-10 w-48 h-48 bg-[#EA731A]/5 rounded-full blur-3xl pointer-events-none" />
 
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 pb-4 border-b border-[#174D3A]">
+        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 pb-4 border-b border-[#082446]">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-[#174D3A] text-[#D6B46A] border border-[#D6B46A]/30">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-[#082446] text-[#EA731A] border border-[#EA731A]/30">
                 <ShieldCheck className="w-3.5 h-3.5" />
                 Edital Oficial Conectado
               </span>
               <span className="text-xs text-[#F4F1E8]/70">
-                • Certame: <strong className="text-[#D6B46A]">{activeContext?.exam?.title || "Fundação Liberato"}</strong>
+                • Certame: <strong className="text-[#EA731A]">{activeContext?.exam?.title || "Fundação Liberato"}</strong>
               </span>
             </div>
             <h1 className="text-xl sm:text-2xl font-black text-[#F4F1E8]">
@@ -293,7 +293,7 @@ export default function EstudarBancaPage() {
 
           <button
             onClick={() => openSelectorModal && openSelectorModal()}
-            className="px-3.5 py-2 text-xs font-bold rounded-xl bg-[#0d1f33] text-[#F4F1E8] border border-[#174D3A] hover:border-[#D6B46A] transition-colors shrink-0"
+            className="px-3.5 py-2 text-xs font-bold rounded-xl bg-[#0d1f33] text-[#F4F1E8] border border-[#082446] hover:border-[#EA731A] transition-colors shrink-0"
           >
             Trocar Concurso / Edital
           </button>
@@ -303,18 +303,18 @@ export default function EstudarBancaPage() {
         <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center pt-4">
           {/* Seletor de Banca Organizadora */}
           <div className="md:col-span-4 space-y-1.5">
-            <label className="text-xs font-bold text-[#D6B46A] uppercase tracking-wider flex items-center gap-1.5">
+            <label className="text-xs font-bold text-[#EA731A] uppercase tracking-wider flex items-center gap-1.5">
               <Building2 className="w-3.5 h-3.5" />
               Banca Examinadora:
             </label>
             <select
               value={selectedBoardId}
               onChange={(e) => handleBoardChange(e.target.value)}
-              className="w-full bg-[#0d1f33] text-[#F4F1E8] text-xs font-bold p-3 rounded-xl border border-[#174D3A] focus:outline-none focus:border-[#D6B46A] transition-colors"
+              className="w-full bg-[#0d1f33] text-[#F4F1E8] text-xs font-bold p-3 rounded-xl border border-[#082446] focus:outline-none focus:border-[#EA731A] transition-colors"
             >
               {availableBoards.length > 0 ? (
                 availableBoards.map((b) => (
-                  <option key={b.id} value={b.id} className="bg-[#142B45] text-[#F4F1E8]">
+                  <option key={b.id} value={b.id} className="bg-[#082446] text-[#F4F1E8]">
                     {b.name} {"(5 alt. A-E)"}
                   </option>
                 ))
@@ -326,7 +326,7 @@ export default function EstudarBancaPage() {
 
           {/* Seletor de Cargo do Edital */}
           <div className="md:col-span-5 space-y-1.5">
-            <label className="text-xs font-bold text-[#D6B46A] uppercase tracking-wider flex items-center gap-1.5">
+            <label className="text-xs font-bold text-[#EA731A] uppercase tracking-wider flex items-center gap-1.5">
               <Briefcase className="w-3.5 h-3.5" />
               Cargo Efetivo do Edital:
             </label>
@@ -334,11 +334,11 @@ export default function EstudarBancaPage() {
               disabled={switchingPosition}
               value={selectedPositionId}
               onChange={(e) => handlePositionChange(e.target.value)}
-              className="w-full bg-[#0d1f33] text-[#F4F1E8] text-xs font-bold p-3 rounded-xl border border-[#174D3A] focus:outline-none focus:border-[#D6B46A] transition-colors"
+              className="w-full bg-[#0d1f33] text-[#F4F1E8] text-xs font-bold p-3 rounded-xl border border-[#082446] focus:outline-none focus:border-[#EA731A] transition-colors"
             >
               {activeContext?.available_positions && activeContext.available_positions.length > 0 ? (
                 activeContext.available_positions.map((p) => (
-                  <option key={p.id} value={p.id} className="bg-[#142B45] text-[#F4F1E8]">
+                  <option key={p.id} value={p.id} className="bg-[#082446] text-[#F4F1E8]">
                     {p.title} {p.education_level ? `(${p.education_level})` : ""}
                   </option>
                 ))
@@ -351,12 +351,12 @@ export default function EstudarBancaPage() {
           </div>
 
           {/* Card Resumo do Cargo */}
-          <div className="md:col-span-3 bg-[#0d1f33] border border-[#174D3A] rounded-xl p-3 text-xs text-[#F4F1E8]/90">
-            <div className="font-bold text-[#D6B46A] truncate">
+          <div className="md:col-span-3 bg-[#0d1f33] border border-[#082446] rounded-xl p-3 text-xs text-[#F4F1E8]/90">
+            <div className="font-bold text-[#EA731A] truncate">
               {activeContext?.position?.title || "Professor de Sociologia"}
             </div>
             <div className="text-[11px] text-[#F4F1E8]/70 flex flex-col gap-0.5 mt-1">
-              <span>Banca: <strong className="text-[#D6B46A]">{selectedBoardName}</strong></span>
+              <span>Banca: <strong className="text-[#EA731A]">{selectedBoardName}</strong></span>
               <span>Disciplinas: <strong>{cargoDisciplines.length} matérias oficiais</strong></span>
             </div>
           </div>
@@ -364,11 +364,11 @@ export default function EstudarBancaPage() {
       </div>
 
       {/* CONFIGURAÇÃO DA GERAÇÃO POR DISCIPLINA E TÓPICO DO EDITAL */}
-      <div className="bg-[#142B45] border border-[#174D3A] rounded-2xl p-6 shadow-md space-y-5">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-3 border-b border-[#174D3A]">
+      <div className="bg-[#082446] border border-[#082446] rounded-2xl p-6 shadow-md space-y-5">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-3 border-b border-[#082446]">
           <div>
             <h2 className="text-base font-black text-[#F4F1E8] flex items-center gap-2">
-              <Cpu className="w-5 h-5 text-[#D6B46A]" />
+              <Cpu className="w-5 h-5 text-[#EA731A]" />
               Parâmetros Obrigatórios da Geração
             </h2>
             <p className="text-xs text-[#F4F1E8]/70 mt-0.5">
@@ -379,7 +379,7 @@ export default function EstudarBancaPage() {
           <button
             disabled={loading || switchingPosition}
             onClick={handleGenerateQuestion}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 text-xs font-black rounded-xl bg-gradient-to-r from-[#D6B46A] to-[#E8D5A5] text-[#142B45] hover:opacity-95 shadow-lg transition-all disabled:opacity-50"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 text-xs font-black rounded-xl bg-gradient-to-r from-[#EA731A] to-[#E8D5A5] text-[#082446] hover:opacity-95 shadow-lg transition-all disabled:opacity-50"
           >
             {loading ? (
               <>
@@ -397,19 +397,19 @@ export default function EstudarBancaPage() {
 
         {/* STEPPER PROGRESS BAR QUANDO EM GERAÇÃO */}
         {loading && (
-          <div className="bg-[#0d1f33] border border-[#D6B46A]/40 rounded-xl p-4 space-y-3 animate-fade-in">
-            <div className="flex items-center justify-between text-xs font-bold text-[#D6B46A]">
+          <div className="bg-[#0d1f33] border border-[#EA731A]/40 rounded-xl p-4 space-y-3 animate-fade-in">
+            <div className="flex items-center justify-between text-xs font-bold text-[#EA731A]">
               <span className="flex items-center gap-2">
-                <RefreshCw className="w-4 h-4 animate-spin text-[#D6B46A]" />
+                <RefreshCw className="w-4 h-4 animate-spin text-[#EA731A]" />
                 Etapa {generationStep} de 6: Preparando questões no estilo da banca
               </span>
               <span>{Math.round((generationStep / 6) * 100)}%</span>
             </div>
 
             {/* Barra de Progresso */}
-            <div className="w-full bg-[#142B45] h-2 rounded-full overflow-hidden">
+            <div className="w-full bg-[#082446] h-2 rounded-full overflow-hidden">
               <div
-                className="bg-gradient-to-r from-[#D6B46A] to-emerald-400 h-full transition-all duration-300"
+                className="bg-gradient-to-r from-[#EA731A] to-emerald-400 h-full transition-all duration-300"
                 style={{ width: `${(generationStep / 6) * 100}%` }}
               />
             </div>
@@ -429,7 +429,7 @@ export default function EstudarBancaPage() {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {/* Disciplina do Cargo */}
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-[#D6B46A] uppercase tracking-wider block">
+            <label className="text-xs font-bold text-[#EA731A] uppercase tracking-wider block">
               Disciplina do Cargo:
             </label>
             <select
@@ -438,7 +438,7 @@ export default function EstudarBancaPage() {
                 setDiscipline(e.target.value);
                 setTopic("");
               }}
-              className="w-full bg-[#0d1f33] text-[#F4F1E8] text-xs font-bold p-2.5 rounded-xl border border-[#174D3A] focus:outline-none focus:border-[#D6B46A]"
+              className="w-full bg-[#0d1f33] text-[#F4F1E8] text-xs font-bold p-2.5 rounded-xl border border-[#082446] focus:outline-none focus:border-[#EA731A]"
             >
               {cargoDisciplines.length > 0 ? (
                 cargoDisciplines.map((d) => (
@@ -456,13 +456,13 @@ export default function EstudarBancaPage() {
 
           {/* Tópico do Edital (Matriz de Cobertura Inteligente) */}
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-[#D6B46A] uppercase tracking-wider block">
+            <label className="text-xs font-bold text-[#EA731A] uppercase tracking-wider block">
               Tópico do Edital:
             </label>
             <select
               value={topic}
               onChange={(e) => setTopic(e.target.value)}
-              className="w-full bg-[#0d1f33] text-[#F4F1E8] text-xs font-bold p-2.5 rounded-xl border border-[#174D3A] focus:outline-none focus:border-[#D6B46A] truncate"
+              className="w-full bg-[#0d1f33] text-[#F4F1E8] text-xs font-bold p-2.5 rounded-xl border border-[#082446] focus:outline-none focus:border-[#EA731A] truncate"
             >
               <option value="">Todo o Conteúdo da Disciplina (Matriz Rotativa Inteligente)</option>
               {availableTopics.map((top, idx) => (
@@ -475,13 +475,13 @@ export default function EstudarBancaPage() {
 
           {/* Dificuldade Psicométrica */}
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-[#D6B46A] uppercase tracking-wider block">
+            <label className="text-xs font-bold text-[#EA731A] uppercase tracking-wider block">
               Dificuldade Psicométrica:
             </label>
             <select
               value={difficulty}
               onChange={(e) => setDifficulty(Number(e.target.value))}
-              className="w-full bg-[#0d1f33] text-[#F4F1E8] text-xs font-bold p-2.5 rounded-xl border border-[#174D3A] focus:outline-none focus:border-[#D6B46A]"
+              className="w-full bg-[#0d1f33] text-[#F4F1E8] text-xs font-bold p-2.5 rounded-xl border border-[#082446] focus:outline-none focus:border-[#EA731A]"
             >
               <option value={1}>Muito Fácil — Recordar</option>
               <option value={2}>Fácil — Compreender</option>
@@ -495,14 +495,14 @@ export default function EstudarBancaPage() {
 
       {/* ÁREA DE EXIBIÇÃO & RESOLUÇÃO DE QUESTÕES */}
       {currentQuestion ? (
-        <div className="bg-[#142B45] border border-[#174D3A] rounded-2xl shadow-xl overflow-hidden animate-fade-up">
+        <div className="bg-[#082446] border border-[#082446] rounded-2xl shadow-xl overflow-hidden animate-fade-up">
           {/* Header da Questão com Navegação do Histórico */}
-          <div className="bg-[#0d1f33] border-b border-[#174D3A] p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <div className="bg-[#0d1f33] border-b border-[#082446] p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded text-xs font-bold bg-[#174D3A] text-[#D6B46A] border border-[#D6B46A]/40">
+              <span className="px-2.5 py-0.5 rounded text-xs font-bold bg-[#082446] text-[#EA731A] border border-[#EA731A]/40">
                 Questão {currentIndex + 1} de {questionsHistory.length}
               </span>
-              <span className="px-2.5 py-0.5 rounded text-xs font-bold bg-[#D6B46A]/20 text-[#D6B46A] border border-[#D6B46A]/40 flex items-center gap-1">
+              <span className="px-2.5 py-0.5 rounded text-xs font-bold bg-[#EA731A]/20 text-[#EA731A] border border-[#EA731A]/40 flex items-center gap-1">
                 <Sparkles className="w-3 h-3" /> Inédita Calibrada • {selectedBoardName}
               </span>
               <span className="px-2.5 py-0.5 rounded text-xs font-bold bg-emerald-950 text-emerald-400 border border-emerald-800">
@@ -515,7 +515,7 @@ export default function EstudarBancaPage() {
               <button
                 disabled={currentIndex === questionsHistory.length - 1}
                 onClick={() => setCurrentIndex((prev) => prev + 1)}
-                className="p-1.5 rounded-lg bg-[#142B45] border border-[#174D3A] text-[#F4F1E8] disabled:opacity-30 hover:border-[#D6B46A] transition-colors"
+                className="p-1.5 rounded-lg bg-[#082446] border border-[#082446] text-[#F4F1E8] disabled:opacity-30 hover:border-[#EA731A] transition-colors"
                 title="Questão Anterior"
               >
                 <ChevronLeft className="w-4 h-4" />
@@ -526,7 +526,7 @@ export default function EstudarBancaPage() {
               <button
                 disabled={currentIndex === 0}
                 onClick={() => setCurrentIndex((prev) => prev - 1)}
-                className="p-1.5 rounded-lg bg-[#142B45] border border-[#174D3A] text-[#F4F1E8] disabled:opacity-30 hover:border-[#D6B46A] transition-colors"
+                className="p-1.5 rounded-lg bg-[#082446] border border-[#082446] text-[#F4F1E8] disabled:opacity-30 hover:border-[#EA731A] transition-colors"
                 title="Próxima Questão"
               >
                 <ChevronRight className="w-4 h-4" />
@@ -535,7 +535,7 @@ export default function EstudarBancaPage() {
               <button
                 onClick={handleGenerateQuestion}
                 disabled={loading}
-                className="ml-2 px-3 py-1 text-xs font-bold rounded-lg bg-gradient-to-r from-[#D6B46A] to-[#E8D5A5] text-[#142B45] hover:opacity-95 shadow transition-all flex items-center gap-1.5"
+                className="ml-2 px-3 py-1 text-xs font-bold rounded-lg bg-gradient-to-r from-[#EA731A] to-[#E8D5A5] text-[#082446] hover:opacity-95 shadow transition-all flex items-center gap-1.5"
               >
                 <Sparkles className="w-3.5 h-3.5 fill-current" />
                 + Gerar Nova Questão
@@ -545,9 +545,9 @@ export default function EstudarBancaPage() {
 
           <div className="p-6 space-y-6">
             {/* CABEÇALHO OFICIAL CONFORME ITEM 10 DA ESPECIFICAÇÃO */}
-            <div className="bg-[#0d1f33] border border-[#174D3A] rounded-xl p-4 space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#174D3A]/60 pb-2">
-                <span className="text-xs font-black text-[#D6B46A] tracking-wider uppercase">
+            <div className="bg-[#0d1f33] border border-[#082446] rounded-xl p-4 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#082446]/60 pb-2">
+                <span className="text-xs font-black text-[#EA731A] tracking-wider uppercase">
                   QUESTÃO INÉDITA — {selectedBoardName.toUpperCase()}
                 </span>
                 <span className="text-[11px] text-[#F4F1E8]/60">
@@ -570,7 +570,7 @@ export default function EstudarBancaPage() {
                 </div>
                 <div>
                   <span className="text-[#F4F1E8]/50 block text-[10px]">DIFICULDADE ESTIMADA:</span>
-                  <span className="font-bold text-[#D6B46A]">
+                  <span className="font-bold text-[#EA731A]">
                     {currentQuestion.difficulty_level}/5 ({difficulty <= 2 ? "Fácil" : difficulty === 3 ? "Média" : "Difícil"})
                   </span>
                 </div>
@@ -580,20 +580,20 @@ export default function EstudarBancaPage() {
                 </div>
               </div>
 
-              <div className="pt-1 text-xs text-[#F4F1E8]/80 border-t border-[#174D3A]/40 flex items-start gap-1.5">
-                <BookOpen className="w-3.5 h-3.5 text-[#D6B46A] shrink-0 mt-0.5" />
+              <div className="pt-1 text-xs text-[#F4F1E8]/80 border-t border-[#082446]/40 flex items-start gap-1.5">
+                <BookOpen className="w-3.5 h-3.5 text-[#EA731A] shrink-0 mt-0.5" />
                 <span>
-                  <strong className="text-[#D6B46A]">Assunto Específico do Edital:</strong> {currentQuestion.topic}
+                  <strong className="text-[#EA731A]">Assunto Específico do Edital:</strong> {currentQuestion.topic}
                 </span>
               </div>
             </div>
 
             {/* Enunciado */}
             <div className="space-y-2">
-              <span className="text-xs font-bold text-[#D6B46A] uppercase tracking-wider block">
+              <span className="text-xs font-bold text-[#EA731A] uppercase tracking-wider block">
                 Enunciado da Questão:
               </span>
-              <p className="text-sm sm:text-base text-[#F4F1E8] font-medium leading-relaxed bg-[#0d1f33]/40 p-4 rounded-xl border border-[#174D3A]/60">
+              <p className="text-sm sm:text-base text-[#F4F1E8] font-medium leading-relaxed bg-[#0d1f33]/40 p-4 rounded-xl border border-[#082446]/60">
                 {currentQuestion.statement}
               </p>
             </div>
@@ -613,17 +613,17 @@ export default function EstudarBancaPage() {
                       const isSelected = selectedOpt === optKey;
                       const isCorrectOption = optKey === currentQuestion.correct_option;
 
-                      let optStyle = "bg-[#0d1f33] text-[#F4F1E8] border-[#174D3A] hover:border-[#D6B46A]/70";
+                      let optStyle = "bg-[#0d1f33] text-[#F4F1E8] border-[#082446] hover:border-[#EA731A]/70";
                       if (isRevealed) {
                         if (isCorrectOption) {
                           optStyle = "bg-[#1CA45D] text-white border-[#1CA45D] font-bold shadow-md";
                         } else if (isSelected && !isCorrect) {
                           optStyle = "bg-red-700 text-white border-red-700 font-bold shadow-md";
                         } else {
-                          optStyle = "bg-[#0d1f33]/60 text-[#F4F1E8]/50 border-[#174D3A]";
+                          optStyle = "bg-[#0d1f33]/60 text-[#F4F1E8]/50 border-[#082446]";
                         }
                       } else if (isSelected) {
-                        optStyle = "bg-[#174D3A] text-[#D6B46A] border-[#D6B46A] font-bold shadow-sm";
+                        optStyle = "bg-[#082446] text-[#EA731A] border-[#EA731A] font-bold shadow-sm";
                       }
 
                       return (
@@ -646,12 +646,12 @@ export default function EstudarBancaPage() {
                     <button
                       disabled={!selectedOpt}
                       onClick={() => handleConfirmAnswer(qId)}
-                      className="w-full sm:w-auto px-6 py-2.5 text-xs font-bold rounded-xl bg-[#D6B46A] text-[#142B45] hover:bg-[#E8D5A5] disabled:opacity-40 transition-all shadow-md"
+                      className="w-full sm:w-auto px-6 py-2.5 text-xs font-bold rounded-xl bg-[#EA731A] text-[#082446] hover:bg-[#E8D5A5] disabled:opacity-40 transition-all shadow-md"
                     >
                       Confirmar Resposta
                     </button>
                   ) : (
-                    <div className="space-y-4 pt-3 border-t border-[#174D3A] animate-fade-in">
+                    <div className="space-y-4 pt-3 border-t border-[#082446] animate-fade-in">
                       {/* Banner de Resultado */}
                       <div
                         className={`p-4 rounded-xl border flex items-center gap-3 ${
@@ -672,8 +672,8 @@ export default function EstudarBancaPage() {
                       </div>
 
                       {/* GABARITO COMENTADO COMPLETO */}
-                      <div className="bg-[#0d1f33] border border-[#174D3A] rounded-xl p-5 space-y-3">
-                        <div className="flex items-center gap-2 text-xs font-bold text-[#D6B46A] uppercase tracking-wider pb-2 border-b border-[#174D3A]">
+                      <div className="bg-[#0d1f33] border border-[#082446] rounded-xl p-5 space-y-3">
+                        <div className="flex items-center gap-2 text-xs font-bold text-[#EA731A] uppercase tracking-wider pb-2 border-b border-[#082446]">
                           <Award className="w-4 h-4" />
                           Gabarito Comentado & Fundamentação Teórica
                         </div>
@@ -690,8 +690,8 @@ export default function EstudarBancaPage() {
         </div>
       ) : (
         /* ESTADO VAZIO INICIAL */
-        <div className="bg-[#142B45] border border-[#174D3A] rounded-2xl p-10 text-center space-y-4 shadow-lg">
-          <div className="w-14 h-14 rounded-2xl bg-[#0d1f33] border border-[#174D3A] flex items-center justify-center mx-auto text-[#D6B46A]">
+        <div className="bg-[#082446] border border-[#082446] rounded-2xl p-10 text-center space-y-4 shadow-lg">
+          <div className="w-14 h-14 rounded-2xl bg-[#0d1f33] border border-[#082446] flex items-center justify-center mx-auto text-[#EA731A]">
             <Sparkles className="w-7 h-7" />
           </div>
           <div className="space-y-1.5 max-w-lg mx-auto">
@@ -700,14 +700,14 @@ export default function EstudarBancaPage() {
             </h3>
             <p className="text-xs text-[#F4F1E8]/70">
               O sistema selecionará automaticamente os tópicos oficiais do edital do cargo{" "}
-              <strong className="text-[#D6B46A]">{activeContext?.position?.title || "Professor de Sociologia"}</strong>{" "}
+              <strong className="text-[#EA731A]">{activeContext?.position?.title || "Professor de Sociologia"}</strong>{" "}
               respeitando a matriz de cobertura rotativa e o padrão da banca ({"5 alternativas A-E"}).
             </p>
           </div>
           <button
             onClick={handleGenerateQuestion}
             disabled={loading}
-            className="inline-flex items-center gap-2 px-6 py-2.5 text-xs font-black rounded-xl bg-gradient-to-r from-[#D6B46A] to-[#E8D5A5] text-[#142B45] hover:opacity-95 shadow-md transition-all"
+            className="inline-flex items-center gap-2 px-6 py-2.5 text-xs font-black rounded-xl bg-gradient-to-r from-[#EA731A] to-[#E8D5A5] text-[#082446] hover:opacity-95 shadow-md transition-all"
           >
             <Sparkles className="w-4 h-4 fill-current" />
             Gerar Primeira Questão Inédita

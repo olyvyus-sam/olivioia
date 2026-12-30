@@ -13,7 +13,7 @@ export default function EstudarBancaRedirectPage() {
 
   return (
     <div className="py-20 text-center space-y-2 text-slate-500">
-      <RefreshCw className="w-6 h-6 animate-spin mx-auto text-[#142B45]" />
+      <RefreshCw className="w-6 h-6 animate-spin mx-auto text-[#082446]" />
       <p className="text-sm">Abrindo Inteligência da Banca...</p>
     </div>
   );

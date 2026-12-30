@@ -1,4 +1,5 @@
 "use client";
+import { subscriberStyles } from "@/components/subscriber";
 
 import { useEffect, useState } from "react";
 import { CheckCircle2, CreditCard, Download, RefreshCw, ShieldCheck, Sparkles, Zap } from "lucide-react";
@@ -233,25 +234,25 @@ export default function AssinaturaPage() {
   };
 
   return (
-    <div className="d-flex flex-column gap-4">
-      <div className="card bg-navy text-cream border border-gold rounded-4 p-4 shadow-sm">
+    <div className={`${subscriberStyles.workspace} max-w-[1440px] mx-auto w-full pb-10 d-flex flex-column gap-4`}>
+      <div className="rounded-2xl bg-white text-[#082446] border border-[#082446]/10 p-5 sm:p-6 shadow-[0_1px_2px_rgba(8,36,70,0.04)]">
         <div className="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
           <div>
-            <div className="d-inline-flex align-items-center gap-2 badge rounded-pill bg-forest text-gold border border-gold px-3 py-1 mb-2">
+            <div className="d-inline-flex align-items-center gap-2 badge rounded-pill bg-[#EA731A]/12 text-[#B8540D] border border-[#EA731A]/25 px-3 py-1 mb-2">
               <CreditCard className="w-3.5 h-3.5" />
               <span>MINHA ASSINATURA & CONSUMO DE IA</span>
             </div>
-            <h1 className="h4 fw-extrabold text-cream mb-1">
+            <h1 className="text-xl sm:text-2xl lg:text-[26px] font-extrabold text-[#082446] tracking-tight mb-1">
               Minha Assinatura
             </h1>
-            <p className="small text-cream opacity-75 mb-0">
+            <p className="small text-[#082446]/68 mb-0">
               Acompanhe em tempo real o uso dos recursos de Inteligência Artificial no mês ({usage?.month_label || "--"}) e gerencie seu acesso.
             </p>
           </div>
           <button
             type="button"
             onClick={loadData}
-            className="btn btn-sm btn-gold text-navy fw-bold d-inline-flex align-items-center gap-1"
+            className="btn btn-sm btn-primary text-white fw-bold d-inline-flex align-items-center gap-1"
           >
             <RefreshCw className="w-4 h-4" />
             <span>Atualizar Uso</span>
@@ -260,17 +261,17 @@ export default function AssinaturaPage() {
       </div>
 
       {loading ? (
-        <div className="card bg-white border border-gold rounded-4 p-5 text-center text-secondary">
+        <div className="card bg-white border border-[#082446]/12 rounded-4 p-5 text-center text-secondary">
           Carregando status da conta...
         </div>
       ) : (
         <>
           {/* Status atual */}
-          <div className="card bg-white border border-gold rounded-4 p-4 shadow-sm">
+          <div className="card bg-white border border-[#082446]/12 rounded-4 p-4 shadow-sm">
             <div className="d-flex flex-wrap align-items-center justify-content-between gap-3">
               <div className="d-flex align-items-center gap-3">
                 <div
-                  className="rounded-3 bg-forest border border-gold text-gold d-flex align-items-center justify-content-center"
+                  className="rounded-3 bg-[#082446] border border-[#082446]/12 text-[#EA731A] d-flex align-items-center justify-content-center"
                   style={{ width: "48px", height: "48px" }}
                 >
                   <ShieldCheck className="w-6 h-6" />
@@ -291,7 +292,7 @@ export default function AssinaturaPage() {
                 </div>
               </div>
               {usage?.access?.days_remaining !== undefined && usage?.access?.days_remaining !== null && (
-                <span className="badge rounded-pill bg-navy text-gold px-3 py-2 fs-6">
+                <span className="badge rounded-pill bg-navy text-[#EA731A] px-3 py-2 fs-6">
                   {usage.access.days_remaining} dia(s) restante(s)
                 </span>
               )}
@@ -300,10 +301,10 @@ export default function AssinaturaPage() {
 
           {/* Cotas do Plano & Pausa de 30 Dias */}
           {entitlements && (
-            <div className="card bg-white border border-gold rounded-4 p-4 shadow-sm d-flex flex-column gap-3">
+            <div className="card bg-white border border-[#082446]/12 rounded-4 p-4 shadow-sm d-flex flex-column gap-3">
               <div className="d-flex flex-wrap align-items-center justify-content-between gap-2">
                 <h2 className="h6 fw-extrabold text-navy mb-0 d-flex align-items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-gold" />
+                  <Sparkles className="w-4 h-4 text-[#EA731A]" />
                   Limites do seu {entitlements.plan_label}
                 </h2>
                 <button
@@ -365,7 +366,7 @@ export default function AssinaturaPage() {
                   const pct = isUnlimited ? 15 : isBlocked ? 100 : Math.min(100, Math.round((item.used / Math.max(1, item.limit)) * 100));
                   return (
                     <div className="col-12 col-md-4" key={item.key}>
-                      <div className="p-3 rounded-3 bg-cream border border-gold h-100">
+                      <div className="p-3 rounded-3 bg-cream border border-[#082446]/12 h-100">
                         <div className="d-flex justify-content-between small fw-bold text-navy mb-1">
                           <span>{item.label}</span>
                           <span>
@@ -387,9 +388,9 @@ export default function AssinaturaPage() {
           )}
 
           {/* Medidor de Cotas de IA */}
-          <div className="card bg-white border border-gold rounded-4 p-4 shadow-sm">
+          <div className="card bg-white border border-[#082446]/12 rounded-4 p-4 shadow-sm">
             <h2 className="h6 fw-extrabold text-navy mb-3 d-flex align-items-center gap-2">
-              <Zap className="w-4 h-4 text-gold" />
+              <Zap className="w-4 h-4 text-[#EA731A]" />
               Consumo Mensal de Recursos ({usage?.month_label})
             </h2>
             <div className="row g-3">
@@ -397,7 +398,7 @@ export default function AssinaturaPage() {
                 const pct = Math.min(100, Math.round((q.used / Math.max(1, q.limit)) * 100));
                 return (
                   <div className="col-12 col-md-6" key={q.key}>
-                    <div className="p-3 rounded-3 bg-cream border border-gold h-100">
+                    <div className="p-3 rounded-3 bg-cream border border-[#082446]/12 h-100">
                       <div className="d-flex justify-content-between small fw-bold text-navy mb-1">
                         <span>{q.label}</span>
                         <span>
@@ -419,9 +420,9 @@ export default function AssinaturaPage() {
 
           {/* Planos de Upgrade */}
           {plans.length > 0 && (
-            <div className="card bg-white border border-gold rounded-4 p-4 shadow-sm">
+            <div className="card bg-white border border-[#082446]/12 rounded-4 p-4 shadow-sm">
               <h2 className="h6 fw-extrabold text-navy mb-3 d-flex align-items-center gap-2">
-                <Sparkles className="w-4 h-4 text-gold" />
+                <Sparkles className="w-4 h-4 text-[#EA731A]" />
                 Planos Disponíveis (Liberação Automática via PIX)
               </h2>
               <div className="row g-3">
@@ -431,30 +432,30 @@ export default function AssinaturaPage() {
                   const isAnual = codeKey === "ANUAL";
                   return (
                     <div className="col-12 col-md-4" key={plan.code}>
-                      <div className={`p-4 rounded-4 text-cream border h-100 d-flex flex-column justify-content-between ${isAnual ? "bg-forest border-2 border-gold" : "bg-navy border-gold"}`}>
+                      <div className={`p-4 rounded-4 text-cream border h-100 d-flex flex-column justify-content-between ${isAnual ? "bg-[#082446] border-2 border-[#082446]/12" : "bg-navy border-[#082446]/12"}`}>
                         <div>
                           <div className="d-flex justify-content-between align-items-center gap-2 mb-1">
-                            <span className="small fw-extrabold text-gold-dark text-uppercase">{plan.name}</span>
-                            <span className="badge rounded-pill bg-gold text-navy fw-extrabold" style={{ fontSize: "10px" }}>
+                            <span className="small fw-extrabold text-[#EA731A]-dark text-uppercase">{plan.name}</span>
+                            <span className="badge rounded-pill bg-[#EA731A] text-navy fw-extrabold" style={{ fontSize: "10px" }}>
                               {offer.badge}
                             </span>
                           </div>
                           <p className="text-cream opacity-80 mb-2" style={{ fontSize: "12.5px" }}>
                             {offer.subtitle}
                           </p>
-                          <div className="h4 fw-extrabold text-gold mb-1">
+                          <div className="h4 fw-extrabold text-[#EA731A] mb-1">
                             {plan.pix_price_formatted || plan.price_formatted}
                           </div>
                           {offer.savingsNote && (
                             <div className="small fw-bold text-emerald mb-2">{offer.savingsNote}</div>
                           )}
                           {plan.pix_label && (
-                            <span className="badge bg-gold text-navy mb-3">{plan.pix_label}</span>
+                            <span className="badge bg-[#EA731A] text-navy mb-3">{plan.pix_label}</span>
                           )}
                           <ul className="list-unstyled small text-cream d-flex flex-column gap-1.5 mb-3">
                             {offer.included.map((item, idx) => (
                               <li key={idx} className="d-flex align-items-start gap-1.5">
-                                <CheckCircle2 className={`w-3.5 h-3.5 flex-shrink-0 mt-1 ${isAnual ? "text-gold" : "text-emerald"}`} />
+                                <CheckCircle2 className={`w-3.5 h-3.5 flex-shrink-0 mt-1 ${isAnual ? "text-[#EA731A]" : "text-emerald"}`} />
                                 <span className={item.highlight ? "fw-bold" : "opacity-85"}>{item.text}</span>
                               </li>
                             ))}
@@ -464,7 +465,7 @@ export default function AssinaturaPage() {
                           type="button"
                           disabled={checkoutBusyPlan === plan.code}
                           onClick={() => handleOpenContractCheckout(plan.code)}
-                          className="btn btn-gold text-navy fw-extrabold w-100"
+                          className="btn btn-primary text-white fw-extrabold w-100"
                         >
                           {isAnual
                             ? "Revisar Contrato e Assinar Anual →"
@@ -483,11 +484,11 @@ export default function AssinaturaPage() {
               )}
 
               {activePix && (
-                <div className="mt-4 p-4 rounded-4 bg-cream border border-gold">
+                <div className="mt-4 p-4 rounded-4 bg-cream border border-[#082446]/12">
                   <div className="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-2 mb-3">
                     <div>
                       <div className="d-flex flex-wrap gap-2 mb-1">
-                        <span className="badge bg-forest text-gold">PIX ABACATEPAY</span>
+                        <span className="badge bg-[#EA731A]/12 text-[#EA731A]">PIX ABACATEPAY</span>
                         {activePix.contract_number && (
                           <span className="badge bg-navy text-cream font-monospace">
                             Contrato {activePix.contract_number}
@@ -501,7 +502,7 @@ export default function AssinaturaPage() {
                           : ""}
                       </h3>
                     </div>
-                    <span className="badge rounded-pill bg-navy text-gold">
+                    <span className="badge rounded-pill bg-navy text-[#EA731A]">
                       Status: {activePix.status || "PENDING"}
                     </span>
                   </div>
@@ -588,11 +589,11 @@ export default function AssinaturaPage() {
                 </div>
                 <p className="text-muted mb-2" style={{ lineHeight: 1.55 }}>
                   Os planos Trimestral (3 meses), Semestral (6 meses) e Anual (12 meses) possuem pagamento único via AbacatePay (sem renovação automática surpresa). Em contratações realizadas pela internet, você tem direito de arrependimento em até <strong>7 dias</strong> (Art. 49 do CDC) com reembolso integral e sem multas. Consulte os{" "}
-                  <a href="/termos-de-uso" target="_blank" rel="noopener noreferrer" className="text-forest fw-semibold text-decoration-underline">
+                  <a href="/termos-de-uso" target="_blank" rel="noopener noreferrer" className="text-[#1CA45D] fw-semibold text-decoration-underline">
                     Termos de Uso
                   </a>{" "}
                   e a{" "}
-                  <a href="/politica-de-privacidade" target="_blank" rel="noopener noreferrer" className="text-forest fw-semibold text-decoration-underline">
+                  <a href="/politica-de-privacidade" target="_blank" rel="noopener noreferrer" className="text-[#1CA45D] fw-semibold text-decoration-underline">
                     Política de Privacidade
                   </a>
                   .

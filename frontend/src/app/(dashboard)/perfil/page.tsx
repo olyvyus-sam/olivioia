@@ -1,4 +1,5 @@
 "use client";
+import { subscriberStyles } from "@/components/subscriber";
 
 import React, { useCallback, useEffect, useState } from "react";
 import { fetchApi } from "@/lib/api";
@@ -357,7 +358,7 @@ export default function PerfilPage() {
   if (loading) {
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center gap-4 p-6">
-        <div className="w-14 h-14 rounded-2xl bg-navy text-gold flex items-center justify-center shadow-md">
+        <div className="w-14 h-14 rounded-2xl bg-navy text-[#EA731A] flex items-center justify-center shadow-md">
           <Loader2 className="w-7 h-7 animate-spin" />
         </div>
         <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
@@ -394,10 +395,10 @@ export default function PerfilPage() {
   }
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6 pb-12">
+    <div className={`${subscriberStyles.workspace} max-w-[1440px] mx-auto w-full space-y-5 pb-10`}>
       {/* Cabeçalho Navy & Gold */}
-      <section className="rounded-2xl bg-navy text-white p-6 md:p-8 shadow-md">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-gold text-xs font-semibold uppercase tracking-wider mb-3">
+      <section className="rounded-2xl bg-white text-[#082446] border border-[#082446]/10 p-5 sm:p-6 shadow-[0_1px_2px_rgba(8,36,70,0.04)]">
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#EA731A]/12 text-[#B8540D] border border-[#EA731A]/25 text-xs font-semibold uppercase tracking-wider mb-3">
           <User className="w-3.5 h-3.5" />
           Conta &amp; Personalização • MOY
         </div>
@@ -419,7 +420,7 @@ export default function PerfilPage() {
             className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-4"
           >
             <div className="flex items-center gap-2.5 pb-2 border-b border-slate-100 dark:border-slate-800">
-              <div className="w-9 h-9 rounded-xl bg-cream dark:bg-slate-800 text-navy dark:text-gold flex items-center justify-center">
+              <div className="w-9 h-9 rounded-xl bg-cream dark:bg-slate-800 text-navy dark:text-[#EA731A] flex items-center justify-center">
                 <User className="w-4 h-4" />
               </div>
               <div>
@@ -468,7 +469,7 @@ export default function PerfilPage() {
 
             <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 pt-1">
               <span>Perfil de acesso:</span>
-              <span className="px-2.5 py-0.5 rounded-full font-bold uppercase bg-cream dark:bg-slate-800 text-navy dark:text-gold">
+              <span className="px-2.5 py-0.5 rounded-full font-bold uppercase bg-cream dark:bg-slate-800 text-navy dark:text-[#EA731A]">
                 {role === "admin" ? "Administrador" : "Estudante"}
               </span>
             </div>
@@ -511,7 +512,7 @@ export default function PerfilPage() {
           >
             <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-forest/10 dark:bg-emerald-950/40 text-forest dark:text-emerald-400 flex items-center justify-center">
+                <div className="w-9 h-9 rounded-xl bg-[#082446]/10 dark:bg-emerald-950/40 text-[#1CA45D] dark:text-emerald-400 flex items-center justify-center">
                   <Lock className="w-4 h-4" />
                 </div>
                 <div>
@@ -614,7 +615,7 @@ export default function PerfilPage() {
             <button
               type="submit"
               disabled={savingPassword}
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-forest text-white text-sm font-semibold hover:opacity-95 disabled:opacity-60 transition"
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#082446] text-white text-sm font-semibold hover:opacity-95 disabled:opacity-60 transition"
             >
               {savingPassword ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -635,7 +636,7 @@ export default function PerfilPage() {
             {/* 2. Metas Individuais Diárias & Ritmo de Estudo */}
             <div>
               <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
-                <div className="w-9 h-9 rounded-xl bg-cream dark:bg-slate-800 text-navy dark:text-gold flex items-center justify-center">
+                <div className="w-9 h-9 rounded-xl bg-cream dark:bg-slate-800 text-navy dark:text-[#EA731A] flex items-center justify-center">
                   <Target className="w-4 h-4" />
                 </div>
                 <div>
@@ -786,7 +787,7 @@ export default function PerfilPage() {
                   onClick={() => handleThemeSelect("light")}
                   className={`p-3.5 rounded-xl border text-left transition flex items-center gap-3 ${
                     theme === "light"
-                      ? "border-navy dark:border-gold bg-cream/70 dark:bg-slate-800 ring-2 ring-navy/20 dark:ring-gold/30"
+                      ? "border-navy dark:border-[#082446]/12 bg-cream/70 dark:bg-slate-800 ring-2 ring-navy/20 dark:ring-gold/30"
                       : "border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/50"
                   }`}
                 >
@@ -808,11 +809,11 @@ export default function PerfilPage() {
                   onClick={() => handleThemeSelect("dark")}
                   className={`p-3.5 rounded-xl border text-left transition flex items-center gap-3 ${
                     theme === "dark"
-                      ? "border-navy dark:border-gold bg-cream/70 dark:bg-slate-800 ring-2 ring-navy/20 dark:ring-gold/30"
+                      ? "border-navy dark:border-[#082446]/12 bg-cream/70 dark:bg-slate-800 ring-2 ring-navy/20 dark:ring-gold/30"
                       : "border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/50"
                   }`}
                 >
-                  <div className="w-9 h-9 rounded-lg bg-slate-800 text-gold flex items-center justify-center shrink-0">
+                  <div className="w-9 h-9 rounded-lg bg-slate-800 text-[#EA731A] flex items-center justify-center shrink-0">
                     <Moon className="w-4 h-4" />
                   </div>
                   <div>
@@ -830,7 +831,7 @@ export default function PerfilPage() {
                   onClick={() => handleThemeSelect("system")}
                   className={`p-3.5 rounded-xl border text-left transition flex items-center gap-3 ${
                     theme === "system"
-                      ? "border-navy dark:border-gold bg-cream/70 dark:bg-slate-800 ring-2 ring-navy/20 dark:ring-gold/30"
+                      ? "border-navy dark:border-[#082446]/12 bg-cream/70 dark:bg-slate-800 ring-2 ring-navy/20 dark:ring-gold/30"
                       : "border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/50"
                   }`}
                 >

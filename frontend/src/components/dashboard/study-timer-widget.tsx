@@ -100,7 +100,7 @@ export function StudyTimerWidget() {
               onClick={() => switchMode(m.id as TimerMode)}
               className={`btn btn-sm rounded-pill px-2.5 fw-bold ${
                 mode === m.id
-                  ? "btn-gold text-white"
+                  ? "btn-primary text-white"
                   : "btn-outline-light border-secondary text-cream opacity-75"
               }`}
               style={{ fontSize: "11px" }}
@@ -121,7 +121,7 @@ export function StudyTimerWidget() {
         <button
           type="button"
           onClick={() => setRunning((r) => !r)}
-          className="btn btn-gold text-white fw-extrabold px-4 d-inline-flex align-items-center gap-2"
+          className="btn btn-primary text-white fw-extrabold px-4 d-inline-flex align-items-center gap-2"
         >
           {running ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
           <span>{running ? "Pausar" : "Iniciar Sessão"}</span>
@@ -132,7 +132,7 @@ export function StudyTimerWidget() {
             setRunning(false);
             setSeconds(MODE_SECONDS[mode]);
           }}
-          className="btn btn-outline-light border-gold text-cream"
+          className="btn btn-outline-light border-[#082446]/12 text-cream"
           title="Reiniciar cronômetro"
         >
           <RotateCcw className="w-4 h-4" />
