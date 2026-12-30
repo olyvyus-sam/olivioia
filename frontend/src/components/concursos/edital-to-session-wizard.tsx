@@ -1117,7 +1117,7 @@ export function EditalToSessionWizard({
                   </h3>
                 </div>
                 <p className="small text-secondary mb-3">
-                  Plano <code>{generatedPlan.id}</code> criado com{" "}
+                  Seu plano foi criado com{" "}
                   <strong>{generatedPlan.items?.length || 0} sessão(ões)</strong> organizadas conforme sua
                   disponibilidade.
                 </p>
@@ -1127,8 +1127,21 @@ export function EditalToSessionWizard({
                     <div className="small fw-bold text-uppercase text-navy opacity-75">Primeira Sessão</div>
                     <div className="fw-extrabold text-navy">{firstSession.topic_title || "Sessão Inicial"}</div>
                     <div className="small text-secondary">
-                      {firstSession.discipline_name} • Tipo: {firstSession.item_type || "theory"} • ID:{" "}
-                      <code>{firstSession.id.slice(0, 8)}</code>
+                      {[
+                        firstSession.discipline_name,
+                        ({
+                          theory: "Estudo teórico",
+                          practice: "Prática com questões",
+                          questions: "Prática com questões",
+                          review: "Revisão",
+                          revision: "Revisão",
+                          mock: "Simulado",
+                          simulado: "Simulado",
+                          reading: "Leitura guiada",
+                        }[String(firstSession.item_type || "theory").toLowerCase()] || "Estudo orientado"),
+                      ]
+                        .filter(Boolean)
+                        .join(" • ")}
                     </div>
                   </div>
                 ) : null}
