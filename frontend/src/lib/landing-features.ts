@@ -12,7 +12,7 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
       keywords: [
         "teste gratis concurso ia",
         "experimentar plataforma concurso",
-        "Moy IA teste gratis",
+        "MOY teste grátis",
         "estudar para concurso com ia gratis",
       ],
     },
@@ -441,7 +441,7 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
     relatedLinks: [
       { label: "Questões de Concursos", href: "/questoes-de-concursos", description: "Treine item a item com comentários detalhados." },
       { label: "Plano de Estudos", href: "/plano-de-estudos", description: "Reajuste sua rotina com base no resultado dos simulados." },
-      { label: "Planos e Preços", href: "/planos", description: "Veja quais planos incluem Simulados Inteligentes ilimitados." },
+      { label: "Planos e Preços", href: "/planos", description: "Veja quais planos incluem Simulados Inteligentes e os limites de uso de cada plano." },
     ],
   },
 
@@ -453,7 +453,7 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
     seo: {
       title: "Inteligência Artificial para Concursos Públicos",
       description:
-        "Descubra como a MOY IA lê seu edital, personaliza seu plano de estudos, analisa bancas e tira dúvidas com base no seu material.",
+        "Descubra como a inteligência artificial da MOY lê seu edital, personaliza seu plano de estudos, analisa bancas e tira dúvidas com base no seu material.",
       keywords: [
         "inteligencia artificial para concursos",
         "ia para estudar para concurso",
@@ -461,17 +461,17 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
         "analise de edital com ia",
       ],
     },
-    kicker: "Tecnologia aplicada à aprovação • MOY IA",
+    kicker: "Tecnologia aplicada à aprovação • MOY",
     h1: "Inteligência artificial feita",
     h1Accent: "exclusivamente para concurseiros.",
     subtitle:
-      "Enquanto chats genéricos dão respostas soltas, a plataforma utiliza a MOY IA integrada ao seu edital, ao seu desempenho e aos seus próprios materiais de estudo.",
+      "Enquanto chats genéricos dão respostas soltas, a plataforma utiliza a inteligência artificial da MOY integrada ao seu edital, ao seu desempenho e aos seus próprios materiais de estudo.",
     primaryCtaLabel: "Estude com inteligência artificial",
     primaryCtaHref: "/planos",
     secondaryCtaLabel: "Ver plano de estudos",
     secondaryCtaHref: "/plano-de-estudos",
     trustBadges: [
-      "Tecnologia própria MOY IA",
+      "Tecnologia própria MOY",
       "Respostas baseadas no seu material",
       "Foco total em concursos brasileiros",
     ],
@@ -498,7 +498,7 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
         },
       ],
       metrics: [
-        { label: "Inteligência", value: "MOY IA", highlight: true },
+        { label: "Inteligência", value: "MOY", highlight: true },
         { label: "Base de resposta", value: "Seu edital + PDFs" },
         { label: "Disponibilidade", value: "24 horas" },
       ],
@@ -567,7 +567,7 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
     faqs: [
       {
         pergunta: "Qual inteligência artificial a MOY utiliza?",
-        resposta: "A MOY IA é uma solução de inteligência artificial própria, desenvolvida exclusivamente para concursos públicos brasileiros.",
+        resposta: "A inteligência artificial da MOY é uma solução própria, desenvolvida exclusivamente para concursos públicos brasileiros.",
       },
       {
         pergunta: "Preciso saber usar prompts ou entender de tecnologia?",
@@ -690,7 +690,7 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
       },
       {
         titulo: "Múltiplos editais conforme seu plano",
-        descricao: "Gerencie 1 edital no Trimestral, até 3 no Semestral ou editais ilimitados no Anual.",
+        descricao: "Gerencie 1 edital no Trimestral, até 3 no Semestral ou editais simultâneos ilimitados no Anual (uso justo).",
       },
     ],
     stepsTitle: "Como montar seu plano em minutos",
@@ -1008,7 +1008,7 @@ export const FEATURE_LANDING_PAGES: Record<string, LandingPageConfig> = {
     faqs: [
       {
         pergunta: "Quantas correções de redação cada plano inclui?",
-        resposta: "O Plano Trimestral inclui 2 correções por mês, o Plano Semestral inclui 8 correções por mês e o Plano Anual oferece correções ilimitadas.",
+        resposta: "O Plano Trimestral inclui 2 correções por mês, o Plano Semestral inclui 8 correções por mês e o Plano Anual oferece até 60 correções por mês em uso justo.",
       },
       {
         pergunta: "Quais critérios são avaliados na correção?",

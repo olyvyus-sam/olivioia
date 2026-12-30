@@ -289,7 +289,7 @@ async def accept_contract_and_start_checkout(
     if not current_user.is_active or access_state.get("state") == "ACCESS_BLOCKED":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Conta bloqueada administrativamente. Entre em contato com suporte@moy.ia.br.",
+            detail="Conta bloqueada administrativamente. Entre em contato pelos canais oficiais na área autenticada.",
         )
 
     code = body.plan_code.upper().strip()
@@ -759,6 +759,21 @@ async def admin_download_contract_pdf(
     return FileResponse(path=row["file_path"], filename=row["filename"], media_type="application/pdf")
 
 
+@router.post("/admin/versions/seed-moy-v1-1-draft")
+async def admin_seed_moy_v1_1_draft(
+    current_user: Annotated[User, Depends(require_admin_user("subscriptions:write"))],
+    db: AsyncSession = Depends(get_db),
+):
+    """Semeia o rascunho 1.1-MOY-DRAFT (não publica e não altera 1.0-MOY)."""
+    _require_admin(current_user)
+    from app.services.contracts_service import seed_moy_contract_v1_1_draft
+    try:
+        result = await seed_moy_contract_v1_1_draft(db)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return result
+
+
 @router.post("/admin/versions", status_code=status.HTTP_201_CREATED)
 async def admin_create_contract_draft(
     body: AdminPublishContractVersionRequest,
@@ -822,9 +837,17 @@ async def admin_update_contract_draft(
 async def _activate_contract_version(version_id: uuid.UUID, current_user: User, db: AsyncSession) -> dict:
     await ensure_contracts_schema(db)
     brand_slug = "assinatura-padrao-moy" if settings.BRAND_NAME.strip().casefold() == "moy" else "assinatura-padrao"
-    row = (await db.execute(sa_text("""SELECT cv.id,cv.template_id,cv.version,cv.status FROM contract_versions cv JOIN contract_templates ct ON ct.id=cv.template_id WHERE cv.id=:id AND ct.slug=:slug FOR UPDATE"""), {"id": str(version_id), "slug": brand_slug})).mappings().first()
+    row = (await db.execute(sa_text("""SELECT cv.id,cv.template_id,cv.version,cv.status,cv.content_template FROM contract_versions cv JOIN contract_templates ct ON ct.id=cv.template_id WHERE cv.id=:id AND ct.slug=:slug FOR UPDATE"""), {"id": str(version_id), "slug": brand_slug})).mappings().first()
     if not row:
         raise HTTPException(status_code=404, detail="Versão não encontrada.")
+    if "[DEFINIR" in (row.get("content_template") or ""):
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "UNRESOLVED_DRAFT_MARKERS",
+                "message": "Versão contém marcadores [DEFINIR] pendentes e não pode ser ativada/publicada.",
+            },
+        )
     await db.execute(sa_text("UPDATE contract_versions SET status='archived' WHERE template_id=:tid AND status='active' AND id<>:id"), {"tid": str(row["template_id"]), "id": str(version_id)})
     await db.execute(sa_text("UPDATE contract_versions SET status='active',published_by=:actor,published_at=NOW(),effective_at=NOW() WHERE id=:id"), {"id": str(version_id), "actor": current_user.email})
     await db.execute(sa_text("UPDATE contract_templates SET is_active=TRUE WHERE id=:tid"), {"tid": str(row["template_id"])})

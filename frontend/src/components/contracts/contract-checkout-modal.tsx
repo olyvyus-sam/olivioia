@@ -157,7 +157,7 @@ export function ContractCheckoutModal({
     win.document.write(`
       <html>
         <head>
-          <title>Minuta do Contrato — ${preview.plan_name} — Moy IA</title>
+          <title>Minuta do Contrato — ${preview.plan_name} — MOY</title>
           <style>
             body { font-family: Georgia, serif; max-width: 800px; margin: 32px auto; color: #111827; line-height: 1.6; font-size: 13pt; }
             pre { white-space: pre-wrap; font-family: inherit; }
@@ -356,7 +356,7 @@ export function ContractCheckoutModal({
                     className="form-check-label small fw-bold text-navy"
                     style={{ cursor: "pointer", lineHeight: 1.5 }}
                   >
-                    Li e aceito o Contrato de Prestação de Serviços do Moy IA e estou de acordo com as condições do plano selecionado.
+                    Li e aceito o Contrato de Prestação de Serviços da MOY (Mind Over Yesterday) e estou de acordo com as condições do plano selecionado.
                   </label>
                 </div>
                 <div className="small text-secondary mt-2 ps-4">
@@ -377,6 +377,15 @@ export function ContractCheckoutModal({
                     className="text-forest fw-semibold text-decoration-underline"
                   >
                     Política de Privacidade ({preview.privacy_version})
+                  </a>{" "}
+                  e a{" "}
+                  <a
+                    href="/politica-de-cancelamento-e-reembolso"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-forest fw-semibold text-decoration-underline"
+                  >
+                    Política de Cancelamento e Reembolso
                   </a>
                   . Seu aceite será registrado com data, hora e código de integridade SHA-256.
                 </div>

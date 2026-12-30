@@ -51,9 +51,9 @@ export default function PrivacidadeEDadosPage() {
             <div className="col-12 col-md-4">
               <div className="bg-white rounded-4 p-4 h-100 shadow-sm" style={{ border: "1px solid rgba(20,43,69,0.1)" }}>
                 <FileText size={22} className="text-forest mb-2" />
-                <h2 className="h6 fw-bold text-navy mb-2">Documentos oficiais (v1.0)</h2>
+                <h2 className="h6 fw-bold text-navy mb-2">Documentos jurídicos MOY</h2>
                 <p className="small text-muted mb-3">
-                  Consulte a íntegra dos nossos documentos jurídicos, atualizados em 5 de dezembro de 2026, com opção de impressão e PDF.
+                  Consulte os Termos de Uso, a Política de Privacidade e o rascunho da Política de Cancelamento e Reembolso. As versões comerciais aguardam aprovação do proprietário e revisão jurídica.
                 </p>
                 <div className="d-flex flex-wrap gap-2">
                   <Link href="/termos-de-uso" className="btn btn-sm btn-outline-navy fw-semibold">
@@ -61,6 +61,9 @@ export default function PrivacidadeEDadosPage() {
                   </Link>
                   <Link href="/politica-de-privacidade" className="btn btn-sm btn-outline-navy fw-semibold">
                     Política de Privacidade
+                  </Link>
+                  <Link href="/politica-de-cancelamento-e-reembolso" className="btn btn-sm btn-outline-navy fw-semibold">
+                    Cancelamento e Reembolso (rascunho)
                   </Link>
                 </div>
               </div>
@@ -73,9 +76,12 @@ export default function PrivacidadeEDadosPage() {
                 <p className="small text-muted mb-2">
                   Controlador: <strong>Olivio Pereira Ferreira</strong> (CNPJ 39.936.344/0001-42) — Rua Ernestina Monteiro Pordeus, 113, Manaíra, João Pessoa - PB.
                 </p>
-                <a href="mailto:suporte@moy.ia.br?subject=Privacidade%20e%20Prote%C3%A7%C3%A3o%20de%20Dados%20%E2%80%94%20LGPD" className="small fw-bold text-forest">
-                  suporte@moy.ia.br
-                </a>
+                <p className="small text-muted mb-2">
+                  O canal externo de privacidade está em processo de homologação e não é publicado até confirmação de recebimento. Enquanto isso, registre solicitações de titular na Central de Privacidade da área autenticada, com protocolo.
+                </p>
+                <Link href="/perfil#privacidade" className="small fw-bold text-forest">
+                  Central de Privacidade
+                </Link>
               </div>
             </div>
           </div>
@@ -110,7 +116,7 @@ export default function PrivacidadeEDadosPage() {
               <h2 className="h5 fw-bold text-navy mb-0">Inteligência artificial, parceiros e segurança</h2>
             </div>
             <p className="small text-charcoal mb-2" style={{ lineHeight: 1.7 }}>
-              Nesta fase institucional, os recursos de MOY IA ainda não estão disponíveis neste site.
+              Nesta fase institucional, os recursos de inteligência artificial da MOY ainda não estão disponíveis neste site.
             </p>
             <p className="small text-charcoal mb-0" style={{ lineHeight: 1.7 }}>
               Pagamentos são processados via AbacatePay; comunicações transacionais e campanhas opcionais utilizam infraestrutura autenticada (SPF, DKIM e DMARC) com descadastramento imediato. Você também pode gerenciar seus cookies em{" "}

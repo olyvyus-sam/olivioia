@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Annotated, Any, Dict, List, Optional
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select, text as sa_text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -28,6 +28,16 @@ from app.services.privacy_service import (
     record_consent_event,
     record_user_acceptance,
 )
+from app.services.cancellation_service import (
+    CancellationError,
+    apply_admin_action,
+    create_cancellation_request,
+    list_cancellations_admin,
+    list_user_cancellations,
+    register_manual_refund,
+)
+from app.services.commercial_rules import public_commercial_rules
+from app.services.legal_documents import LEGAL_DOC_TYPES, has_unresolved_markers
 
 router = APIRouter()
 
@@ -70,15 +80,30 @@ class DeleteAccountPayload(BaseModel):
 class CancelSubscriptionPayload(BaseModel):
     reason: str = Field(default="Solicitação do usuário", max_length=500)
     request_refund_cdc_art49: bool = False
+    idempotency_key: Optional[str] = Field(default=None, max_length=120)
 
 
 class AdminPublishDocumentPayload(BaseModel):
-    doc_type: str = Field(..., pattern="^(terms_of_use|privacy_policy)$")
-    version: str = Field(..., min_length=2, max_length=20)
+    doc_type: str = Field(..., pattern="^(terms_of_use|privacy_policy|cancellation_refund)$")
+    version: str = Field(..., min_length=2, max_length=32)
     title: str = Field(..., min_length=5, max_length=255)
     content_markdown: str = Field(..., min_length=40)
     change_summary: str = Field(..., min_length=5, max_length=1000)
     requires_reacceptance: bool = False
+    identifier: Optional[str] = Field(default=None, max_length=80)
+    history: Optional[str] = Field(default=None, max_length=2000)
+
+
+class AdminCancellationActionPayload(BaseModel):
+    action: str = Field(..., pattern="^(start_review|approve_cancellation|approve_refund|reject)$")
+    reason: Optional[str] = Field(default=None, max_length=1000)
+
+
+class AdminManualRefundPayload(BaseModel):
+    refund_reference: str = Field(..., min_length=3, max_length=160)
+    refund_method: str = Field(..., min_length=2, max_length=80)
+    refund_amount_cents: int = Field(..., gt=0)
+    proof_note: str = Field(..., min_length=5, max_length=1000)
 
 
 class AdminUpdateRequestPayload(BaseModel):
@@ -97,19 +122,26 @@ async def list_active_legal_documents(db: AsyncSession = Depends(get_db)):
     return await get_active_documents(db)
 
 
+@router.get("/commercial-rules")
+async def get_public_commercial_rules():
+    """Fonte única pública de regras comerciais (preços, PIX, trial, limites e cartão)."""
+    return public_commercial_rules()
+
+
 @router.get("/documents/{doc_type}/versions")
 async def list_document_versions(doc_type: str, db: AsyncSession = Depends(get_db)):
-    if doc_type not in ("terms_of_use", "privacy_policy"):
+    if doc_type not in LEGAL_DOC_TYPES:
         raise HTTPException(status_code=400, detail="Tipo de documento inválido.")
     await ensure_privacy_schema(db)
     rows = (
         await db.execute(
             sa_text("""
-                SELECT id, doc_type, version, title, content_sha256, change_summary,
-                       published_at, effective_at, status, requires_reacceptance
+                SELECT id, identifier, doc_type, version, title, content_sha256, change_summary,
+                       history, published_at, effective_at, status, requires_reacceptance,
+                       approved_by, approved_at
                 FROM legal_documents
                 WHERE doc_type = :dt
-                ORDER BY published_at DESC
+                ORDER BY published_at DESC NULLS LAST, created_at DESC
             """),
             {"dt": doc_type},
         )
@@ -117,15 +149,19 @@ async def list_document_versions(doc_type: str, db: AsyncSession = Depends(get_d
     return [
         {
             "id": str(r["id"]),
+            "identifier": r["identifier"],
             "doc_type": r["doc_type"],
             "version": r["version"],
             "title": r["title"],
             "content_sha256": r["content_sha256"],
             "change_summary": r["change_summary"],
+            "history": r["history"],
             "published_at": r["published_at"].isoformat() if r["published_at"] else None,
             "effective_at": r["effective_at"].isoformat() if r["effective_at"] else None,
             "status": r["status"],
             "requires_reacceptance": bool(r["requires_reacceptance"]),
+            "approved_by": r["approved_by"],
+            "approved_at": r["approved_at"].isoformat() if r["approved_at"] else None,
         }
         for r in rows
     ]
@@ -320,9 +356,10 @@ async def export_my_personal_data(
     return {
         "exported_at": datetime.now(timezone.utc).isoformat(),
         "controller": {
-            "name": "Moy IA — Olivio Pereira Ferreira",
+            "name": "MOY — Mind Over Yesterday (Olivio Pereira Ferreira)",
             "cnpj": "39.936.344/0001-42",
-            "contact": "suporte@olivio.com.br",
+            "contact": None,
+            "contact_status": "pending_homologation",
         },
         "profile": {
             "full_name": current_user.full_name,
@@ -406,73 +443,41 @@ async def request_subscription_cancellation(
     db: AsyncSession = Depends(get_db),
 ):
     """
-    Registra solicitação de cancelamento de assinatura e/ou direito de arrependimento (Art. 49 CDC - 7 dias).
-    Nunca nega automaticamente o direito de arrependimento em razão do uso prévio da plataforma.
+    Registra solicitação de cancelamento de assinatura e/ou direito de arrependimento (Art. 49 CDC - 7 dias)
+    no ciclo idempotente de cancelamento/reembolso manual. Nunca nega automaticamente o direito de
+    arrependimento pelo uso prévio e não executa estorno automático no gateway.
     """
     await ensure_privacy_schema(db)
-    now = datetime.now(timezone.utc)
-    active_sub = (
-        await db.execute(
-            select(Subscription)
-            .where(Subscription.user_id == current_user.id, Subscription.status == "active")
-            .order_by(Subscription.created_at.desc())
+    try:
+        result = await create_cancellation_request(
+            db,
+            current_user,
+            reason=body.reason,
+            request_refund_cdc_art49=body.request_refund_cdc_art49,
+            idempotency_key=body.idempotency_key,
         )
-    ).scalars().first()
-
-    within_7_days = False
-    if active_sub and active_sub.starts_at:
-        starts = active_sub.starts_at if active_sub.starts_at.tzinfo else active_sub.starts_at.replace(tzinfo=timezone.utc)
-        within_7_days = (now - starts) <= timedelta(days=7)
-
-    protocol = generate_protocol()
-    sla_days = SLA_DAYS_BY_CATEGORY["cancellation_refund"]
-    due_at = now + timedelta(days=sla_days)
-
-    desc = (
-        f"Solicitação de cancelamento de assinatura. "
-        f"Direito de arrependimento (Art. 49 CDC) solicitado: {'Sim' if body.request_refund_cdc_art49 else 'Não'}. "
-        f"Dentro do prazo de 7 dias: {'Sim' if within_7_days else 'A verificar'}. "
-        f"Motivo: {body.reason.strip()}"
-    )
-
-    await db.execute(
-        sa_text("""
-            INSERT INTO privacy_requests
-                (id, protocol, user_id, category, status, sla_days, due_at, description)
-            VALUES
-                (:id, :protocol, :uid, 'cancellation_refund', 'open', :sla, :due, :desc)
-        """),
-        {
-            "id": str(uuid.uuid4()),
-            "protocol": protocol,
-            "uid": str(current_user.id),
-            "sla": sla_days,
-            "due": due_at,
-            "desc": desc,
-        },
-    )
-
-    db.add(
-        SubscriptionEvent(
-            user_id=current_user.id,
-            event_type="USER_CANCELLATION_REQUESTED",
-            event_metadata={
-                "protocol": protocol,
-                "cdc_art49_requested": body.request_refund_cdc_art49,
-                "within_7_days": within_7_days,
-                "reason": body.reason.strip(),
-            },
+    except CancellationError as exc:
+        raise HTTPException(
+            status_code=exc.status_code,
+            detail={"code": exc.code, "message": str(exc)},
         )
+    result["within_7_days_cdc"] = result["within_withdrawal_window"]
+    result["automated_refund_supported"] = False
+    result["message"] = (
+        f"Solicitação registrada sob protocolo {result['protocol']} (status: {result['status']}). "
+        "A análise e o eventual reembolso seguem o fluxo administrativo controlado; "
+        "nenhum estorno automático é executado pelo gateway. Acompanhe o protocolo na área autenticada."
     )
-    await db.commit()
-    return {
-        "protocol": protocol,
-        "within_7_days_cdc": within_7_days,
-        "message": (
-            f"Solicitação registrada sob protocolo {protocol}. "
-            "Sua demanda será atendida prioritariamente via suporte@olivio.com.br respeitando integralmente o Art. 49 do CDC."
-        ),
-    }
+    return result
+
+
+@router.get("/me/cancellation-requests")
+async def list_my_cancellation_requests(
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: AsyncSession = Depends(get_db),
+):
+    await ensure_privacy_schema(db)
+    return await list_user_cancellations(db, current_user.id)
 
 
 @router.post("/me/delete-account")
@@ -540,7 +545,7 @@ async def delete_my_account(
     anon_suffix = str(current_user.id).split("-")[0]
     current_user.is_active = False
     current_user.full_name = f"Usuário Excluído ({anon_suffix})"
-    current_user.email = f"deleted_{anon_suffix}@anon.olivio.com.br"
+    current_user.email = f"deleted_{anon_suffix}@anon.moy.ia.br"
     current_user.cpf = None
 
     await db.commit()
@@ -569,10 +574,11 @@ async def get_admin_privacy_dashboard(
     docs = (
         await db.execute(
             sa_text("""
-                SELECT id, doc_type, version, title, content_sha256, change_summary,
-                       published_at, status, requires_reacceptance
+                SELECT id, identifier, doc_type, version, title, content_sha256, change_summary,
+                       history, published_at, status, requires_reacceptance,
+                       approved_by, approved_at
                 FROM legal_documents
-                ORDER BY doc_type, published_at DESC
+                ORDER BY doc_type, published_at DESC NULLS LAST, created_at DESC
             """)
         )
     ).mappings().all()
@@ -639,14 +645,18 @@ async def get_admin_privacy_dashboard(
         "documents": [
             {
                 "id": str(d["id"]),
+                "identifier": d["identifier"],
                 "doc_type": d["doc_type"],
                 "version": d["version"],
                 "title": d["title"],
                 "content_sha256": d["content_sha256"],
                 "change_summary": d["change_summary"],
+                "history": d["history"],
                 "published_at": d["published_at"].isoformat() if d["published_at"] else None,
                 "status": d["status"],
                 "requires_reacceptance": bool(d["requires_reacceptance"]),
+                "approved_by": d["approved_by"],
+                "approved_at": d["approved_at"].isoformat() if d["approved_at"] else None,
                 "accepted_users": acc_map.get((d["doc_type"], d["version"]), 0),
                 "pending_users": max(0, int(total_users) - acc_map.get((d["doc_type"], d["version"]), 0)),
             }
@@ -679,9 +689,34 @@ async def admin_publish_legal_document(
     current_user: Annotated[User, Depends(require_admin_user("privacy:write"))],
     db: AsyncSession = Depends(get_db),
 ):
-    """Publica uma nova versão imutável de Termos de Uso ou Política de Privacidade (arquivando a anterior sem sobrescrever)."""
+    """
+    Publica uma nova versão imutável de documento jurídico (arquivando a anterior sem
+    sobrescrever), registrando identificador, aprovador e histórico. Bloqueia textos
+    com marcadores abertos de rascunho (`{{...}}`, `[DEFINIR`) e versões duplicadas.
+    """
     _require_admin(current_user)
     await ensure_privacy_schema(db)
+
+    if has_unresolved_markers(body.content_markdown):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "UNRESOLVED_DRAFT_MARKERS",
+                "message": "Documento contém marcadores pendentes ({{...}} ou [DEFINIR]) e não pode ser publicado.",
+            },
+        )
+    version = body.version.strip()
+    duplicate = (
+        await db.execute(
+            sa_text("SELECT id FROM legal_documents WHERE doc_type = :dt AND version = :ver LIMIT 1"),
+            {"dt": body.doc_type, "ver": version},
+        )
+    ).scalar_one_or_none()
+    if duplicate:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "DOCUMENT_VERSION_EXISTS", "message": "Versão já existente; versões são imutáveis."},
+        )
 
     await db.execute(
         sa_text("UPDATE legal_documents SET status = 'archived' WHERE doc_type = :dt AND status = 'active'"),
@@ -690,27 +725,41 @@ async def admin_publish_legal_document(
 
     doc_id = str(uuid.uuid4())
     sha = compute_sha256(body.content_markdown)
+    identifier = (body.identifier or f"MOY-{body.doc_type.upper()}-{version}").strip()[:80]
+    history = (body.history or body.change_summary).strip()[:2000]
     await db.execute(
         sa_text("""
             INSERT INTO legal_documents
-                (id, doc_type, version, title, content_markdown, content_sha256,
-                 change_summary, published_at, effective_at, status, requires_reacceptance)
+                (id, identifier, doc_type, version, title, content_markdown, content_sha256,
+                 change_summary, history, published_at, effective_at, status,
+                 requires_reacceptance, approved_by, approved_at)
             VALUES
-                (:id, :dt, :ver, :title, :content, :sha, :summary, NOW(), NOW(), 'active', :reacc)
+                (:id, :identifier, :dt, :ver, :title, :content, :sha, :summary, :history,
+                 NOW(), NOW(), 'active', :reacc, :approved_by, NOW())
         """),
         {
             "id": doc_id,
+            "identifier": identifier,
             "dt": body.doc_type,
-            "ver": body.version.strip(),
+            "ver": version,
             "title": body.title.strip(),
             "content": body.content_markdown,
             "sha": sha,
             "summary": body.change_summary.strip(),
+            "history": history,
             "reacc": bool(body.requires_reacceptance),
+            "approved_by": current_user.email,
         },
     )
     await db.commit()
-    return {"id": doc_id, "version": body.version.strip(), "content_sha256": sha, "status": "active"}
+    return {
+        "id": doc_id,
+        "identifier": identifier,
+        "version": version,
+        "content_sha256": sha,
+        "status": "active",
+        "approved_by": current_user.email,
+    }
 
 
 @router.patch("/admin/requests/{protocol}")
@@ -746,3 +795,74 @@ async def admin_update_privacy_request(
         raise HTTPException(status_code=404, detail="Protocolo não encontrado.")
     await db.commit()
     return {"updated": True, "protocol": protocol, "status": body.status}
+
+
+# ==============================================================================
+# GESTÃO ADMINISTRATIVA DE CANCELAMENTO / ARREPENDIMENTO / REEMBOLSO MANUAL
+# ==============================================================================
+
+@router.get("/admin/cancellations")
+async def admin_list_cancellation_requests(
+    current_user: Annotated[User, Depends(require_admin_user("privacy:read"))],
+    status_filter: Optional[str] = Query(default=None, alias="status"),
+    limit: int = Query(default=100, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    db: AsyncSession = Depends(get_db),
+):
+    _require_admin(current_user)
+    await ensure_privacy_schema(db)
+    return await list_cancellations_admin(db, status=status_filter, limit=limit, offset=offset)
+
+
+@router.patch("/admin/cancellations/{protocol}")
+async def admin_apply_cancellation_action(
+    protocol: str,
+    body: AdminCancellationActionPayload,
+    current_user: Annotated[User, Depends(require_admin_user("finance:write"))],
+    db: AsyncSession = Depends(get_db),
+):
+    """Transições administrativas explícitas; nenhuma executa estorno no gateway."""
+    _require_admin(current_user)
+    await ensure_privacy_schema(db)
+    try:
+        return await apply_admin_action(
+            db,
+            protocol,
+            body.action,
+            actor_email=current_user.email,
+            actor_id=current_user.id,
+            reason=body.reason,
+        )
+    except CancellationError as exc:
+        raise HTTPException(
+            status_code=exc.status_code,
+            detail={"code": exc.code, "message": str(exc)},
+        )
+
+
+@router.post("/admin/cancellations/{protocol}/manual-refund")
+async def admin_register_manual_refund(
+    protocol: str,
+    body: AdminManualRefundPayload,
+    current_user: Annotated[User, Depends(require_admin_user("finance:refund"))],
+    db: AsyncSession = Depends(get_db),
+):
+    """Registra comprovante/referência de estorno manual; não chama gateway de pagamento."""
+    _require_admin(current_user)
+    await ensure_privacy_schema(db)
+    try:
+        return await register_manual_refund(
+            db,
+            protocol,
+            refund_reference=body.refund_reference,
+            refund_method=body.refund_method,
+            refund_amount_cents=body.refund_amount_cents,
+            proof_note=body.proof_note,
+            actor_email=current_user.email,
+            actor_id=current_user.id,
+        )
+    except CancellationError as exc:
+        raise HTTPException(
+            status_code=exc.status_code,
+            detail={"code": exc.code, "message": str(exc)},
+        )

@@ -1,4 +1,7 @@
-export const CONTACT_EMAIL = "olivioai.concursos@gmail.com";
+// Nenhum e-mail/WhatsApp externo está publicado enquanto os canais oficiais
+// não forem homologados (confirmação de existência e funcionamento).
+export const CONTACT_EMAIL = "";
+export const CONTACT_CHANNEL_LABEL = "Canais oficiais em homologação";
 
 export const CONTACT_SUBJECTS = [
   "Informações sobre a plataforma",
@@ -20,7 +23,7 @@ export type ContactSubject = (typeof CONTACT_SUBJECTS)[number];
  */
 export type ContactDeliveryMode = "mailto" | "api";
 
-export const CONTACT_DELIVERY_MODE: ContactDeliveryMode = "mailto";
+export const CONTACT_DELIVERY_MODE: ContactDeliveryMode = "api";
 
 export const CONTACT_LIMITS = {
   nameMin: 3,
@@ -145,7 +148,7 @@ export function buildContactMailtoUrl(
   const subject = sanitizeContactText(values.subject);
   const message = sanitizeContactText(values.message);
 
-  const mailSubject = `[OLIVIO AI] ${subject} — ${fullName}`;
+  const mailSubject = `[MOY] ${subject} — ${fullName}`;
   const mailBody = [
     `Nome completo: ${fullName}`,
     `E-mail para retorno: ${email}`,
@@ -155,9 +158,12 @@ export function buildContactMailtoUrl(
     message,
     "",
     "---",
-    "Enviado via formulário de contato da plataforma OLIVIO AI (olivio.com.br)",
+    "Enviado via formulário de contato da plataforma MOY (moy.ia.br)",
   ].join("\r\n");
 
+  if (!CONTACT_EMAIL) {
+    return "#canal-em-homologacao";
+  }
   return `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(
     mailSubject
   )}&body=${encodeURIComponent(mailBody)}`;

@@ -43,16 +43,42 @@ interface AdminPrivacyDashboard {
   }>;
 }
 
+interface AdminCancellationRow {
+  protocol: string;
+  status: string;
+  request_type: string;
+  reason: string;
+  within_withdrawal_window: boolean;
+  amount_paid_cents: number | null;
+  payment_method: string | null;
+  decision: string | null;
+  approved_by: string | null;
+  refund_reference: string | null;
+  refund_amount_cents: number | null;
+  refund_completed_at: string | null;
+  created_at: string | null;
+  user_email?: string | null;
+  user_name?: string | null;
+  withdrawal_deadline_at?: string | null;
+}
+
 export default function GestaoPrivacidadePage() {
   const [data, setData] = useState<AdminPrivacyDashboard | null>(null);
+  const [cancellations, setCancellations] = useState<AdminCancellationRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [cancelBusyProtocol, setCancelBusyProtocol] = useState<string | null>(null);
+  const [refundProtocol, setRefundProtocol] = useState<string | null>(null);
+  const [refundReference, setRefundReference] = useState("");
+  const [refundMethod, setRefundMethod] = useState("PIX");
+  const [refundAmount, setRefundAmount] = useState("");
+  const [refundProof, setRefundProof] = useState("");
 
   // Novo documento
   const [showNewDoc, setShowNewDoc] = useState(false);
-  const [docType, setDocType] = useState<"terms_of_use" | "privacy_policy">("terms_of_use");
+  const [docType, setDocType] = useState<"terms_of_use" | "privacy_policy" | "cancellation_refund">("terms_of_use");
   const [docVersion, setDocVersion] = useState("1.1");
-  const [docTitle, setDocTitle] = useState("Termos de Uso — Moy IA");
+  const [docTitle, setDocTitle] = useState("Termos de Uso — MOY");
   const [docSummary, setDocSummary] = useState("");
   const [docContent, setDocContent] = useState("");
   const [requiresReacc, setRequiresReacc] = useState(false);
@@ -68,8 +94,12 @@ export default function GestaoPrivacidadePage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetchAdminApi<AdminPrivacyDashboard>("/privacy/admin/dashboard");
+      const [res, cancellationRows] = await Promise.all([
+        fetchAdminApi<AdminPrivacyDashboard>("/privacy/admin/dashboard"),
+        fetchAdminApi<AdminCancellationRow[]>("/privacy/admin/cancellations").catch(() => []),
+      ]);
       setData(res);
+      setCancellations(Array.isArray(cancellationRows) ? cancellationRows : []);
     } catch (err: any) {
       setError(err?.message || "Erro ao carregar painel de privacidade.");
     } finally {
@@ -124,6 +154,66 @@ export default function GestaoPrivacidadePage() {
       alert(err?.message || "Erro ao atualizar solicitação.");
     } finally {
       setSavingReq(false);
+    }
+  };
+
+  const handleCancellationAction = async (protocol: string, action: string) => {
+    let reason: string | null = null;
+    if (action === "reject" || action === "approve_refund") {
+      reason = window.prompt(
+        action === "reject"
+          ? "Justificativa da rejeição (obrigatória):"
+          : "Justificativa da análise (obrigatória fora dos 7 dias; opcional dentro):"
+      );
+      if (action === "reject" && !reason) return;
+    }
+    if (!window.confirm(`Confirmar ação administrativa "${action}" no protocolo ${protocol}? Nenhum estorno automático será executado.`)) {
+      return;
+    }
+    setCancelBusyProtocol(protocol);
+    try {
+      await fetchAdminApi(`/privacy/admin/cancellations/${protocol}`, {
+        method: "PATCH",
+        body: JSON.stringify({ action, reason: reason || undefined }),
+      });
+      await loadDashboard();
+    } catch (err: any) {
+      alert(err?.message || "Erro ao atualizar protocolo de cancelamento.");
+    } finally {
+      setCancelBusyProtocol(null);
+    }
+  };
+
+  const handleRegisterManualRefund = async (e: React.FormEvent, protocol: string) => {
+    e.preventDefault();
+    const cents = Math.round(Number(refundAmount.replace(",", ".")) * 100);
+    if (!Number.isFinite(cents) || cents <= 0) {
+      alert("Informe o valor do estorno manual em reais.");
+      return;
+    }
+    if (!window.confirm(`Registrar estorno MANUAL de R$ ${(cents / 100).toFixed(2)} para ${protocol}? O gateway não será acionado.`)) {
+      return;
+    }
+    setCancelBusyProtocol(protocol);
+    try {
+      await fetchAdminApi(`/privacy/admin/cancellations/${protocol}/manual-refund`, {
+        method: "POST",
+        body: JSON.stringify({
+          refund_reference: refundReference.trim(),
+          refund_method: refundMethod.trim(),
+          refund_amount_cents: cents,
+          proof_note: refundProof.trim(),
+        }),
+      });
+      setRefundProtocol(null);
+      setRefundReference("");
+      setRefundAmount("");
+      setRefundProof("");
+      await loadDashboard();
+    } catch (err: any) {
+      alert(err?.message || "Erro ao registrar estorno manual.");
+    } finally {
+      setCancelBusyProtocol(null);
     }
   };
 
@@ -196,11 +286,12 @@ export default function GestaoPrivacidadePage() {
                   <div className="col-12 col-md-4">
                     <select
                       value={docType}
-                      onChange={(e) => setDocType(e.target.value as "terms_of_use" | "privacy_policy")}
+                      onChange={(e) => setDocType(e.target.value as "terms_of_use" | "privacy_policy" | "cancellation_refund")}
                       className="form-select form-select-sm"
                     >
                       <option value="terms_of_use">Termos de Uso</option>
                       <option value="privacy_policy">Política de Privacidade</option>
+                      <option value="cancellation_refund">Política de Cancelamento e Reembolso</option>
                     </select>
                   </div>
                   <div className="col-12 col-md-2">
@@ -289,6 +380,182 @@ export default function GestaoPrivacidadePage() {
                 </tbody>
               </table>
             </div>
+          </div>
+
+          {/* Ciclo de cancelamento / arrependimento / reembolso manual */}
+          <div className="bg-white rounded-4 p-4 border shadow-sm">
+            <h2 className="h6 fw-extrabold text-navy mb-1">Cancelamentos, Arrependimentos e Reembolsos Manuais ({cancellations.length})</h2>
+            <p className="small text-muted mb-3">
+              Estorno automatizado não suportado pelo gateway. A aprovação de reembolso apenas habilita o registro manual com referência e comprovante; a aprovação de cancelamento não gera reembolso.
+            </p>
+            {cancellations.length === 0 ? (
+              <p className="small text-muted mb-0">Nenhuma solicitação de cancelamento registrada.</p>
+            ) : (
+              <div className="table-responsive">
+                <table className="table table-sm align-middle small mb-0">
+                  <thead>
+                    <tr className="text-muted">
+                      <th>Protocolo</th>
+                      <th>Titular</th>
+                      <th>Tipo / Janela</th>
+                      <th>Status</th>
+                      <th>Valor / Reembolso</th>
+                      <th>Ações</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {cancellations.map((c) => (
+                      <tr key={c.protocol}>
+                        <td className="font-monospace fw-bold">{c.protocol}</td>
+                        <td>
+                          <div>{c.user_name || "—"}</div>
+                          <div className="text-muted" style={{ fontSize: "0.75rem" }}>{c.user_email}</div>
+                        </td>
+                        <td>
+                          <div className="fw-semibold">{c.request_type}</div>
+                          <div className="text-muted" style={{ fontSize: "0.75rem" }}>
+                            {c.within_withdrawal_window ? "Dentro de 7 dias" : "Fora da janela / a analisar"}
+                          </div>
+                        </td>
+                        <td><span className="badge bg-navy text-gold">{c.status}</span></td>
+                        <td>
+                          <div>{c.amount_paid_cents != null ? `R$ ${(c.amount_paid_cents / 100).toFixed(2)}` : "—"}</div>
+                          {c.refund_reference && (
+                            <div className="text-success" style={{ fontSize: "0.75rem" }}>
+                              Manual: {c.refund_reference}
+                            </div>
+                          )}
+                        </td>
+                        <td>
+                          {c.status === "requested" && (
+                            <div className="d-flex flex-wrap gap-1">
+                              <button
+                                type="button"
+                                disabled={cancelBusyProtocol === c.protocol}
+                                onClick={() => handleCancellationAction(c.protocol, "start_review")}
+                                className="btn btn-xs btn-outline-secondary"
+                              >
+                                Analisar
+                              </button>
+                              <button
+                                type="button"
+                                disabled={cancelBusyProtocol === c.protocol}
+                                onClick={() => handleCancellationAction(c.protocol, "approve_cancellation")}
+                                className="btn btn-xs btn-outline-navy"
+                              >
+                                Aprovar cancelamento
+                              </button>
+                              <button
+                                type="button"
+                                disabled={cancelBusyProtocol === c.protocol}
+                                onClick={() => handleCancellationAction(c.protocol, "approve_refund")}
+                                className="btn btn-xs btn-navy"
+                              >
+                                Aprovar reembolso
+                              </button>
+                              <button
+                                type="button"
+                                disabled={cancelBusyProtocol === c.protocol}
+                                onClick={() => handleCancellationAction(c.protocol, "reject")}
+                                className="btn btn-xs btn-outline-danger"
+                              >
+                                Rejeitar
+                              </button>
+                            </div>
+                          )}
+                          {c.status === "under_review" && (
+                            <div className="d-flex flex-wrap gap-1">
+                              <button
+                                type="button"
+                                disabled={cancelBusyProtocol === c.protocol}
+                                onClick={() => handleCancellationAction(c.protocol, "approve_cancellation")}
+                                className="btn btn-xs btn-outline-navy"
+                              >
+                                Aprovar cancelamento
+                              </button>
+                              <button
+                                type="button"
+                                disabled={cancelBusyProtocol === c.protocol}
+                                onClick={() => handleCancellationAction(c.protocol, "approve_refund")}
+                                className="btn btn-xs btn-navy"
+                              >
+                                Aprovar reembolso
+                              </button>
+                              <button
+                                type="button"
+                                disabled={cancelBusyProtocol === c.protocol}
+                                onClick={() => handleCancellationAction(c.protocol, "reject")}
+                                className="btn btn-xs btn-outline-danger"
+                              >
+                                Rejeitar
+                              </button>
+                            </div>
+                          )}
+                          {c.status === "approved_pending_manual_refund" && (
+                            <div className="d-flex flex-column gap-2" style={{ minWidth: "260px" }}>
+                              {refundProtocol === c.protocol ? (
+                                <form onSubmit={(e) => handleRegisterManualRefund(e, c.protocol)} className="d-flex flex-column gap-1">
+                                  <input
+                                    required
+                                    className="form-control form-control-sm"
+                                    placeholder="Referência/comprovante do estorno"
+                                    value={refundReference}
+                                    onChange={(e) => setRefundReference(e.target.value)}
+                                  />
+                                  <div className="d-flex gap-1">
+                                    <input
+                                      required
+                                      className="form-control form-control-sm"
+                                      placeholder="Meio (PIX)"
+                                      value={refundMethod}
+                                      onChange={(e) => setRefundMethod(e.target.value)}
+                                    />
+                                    <input
+                                      required
+                                      className="form-control form-control-sm"
+                                      placeholder="Valor (R$)"
+                                      inputMode="decimal"
+                                      value={refundAmount}
+                                      onChange={(e) => setRefundAmount(e.target.value)}
+                                    />
+                                  </div>
+                                  <input
+                                    required
+                                    className="form-control form-control-sm"
+                                    placeholder="Nota do comprovante (obrigatória)"
+                                    value={refundProof}
+                                    onChange={(e) => setRefundProof(e.target.value)}
+                                  />
+                                  <div className="d-flex gap-1">
+                                    <button type="submit" disabled={cancelBusyProtocol === c.protocol} className="btn btn-xs btn-navy">
+                                      Confirmar estorno manual
+                                    </button>
+                                    <button type="button" onClick={() => setRefundProtocol(null)} className="btn btn-xs btn-outline-secondary">
+                                      Cancelar
+                                    </button>
+                                  </div>
+                                </form>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setRefundProtocol(c.protocol);
+                                    setRefundAmount(c.amount_paid_cents ? (c.amount_paid_cents / 100).toFixed(2) : "");
+                                  }}
+                                  className="btn btn-xs btn-navy"
+                                >
+                                  Registrar estorno manual
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
 
           {/* Solicitações de Titulares (DSAR) */}

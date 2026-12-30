@@ -38,7 +38,7 @@ export function MaintenanceScreen({
   startedAt,
   estimatedReturnAt,
   studentAreaOperational,
-  supportChannel = "suporte@moy.ia.br",
+  supportChannel,
   preview = false,
   onRetry,
 }: MaintenanceScreenProps) {
@@ -189,15 +189,19 @@ export function MaintenanceScreen({
         >
           <div className="d-inline-flex align-items-center gap-2">
             <Mail size={14} style={{ color: "#EA731A" }} />
-            <span>
-              Atendimento oficial:{" "}
-              <a
-                href={`mailto:${supportChannel}`}
-                style={{ color: "#F4F1E8", textDecoration: "underline" }}
-              >
-                {supportChannel}
-              </a>
-            </span>
+            {supportChannel ? (
+              <span>
+                Atendimento oficial:{" "}
+                <a
+                  href={`mailto:${supportChannel}`}
+                  style={{ color: "#F4F1E8", textDecoration: "underline" }}
+                >
+                  {supportChannel}
+                </a>
+              </span>
+            ) : (
+              <span>Canais oficiais de atendimento em processo de homologação.</span>
+            )}
           </div>
           <div>
             MOY — Mind Over Yesterday • Plataforma de Inteligência Estratégica para Concursos

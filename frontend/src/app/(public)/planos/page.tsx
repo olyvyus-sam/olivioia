@@ -51,7 +51,7 @@ const PLANOS_CONFIG: LandingPageConfig = {
       },
       {
         title: "Plano Anual — R$ 399,90 (R$ 359,91 no PIX)",
-        detail: "Tudo do plano semestral + editais ilimitados, Correção de Redação e Discursivas ilimitada, Resumos em Áudio e Pausa na Assinatura por até 30 Dias.",
+        detail: "Tudo do plano semestral + editais simultâneos ilimitados, até 60 correções de Redação e Discursivas/mês (uso justo), Resumos em Áudio e Pausa na Assinatura por até 30 Dias.",
         tag: "Melhor custo-benefício",
       },
     ],
@@ -70,7 +70,7 @@ const PLANOS_CONFIG: LandingPageConfig = {
     },
     {
       problema: "Gastar centenas de reais em correções avulsas de redação para concursos.",
-      solucao: "O Plano Semestral inclui 8 correções/mês e o Plano Anual libera correções ilimitadas de redação IA.",
+      solucao: "O Plano Semestral inclui até 8 correções/mês e o Plano Anual libera até 60 correções de redação IA/mês em uso justo.",
     },
     {
       problema: "Assinar sem ter certeza se vai gostar da interface e dos recursos.",
@@ -85,7 +85,7 @@ const PLANOS_CONFIG: LandingPageConfig = {
     },
     {
       titulo: "Evolução progressiva clara",
-      descricao: "O Semestral entrega tudo do Trimestral + novos recursos; o Anual entrega tudo do Semestral + acesso ilimitado.",
+      descricao: "O Semestral entrega tudo do Trimestral + novos recursos; o Anual entrega tudo do Semestral + recursos completos, com uso justo informado.",
     },
     {
       titulo: "Acesso imediato após confirmação",
@@ -125,11 +125,11 @@ const PLANOS_CONFIG: LandingPageConfig = {
   faqs: [
     {
       pergunta: "Quais são as formas de pagamento aceitas?",
-      resposta: "Aceitamos pagamento antecipado via PIX pelo checkout seguro integrado (AbacatePay), com 5%, 8% ou 10% de desconto conforme o plano escolhido e sem renovação automática surpresa.",
+      resposta: "No lançamento comercial, o pagamento será antecipado via PIX pelo checkout seguro integrado (AbacatePay), com 5%, 8% ou 10% de desconto conforme o plano escolhido, pagamento único e sem renovação automática. O teste gratuito e as assinaturas serão habilitados somente após as aprovações e configurações produtivas pendentes.",
     },
     {
       pergunta: "Qual plano tem o melhor custo-benefício?",
-      resposta: "O Plano Anual sai por R$ 359,91 no PIX (menos de R$ 1,00 por dia), liberando editais ilimitados, Correção de Redação e Discursivas ilimitada, Resumos em Áudio e Pausa na Assinatura por até 30 Dias.",
+      resposta: "O Plano Anual sai por R$ 359,91 no PIX (menos de R$ 1,00 por dia), liberando editais simultâneos ilimitados, até 60 correções de Redação e Discursivas/mês em uso justo, Resumos em Áudio e Pausa na Assinatura por até 30 Dias.",
     },
     {
       pergunta: "Posso começar pelos 7 dias grátis antes de escolher um plano?",

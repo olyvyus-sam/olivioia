@@ -1,4 +1,4 @@
-const BASE_SITE_URL = process.env.NEXT_PUBLIC_MOY_INSTITUTIONAL === "true" ? "https://moy.ia.br" : "https://olivio.com.br";
+const BASE_SITE_URL = "https://moy.ia.br";
 import type { OlivioModuleKey } from "@/components/ui/module-icon";
 
 export interface LandingFaqItem {
@@ -88,7 +88,7 @@ export interface GoogleAdsSitelink {
 export const GOOGLE_ADS_SITELINKS: GoogleAdsSitelink[] = [
   {
     titulo: "Experimente Grátis",
-    descricao1: "Conheça o Moy IA",
+    descricao1: "Conheça a MOY",
     descricao2: "Comece a estudar com IA",
     url: `${BASE_SITE_URL}/teste-gratis`,
     path: "/teste-gratis",

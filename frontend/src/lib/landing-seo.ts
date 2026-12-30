@@ -2,9 +2,8 @@ import type { Metadata } from "next";
 import type { LandingPageConfig } from "./landing-types";
 
 export function buildLandingMetadata(config: LandingPageConfig): Metadata {
-  const IS_MOY = process.env.NEXT_PUBLIC_MOY_INSTITUTIONAL === "true";
-  const SITE_URL = IS_MOY ? "https://moy.ia.br" : "https://olivio.com.br";
-  const SITE_NAME = IS_MOY ? "MOY" : "Moy IA";
+  const SITE_URL = "https://moy.ia.br";
+  const SITE_NAME = "MOY";
   const fullUrl = `${SITE_URL}${config.canonicalPath}`;
   return {
     title: config.seo.title,

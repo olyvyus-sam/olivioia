@@ -12,11 +12,9 @@ interface TechnicalSupportTriggerProps {
 }
 
 const DEFAULT_CONFIG: SupportIntegrationConfig = {
-  mode: "chat",
-  label: "Suporte Técnico",
-  badgeText: "WhatsApp",
-  href: "https://wa.me/541168888202?text=Ol%C3%A1!%20Preciso%20de%20suporte%20t%C3%A9cnico%20no%20Ol%C3%ADvio%20AI.",
-  ariaDescription: "Atendimento de suporte técnico via WhatsApp (+54 11 6888-8202)",
+  mode: "coming_soon",
+  label: "Suporte Técnico (em homologação)",
+  ariaDescription: "Canal de suporte técnico em processo de homologação; nenhum e-mail ou WhatsApp externo está publicado.",
 };
 
 export function TechnicalSupportTrigger({
@@ -25,7 +23,7 @@ export function TechnicalSupportTrigger({
   const label = config.label ?? DEFAULT_CONFIG.label;
   const badgeText = config.badgeText ?? DEFAULT_CONFIG.badgeText;
 
-  // Link externo ativo (WhatsApp / Central de Ajuda)
+  // Link externo ativo somente quando o canal for homologado e configurado
   if (config.mode !== "coming_soon" && config.href) {
     return (
       <a

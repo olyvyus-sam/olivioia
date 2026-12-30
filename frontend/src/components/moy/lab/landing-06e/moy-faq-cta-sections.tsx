@@ -59,9 +59,9 @@ const FAQ_ITEMS: FaqItem[] = [
     id: "faq-pagamento",
     question: "Como funcionam os descontos no PIX e as formas de pagamento?",
     answer:
-      "As assinaturas ainda não estão disponíveis e serão liberadas no lançamento comercial da MOY, sem data anunciada nesta fase. As condições confirmadas para a abertura comercial são PIX com descontos progressivos (5% no Trimestral, 8% no Semestral e 10% no Anual — válido 1× por CPF) e checkout seguro via AbacatePay.",
+      "As assinaturas ainda não estão disponíveis e serão liberadas no lançamento comercial da MOY, sem data anunciada nesta fase. As condições previstas para a abertura comercial são PIX com descontos progressivos (5% no Trimestral, 8% no Semestral e 10% no Anual — válido 1× por CPF) e checkout seguro via AbacatePay.",
     pendingNote:
-      "A confirmar para a MOY: condições de pagamento no cartão de crédito, parcelamento, renovação, cancelamento e reembolso.",
+      "A confirmar para a MOY: habilitação do cartão de crédito/parcelamento e aprovação dos documentos comerciais (Termos, Privacidade e Política de Cancelamento e Reembolso em rascunho).",
   },
   {
     id: "faq-celular",
@@ -69,7 +69,7 @@ const FAQ_ITEMS: FaqItem[] = [
     answer:
       "Confirmado: a plataforma é totalmente responsiva e funciona diretamente no navegador em qualquer dispositivo.",
     pendingNote:
-      "A confirmar para a MOY: a referência da Moy IA cita instalação como aplicativo (PWA); a disponibilidade do modo aplicativo no lançamento ainda precisa de confirmação.",
+      "A confirmar para a MOY: a referência histórica (Moy IA) cita instalação como aplicativo (PWA); a disponibilidade do modo aplicativo no lançamento ainda precisa de confirmação.",
   },
 ];
 

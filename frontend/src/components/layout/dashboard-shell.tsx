@@ -294,7 +294,7 @@ export function DashboardShell({
                   <button type="button" onClick={() => router.push("/assinatura")} className="underline hover:text-[#082446]">Minha assinatura</button>
                   <button type="button" onClick={() => router.push("/perfil")} className="underline hover:text-[#082446]">Minha conta</button>
                   <button type="button" onClick={() => router.push("/privacidade-e-dados")} className="underline hover:text-[#082446]">Privacidade e dados</button>
-                  <a href="mailto:suporte@moy.ia.br" className="underline hover:text-[#082446]">Suporte</a>
+                  <button type="button" onClick={() => router.push("/contato")} className="underline hover:text-[#082446]">Suporte</button>
                 </div>
                 <button type="button" data-testid="trial-modal-logout-btn" onClick={async () => { try { await fetchApi("/auth/logout", { method: "POST" }); } catch { /* logout segue para login */ } router.push("/login"); }} className="font-bold text-[#082446] hover:text-[#EA731A]">Sair da conta</button>
               </div>

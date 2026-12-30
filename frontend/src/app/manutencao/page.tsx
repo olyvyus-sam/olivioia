@@ -75,7 +75,6 @@ export default async function MaintenancePage({
       startedAt={isPreview ? null : (scopeData?.scheduled_start_at || scopeData?.updated_at)}
       estimatedReturnAt={isPreview ? (previewReturn || null) : scopeData?.estimated_return_at}
       studentAreaOperational={studentAreaOperational}
-      supportChannel="suporte@moy.ia.br"
     />
   );
 }

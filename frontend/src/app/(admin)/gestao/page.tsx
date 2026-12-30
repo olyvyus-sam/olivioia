@@ -139,7 +139,7 @@ export default function GestaoOverviewPage() {
               className="badge rounded-pill px-3 py-1.5 fw-bold mb-2"
               style={{ backgroundColor: "rgba(23, 77, 58, 0.9)", color: "#DFC079", fontSize: "0.78rem" }}
             >
-              Painel Gerencial Completo • Moy IA
+              Painel Gerencial Completo • MOY
             </span>
             <h1 className="h2 fw-extrabold mb-1" style={{ color: "#F4F1E8" }}>
               Visão Geral Executiva

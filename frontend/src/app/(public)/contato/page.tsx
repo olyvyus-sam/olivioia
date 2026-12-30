@@ -3,7 +3,6 @@ import Link from "next/link";
 import { Mail, ShieldCheck, FileText } from "lucide-react";
 import { PublicHeader } from "@/components/marketing/public-header";
 import { PublicFooter } from "@/components/marketing/public-footer";
-import { TechnicalSupportTrigger } from "@/components/layout/technical-support-trigger";
 
 export const metadata: Metadata = {
   title: "Contato e Suporte Oficial",
@@ -37,7 +36,6 @@ export default function ContatoPage() {
           contactPoint: {
             "@type": "ContactPoint",
             contactType: "customer support",
-            email: "suporte@moy.ia.br",
             availableLanguage: ["Portuguese"],
           },
         },
@@ -81,13 +79,13 @@ export default function ContatoPage() {
               <div className="col-12 col-md-6">
                 <div className="h-100 bg-white rounded-4 p-4 shadow-sm" style={{ border: "1px solid rgba(20, 43, 69, 0.1)" }}>
                   <Mail size={22} className="text-forest mb-2" aria-hidden="true" />
-                  <h2 className="h5 fw-bold text-navy font-display">E-mail Institucional e Atendimento</h2>
+                  <h2 className="h5 fw-bold text-navy font-display">Canais Oficiais em Homologação</h2>
                   <p className="small text-secondary mb-3" style={{ lineHeight: 1.65 }}>
-                    Para dúvidas comerciais, parcerias, financeiro ou atendimento geral:
+                    Os canais oficiais de atendimento (e-mail, privacidade e suporte) estão em processo de homologação e somente serão publicados após confirmação de existência e funcionamento.
                   </p>
-                  <a href="mailto:suporte@moy.ia.br" className="btn btn-navy btn-sm fw-semibold">
-                    suporte@moy.ia.br
-                  </a>
+                  <Link href="/privacidade-e-dados" className="btn btn-navy btn-sm fw-semibold">
+                    Central de Privacidade
+                  </Link>
                 </div>
               </div>
               <div className="col-12 col-md-6">
@@ -95,11 +93,11 @@ export default function ContatoPage() {
                   <ShieldCheck size={22} className="text-forest mb-2" aria-hidden="true" />
                   <h2 className="h5 fw-bold text-navy font-display">Suporte Técnico na Plataforma</h2>
                   <p className="small text-secondary mb-3" style={{ lineHeight: 1.65 }}>
-                    Abra um chamado técnico diretamente pela ferramenta de suporte oficial:
+                    O suporte técnico e financeiro é tratado na área autenticada da plataforma, com registro de protocolo. Os canais externos serão divulgados somente após homologação.
                   </p>
-                  <div className="d-inline-block bg-navy rounded-3 px-3 py-2">
-                    <TechnicalSupportTrigger />
-                  </div>
+                  <Link href="/login" className="btn btn-outline-navy btn-sm fw-semibold">
+                    Acessar minha conta
+                  </Link>
                 </div>
               </div>
               <div className="col-12">

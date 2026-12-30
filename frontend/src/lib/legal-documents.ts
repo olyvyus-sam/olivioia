@@ -14,11 +14,14 @@ export interface LegalSection {
 }
 
 export interface LegalDocumentData {
-  docType: "terms_of_use" | "privacy_policy";
+  docType: "terms_of_use" | "privacy_policy" | "cancellation_refund";
+  identifier?: string;
+  status?: "draft" | "active" | "archived" | "institutional_draft";
   title: string;
   version: string;
   publishedAt: string;
   updatedAt: string;
+  banner?: string;
   intro: string[];
   sections: LegalSection[];
   closingNote: string;

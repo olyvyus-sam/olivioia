@@ -14,6 +14,7 @@ import {
 import {
   buildContactMailtoUrl,
   checkContactRateLimit,
+  CONTACT_CHANNEL_LABEL,
   CONTACT_DELIVERY_MODE,
   CONTACT_EMAIL,
   CONTACT_LIMITS,
@@ -137,6 +138,13 @@ export function ContactModal({ isOpen, onClose }: ContactModalProps) {
     setErrors({});
     lastSubmittedAtRef.current = now;
 
+    if (CONTACT_DELIVERY_MODE !== "mailto") {
+      setFormError(
+        "Os canais oficiais de atendimento estão em processo de homologação. Use a área autenticada da plataforma ou a Central de Privacidade."
+      );
+      return;
+    }
+
     if (CONTACT_DELIVERY_MODE === "mailto") {
       // Sem serviço SMTP/e-mail configurado no servidor: gera link mailto funcional
       // sem simular envio automático.
@@ -153,7 +161,7 @@ export function ContactModal({ isOpen, onClose }: ContactModalProps) {
 
   const handleCopyEmail = async () => {
     try {
-      await navigator.clipboard.writeText(CONTACT_EMAIL);
+      await navigator.clipboard.writeText(CONTACT_CHANNEL_LABEL);
       setCopiedEmail(true);
       window.setTimeout(() => setCopiedEmail(false), 2500);
     } catch {
@@ -281,7 +289,7 @@ export function ContactModal({ isOpen, onClose }: ContactModalProps) {
                     Confira os dados preenchidos no seu cliente de e-mail e clique em
                     enviar para{" "}
                     <span className="fw-semibold" style={{ color: "#142B45" }}>
-                      {CONTACT_EMAIL}
+                      {CONTACT_CHANNEL_LABEL}
                     </span>
                     .
                   </p>
@@ -550,10 +558,10 @@ export function ContactModal({ isOpen, onClose }: ContactModalProps) {
                   aria-hidden="true"
                 />
                 <span>
-                  Ao clicar em <strong>Enviar mensagem</strong>, seu aplicativo de e-mail
-                  será aberto com destinatário{" "}
+                  Os canais externos de atendimento estão em processo de homologação.
+                  Nenhum e-mail ou WhatsApp não confirmado é publicado.{" "}
                   <span className="fw-semibold" style={{ color: "#142B45" }}>
-                    {CONTACT_EMAIL}
+                    {CONTACT_CHANNEL_LABEL}
                   </span>
                   . Seus dados pessoais são usados exclusivamente para retorno ao contato
                   (LGPD).

@@ -170,7 +170,7 @@ export function AdminLoginModal({ onSuccess }: AdminLoginModalProps) {
             Acesso Restrito • Console Gerencial
           </span>
           <h1 id="admin-login-title" className="h4 fw-extrabold mb-1" style={{ color: "#F4F1E8" }}>
-            Moy IA <span className="text-gold">Gestão</span>
+            MOY <span className="text-gold">Gestão</span>
           </h1>
           <p className="mb-0" style={{ fontSize: "0.85rem", color: "#D6DEEA" }}>
             Autenticação administrativa isolada com MFA/TOTP obrigatório.

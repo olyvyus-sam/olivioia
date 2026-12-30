@@ -11,11 +11,19 @@ interface LegalDocumentViewerProps {
   brandLabel?: string;
 }
 
-export function LegalDocumentViewer({ doc, brandLabel = "Documentação Oficial • Moy IA" }: LegalDocumentViewerProps) {
+export function LegalDocumentViewer({ doc, brandLabel = "Documentação Oficial • MOY — Mind Over Yesterday" }: LegalDocumentViewerProps) {
   const otherLink =
     doc.docType === "terms_of_use"
       ? { href: "/politica-de-privacidade", label: "Ler Política de Privacidade" }
-      : { href: "/termos-de-uso", label: "Ler Termos de Uso" };
+      : doc.docType === "privacy_policy"
+        ? { href: "/termos-de-uso", label: "Ler Termos de Uso" }
+        : { href: "/termos-de-uso", label: "Ler Termos de Uso" };
+  const isDraft = doc.status === "draft" || doc.status === "institutional_draft";
+  const draftBanner =
+    doc.banner ||
+    (isDraft
+      ? "Documento em revisão — não publicado como versão vigente. Aguarda aprovação do proprietário e revisão jurídica."
+      : null);
 
   return (
     <div className="min-vh-100 d-flex flex-column bg-cream text-charcoal">
@@ -41,6 +49,12 @@ export function LegalDocumentViewer({ doc, brandLabel = "Documentação Oficial 
                   <FileText size={14} className="text-gold" />
                   <span>Versão {doc.version}</span>
                 </span>
+                {doc.identifier && (
+                  <span className="d-inline-flex align-items-center gap-1.5">
+                    <ShieldCheck size={14} className="text-gold" />
+                    <span>ID {doc.identifier}</span>
+                  </span>
+                )}
                 <span className="d-inline-flex align-items-center gap-1.5">
                   <Calendar size={14} className="text-gold" />
                   <span>Publicação: {doc.publishedAt}</span>
@@ -61,6 +75,12 @@ export function LegalDocumentViewer({ doc, brandLabel = "Documentação Oficial 
                 <Printer size={15} />
                 <span>Imprimir / Salvar PDF</span>
               </button>
+              <Link
+                href="/politica-de-cancelamento-e-reembolso"
+                className="btn btn-outline-cream btn-sm px-3 py-2 fw-semibold"
+              >
+                Cancelamento e Reembolso
+              </Link>
               <Link
                 href={otherLink.href}
                 className="btn btn-gold btn-sm px-3 py-2 fw-semibold"
@@ -125,6 +145,15 @@ export function LegalDocumentViewer({ doc, brandLabel = "Documentação Oficial 
                 className="bg-white rounded-4 p-4 p-md-5 shadow-sm"
                 style={{ border: "1px solid rgba(20, 43, 69, 0.1)", lineHeight: 1.75 }}
               >
+                {draftBanner && (
+                  <div
+                    role="note"
+                    className="alert alert-warning border-0 small fw-semibold mb-4"
+                    data-testid="legal-draft-banner"
+                  >
+                    {draftBanner}
+                  </div>
+                )}
                 {/* Introdução */}
                 <div className="mb-4 pb-4 border-bottom">
                   {doc.intro.map((p, idx) => (

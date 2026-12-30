@@ -62,7 +62,7 @@ export function captureAttribution(): AttributionParams {
     const existing: AttributionParams = existingRaw ? JSON.parse(existingRaw) : {};
 
     const docRef = document.referrer || "";
-    const isExternalRef = docRef && !docRef.includes("olivio.com.br");
+    const isExternalRef = docRef && !docRef.includes("moy.ia.br");
     const refHost = isExternalRef ? docRef.slice(0, 160) : undefined;
     const aiRef = isExternalRef ? classifyAiReferrer(docRef) : undefined;
 

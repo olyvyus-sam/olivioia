@@ -34,6 +34,7 @@ const PUBLIC_ALLOW = [
 ];
 
 const PRIVATE_DISALLOW = [
+  "/politica-de-cancelamento-e-reembolso",
   "/api/",
   "/admin",
   "/gestao",
@@ -86,8 +87,8 @@ const MOY_PUBLIC_ALLOW = [
   "/planos",
   "/sobre",
   "/contato",
-  "/termos-de-uso-moy",
-  "/politica-de-privacidade-moy",
+  "/termos-de-uso",
+  "/politica-de-privacidade",
   "/preferencias-de-cookies",
   "/privacidade-e-dados",
 ];
@@ -100,8 +101,9 @@ const MOY_DISALLOW = [
   "/dashboard",
   "/login",
   "/register",
-  "/termos-de-uso",
-  "/politica-de-privacidade",
+  "/termos-de-uso-moy",
+  "/politica-de-privacidade-moy",
+  "/politica-de-cancelamento-e-reembolso",
   "/verificar-contrato",
 ];
 
@@ -144,7 +146,7 @@ export default function robots(): MetadataRoute.Robots {
         disallow: PRIVATE_DISALLOW,
       },
     ],
-    sitemap: "https://olivio.com.br/sitemap.xml",
-    host: "https://olivio.com.br",
+    sitemap: "https://moy.ia.br/sitemap.xml",
+    host: "https://moy.ia.br",
   };
 }

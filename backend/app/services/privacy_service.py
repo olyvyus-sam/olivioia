@@ -12,6 +12,8 @@ import uuid
 from sqlalchemy import text as sa_text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.legal_documents import DRAFT_LEGAL_DOCUMENTS
+
 SLA_DAYS_BY_CATEGORY: Dict[str, int] = {
     "access": 15,
     "portability": 15,
@@ -116,19 +118,44 @@ async def ensure_privacy_schema(db: AsyncSession) -> None:
         """
         CREATE TABLE IF NOT EXISTS legal_documents (
             id UUID PRIMARY KEY,
+            identifier VARCHAR(80),
             doc_type VARCHAR(40) NOT NULL,
-            version VARCHAR(20) NOT NULL,
+            version VARCHAR(32) NOT NULL,
             title VARCHAR(255) NOT NULL,
             content_markdown TEXT NOT NULL,
             content_sha256 VARCHAR(64) NOT NULL,
             change_summary TEXT,
-            published_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-            effective_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            history TEXT,
+            published_at TIMESTAMPTZ,
+            effective_at TIMESTAMPTZ,
             status VARCHAR(20) NOT NULL DEFAULT 'active',
             requires_reacceptance BOOLEAN NOT NULL DEFAULT FALSE,
+            approved_by VARCHAR(160),
+            approved_at TIMESTAMPTZ,
             created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
             UNIQUE (doc_type, version)
         )
+        """,
+        """
+        ALTER TABLE legal_documents ADD COLUMN IF NOT EXISTS identifier VARCHAR(80)
+        """,
+        """
+        ALTER TABLE legal_documents ADD COLUMN IF NOT EXISTS history TEXT
+        """,
+        """
+        ALTER TABLE legal_documents ADD COLUMN IF NOT EXISTS approved_by VARCHAR(160)
+        """,
+        """
+        ALTER TABLE legal_documents ADD COLUMN IF NOT EXISTS approved_at TIMESTAMPTZ
+        """,
+        """
+        ALTER TABLE legal_documents ALTER COLUMN version TYPE VARCHAR(32)
+        """,
+        """
+        ALTER TABLE legal_documents ALTER COLUMN published_at DROP NOT NULL
+        """,
+        """
+        ALTER TABLE legal_documents ALTER COLUMN effective_at DROP NOT NULL
         """,
         """
         CREATE TABLE IF NOT EXISTS user_legal_acceptances (
@@ -136,7 +163,7 @@ async def ensure_privacy_schema(db: AsyncSession) -> None:
             user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
             document_id UUID REFERENCES legal_documents(id),
             doc_type VARCHAR(40) NOT NULL,
-            document_version VARCHAR(20) NOT NULL,
+            document_version VARCHAR(32) NOT NULL,
             document_sha256 VARCHAR(64) NOT NULL,
             acceptance_type VARCHAR(40) NOT NULL,
             origin VARCHAR(40) NOT NULL DEFAULT 'register',
@@ -145,6 +172,9 @@ async def ensure_privacy_schema(db: AsyncSession) -> None:
             user_agent VARCHAR(255),
             accepted_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
+        """,
+        """
+        ALTER TABLE user_legal_acceptances ALTER COLUMN document_version TYPE VARCHAR(32)
         """,
         """
         CREATE INDEX IF NOT EXISTS idx_user_legal_acceptances_user
@@ -235,6 +265,44 @@ async def ensure_privacy_schema(db: AsyncSession) -> None:
                 },
             )
 
+    # Rascunhos comerciais D2.1: nunca sobrescrevem versões existentes e não
+    # são retornados como ativos. Publicação exige fluxo administrativo com
+    # aprovação explícita e sem marcadores abertos.
+    for draft in DRAFT_LEGAL_DOCUMENTS:
+        exists = (
+            await db.execute(
+                sa_text(
+                    "SELECT id FROM legal_documents WHERE doc_type = :dt AND version = :ver LIMIT 1"
+                ),
+                {"dt": draft["doc_type"], "ver": draft["version"]},
+            )
+        ).scalar_one_or_none()
+        if exists:
+            continue
+        await db.execute(
+            sa_text("""
+                INSERT INTO legal_documents
+                    (id, identifier, doc_type, version, title, content_markdown, content_sha256,
+                     change_summary, history, published_at, effective_at, status,
+                     requires_reacceptance, approved_by, approved_at)
+                VALUES
+                    (:id, :identifier, :doc_type, :version, :title, :content, :sha,
+                     :summary, :history, NULL, NULL, 'draft', :reacc, NULL, NULL)
+            """),
+            {
+                "id": str(uuid.uuid4()),
+                "identifier": draft["identifier"],
+                "doc_type": draft["doc_type"],
+                "version": draft["version"],
+                "title": draft["title"],
+                "content": draft["content_markdown"],
+                "sha": draft["content_sha256"],
+                "summary": draft["change_summary"],
+                "history": draft["history"],
+                "reacc": bool(draft["requires_reacceptance"]),
+            },
+        )
+
     await db.commit()
     _SCHEMA_READY = True
 
@@ -244,11 +312,11 @@ async def get_active_documents(db: AsyncSession) -> Dict[str, Dict[str, Any]]:
     rows = (
         await db.execute(
             sa_text("""
-                SELECT id, doc_type, version, title, content_sha256, change_summary,
+                SELECT id, identifier, doc_type, version, title, content_sha256, change_summary,
                        published_at, effective_at, status, requires_reacceptance
                 FROM legal_documents
                 WHERE status = 'active'
-                ORDER BY published_at DESC
+                ORDER BY published_at DESC NULLS LAST
             """)
         )
     ).mappings().all()
@@ -257,6 +325,7 @@ async def get_active_documents(db: AsyncSession) -> Dict[str, Dict[str, Any]]:
         if r["doc_type"] not in out:
             out[r["doc_type"]] = {
                 "id": str(r["id"]),
+                "identifier": r["identifier"],
                 "doc_type": r["doc_type"],
                 "version": r["version"],
                 "title": r["title"],

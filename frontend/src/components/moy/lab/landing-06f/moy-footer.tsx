@@ -2,7 +2,6 @@
 
 import React from "react";
 import Link from "next/link";
-import { Headphones, Mail } from "lucide-react";
 import "./moy-footer.css";
 
 interface FooterLink {
@@ -46,8 +45,9 @@ const BANCAS_LINKS: FooterLink[] = [
 const LEGAL_LINKS: FooterLink[] = [
   { label: "Sobre a MOY", href: "/sobre" },
   { label: "Central de Contato", href: "/contato" },
-  { label: "Termos de Uso", href: "/termos-de-uso-moy" },
-  { label: "Política de Privacidade", href: "/politica-de-privacidade-moy" },
+  { label: "Termos de Uso", href: "/termos-de-uso" },
+  { label: "Política de Privacidade", href: "/politica-de-privacidade" },
+  { label: "Cancelamento e Reembolso (rascunho)", href: "/politica-de-cancelamento-e-reembolso" },
   { label: "Preferências de Cookies", href: "/preferencias-de-cookies" },
   { label: "Privacidade e Proteção de Dados", href: "/privacidade-e-dados" },
   { label: "Planos e Preços", href: "#planos" },
@@ -156,43 +156,9 @@ export function MoyFooter({ id = "rodape" }: { id?: string }) {
               ))}
 
               <li>
-                <div className="moy-footer-contact-wrap">
-                  <a
-                    href="mailto:suporte@moy.ia.br"
-                    className="moy-footer-link"
-                    data-testid="f06-contato-link"
-                  >
-                    <Mail
-                      size={15}
-                      strokeWidth={1.8}
-                      className="moy-footer-icon"
-                      aria-hidden="true"
-                    />
-                    <span>Contato</span>
-                  </a>
-                  <span className="moy-footer-contact-email">
-                    suporte@moy.ia.br
-                  </span>
-                </div>
-              </li>
-
-              <li>
-                <a
-                  href="https://wa.me/5491168888202?text=Ol%C3%A1!%20Preciso%20de%20suporte%20t%C3%A9cnico%20na%20MOY."
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="moy-footer-link moy-footer-support"
-                  data-testid="f06-suporte-whatsapp"
-                >
-                  <Headphones
-                    size={15}
-                    strokeWidth={1.8}
-                    className="moy-footer-icon"
-                    aria-hidden="true"
-                  />
-                  <span>Suporte Técnico</span>
-                  <span className="moy-footer-badge">WhatsApp</span>
-                </a>
+                <Link href="/contato" className="moy-footer-link" data-testid="f06-contato-link">
+                  <span>Canais oficiais (em homologação)</span>
+                </Link>
               </li>
             </ul>
           </nav>

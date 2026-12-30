@@ -92,15 +92,15 @@ PLAN_CONTRACT_CATALOG: Dict[str, Dict[str, Any]] = {
         "auto_renew": False,
         "benefits": [
             "Tudo do Plano Semestral +",
-            "Editais e concursos ilimitados durante o período contratado",
-            "Redação & Provas Discursivas IA com correções ilimitadas",
+            "Editais simultâneos ilimitados durante o período contratado",
+            "Redação & Provas Discursivas IA: até 60 correções/mês em uso justo",
             "Estúdio Completo: Áudio-Resumos PT-BR, Mapas Mentais e PDF",
             "BancaDNA Completo (até 150 questões inéditas/mês em uso justo), Simulados Adaptativos e Previsão de Nota (IC 95%)",
             "Tutor Particular IA com Voz e prioridade + Direito a 1 pausa de 30 dias pós-prova",
         ],
         "limits": {
-            "editais_simultaneos": "Ilimitados",
-            "redacoes_ia_mes": "Ilimitadas (uso justo)",
+            "editais_simultaneos": "Ilimitados (uso justo)",
+            "redacoes_ia_mes": "Até 60 correções/mês (uso justo)",
             "questoes_bancadna_mes": "Até 150 por mês (uso justo)",
             "pausa_30_dias": "1 pausa de 30 dias pós-prova incluída",
         },
@@ -530,8 +530,19 @@ async def build_dynamic_contract_preview(
         "privacy_version": privacy_ver,
         "rendered_text": rendered,
         "content_sha256": _sha256(rendered),
-        "cancellation_rules": "Cancelamento disponível a qualquer momento em Minha Assinatura ou via suporte@olivio.com.br, sem renovação automática.",
+        "cancellation_rules": "Cancelamento disponível a qualquer momento na área Minha Assinatura, com registro de protocolo e sem renovação automática; reembolso manual controlado.",
         "withdrawal_rules": "Direito de arrependimento em 7 dias corridos (Art. 49 do CDC) com reembolso integral sem multas.",
+        "milestones": {
+            "accepted_at": now.isoformat(),
+            "proposed_starts_at": now.isoformat(),
+            "proposed_expires_at": ends_at.isoformat(),
+            "access_period_starts_on_payment_confirmation": True,
+            "note": "Datas do preview são estimativas; a vigência efetiva inicia na confirmação financeira.",
+        },
+        "card_pilot_enabled": False,
+        "legal_documents_status": {
+            k: {"version": v.get("version"), "status": "active"} for k, v in legal_docs.items()
+        },
     }
 
 
@@ -641,7 +652,11 @@ async def create_and_persist_contract(
             "osid": str(snapshot_id),
             "sid": (session_id or "")[:80] or None,
             "sha": preview["content_sha256"],
-            "cbtext": "Li e aceito o Contrato de Prestação de Serviços do Moy IA e estou de acordo com as condições do plano selecionado.",
+            "cbtext": (
+                "Li e aceito o Contrato de Prestação de Serviços da MOY (Mind Over Yesterday) e estou de acordo com as condições do plano selecionado."
+                if "MOY" in str(preview["contract_version"])
+                else "Li e aceito o Contrato de Prestação de Serviços do Moy IA e estou de acordo com as condições do plano selecionado."
+            ),
             "iph": hash_ip(ip_address),
             "ua": (user_agent or "")[:250] or None,
             "acc": now,
@@ -668,7 +683,7 @@ async def create_and_persist_contract(
     filename = f"Contrato_{brand_tag}_{contract_number}.pdf"
     pdf_path = os.path.join(CONTRACTS_STORAGE_DIR, filename)
     summary_rows = [
-        ("Contratada", f"{COMPANY_INFO['razao_social']} (Moy IA) — CNPJ {COMPANY_INFO['cnpj']}"),
+        ("Contratada", f"{COMPANY_INFO['razao_social']} (MOY) — CNPJ {COMPANY_INFO['cnpj']}"),
         ("Contratante", f"{user.full_name} — CPF {user.cpf or 'Não informado'} — {user.email}"),
         ("Plano Contratado", f"{preview['plan_name']} ({preview['duration_months']} meses)"),
         ("Modalidade / Renovação", preview["modality_label"]),
@@ -740,7 +755,8 @@ async def finalize_contract_on_payment_confirmed(
         await db.execute(
             sa_text("""
                 SELECT c.id, c.contract_number, c.user_id, c.contract_status,
-                       c.payment_status, o.plan_name, o.duration_months,
+                       c.payment_status, c.starts_at, c.expires_at,
+                       o.plan_name, o.duration_months, o.duration_days,
                        o.final_price_cents, u.email, u.full_name
                 FROM customer_contracts c
                 JOIN commercial_offer_snapshots o ON o.id = c.offer_snapshot_id
@@ -763,18 +779,22 @@ async def finalize_contract_on_payment_confirmed(
         return None
 
     now = datetime.now(timezone.utc)
+    duration_days = int(row.get("duration_days") or int(row["duration_months"]) * 30)
+    effective_expires_at = now + timedelta(days=duration_days)
     await db.execute(
         sa_text("""
             UPDATE customer_contracts
             SET contract_status = 'active',
                 payment_status = 'confirmed',
                 subscription_status = 'active',
+                starts_at = :now,
+                expires_at = :expires_at,
                 formalized_at = COALESCE(formalized_at, :now),
                 updated_at = :now
             WHERE id = :cid
               AND payment_status NOT IN ('refunded','chargeback','disputed_lost','failed','cancelled','canceled')
         """),
-        {"now": now, "cid": str(row["id"])},
+        {"now": now, "expires_at": effective_expires_at, "cid": str(row["id"])},
     )
     await db.execute(
         sa_text("""
@@ -785,7 +805,18 @@ async def finalize_contract_on_payment_confirmed(
             "id": str(uuid.uuid4()),
             "cid": str(row["id"]),
             "uid": str(row["user_id"]),
-            "det": json.dumps({"external_payment_id": external_payment_id}),
+            "det": json.dumps(
+                {
+                    "external_payment_id": external_payment_id,
+                    "provisional_contract_starts_at": row.get("starts_at").isoformat() if row.get("starts_at") and hasattr(row.get("starts_at"), "isoformat") else None,
+                    "payment_confirmed_at": now.isoformat(),
+                    "effective_starts_at": now.isoformat(),
+                    "effective_expires_at": effective_expires_at.isoformat(),
+                    "provisional_starts_at": row.get("starts_at").isoformat() if row.get("starts_at") and hasattr(row.get("starts_at"), "isoformat") else None,
+                    "provisional_expires_at": row.get("expires_at").isoformat() if row.get("expires_at") and hasattr(row.get("expires_at"), "isoformat") else None,
+                    "duration_days": duration_days,
+                }
+            ),
         },
     )
     await db.commit()
@@ -840,6 +871,125 @@ def build_moy_v1_contract_template() -> str:
 
 
 STANDARD_CONTRACT_MOY_V1_TEMPLATE = build_moy_v1_contract_template()
+
+# ==============================================================================
+# MINUTA 1.1-MOY-DRAFT (RASCUNHO D2.1 — NÃO PUBLICAR)
+# Preserva integralmente 1.0-MOY e seu SHA-256. Contém [DEFINIR] para bloquear
+# ativação administrativa enquanto decisões humanas/jurídicas estiverem abertas.
+# ==============================================================================
+
+MOY_CONTRACT_V1_1_DRAFT_VERSION = "1.1-MOY-DRAFT"
+MOY_CONTRACT_V1_1_DRAFT_TITLE = (
+    "Contrato Eletrônico de Prestação de Serviços de Tecnologia Educacional "
+    "por Período Determinado — MOY (Rascunho 1.1-MOY-DRAFT)"
+)
+MOY_CONTRACT_V1_1_DRAFT_SUMMARY = (
+    "Rascunho D2.1: remove canal proposto não homologado do corpo do contrato, "
+    "troca 'por assinatura' por 'por período determinado', unifica URLs canônicas "
+    "e remete à Política de Cancelamento e Reembolso; preserva 1.0-MOY."
+)
+MOY_CONTRACT_V1_1_DRAFT_NOTICE = (
+    "RASCUNHO NÃO PUBLICADO — pendente de aprovação do proprietário e revisão jurídica. "
+    "[DEFINIR: canal oficial de atendimento, DPO/retenção, prazos operacionais de "
+    "reembolso, marco inicial do arrependimento e regra pós-7 dias.]\n\n"
+)
+
+
+def build_moy_v1_1_contract_draft_template() -> str:
+    """Deriva a minuta 1.1-MOY-DRAFT de 1.0-MOY sem alterar o template 1.0-MOY."""
+    tpl = STANDARD_CONTRACT_MOY_V1_TEMPLATE
+    tpl = tpl.replace(
+        "CONTRATO ELETRÔNICO DE PRESTAÇÃO DE SERVIÇOS DE TECNOLOGIA EDUCACIONAL POR ASSINATURA — MOY",
+        "CONTRATO ELETRÔNICO DE PRESTAÇÃO DE SERVIÇOS DE TECNOLOGIA EDUCACIONAL POR PERÍODO DETERMINADO — MOY",
+    )
+    tpl = tpl.replace("MOY IA", "MOY")
+    tpl = tpl.replace("suporte@moy.ia.br", "{{email_empresa}}")
+    tpl = tpl.replace(
+        "https://moy.ia.br/politica-de-privacidade-moy",
+        "https://moy.ia.br/politica-de-privacidade",
+    )
+    tpl = tpl.replace(
+        "O CONTRATANTE poderá solicitar o cancelamento da assinatura de forma simples e intuitiva na área Minha Assinatura da plataforma ou pelo e-mail {{email_empresa}}, recebendo número de protocolo e confirmação.",
+        "O CONTRATANTE poderá solicitar o cancelamento na área Minha Assinatura da plataforma ou pelo canal oficial {{email_empresa}}, recebendo número de protocolo. A solicitação é registrada e analisada no fluxo administrativo controlado, observadas a Política de Cancelamento e Reembolso e a legislação consumerista.",
+    )
+    tpl = tpl.replace(
+        "bem como os Termos de Uso vigentes (versão {{terms_version}}).",
+        "bem como os Termos de Uso vigentes (versão {{terms_version}}) e a Política de Cancelamento e Reembolso vigente.",
+    )
+    return MOY_CONTRACT_V1_1_DRAFT_NOTICE + tpl
+
+
+MOY_CONTRACT_V1_1_DRAFT_TEMPLATE = build_moy_v1_1_contract_draft_template()
+MOY_CONTRACT_V1_1_DRAFT_SHA256 = _sha256(MOY_CONTRACT_V1_1_DRAFT_TEMPLATE)
+
+
+async def seed_moy_contract_v1_1_draft(db: AsyncSession) -> Dict[str, Any]:
+    """Semeia idempotentemente o rascunho 1.1-MOY-DRAFT sem ativar nem alterar 1.0-MOY."""
+    await ensure_contracts_schema(db)
+    t_row = (
+        await db.execute(
+            sa_text("SELECT id FROM contract_templates WHERE slug = 'assinatura-padrao-moy' LIMIT 1")
+        )
+    ).mappings().first()
+    if not t_row:
+        await seed_moy_contract_version(db, activate=False)
+        t_row = (
+            await db.execute(
+                sa_text("SELECT id FROM contract_templates WHERE slug = 'assinatura-padrao-moy' LIMIT 1")
+            )
+        ).mappings().first()
+    if not t_row:
+        raise ValueError("Template contratual MOY não encontrado.")
+    template_id = t_row["id"]
+    sha = MOY_CONTRACT_V1_1_DRAFT_SHA256
+    v_row = (
+        await db.execute(
+            sa_text(
+                "SELECT id, version, content_template, content_sha256, status FROM contract_versions "
+                "WHERE template_id = :tid AND version = :ver LIMIT 1"
+            ),
+            {"tid": template_id, "ver": MOY_CONTRACT_V1_1_DRAFT_VERSION},
+        )
+    ).mappings().first()
+    if v_row:
+        if v_row["content_sha256"] != sha or _sha256(v_row["content_template"]) != sha:
+            raise ValueError("Versão 1.1-MOY-DRAFT divergente. Rascunho preservado sem sobrescrita.")
+        return {
+            "id": str(v_row["id"]),
+            "version": v_row["version"],
+            "content_sha256": sha,
+            "status": v_row["status"],
+            "is_active": False,
+        }
+    ver_id = uuid.uuid4()
+    await db.execute(
+        sa_text(
+            """
+            INSERT INTO contract_versions
+                (id, template_id, version, title, content_template, content_sha256,
+                 change_summary, status, published_by)
+            VALUES
+                (:id, :tid, :ver, :title, :content, :sha, :summary, 'draft', NULL)
+            """
+        ),
+        {
+            "id": str(ver_id),
+            "tid": template_id,
+            "ver": MOY_CONTRACT_V1_1_DRAFT_VERSION,
+            "title": MOY_CONTRACT_V1_1_DRAFT_TITLE,
+            "content": MOY_CONTRACT_V1_1_DRAFT_TEMPLATE,
+            "sha": sha,
+            "summary": MOY_CONTRACT_V1_1_DRAFT_SUMMARY,
+        },
+    )
+    await db.commit()
+    return {
+        "id": str(ver_id),
+        "version": MOY_CONTRACT_V1_1_DRAFT_VERSION,
+        "content_sha256": sha,
+        "status": "draft",
+        "is_active": False,
+    }
 
 
 async def seed_moy_contract_version(db: AsyncSession, activate: bool = False) -> Dict[str, Any]:

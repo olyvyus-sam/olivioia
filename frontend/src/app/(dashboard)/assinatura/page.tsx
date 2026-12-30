@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CheckCircle2, CreditCard, Download, RefreshCw, ShieldCheck, Sparkles, Zap } from "lucide-react";
+import { CheckCircle2, CreditCard, Download, RefreshCw, ShieldCheck, Sparkles, X, Zap } from "lucide-react";
 import { fetchApi } from "@/lib/api";
 import { clearPendingPlan, normalizeAllowedPlan, readPendingPlan } from "@/lib/pending-plan";
 import { PLAN_OFFERS } from "@/lib/plan-offers";
@@ -78,7 +78,79 @@ export default function AssinaturaPage() {
   const [contractsRefresh, setContractsRefresh] = useState(0);
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
   const [cancelBusy, setCancelBusy] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelRefund, setCancelRefund] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
+  const [cancelResult, setCancelResult] = useState<{
+    protocol: string;
+    status: string;
+    request_type?: string;
+    within_7_days_cdc: boolean;
+    message?: string;
+    idempotent_replay?: boolean;
+    duplicate_pending?: boolean;
+  } | null>(null);
+  const [cancelHistory, setCancelHistory] = useState<Array<{
+    protocol: string;
+    status: string;
+    request_type: string;
+    within_withdrawal_window: boolean;
+    created_at: string | null;
+  }>>([]);
   const { entitlements, hasFeature, refreshEntitlements, openUpgradeModal } = useEntitlements();
+
+  const openCancelModal = async () => {
+    setCancelModalOpen(true);
+    setCancelError(null);
+    setCancelResult(null);
+    try {
+      const history = await fetchApi<typeof cancelHistory>("/privacy/me/cancellation-requests");
+      setCancelHistory(Array.isArray(history) ? history : []);
+    } catch {
+      setCancelHistory([]);
+    }
+  };
+
+  const handleSubmitCancellation = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (cancelBusy) return;
+    setCancelBusy(true);
+    setCancelError(null);
+    try {
+      const idempotencyKey =
+        typeof crypto !== "undefined" && "randomUUID" in crypto
+          ? crypto.randomUUID()
+          : `cancel-${Date.now()}`;
+      const res = await fetchApi<{
+        protocol: string;
+        status: string;
+        request_type?: string;
+        within_7_days_cdc: boolean;
+        message?: string;
+        idempotent_replay?: boolean;
+        duplicate_pending?: boolean;
+      }>("/privacy/me/cancel-subscription", {
+        method: "POST",
+        body: JSON.stringify({
+          reason: cancelReason.trim() || "Solicitação do usuário",
+          request_refund_cdc_art49: cancelRefund,
+          idempotency_key: idempotencyKey,
+        }),
+      });
+      setCancelResult(res);
+      setCancelReason("");
+      try {
+        const history = await fetchApi<typeof cancelHistory>("/privacy/me/cancellation-requests");
+        setCancelHistory(Array.isArray(history) ? history : []);
+      } catch {
+        // histórico é complementar
+      }
+    } catch (err: any) {
+      setCancelError(err?.message || "Não foi possível registrar a solicitação de cancelamento.");
+    } finally {
+      setCancelBusy(false);
+    }
+  };
 
   const handleOpenContractCheckout = (planCode: string) => {
     setCheckoutError(null);
@@ -596,23 +668,27 @@ export default function AssinaturaPage() {
                   Os planos Trimestral (3 meses), Semestral (6 meses) e Anual (12 meses) possuem pagamento único via AbacatePay (sem renovação automática surpresa). Em contratações realizadas pela internet, você tem direito de arrependimento em até <strong>7 dias</strong> (Art. 49 do CDC) com reembolso integral e sem multas. Consulte os{" "}
                   <a href="/termos-de-uso" target="_blank" rel="noopener noreferrer" className="text-forest fw-semibold text-decoration-underline">
                     Termos de Uso
-                  </a>{" "}
-                  e a{" "}
+                  </a>
+                  , a{" "}
                   <a href="/politica-de-privacidade" target="_blank" rel="noopener noreferrer" className="text-forest fw-semibold text-decoration-underline">
                     Política de Privacidade
+                  </a>{" "}
+                  e a{" "}
+                  <a href="/politica-de-cancelamento-e-reembolso" target="_blank" rel="noopener noreferrer" className="text-forest fw-semibold text-decoration-underline">
+                    Política de Cancelamento e Reembolso (rascunho)
                   </a>
                   .
                 </p>
                 <div className="d-flex flex-wrap gap-2 align-items-center">
                   <button
                     type="button"
-                    onClick={() => setCancelModalOpen(true)}
+                    onClick={openCancelModal}
                     className="btn btn-sm btn-outline-danger fw-semibold"
                   >
                     Cancelar assinatura / Solicitar arrependimento (7 dias)
                   </button>
                   <span className="text-muted" style={{ fontSize: "0.78rem" }}>
-                    Atendimento também por suporte@moy.ia.br
+                    Solicitação registrada com protocolo na área autenticada; reembolso segue fluxo manual controlado.
                   </span>
                 </div>
               </div>
@@ -622,6 +698,108 @@ export default function AssinaturaPage() {
           {/* Meus Contratos Eletrônicos */}
           <MyContractsSection refreshTrigger={contractsRefresh} />
         </>
+      )}
+
+      {cancelModalOpen && (
+        <div
+          className="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center p-2 p-md-3"
+          style={{ background: "rgba(8, 36, 70, 0.78)", zIndex: 1150 }}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="cancel-subscription-title"
+        >
+          <div className="bg-white rounded-4 shadow-lg w-100 p-3 p-md-4" style={{ maxWidth: "640px", maxHeight: "92vh", overflowY: "auto" }}>
+            <div className="d-flex align-items-start justify-content-between gap-2 mb-3">
+              <div>
+                <div className="small fw-bold text-uppercase text-forest">Cancelamento e arrependimento</div>
+                <h2 id="cancel-subscription-title" className="h5 fw-extrabold text-navy mb-0">
+                  Solicitar cancelamento da assinatura
+                </h2>
+              </div>
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-secondary"
+                onClick={() => setCancelModalOpen(false)}
+                aria-label="Fechar solicitação de cancelamento"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="small text-muted">
+              Os planos são de pagamento único e não possuem renovação automática. A solicitação gera protocolo e é analisada pela equipe; o eventual reembolso é registrado manualmente, sem estorno automático pelo gateway.
+            </p>
+            {cancelError && <div className="alert alert-danger py-2 small">{cancelError}</div>}
+            {cancelResult ? (
+              <div className="alert alert-success small" role="status">
+                <div className="fw-bold mb-1">Protocolo {cancelResult.protocol}</div>
+                <div>Status atual: <strong>{cancelResult.status}</strong></div>
+                <div>
+                  Janela de arrependimento (7 dias, cálculo conservador):{" "}
+                  <strong>{cancelResult.within_7_days_cdc ? "dentro" : "a analisar"}</strong>
+                </div>
+                <div className="mt-1">{cancelResult.message}</div>
+                <div className="d-flex gap-2 mt-2">
+                  <a href="/politica-de-cancelamento-e-reembolso" target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-outline-navy fw-semibold">
+                    Ver política (rascunho)
+                  </a>
+                  <button type="button" className="btn btn-sm btn-navy fw-semibold" onClick={() => setCancelResult(null)}>
+                    Nova solicitação
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={handleSubmitCancellation} className="d-flex flex-column gap-3">
+                <div>
+                  <label htmlFor="cancel-reason" className="form-label small fw-bold text-navy">
+                    Motivo (opcional)
+                  </label>
+                  <textarea
+                    id="cancel-reason"
+                    className="form-control"
+                    rows={3}
+                    maxLength={500}
+                    value={cancelReason}
+                    onChange={(e) => setCancelReason(e.target.value)}
+                    placeholder="Conte brevemente o motivo do cancelamento."
+                  />
+                </div>
+                <div className="form-check">
+                  <input
+                    id="cancel-refund-cdc"
+                    type="checkbox"
+                    className="form-check-input"
+                    checked={cancelRefund}
+                    onChange={(e) => setCancelRefund(e.target.checked)}
+                  />
+                  <label htmlFor="cancel-refund-cdc" className="form-check-label small text-navy">
+                    Solicito reembolso integral com base no direito de arrependimento (Art. 49 do CDC, 7 dias).
+                  </label>
+                </div>
+                <div className="d-flex flex-wrap gap-2 justify-content-end">
+                  <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => setCancelModalOpen(false)}>
+                    Fechar
+                  </button>
+                  <button type="submit" className="btn btn-sm btn-navy fw-semibold" disabled={cancelBusy}>
+                    {cancelBusy ? "Registrando..." : "Registrar solicitação"}
+                  </button>
+                </div>
+              </form>
+            )}
+            {cancelHistory.length > 0 && (
+              <div className="mt-4 pt-3 border-top">
+                <div className="small fw-bold text-navy mb-2">Solicitações recentes</div>
+                <ul className="list-unstyled small mb-0 d-flex flex-column gap-1">
+                  {cancelHistory.slice(0, 5).map((item) => (
+                    <li key={item.protocol} className="d-flex flex-wrap gap-2 justify-content-between border-bottom pb-1">
+                      <span className="font-monospace fw-semibold">{item.protocol}</span>
+                      <span className="text-muted">{item.request_type} • {item.status}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        </div>
       )}
 
       <ContractCheckoutModal card={card}

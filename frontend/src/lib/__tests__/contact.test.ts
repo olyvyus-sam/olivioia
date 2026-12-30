@@ -9,8 +9,8 @@ import {
 } from "../contact";
 
 describe("contact utilities", () => {
-  it("exposes official destination email and all 6 required subjects", () => {
-    expect(CONTACT_EMAIL).toBe("olivioai.concursos@gmail.com");
+  it("does not expose unapproved contact email and keeps all 6 required subjects", () => {
+    expect(CONTACT_EMAIL).toBe("");
     expect(CONTACT_SUBJECTS).toEqual([
       "Informações sobre a plataforma",
       "Planos e assinaturas",
@@ -66,18 +66,16 @@ describe("contact utilities", () => {
     });
   });
 
-  it("builds an encoded mailto link pointing to olivioai.concursos@gmail.com", () => {
+  it("blocks mailto while no official channel is homologated", () => {
     const url = buildContactMailtoUrl({
       fullName: "João Oliveira",
       email: "joao@exemplo.com",
       subject: "Parcerias",
-      message: "Olá! Temos interesse em parceria institucional com a OLIVIO AI.",
+      message: "Olá! Temos interesse em parceria institucional com a MOY.",
     });
 
-    expect(url.startsWith("mailto:olivioai.concursos@gmail.com?subject=")).toBe(true);
-    const decoded = decodeURIComponent(url);
-    expect(decoded).toContain("[OLIVIO AI] Parcerias — João Oliveira");
-    expect(decoded).toContain("joao@exemplo.com");
-    expect(decoded).toContain("parceria institucional");
+    expect(url).toBe("#canal-em-homologacao");
+    expect(url).not.toContain("olivio");
+    expect(url).not.toContain("gmail.com");
   });
 });

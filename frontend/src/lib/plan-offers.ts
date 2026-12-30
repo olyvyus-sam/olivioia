@@ -71,9 +71,9 @@ export const PLAN_OFFERS: Record<string, PlanOfferMeta> = {
       { text: "Tutor Virtual com entrada e leitura por voz" },
     ],
     excluded: [
-      "Editais ilimitados e Resumos em Áudio",
+      "Editais simultâneos ilimitados e Resumos em Áudio",
       "Previsão de Desempenho e Relatório de Evolução em PDF",
-      "Correções de Redação e Discursivas ilimitadas e Pausa na Assinatura por até 30 Dias",
+      "Correções acima de 8/mês e Pausa na Assinatura por até 30 Dias",
     ],
   },
   ANUAL: {
@@ -85,8 +85,8 @@ export const PLAN_OFFERS: Record<string, PlanOfferMeta> = {
     anchorCallout: "Só 10 correções de redação avulsas fora daqui já custam mais que o ano inteiro.",
     included: [
       { text: "Tudo do plano semestral +", highlight: true },
-      { text: "Editais e concursos ILIMITADOS o ano inteiro", highlight: true },
-      { text: "Correção de Redação e Discursivas ilimitada no estilo da banca", highlight: true },
+      { text: "Editais simultâneos ilimitados durante o período contratado", highlight: true },
+      { text: "Até 60 correções de Redação e Discursivas/mês no estilo da banca (uso justo)", highlight: true },
       { text: "Estúdio Completo: Resumos em Áudio, Mapas Mentais e PDF", highlight: true },
       { text: "Raio-X completo da Banca, Simulados Inteligentes e até 150 questões inéditas BancaDNA/mês (uso justo)", highlight: true },
       { text: "Previsão de Desempenho e Relatório de Evolução em PDF", highlight: true },
@@ -102,8 +102,8 @@ export const PLAN_COMPARISON_ROWS: Array<{
   semestral: string;
   anual: string;
 }> = [
-  { feature: "Editais simultâneos", trimestral: "1 edital", semestral: "Até 3 editais", anual: "Ilimitados" },
-  { feature: "Correção de Redação e Discursivas", trimestral: "2 / mês", semestral: "8 / mês", anual: "Ilimitadas" },
+  { feature: "Editais simultâneos", trimestral: "1 edital", semestral: "Até 3 editais", anual: "Ilimitados (uso justo)" },
+  { feature: "Correção de Redação e Discursivas", trimestral: "2 / mês", semestral: "8 / mês", anual: "Até 60 / mês (uso justo)" },
   { feature: "Simulados Inteligentes", trimestral: "Não incluído", semestral: "Incluído", anual: "Incluído" },
   { feature: "Raio-X completo da Banca e questões inéditas BancaDNA", trimestral: "Não incluído", semestral: "Raio-X completo + 30/mês", anual: "Raio-X completo + 150/mês (uso justo)" },
   { feature: "Resumos em Áudio e Mapas Mentais", trimestral: "Apenas texto/PDF", semestral: "Mapas Mentais", anual: "Áudio + Mapas + PDF" },
