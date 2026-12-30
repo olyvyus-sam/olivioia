@@ -12,6 +12,43 @@
 - **Evidências consolidadas:** `/home/olyvyus/moy/staging/evidence-commercial-plg-4079a3a/integration/d23-executable-20261230/d24/` (`EVIDENCE_MANIFEST.md`, `SHA256SUMS`, logs de build/regressões/persistência/ratificação jurídica/executável)
 - **Documentos consolidados:** `docs/commercial/MOY_HOMOLOGACAO_D2_3_D2_4.md`, `docs/commercial/MOY_D2_1_MATRIZ_SANEAMENTO.md`, `docs/commercial/MOY_HANDOFF_CODEX_D2_4.md`, `docs/commercial/MOY_HOMOLOGACAO_LANDING_E_MODAL.md`
 
+## Auditoria independente final D2.4 — 30/12/2026
+
+**Parecer: D2.4 ratificada com ressalvas documentais; NO-GO comercial mantido (40/43 — 93,0%).** Auditoria independente sobre `e3012a3` (funcional), `583b121` (volume) e `b95dae5` (docs), sem alteração de código, produção, cobrança real, publicação ou push/merge. Evidências originais `d24/` preservadas (72/72 OK em `sha256sum -c SHA256SUMS`); auditoria complementar em `d23-executable-20261230/d24-audit-independent/`.
+
+**Verificação objetiva (17 itens):**
+1. Worktree limpo em `b95dae5`, branch `integration/moy-plg-pci-4079a3a`, sem stash.
+2. Imagens executadas `e3012a3` com OCI revision/digests e `BUILD_GIT_SHA` = `e3012a38470e1f08b3daba54a628ad74a05e5b90`; `583b121` altera somente compose (volume) e `b95dae5` somente documentação. `GIT=583b121` no log executável é coerente com a ordem dos commits.
+3. 72 evidências íntegras (`SHA256SUMS` RC=0; todos os 73 arquivos cobertos, exceto o próprio `SHA256SUMS`).
+4. Quatro regressões: 4/4 passed, rc=0 (3 paramétricos de prévia + seed inativo), fixtures legítimas sem remoção de assertions.
+5. 34/34 passed, rc=0 nos 3 arquivos impactados (9 B1 + 7 D21 + 18 pricing/contrato).
+6. Fixtures: documentos sintéticos aprovados explícitos com `assert checkout`/SHA; `_FakeSeedDb.scalar()` valida `contract_templates ... FOR UPDATE`; B1 CSRF continua exigindo `CSRF_TOKEN_INVALID`; sem enfraquecimento.
+7. Documento exibido/ativo/hash/aceite: consentimento com identificador MOY/SHA, par antigo 409, prévia com digest e 3 anexos/hashes, `contract_acceptances` com digest/versão, contrato histórico preservado após rotação, três anexos históricos verificados no banco e no PDF.
+8. Ativação contratual: `has_publication_approval` por SHA exato; rascunhos/marcadores/hash divergente rejeitados; compose candidato com `PAYMENTS_ENABLED=false`, `CHECKOUT_ENABLED=false`, `MOY_CONTRACT_ACTIVE=false`.
+9. Documentos históricos preservados (`1.0` arquivado, `1.1-MOY-DRAFT` e `1.0-MOY-DRAFT` em draft, versões arquivadas imutáveis; diffs documentais apenas aditivos).
+10. Segurança: MFA/TOTP/replay/B1 9/9, RBAC readonly/escritor, CSRF fail-closed para MOY sem `ALLOWED_ORIGINS`, `extra="forbid"` 422, origem não listada 403.
+11. Cancelamento/idempotência/reembolso: 7/7 D21, chave única/idempotente, reembolso apenas manual por `finance:refund`, sem estorno automático; nenhuma cobrança real.
+12. Persistência: **achado documental baixo/médio** — no ciclo original `d24/`, o artefato no volume tem mtime `08:37:49.305Z`, ~1,1 s antes de `persistence-before.json` (contrato criado `08:26:46Z`); houve restauração manual do backup (mesmo SHA `56cb8626…`) antes da medição inicial, portanto o par antes/depois original prova sobrevivência do arquivo já no volume, mas não sozinho o ciclo completo de geração pelo app. **Teste adicional independente executado** na stack isolada com simulador: novo contrato real do ponto de vista da aplicação (`MOY-2026-000002`, PDF `6390021e…`, gerado com idade 0 s no volume), recriação exclusiva do backend (`5bcaf84b…` → `43d921f5…`), novo download autenticado 200 com SHA idêntico, mtime/tamanho preservados e isolamento peer 404/404; `d24-audit-independent/full-cycle-persistence-audit.*`. Lacuna de evidência original suprida; recomenda-se wording preciso na documentação histórica.
+13. Isolamento entre assinantes: peer 404/404 em metadados/PDF de contrato alheio, inclusive após recriação.
+14. Três anexos contratuais íntegros (conteúdo/hash no banco e embutidos no contrato/PDF).
+15. Volume persistente: `contracts:/app/storage/contracts` em `compose.moy-candidate.yml` (`583b121`), `docker compose config` RC=0, mount confirmado no container.
+16. Saúde degradada: apenas `ollama` inacessível deliberadamente (`http://ollama-disabled.invalid`) e `mcp` disabled; `api`, `database`, `redis`, `qdrant`, `moy_mcp_pci` saudáveis — limitação do isolamento, não defeito de produto.
+17. Identidade MOY: home sem menções Olívio AI, `BRAND_NAME=MOY`, identificadores MOY em documentos/contratos.
+
+**Achados não bloqueantes:**
+- `d24/backend-after-id.txt` está inconsistente: registra container `8fb4d9a2…`/imagem `sha256:3b761e2b…`, enquanto o after real é `5bcaf84b…`/`sha256:db2fd232…` (correto em `containers-after-recreate.txt` e inspeção ao vivo). Evidência redundante; não alterar arquivo já hasheado, corrigir em rodada futura.
+- Observação jurídica a confirmar: o contrato aceito pelo assinante sintético tem `contract_acceptances`/versões/hashes, mas o usuário pré-existente não possui linhas próprias em `user_legal_acceptances`; confirmar com jurídico se o aceite do contrato com anexos embutidos supre o aceite separado de Termos/Privacidade para usuário pré-existente.
+
+**Pareceres separados:**
+- **GO técnico do código:** GO (`e3012a3` + `583b121`); nenhum defeito funcional comprovado.
+- **GO executável:** GO no escopo isolado/teste (migração `025_cancellation_requests`, 115 tabelas, imagens correspondentes, stack/health/volumes); não cobre produção.
+- **GO segurança:** GO para o escopo testado (MFA/CSRF/RBAC/fail-closed/isolamento/`extra=forbid`); sem validação de MFA/credenciais produtivas.
+- **GO financeiro em ambiente de teste:** GO para simulação (cancelamento idempotente, reembolso manual simulado, sem liquidação/estorno real).
+- **Pendências jurídicas:** aprovação/revisão dos textos comerciais e contrato reais, decisão sobre Termos/Privacidade comerciais e aceite de usuário pré-existente; sem parecer jurídico formal desta auditoria.
+- **GO comercial:** **NO-GO mantido** — itens 40 (pendente), 42 e 43 (bloqueados) seguem sob decisão/autorização do proprietário.
+
+**Ratificação:** conclusão técnica D2.4 ratificada com a ressalva de que a evidência original de persistência não demonstrava sozinha o ciclo completo de geração; o teste independente adicional comprovou o ciclo completo. Rollback documental: `git revert` do commit documental de auditoria. Sem alteração de código funcional.
+
 ## Estado recuperado e preservado
 
 - HEAD `583b121`; worktree limpo (sem staged/unstaged/untracked rastreado, sem stash). Alterações auxiliares fora do Git preservadas (`.d24-private/`, compose/nginx candidates não rastreados).

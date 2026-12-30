@@ -182,3 +182,13 @@ Consolidado em `AGENT_HANDOFF.md` sem alteração de código, produção, cobran
 - [x] `AGENT_HANDOFF.md`, checklist, matriz D2.1 e consolidação D2.3/D2.4 atualizados; commit documental local criado.
 - [x] Handoff específico para auditoria independente do Codex preparado.
 - [ ] Revisão independente do Codex e autorizações/decisões do proprietário (Itens 40, 42, 43) — **pendentes/bloqueados**.
+
+
+## Auditoria independente final D2.4 — 30/12/2026 (40/43 mantido; NO-GO comercial)
+
+**D2.4 ratificada com ressalvas documentais; NO-GO comercial mantido (40/43 — 93,0%).** Auditoria independente confirmou: worktree limpo; imagens `e3012a3` com OCI revision/digests e `BUILD_GIT_SHA` correspondentes; 72/72 evidências íntegras; 4/4 regressões e 34/34 testes impactados; fixtures legítimas; correspondência documento/versão/hash/aceite; bloqueio de ativação indevida; históricos preservados; MFA/CSRF/RBAC; cancelamento/idempotência/reembolso manual simulado; isolamento entre assinantes; três anexos íntegros; volume `contracts`; saúde degradada apenas por Ollama/MCP deliberadamente indisponíveis; identidade MOY.
+
+- [x] Auditoria independente concluída com **GO técnico, executável, segurança e financeiro em teste**; sem alteração de código funcional.
+- [x] Lacuna de evidência de persistência identificada e suprida por teste independente de ciclo completo (PDF gerado pelo app no volume, recriação exclusiva do backend, hash/mtime preservados), em `d24-audit-independent/`.
+- [x] Achados não bloqueantes registrados: `backend-after-id.txt` stale/inconsistente (evidência redundante correta em `containers-after-recreate.txt`) e observação jurídica sobre aceite separado de Termos/Privacidade para usuário pré-existente.
+- [ ] Itens 40 (pendente), 42 e 43 (bloqueados) e aprovações/autorizações do proprietário e jurídico permanecem pendentes/bloqueados — **NO-GO comercial mantido**.
