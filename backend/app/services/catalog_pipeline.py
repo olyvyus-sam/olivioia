@@ -933,7 +933,7 @@ class CatalogPipelineService:
             # ETAPA 2 & 3: Leitura Profunda por IA (Cabeçalho + Todos os Cargos + Conteúdo Programático)
             await cls._record_stage(
                 db, job, ProcessingJobStatusEnum.IDENTIFYING, 3,
-                "Lendo profundamente o edital com IA (órgão, banca, cargos e disciplinas)."
+                "Lendo o edital (órgão, banca, cargos e disciplinas)."
             )
             from app.services.contest_dna_service import (
                 _extract_header_metadata_with_gemini,
@@ -981,7 +981,12 @@ class CatalogPipelineService:
             if not org_name or not notice_num or not exam_year_text or not re.fullmatch(r"(?:19|20)\d{2}", exam_year_text):
                 raise ValueError("Identificação oficial incompleta no edital. São necessários órgão, número e ano.")
             if pos_override and not _evidenced_value(pos_override):
-                raise ValueError("O cargo informado não foi localizado no edital.")
+                logger.info(
+                    "[CatalogPipelineService] Cargo informado ('%s') não consta literalmente no PDF principal; "
+                    "seguindo com a descoberta oficial/anexos para seleção segura.",
+                    pos_override,
+                )
+                pos_override = None
             exam_year = int(exam_year_text)
             state_text = _evidenced_value(ai_header.get("state"))
             exam_state = state_text.upper() if state_text and len(state_text) == 2 else None

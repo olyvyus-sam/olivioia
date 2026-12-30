@@ -592,9 +592,13 @@ export function EditalToSessionWizard({
                         : "Processando seu edital em segundo plano..."}
                     </span>
                   </span>
-                  <span className="badge bg-navy text-cream rounded-pill">
-                    {job?.status === "COMPLETED" ? "Concluído" : "Em andamento"} •{" "}
-                    {job?.progress_percent ?? 15}%
+                  <span className={`badge rounded-pill ${job?.status === "FAILED" ? "bg-danger text-white" : "bg-navy text-cream"}`}>
+                    {job?.status === "COMPLETED"
+                      ? "Concluído"
+                      : job?.status === "FAILED"
+                      ? "Não concluído"
+                      : "Em andamento"}{" "}
+                    • {job?.progress_percent ?? 15}%
                   </span>
                 </div>
 
