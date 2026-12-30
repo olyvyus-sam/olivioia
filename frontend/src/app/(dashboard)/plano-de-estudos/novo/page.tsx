@@ -28,6 +28,8 @@ import {
 import { fetchApi, getCsrfHeaders, getCsrfToken } from "@/lib/api";
 import { useStudyContext } from "@/contexts/study-context";
 import { subscriberStyles } from "@/components/subscriber";
+import { OnboardingJourneyModal } from "@/components/journey/onboarding-journey-modal";
+import { Globe } from "lucide-react";
 
 type WizardStep =
   | "upload"
@@ -186,6 +188,7 @@ function NovoPlanoWizardInner() {
   const [uploading, setUploading] = useState(false);
   const [uploadProgressPct, setUploadProgressPct] = useState<number>(0);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [journeyModalTab, setJourneyModalTab] = useState<"url" | "catalog" | null>(null);
 
   // No-notice (catalog + official URL) state
   const [catalogExams, setCatalogExams] = useState<any[]>([]);
@@ -888,7 +891,7 @@ function NovoPlanoWizardInner() {
                 onClick={handleUploadPrimaryPdf}
                 disabled={uploading}
                 data-testid="enviar-edital-btn"
-                className="w-full py-3.5 px-6 rounded-xl bg-[#EA731A] hover:bg-[#d86512] text-[#082446] font-bold text-sm shadow-sm transition disabled:opacity-60"
+                className="w-full py-3.5 px-6 rounded-xl bg-[#EA731A] hover:bg-[#d86512] text-white font-bold text-sm shadow-sm transition disabled:opacity-60"
               >
                 {uploading ? "Enviando edital..." : "Enviar edital"}
               </button>
@@ -909,8 +912,65 @@ function NovoPlanoWizardInner() {
                 Voltar
               </Link>
             </div>
+
+            {/* Outras formas de começar (unificado do antigo botão Escolher meu concurso) */}
+            <div className="pt-5 border-t border-[#082446]/10 text-left space-y-3">
+              <p className="text-xs font-bold uppercase tracking-[0.08em] text-[#082446]/60 text-center">
+                Ou comece de outra forma
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setJourneyModalTab("url")}
+                  data-testid="step1-option-url"
+                  className="group rounded-2xl border border-[#082446]/15 hover:border-[#EA731A] bg-[#FAF8F3] hover:bg-white p-4 text-left transition flex items-start gap-3 min-h-[44px]"
+                >
+                  <div className="w-10 h-10 rounded-xl bg-[#EA731A]/12 text-[#EA731A] flex items-center justify-center shrink-0">
+                    <Globe className="w-5 h-5" aria-hidden="true" />
+                  </div>
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="text-sm font-extrabold text-[#082446] group-hover:text-[#EA731A] transition">
+                      Informar o link do edital
+                    </div>
+                    <p className="text-xs text-[#082446]/70 m-0 leading-snug">
+                      Cole o link oficial publicado pela banca.
+                    </p>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setJourneyModalTab("catalog")}
+                  data-testid="step1-option-catalog"
+                  className="group rounded-2xl border border-[#082446]/15 hover:border-[#EA731A] bg-[#FAF8F3] hover:bg-white p-4 text-left transition flex items-start gap-3 min-h-[44px]"
+                >
+                  <div className="w-10 h-10 rounded-xl bg-[#082446]/8 text-[#082446] flex items-center justify-center shrink-0">
+                    <Search className="w-5 h-5" aria-hidden="true" />
+                  </div>
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="text-sm font-extrabold text-[#082446] group-hover:text-[#EA731A] transition">
+                      Escolher um concurso disponível
+                    </div>
+                    <p className="text-xs text-[#082446]/70 m-0 leading-snug">
+                      Concursos já organizados na plataforma.
+                    </p>
+                  </div>
+                </button>
+              </div>
+            </div>
           </div>
         )}
+
+        <OnboardingJourneyModal
+          isOpen={journeyModalTab !== null}
+          initialTab={journeyModalTab ?? "catalog"}
+          onClose={() => setJourneyModalTab(null)}
+          onCompleted={() => {
+            setJourneyModalTab(null);
+            void refreshContext();
+            router.push("/dashboard");
+          }}
+        />
 
         {/* STEP 1B: NÃO TENHO O EDITAL */}
         {draft.step === "no_notice" && (
@@ -1400,7 +1460,7 @@ function NovoPlanoWizardInner() {
                       type="button"
                       onClick={() => updateDraft({ step: "confirm" })}
                       data-testid="syllabus-continuar-btn"
-                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#EA731A] hover:bg-[#d86512] text-[#082446] font-bold text-sm shadow-sm transition"
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#EA731A] hover:bg-[#d86512] text-white font-bold text-sm shadow-sm transition"
                     >
                       <span>Continuar</span>
                       <ArrowRight className="w-4 h-4" />
@@ -1501,7 +1561,7 @@ function NovoPlanoWizardInner() {
                 type="button"
                 onClick={() => updateDraft({ step: "availability" })}
                 data-testid="confirm-continuar-btn"
-                className="w-full py-3.5 rounded-xl bg-[#EA731A] hover:bg-[#d86512] text-[#082446] font-bold text-sm shadow-sm transition"
+                className="w-full py-3.5 rounded-xl bg-[#EA731A] hover:bg-[#d86512] text-white font-bold text-sm shadow-sm transition"
               >
                 Continuar
               </button>
@@ -1637,7 +1697,7 @@ function NovoPlanoWizardInner() {
                 type="button"
                 onClick={() => updateDraft({ step: "review" })}
                 data-testid="availability-continuar-btn"
-                className="w-full py-3.5 rounded-xl bg-[#EA731A] hover:bg-[#d86512] text-[#082446] font-bold text-sm shadow-sm transition"
+                className="w-full py-3.5 rounded-xl bg-[#EA731A] hover:bg-[#d86512] text-white font-bold text-sm shadow-sm transition"
               >
                 Continuar
               </button>
@@ -1804,7 +1864,7 @@ function NovoPlanoWizardInner() {
                   onClick={handleFinalizePlan}
                   disabled={finalizing}
                   data-testid="finalizar-plano-btn"
-                  className="w-full py-3.5 rounded-xl bg-[#EA731A] hover:bg-[#d86512] text-[#082446] font-bold text-sm shadow-sm flex items-center justify-center gap-2 transition disabled:opacity-60"
+                  className="w-full py-3.5 rounded-xl bg-[#EA731A] hover:bg-[#d86512] text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2 transition disabled:opacity-60"
                 >
                   {finalizing ? (
                     <>
@@ -1895,7 +1955,7 @@ function NovoPlanoWizardInner() {
               type="button"
               onClick={handleUploadComplementaryDoc}
               disabled={compUploading || !compFile}
-              className="w-full py-3 rounded-xl bg-[#EA731A] hover:bg-[#d86512] text-[#082446] font-bold text-sm transition disabled:opacity-50"
+              className="w-full py-3 rounded-xl bg-[#EA731A] hover:bg-[#d86512] text-white font-bold text-sm transition disabled:opacity-50"
             >
               {compUploading ? "Enviando..." : "Vincular documento ao edital"}
             </button>

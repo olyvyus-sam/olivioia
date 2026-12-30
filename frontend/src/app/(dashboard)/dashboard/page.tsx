@@ -455,21 +455,13 @@ export default function DashboardPage() {
                 <div className="d-flex flex-wrap align-items-center gap-3">
                   <Link
                     href="/plano-de-estudos/novo"
-                    className="btn btn-lg fw-bold d-inline-flex align-items-center justify-content-center gap-2 px-4 py-3 rounded-3"
-                    style={{ backgroundColor: "#EA731A", color: "#082446", border: "none" }}
+                    className="btn btn-lg fw-bold d-inline-flex align-items-center justify-content-center gap-2 px-4 py-3 rounded-3 shadow-sm"
+                    style={{ backgroundColor: "#EA731A", color: "#FFFFFF", border: "none" }}
                     data-testid="novo-plano-de-estudos-btn"
                   >
                     <Plus className="w-5 h-5" />
                     <span>Novo Plano de Estudos</span>
                   </Link>
-                  <button
-                    type="button"
-                    onClick={() => setOnboardingModalOpen(true)}
-                    className="btn btn-lg fw-semibold d-inline-flex align-items-center justify-content-center gap-2 px-4 py-3 rounded-3 btn-outline-secondary"
-                    data-testid="dashboard-primary-choose-exam"
-                  >
-                    <span>Escolher meu concurso</span>
-                  </button>
                 </div>
               </div>
               <div className="col-12 col-lg-4">

@@ -53,6 +53,7 @@ interface OnboardingJourneyModalProps {
   isOpen: boolean;
   onClose: (dismissed: boolean) => void;
   onCompleted: () => void;
+  initialTab?: "pdf" | "url" | "catalog";
 }
 
 type ModalStep = "choose_source" | "select_position" | "diagnostic" | "preparing";
@@ -72,9 +73,17 @@ export function OnboardingJourneyModal({
   isOpen,
   onClose,
   onCompleted,
+  initialTab = "pdf",
 }: OnboardingJourneyModalProps) {
   const [step, setStep] = useState<ModalStep>("choose_source");
-  const [activeTab, setActiveTab] = useState<"pdf" | "url" | "catalog">("pdf");
+  const [activeTab, setActiveTab] = useState<"pdf" | "url" | "catalog">(initialTab);
+
+  useEffect(() => {
+    if (isOpen) {
+      setStep("choose_source");
+      setActiveTab(initialTab);
+    }
+  }, [isOpen, initialTab]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
