@@ -1039,31 +1039,19 @@ async def seed_moy_contract_version(db: AsyncSession, activate: bool = False) ->
     if activate and not has_publication_approval("contract", "1.0-MOY", STANDARD_CONTRACT_MOY_V1_TEMPLATE):
         raise ValueError("Ativação sem aprovação para este conteúdo.")
     await ensure_contracts_schema(db)
-    t_row = (
-        await db.execute(
-            sa_text("SELECT id FROM contract_templates WHERE slug = 'assinatura-padrao-moy' LIMIT 1")
-        )
-    ).mappings().first()
-    if t_row:
-        template_id = t_row["id"]
-        if activate and await db.scalar(sa_text("SELECT id FROM contract_versions WHERE template_id=:id AND status='active' AND version!='1.0-MOY'"), {"id":template_id}):
-            raise ValueError("Outra versão MOY já está ativa.")
-        if activate:
-            await db.execute(
-                sa_text("UPDATE contract_templates SET is_active = TRUE WHERE id = :id"),
-                {"id": template_id},
-            )
-    else:
-        template_id = uuid.uuid4()
-        await db.execute(
-            sa_text(
-                """
-                INSERT INTO contract_templates (id, slug, name, is_active)
-                VALUES (:id, 'assinatura-padrao-moy', 'Contrato Padrão MOY (Homologação)', :active)
-                """
-            ),
-            {"id": template_id, "active": bool(activate)},
-        )
+    await db.execute(sa_text("""
+        INSERT INTO contract_templates (id, slug, name, is_active)
+        VALUES (:id, 'assinatura-padrao-moy', 'Contrato Padrão MOY (Homologação)', FALSE)
+        ON CONFLICT (slug) DO NOTHING
+    """), {"id": uuid.uuid4()})
+    template_id = await db.scalar(sa_text("""
+        SELECT id FROM contract_templates WHERE slug = 'assinatura-padrao-moy' FOR UPDATE
+    """))
+    if activate and await db.scalar(sa_text("""
+        SELECT id FROM contract_versions WHERE template_id=:id AND status='active'
+          AND version!='1.0-MOY' LIMIT 1
+    """), {"id": template_id}):
+        raise ValueError("Outra versão MOY já está ativa.")
 
     v_row = (
         await db.execute(
@@ -1077,6 +1065,10 @@ async def seed_moy_contract_version(db: AsyncSession, activate: bool = False) ->
     sha = _sha256(STANDARD_CONTRACT_MOY_V1_TEMPLATE)
     if v_row and (v_row["content_sha256"] != sha or _sha256(v_row["content_template"]) != sha):
         raise ValueError("Versão 1.0-MOY divergente. Publicação interrompida.")
+    if activate and v_row and v_row["status"] == "archived":
+        raise ValueError("Versões arquivadas são imutáveis.")
+    if activate:
+        await db.execute(sa_text("UPDATE contract_templates SET is_active=TRUE WHERE id=:id"), {"id": template_id})
     if not v_row:
         ver_id = uuid.uuid4()
         await db.execute(

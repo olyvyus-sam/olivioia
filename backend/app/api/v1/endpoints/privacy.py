@@ -721,6 +721,9 @@ async def admin_publish_legal_document(
     ):
         raise HTTPException(status_code=409, detail={"code": "LEGAL_APPROVAL_REQUIRED",
             "message": "Esta versão precisa de aprovação antes da publicação."})
+    identifier = (body.identifier or f"MOY-{body.doc_type.upper()}-{version}").strip()[:80]
+    if settings.BRAND_NAME.strip().casefold() == "moy" and not identifier.startswith("MOY-"):
+        raise HTTPException(422, "Identificador documental MOY inválido.")
     await db.execute(sa_text("LOCK TABLE legal_documents IN SHARE ROW EXCLUSIVE MODE"))
     duplicate = (
         await db.execute(
@@ -741,7 +744,6 @@ async def admin_publish_legal_document(
 
     doc_id = str(uuid.uuid4())
     sha = compute_sha256(body.content_markdown)
-    identifier = (body.identifier or f"MOY-{body.doc_type.upper()}-{version}").strip()[:80]
     history = (body.history or body.change_summary).strip()[:2000]
     await db.execute(
         sa_text("""
