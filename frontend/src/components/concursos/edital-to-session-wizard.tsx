@@ -593,7 +593,7 @@ export function EditalToSessionWizard({
                     </span>
                   </span>
                   <span className="badge bg-navy text-cream rounded-pill">
-                    Job: <code>{(job?.id || initialJobId || "").slice(0, 8)}</code> •{" "}
+                    {job?.status === "COMPLETED" ? "Concluído" : "Em andamento"} •{" "}
                     {job?.progress_percent ?? 15}%
                   </span>
                 </div>

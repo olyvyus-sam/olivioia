@@ -700,13 +700,28 @@ function NovoPlanoWizardInner() {
   const officialBoardName = examDetail?.board_name || "Banca não informada";
 
   const jobStatus = String(jobData?.status || "QUEUED").toUpperCase();
+  const stageLabelMap: Record<string, string> = {
+    QUEUED: "Na fila de análise",
+    PENDING: "Na fila de análise",
+    VALIDATING: "Verificando documento",
+    EXTRACTING: "Lendo o edital",
+    IDENTIFYING: "Identificando cargos e vagas",
+    RESEARCHING: "Consultando informações oficiais",
+    VALIDATING_OUTPUT: "Organizando resultados",
+    COMPLETED: "Análise concluída",
+    NEEDS_COMPLEMENTARY_DOC: "Aguardando anexo complementar",
+    FAILED: "Não foi possível concluir",
+    CANCELLED: "Análise cancelada",
+    RETRYING: "Retomando análise",
+  };
+  const stageLabelPt = stageLabelMap[jobStatus] || "Em andamento";
   const jobIsTerminal = ["COMPLETED", "FAILED", "CANCELLED"].includes(jobStatus);
 
   const processingStages = [
     { key: "UPLOAD", label: "Envio do arquivo recebido", done: true, active: false },
     {
       key: "EXTRACTING",
-      label: "Extraindo texto e metadados do edital",
+      label: "Lendo o conteúdo e as informações do edital",
       done: ["IDENTIFYING", "RESEARCHING", "VALIDATING_OUTPUT", "COMPLETED"].includes(jobStatus),
       active: ["QUEUED", "VALIDATING", "EXTRACTING", "RETRYING"].includes(jobStatus),
     },
@@ -718,7 +733,7 @@ function NovoPlanoWizardInner() {
     },
     {
       key: "VALIDATING_OUTPUT",
-      label: "Validando estrutura e prontidão documental",
+      label: "Organizando disciplinas e estrutura de estudo",
       done: jobStatus === "COMPLETED",
       active: ["VALIDATING_OUTPUT", "INDEXING", "BUILDING_STUDY_PLAN"].includes(jobStatus),
     },
@@ -1017,7 +1032,7 @@ function NovoPlanoWizardInner() {
                 </p>
                 <p className="text-xs text-[#082446]/65">
                   {draft.fileSizeKb ? `${draft.fileSizeKb} KB · ` : ""}
-                  Job: {draft.jobId?.slice(0, 8)}
+                  Documento em análise
                 </p>
               </div>
               <FileText className="w-6 h-6 text-[#EA731A] shrink-0" />
@@ -1029,12 +1044,19 @@ function NovoPlanoWizardInner() {
                   Processando seu edital
                 </h1>
                 <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-[#082446]/8 text-[#082446]">
-                  Fase atual: {jobStatus}
+                  {stageLabelPt}
                 </span>
               </div>
 
               {jobData?.current_stage_message && (
-                <p className="text-xs text-[#082446]/75">{jobData.current_stage_message}</p>
+                <p className="text-xs text-[#082446]/75">
+                  {jobData.current_stage_message
+                    .replace(/\bcom IA\b/gi, "")
+                    .replace(/\bIA\b/g, "a MOY")
+                    .replace(/\bmetadados\b/gi, "informações")
+                    .replace(/\s{2,}/g, " ")
+                    .trim()}
+                </p>
               )}
 
               <div className="space-y-3">
@@ -1636,9 +1658,13 @@ function NovoPlanoWizardInner() {
             data-testid="step-review"
           >
             <div className="text-center space-y-1">
-              <h1 className="text-2xl font-extrabold text-[#082446]">Tudo pronto!</h1>
+              <h1 className="text-2xl font-extrabold text-[#082446]">
+                {hasValidatedSyllabus ? "Tudo pronto!" : "Quase pronto!"}
+              </h1>
               <p className="text-sm text-[#082446]/75">
-                Confira o resumo e finalize para gerar seu plano de estudos personalizado.
+                {hasValidatedSyllabus
+                  ? "Confira o resumo e finalize para gerar seu plano de estudos personalizado."
+                  : "Seu cargo e sua disponibilidade já foram salvos. Envie o conteúdo programático oficial para liberar a geração do plano."}
               </p>
             </div>
 
@@ -1796,7 +1822,7 @@ function NovoPlanoWizardInner() {
                   href="/dashboard"
                   className="w-full py-3.5 rounded-xl bg-[#082446] text-white font-bold text-sm flex items-center justify-center transition"
                 >
-                  Ir para o Dashboard com cargo salvo
+                  Continuar minha preparação
                 </Link>
               )}
 
