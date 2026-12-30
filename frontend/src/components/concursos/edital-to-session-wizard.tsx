@@ -18,7 +18,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import { fetchApi } from "@/lib/api";
+import { fetchApi, getCsrfHeaders } from "@/lib/api";
 
 export interface WizardJobEvent {
   id: string;
@@ -346,7 +346,10 @@ export function EditalToSessionWizard({
       const resp = await fetch(`/api/v1/catalog/exams/${examId}/documents`, {
         method: "POST",
         credentials: "include",
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        headers: {
+          ...getCsrfHeaders(),
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: formData,
       });
       const data = await resp.json().catch(() => ({}));

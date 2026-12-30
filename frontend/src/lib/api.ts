@@ -4,6 +4,17 @@ interface RequestOptions extends RequestInit {
   token?: string;
 }
 
+export function getCsrfToken(): string | null {
+  if (typeof document === "undefined") return null;
+  const m = document.cookie.match(/(?:^|;\s*)moy_csrf_token=([^;]+)/);
+  return m ? decodeURIComponent(m[1]) : null;
+}
+
+export function getCsrfHeaders(): Record<string, string> {
+  const csrf = getCsrfToken();
+  return csrf ? { "X-CSRF-Token": csrf } : {};
+}
+
 export async function fetchApi<T>(
   endpoint: string,
   options: RequestOptions = {}

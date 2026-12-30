@@ -21,7 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { fetchApi } from "@/lib/api";
+import { fetchApi, getCsrfHeaders } from "@/lib/api";
 
 interface DocumentItem {
   id: string;
@@ -130,6 +130,7 @@ export default function BibliotecaPage() {
           method: "POST",
         credentials: "include",
           headers: {
+            ...getCsrfHeaders(),
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
           },
           body: formData,

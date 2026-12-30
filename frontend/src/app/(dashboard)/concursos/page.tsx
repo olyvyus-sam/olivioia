@@ -30,7 +30,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import { fetchApi } from "@/lib/api";
+import { fetchApi, getCsrfHeaders } from "@/lib/api";
 import { EditalToSessionWizard } from "@/components/concursos/edital-to-session-wizard";
 import { AlignmentBadge } from "@/components/ui/alignment-badge";
 
@@ -452,7 +452,10 @@ export default function ConcursosCatalogPage() {
       const resp = await fetch(`/api/v1/catalog/exams/${docsModalExam.id}/documents`, {
         method: "POST",
         credentials: "include",
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        headers: {
+          ...getCsrfHeaders(),
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: formData,
       });
       const data = await resp.json().catch(() => ({}));
@@ -569,7 +572,10 @@ export default function ConcursosCatalogPage() {
       const resp = await fetch("/api/v1/catalog/upload-notice", {
         method: "POST",
         credentials: "include",
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        headers: {
+          ...getCsrfHeaders(),
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: formData,
       });
 

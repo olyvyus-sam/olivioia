@@ -11,7 +11,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { fetchApi } from "@/lib/api";
+import { fetchApi, getCsrfHeaders } from "@/lib/api";
 import { useStudyContext } from "@/contexts/study-context";
 
 interface PositionOption {
@@ -204,7 +204,10 @@ export function OnboardingJourneyModal({
       const res = await fetch("/api/v1/journey/ingest-pdf", {
         method: "POST",
         credentials: "include",
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        headers: {
+          ...getCsrfHeaders(),
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: formData,
       });
       const data = await res.json();

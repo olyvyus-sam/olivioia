@@ -25,7 +25,7 @@ import {
   ShieldCheck,
   GraduationCap,
 } from "lucide-react";
-import { fetchApi } from "@/lib/api";
+import { fetchApi, getCsrfHeaders, getCsrfToken } from "@/lib/api";
 import { useStudyContext } from "@/contexts/study-context";
 
 type WizardStep =
@@ -380,6 +380,9 @@ function NovoPlanoWizardInner() {
       const uploadResp: any = await new Promise((resolve, reject) => {
         const xhr = new XMLHttpRequest();
         xhr.open("POST", "/api/v1/catalog/upload-notice");
+        xhr.withCredentials = true;
+        const csrfToken = getCsrfToken();
+        if (csrfToken) xhr.setRequestHeader("X-CSRF-Token", csrfToken);
         if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
         xhr.upload.onprogress = (ev) => {
           if (ev.lengthComputable) {
@@ -551,7 +554,10 @@ function NovoPlanoWizardInner() {
       const resp = await fetch(`/api/v1/catalog/exams/${draft.examId}/documents`, {
         method: "POST",
         credentials: "include",
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        headers: {
+          ...getCsrfHeaders(),
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: fd,
       });
       if (!resp.ok) {
