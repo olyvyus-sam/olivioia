@@ -254,7 +254,7 @@ function NovoPlanoWizardInner() {
     setCatalogLoading(true);
     setCatalogError(null);
     try {
-      const list = await fetchApi<any[]>("/catalog/exams");
+      const list = await fetchApi<any[]>(`/catalog/exams?exam_id=${encodeURIComponent(examId)}`);
       setCatalogExams(Array.isArray(list) ? list : []);
     } catch (err: any) {
       setCatalogError(err?.message || "Não foi possível carregar o catálogo de editais.");
@@ -546,9 +546,17 @@ function NovoPlanoWizardInner() {
     try {
       const token =
         typeof window !== "undefined" ? null : null;
+      const subtypeMap: Record<string, string> = {
+        syllabus: "PROGRAMA_PROVA",
+        exam_blueprint: "QUADRO_PROVAS",
+        rectification: "RETIFICACAO",
+      };
       const fd = new FormData();
       fd.append("file", compFile);
+      fd.append("doc_category", "EDITAL_COMPLEMENTAR");
+      fd.append("doc_subtype", subtypeMap[compRole] || "PROGRAMA_PROVA");
       fd.append("document_role", compRole);
+      fd.append("extract_syllabus", "true");
       if (draft.positionId) fd.append("position_id", draft.positionId);
 
       const resp = await fetch(`/api/v1/catalog/exams/${draft.examId}/documents`, {
@@ -564,10 +572,20 @@ function NovoPlanoWizardInner() {
         const errBody = await resp.json().catch(() => ({}));
         throw new Error(errBody?.detail?.message || errBody?.detail || `Erro HTTP ${resp.status}`);
       }
-      setCompFeedback("Documento enviado e vinculado ao edital com sucesso.");
+      const resultBody = await resp.json().catch(() => ({}));
+      const pagesCount = Number(resultBody?.total_pages ?? 0);
+      const chunksCount = Number(resultBody?.total_chunks ?? 0);
+      const discCount = Number(resultBody?.extracted_disciplines_count ?? 0);
+      const topicsCount = Number(resultBody?.extracted_topics_count ?? 0);
+      setCompFeedback(
+        `Documento vinculado e indexado (${pagesCount} pág., ${chunksCount} trechos, ${discCount} disciplina(s), ${topicsCount} tópico(s)). Atualizando cargos e programa...`
+      );
       setCompFile(null);
       await loadExamAndPositions(draft.examId);
       await loadSyllabusAndReadiness(draft.examId);
+      setTimeout(() => {
+        setShowComplementaryModal(false);
+      }, 1200);
     } catch (err: any) {
       setCompFeedback(err?.message || "Erro ao enviar documento complementar.");
     } finally {

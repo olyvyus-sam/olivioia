@@ -145,14 +145,17 @@ async def list_catalog_exams(
     position: Optional[str] = Query(None, description="Filtrar por cargo"),
     year: Optional[int] = Query(None, description="Filtrar por ano"),
     state: Optional[str] = Query(None, description="Filtrar por UF/estado"),
+    exam_id: Optional[uuid.UUID] = Query(None, description="Carregar um concurso específico por ID"),
 ):
     """
     Lista todos os concursos disponíveis na seção 'CONCURSOS DISPONÍVEIS'
     com filtros combinados e contagens reais do banco de dados.
+    Quando exam_id é informado explicitamente, retorna esse concurso mesmo se oculto da vitrine pública.
     """
+    base_filter = (Exam.id == exam_id) if exam_id is not None else (Exam.is_active == True)
     stmt = (
         select(Exam)
-        .where(Exam.is_active == True)
+        .where(base_filter)
         .options(
             selectinload(Exam.board),
             selectinload(Exam.notices).selectinload(ExamNotice.positions),
@@ -581,6 +584,7 @@ async def upload_exam_document(
     db: AsyncSession = Depends(get_db),
     doc_category: Annotated[str, Form()] = "EDITAL_COMPLEMENTAR",
     doc_subtype: Annotated[str, Form()] = "PROGRAMA_PROVA",
+    document_role: Annotated[Optional[str], Form()] = None,
     title: Annotated[Optional[str], Form()] = None,
     position_id: Annotated[Optional[uuid.UUID], Form()] = None,
     notice_id: Annotated[Optional[uuid.UUID], Form()] = None,
@@ -593,6 +597,18 @@ async def upload_exam_document(
     - doc_category='MATERIAL_ESTUDO': livro em PDF, apostila, resumo, legislação para ingestão RAG.
     """
     await access_control_service.enforce_active_access(db, current_user)
+    if document_role:
+        role_map = {
+            "syllabus": "PROGRAMA_PROVA",
+            "exam_blueprint": "QUADRO_PROVAS",
+            "rectification": "RETIFICACAO",
+            "study_material": "MATERIAL_ESTUDO",
+        }
+        mapped = role_map.get(document_role.strip().lower())
+        if mapped == "MATERIAL_ESTUDO":
+            doc_category = "MATERIAL_ESTUDO"
+        elif mapped:
+            doc_subtype = mapped
     file_bytes = await file.read()
     try:
         return await catalog_pipeline_service.ingest_exam_document(
