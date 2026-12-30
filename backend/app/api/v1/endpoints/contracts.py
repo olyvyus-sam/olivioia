@@ -2,6 +2,9 @@
 Endpoints de Contratação Eletrônica, Meus Contratos, Download PDF privado,
 Verificação Pública de Integridade (sem PII) e Módulo Administrativo de Contratos.
 """
+import hashlib
+from pathlib import Path
+from urllib.parse import quote
 import json
 import os
 import httpx
@@ -14,7 +17,7 @@ from typing import Annotated, Optional
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy import text as sa_text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -25,7 +28,9 @@ from app.core.database import get_db
 from app.models.user import User, UserRoleEnum
 from app.models.admin_audit import AdminAuditLog
 from app.services.access_control import payment_provider
+from app.services.legal_documents import has_publication_approval
 from app.services.contracts_service import (
+    incomplete_contract_template,
     _fmt_brl,
     _sha256,
     build_dynamic_contract_preview,
@@ -584,7 +589,7 @@ async def download_my_contract_pdf(
     row = (
         await db.execute(
             sa_text("""
-                SELECT d.file_path, d.filename
+                SELECT d.file_path, d.filename, d.file_sha256
                 FROM contract_documents d
                 JOIN customer_contracts c ON c.id = d.contract_id
                 WHERE c.id = :cid AND c.user_id = :uid
@@ -595,14 +600,22 @@ async def download_my_contract_pdf(
         )
     ).mappings().first()
 
-    if not row or not os.path.isfile(row["file_path"]):
-        raise HTTPException(status_code=404, detail="Arquivo PDF do contrato não encontrado.")
+    return _verified_pdf(row)
 
-    return FileResponse(
-        path=row["file_path"],
-        filename=row["filename"],
-        media_type="application/pdf",
-    )
+
+def _verified_pdf(row):
+    if not row:
+        raise HTTPException(404, "Arquivo PDF do contrato não encontrado.")
+    try:
+        pdf = Path(row["file_path"]).read_bytes()
+    except FileNotFoundError:
+        raise HTTPException(404, "Arquivo PDF do contrato não encontrado.") from None
+    if hashlib.sha256(pdf).hexdigest() != row["file_sha256"]:
+        raise HTTPException(409, "Integridade do PDF contratual não confirmada.")
+    return Response(pdf, media_type="application/pdf", headers={
+        "Content-Disposition": "attachment; filename*=UTF-8''" + quote(row["filename"], safe=""),
+        "Cache-Control": "private, no-store",
+    })
 
 
 # ==============================================================================
@@ -748,15 +761,13 @@ async def admin_download_contract_pdf(
     row = (
         await db.execute(
             sa_text("""
-                SELECT file_path, filename FROM contract_documents
+                SELECT file_path, filename, file_sha256 FROM contract_documents
                 WHERE contract_id = :cid ORDER BY generated_at DESC LIMIT 1
             """),
             {"cid": str(contract_id)},
         )
     ).mappings().first()
-    if not row or not os.path.isfile(row["file_path"]):
-        raise HTTPException(status_code=404, detail="PDF não encontrado.")
-    return FileResponse(path=row["file_path"], filename=row["filename"], media_type="application/pdf")
+    return _verified_pdf(row)
 
 
 @router.post("/admin/versions/seed-moy-v1-1-draft")
@@ -837,10 +848,10 @@ async def admin_update_contract_draft(
 async def _activate_contract_version(version_id: uuid.UUID, current_user: User, db: AsyncSession) -> dict:
     await ensure_contracts_schema(db)
     brand_slug = "assinatura-padrao-moy" if settings.BRAND_NAME.strip().casefold() == "moy" else "assinatura-padrao"
-    row = (await db.execute(sa_text("""SELECT cv.id,cv.template_id,cv.version,cv.status,cv.content_template FROM contract_versions cv JOIN contract_templates ct ON ct.id=cv.template_id WHERE cv.id=:id AND ct.slug=:slug FOR UPDATE"""), {"id": str(version_id), "slug": brand_slug})).mappings().first()
+    row = (await db.execute(sa_text("""SELECT cv.id,cv.template_id,cv.version,cv.status,cv.content_template,cv.content_sha256 FROM contract_versions cv JOIN contract_templates ct ON ct.id=cv.template_id WHERE cv.id=:id AND ct.slug=:slug FOR UPDATE"""), {"id": str(version_id), "slug": brand_slug})).mappings().first()
     if not row:
         raise HTTPException(status_code=404, detail="Versão não encontrada.")
-    if "[DEFINIR" in (row.get("content_template") or ""):
+    if incomplete_contract_template(row["content_template"]):
         raise HTTPException(
             status_code=409,
             detail={
@@ -848,6 +859,12 @@ async def _activate_contract_version(version_id: uuid.UUID, current_user: User, 
                 "message": "Versão contém marcadores [DEFINIR] pendentes e não pode ser ativada/publicada.",
             },
         )
+    if row["status"] == "archived" or _sha256(row["content_template"]) != row["content_sha256"]:
+        raise HTTPException(409, "Versão histórica ou íntegra não confirmada.")
+    if brand_slug == "assinatura-padrao-moy" and not has_publication_approval(
+        "contract", row["version"], row["content_template"]
+    ):
+        raise HTTPException(409, {"code": "LEGAL_APPROVAL_REQUIRED"})
     await db.execute(sa_text("UPDATE contract_versions SET status='archived' WHERE template_id=:tid AND status='active' AND id<>:id"), {"tid": str(row["template_id"]), "id": str(version_id)})
     await db.execute(sa_text("UPDATE contract_versions SET status='active',published_by=:actor,published_at=NOW(),effective_at=NOW() WHERE id=:id"), {"id": str(version_id), "actor": current_user.email})
     await db.execute(sa_text("UPDATE contract_templates SET is_active=TRUE WHERE id=:tid"), {"tid": str(row["template_id"])})

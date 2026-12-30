@@ -3,6 +3,7 @@ x-backend: &backend
   image: moy-backend-commercial-p0:${MOY_SHA:?functional SHA required}
   environment: &runtime
     ENVIRONMENT: staging
+    ALLOWED_ORIGINS: '["http://guard"]'
     SECRET_KEY: ${MOY_TEST_SECRET:?ephemeral signing secret required}
     DATABASE_URL: postgresql+asyncpg://postgres:${MOY_TEST_PG_PASSWORD:?use random hex}@moy-commercial-test-db/moy_commercial_test
     REDIS_URL: redis://moy-commercial-test-cache:6379/0

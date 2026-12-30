@@ -9,10 +9,12 @@ import secrets
 from typing import Any, Dict, List, Optional
 import uuid
 
+from fastapi import HTTPException
+from app.core.config import settings
 from sqlalchemy import text as sa_text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.services.legal_documents import DRAFT_LEGAL_DOCUMENTS
+from app.services.legal_documents import DRAFT_LEGAL_DOCUMENTS, has_publication_approval, has_unresolved_markers
 
 SLA_DAYS_BY_CATEGORY: Dict[str, int] = {
     "access": 15,
@@ -253,7 +255,7 @@ async def ensure_privacy_schema(db: AsyncSession) -> None:
                          change_summary, published_at, effective_at, status, requires_reacceptance)
                     VALUES
                         (:id, :doc_type, '1.0', :title, :content, :sha,
-                         :summary, '2026-12-05T00:00:00Z', '2026-12-05T00:00:00Z', 'active', FALSE)
+                         :summary, '2026-12-05T00:00:00Z', '2026-12-05T00:00:00Z', :initial_status, FALSE)
                 """),
                 {
                     "id": str(uuid.uuid4()),
@@ -262,6 +264,7 @@ async def ensure_privacy_schema(db: AsyncSession) -> None:
                     "content": content,
                     "sha": compute_sha256(content),
                     "summary": summary,
+                    "initial_status": "archived" if settings.BRAND_NAME.strip().casefold() == "moy" else "active",
                 },
             )
 
@@ -338,6 +341,45 @@ async def get_active_documents(db: AsyncSession) -> Dict[str, Dict[str, Any]]:
     return out
 
 
+async def moy_consent_documents(db: AsyncSession, *, checkout: bool = False) -> dict:
+    """Return the exact published pair that may be shown for explicit consent."""
+    await ensure_privacy_schema(db)
+    rows = (await db.execute(sa_text("""
+        SELECT id, doc_type, identifier, title, version, content_markdown, content_sha256,
+               approved_at, approved_by, effective_at <= NOW() AS effective
+        FROM legal_documents WHERE status = 'active'
+          AND (doc_type IN ('terms_of_use', 'privacy_policy') OR (:checkout AND doc_type = 'cancellation_refund'))
+        ORDER BY doc_type FOR SHARE
+    """), {"checkout": checkout})).mappings().all()
+    documents = {}
+    for row in rows:
+        kind = row["doc_type"]
+        if (kind in documents or not row["effective"] or not row["approved_at"]
+                or not row["approved_by"] or not (row["identifier"] or "").startswith("MOY-")
+                or has_unresolved_markers(row["content_markdown"])
+                or not has_publication_approval(kind, row["version"], row["content_markdown"])
+                or compute_sha256(row["content_markdown"]) != row["content_sha256"]):
+            return {}
+        documents[kind] = {key: row[key] for key in (
+            "id", "identifier", "doc_type", "version", "title", "content_markdown", "content_sha256"
+        )}
+    return documents if len(documents) == (3 if checkout else 2) else {}
+
+
+async def check_presented_documents(db: AsyncSession, presented: Optional[dict]) -> Optional[dict]:
+    if settings.BRAND_NAME.strip().casefold() != "moy":
+        return None
+    documents = await moy_consent_documents(db)
+    expected = {kind: {"id": str(d["id"]), "version": d["version"], "content_sha256": d["content_sha256"]}
+                for kind, d in documents.items()}
+    if not expected or presented != expected:
+        raise HTTPException(status_code=409, detail={
+            "code": "LEGAL_DOCUMENTS_UNAVAILABLE_OR_CHANGED",
+            "message": "Os documentos para aceite precisam estar aprovados e corresponder à versão exibida."
+        })
+    return documents
+
+
 async def record_user_acceptance(
     db: AsyncSession,
     user_id: uuid.UUID,
@@ -345,9 +387,10 @@ async def record_user_acceptance(
     ip_address: Optional[str] = None,
     user_agent: Optional[str] = None,
     acceptance_override: Optional[str] = None,
+    verified_documents: Optional[dict] = None,
 ) -> None:
     """Registra aceite dos Termos de Uso e ciência da Política de Privacidade de forma imutável."""
-    active_docs = await get_active_documents(db)
+    active_docs = verified_documents if verified_documents is not None else await get_active_documents(db)
     ip_h = hash_ip(ip_address)
     ua = (user_agent or "")[:250] or None
 

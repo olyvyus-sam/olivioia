@@ -113,7 +113,7 @@ async def register(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    from app.services.privacy_service import record_consent_event, record_user_acceptance
+    from app.services.privacy_service import check_presented_documents, record_consent_event, record_user_acceptance
 
     client_ip = extract_trusted_client_ip(request)
     device_hash = hash_device_id(request.headers.get("X-Device-Id"))
@@ -255,6 +255,8 @@ async def register(
             detail=generic_dup_msg,
         )
 
+    verified_documents = await check_presented_documents(db, user_in.presented_documents)
+
     # 6. Criação segura do usuário — SEMPRE role=STUDENT (previne escalonamento de privilégio!)
     user = User(
         email=norm_email,
@@ -321,6 +323,7 @@ async def register(
         db,
         user.id,
         origin="register",
+        verified_documents=verified_documents,
         ip_address=client_ip,
         user_agent=request.headers.get("user-agent"),
     )

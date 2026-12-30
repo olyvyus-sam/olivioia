@@ -18,6 +18,7 @@ class UserCreate(BaseModel):
     cpf: str = Field(..., min_length=11, max_length=14)
     password: str = Field(..., min_length=8, max_length=128)
     accepted_terms: bool = False
+    presented_documents: Optional[dict[str, dict[str, str]]] = None
     marketing_opt_in: bool = False
     website: Optional[str] = Field(default=None, max_length=200)  # Honeypot anti-bot
     turnstile_token: Optional[str] = Field(default=None, max_length=2048)

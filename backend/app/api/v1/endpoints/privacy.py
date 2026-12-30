@@ -13,12 +13,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.services.admin_rbac import require_admin_user
 from app.api.deps import get_current_user
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.security import verify_password
 from app.models.subscription import AccessEntitlement, AccessStateEnum, Subscription, SubscriptionEvent
 from app.models.user import User, UserPreference, UserRoleEnum
 from app.services.privacy_service import (
     CATEGORY_LABELS,
+    check_presented_documents,
+    moy_consent_documents,
     SLA_DAYS_BY_CATEGORY,
     compute_sha256,
     ensure_privacy_schema,
@@ -37,7 +40,7 @@ from app.services.cancellation_service import (
     register_manual_refund,
 )
 from app.services.commercial_rules import public_commercial_rules
-from app.services.legal_documents import LEGAL_DOC_TYPES, has_unresolved_markers
+from app.services.legal_documents import LEGAL_DOC_TYPES, has_publication_approval, has_unresolved_markers
 
 router = APIRouter()
 
@@ -120,6 +123,11 @@ class AdminUpdateRequestPayload(BaseModel):
 async def list_active_legal_documents(db: AsyncSession = Depends(get_db)):
     """Retorna metadados e hashes SHA-256 das versões vigentes dos Termos e Política."""
     return await get_active_documents(db)
+
+
+@router.get("/documents/for-consent")
+async def list_consent_documents(db: AsyncSession = Depends(get_db)):
+    return await moy_consent_documents(db)
 
 
 @router.get("/commercial-rules")
@@ -278,6 +286,7 @@ async def accept_updated_documents(
     request: Request,
     current_user: Annotated[User, Depends(get_current_user)],
     db: AsyncSession = Depends(get_db),
+    presented_documents: Optional[dict[str, dict[str, str]]] = None,
 ):
     """Registra ciência/aceite explícito das versões vigentes por usuários já cadastrados."""
     client_ip = request.headers.get("cf-connecting-ip") or (request.client.host if request.client else None)
@@ -285,6 +294,7 @@ async def accept_updated_documents(
         db,
         current_user.id,
         origin="existing_user_banner",
+        verified_documents=await check_presented_documents(db, presented_documents),
         ip_address=client_ip,
         user_agent=request.headers.get("user-agent"),
     )
@@ -706,6 +716,12 @@ async def admin_publish_legal_document(
             },
         )
     version = body.version.strip()
+    if settings.BRAND_NAME.strip().casefold() == "moy" and not has_publication_approval(
+        body.doc_type, version, body.content_markdown
+    ):
+        raise HTTPException(status_code=409, detail={"code": "LEGAL_APPROVAL_REQUIRED",
+            "message": "Esta versão precisa de aprovação antes da publicação."})
+    await db.execute(sa_text("LOCK TABLE legal_documents IN SHARE ROW EXCLUSIVE MODE"))
     duplicate = (
         await db.execute(
             sa_text("SELECT id FROM legal_documents WHERE doc_type = :dt AND version = :ver LIMIT 1"),

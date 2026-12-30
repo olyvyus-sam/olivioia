@@ -360,7 +360,9 @@ export function ContractCheckoutModal({
                   </label>
                 </div>
                 <div className="small text-secondary mt-2 ps-4">
-                  Documentos integrados:{" "}
+                  {process.env.NEXT_PUBLIC_MOY_INSTITUTIONAL === "true"
+                    ? "Os documentos vigentes integram o texto acima e o PDF contratual."
+                    : <>Documentos integrados:{" "}
                   <a
                     href="/termos-de-uso"
                     target="_blank"
@@ -388,6 +390,7 @@ export function ContractCheckoutModal({
                     Política de Cancelamento e Reembolso
                   </a>
                   . Seu aceite será registrado com data, hora e código de integridade SHA-256.
+                </>}
                 </div>
               </div>
             </>

@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     CONTACT_EMAIL: str = "contato@olivio.com.br"
     ADMIN_LOGIN_DOMAIN: str = "olivio.com.br"
     MOY_CONTRACT_ACTIVE: bool = False
+    MOY_LEGAL_APPROVALS: dict[str, dict[str, str]] = {}
     API_V1_STR: str = "/api/v1"
 
     # Segurança & JWT

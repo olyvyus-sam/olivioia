@@ -140,3 +140,11 @@ def draft_manifest() -> List[Dict[str, Any]]:
 
 def has_unresolved_markers(content: str) -> bool:
     return any(marker in content for marker in UNRESOLVED_MARKERS)
+
+
+def has_publication_approval(kind: str, version: str, content: str) -> bool:
+    """Deployment supplies owner-approved SHA-256 values by document type and version."""
+    from app.core.config import settings
+
+    digest = settings.MOY_LEGAL_APPROVALS.get(kind, {}).get(version)
+    return digest == compute_document_sha256(content)

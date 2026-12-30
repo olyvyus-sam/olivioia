@@ -1,5 +1,6 @@
 "use client";
 
+import { ConsentDocuments, requiresMoyDocuments, useConsentDocuments } from "@/components/legal/consent-documents";
 import { trialAttribution } from "@/lib/cookie-consent";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -38,6 +39,7 @@ export default function RegisterPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const consent = useConsentDocuments();
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [marketingOptIn, setMarketingOptIn] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -48,7 +50,7 @@ export default function RegisterPage() {
     setLoading(true);
     setErrorMessage(null);
 
-    if (!acceptedTerms) {
+    if (!acceptedTerms || !consent.ready) {
       setErrorMessage("Para criar sua conta, é necessário ler e aceitar os Termos de Uso.");
       setLoading(false);
       return;
@@ -72,6 +74,7 @@ export default function RegisterPage() {
           password,
           role: "student",
           accepted_terms: acceptedTerms,
+          presented_documents: requiresMoyDocuments ? consent.presented : undefined,
           marketing_opt_in: marketingOptIn,
         }),
       });
@@ -217,11 +220,13 @@ export default function RegisterPage() {
               className="rounded-3 bg-white p-2.5 px-3 mb-2"
               style={{ border: "1.5px solid rgba(11, 27, 43, 0.28)" }}
             >
+              <ConsentDocuments documents={consent.documents} />
               <div className="form-check d-flex align-items-start gap-2 mb-0">
                 <input
                   id="accept-terms-checkbox"
                   type="checkbox"
                   required
+                  disabled={!consent.ready}
                   checked={acceptedTerms}
                   onChange={(e) => setAcceptedTerms(e.target.checked)}
                   className="form-check-input flex-shrink-0 mt-1"
@@ -237,7 +242,7 @@ export default function RegisterPage() {
                   className="form-check-label small text-charcoal"
                   style={{ lineHeight: 1.45, cursor: "pointer" }}
                 >
-                  Li e aceito os{" "}
+                  {requiresMoyDocuments ? "Li e aceito os Termos de Uso e declaro estar ciente da Política de Privacidade apresentados acima." : <>Li e aceito os{" "}
                   <Link href="/termos-de-uso" target="_blank" className="text-forest fw-bold text-decoration-underline">
                     Termos de Uso
                   </Link>{" "}
@@ -245,7 +250,7 @@ export default function RegisterPage() {
                   <Link href="/politica-de-privacidade" target="_blank" className="text-forest fw-bold text-decoration-underline">
                     Política de Privacidade
                   </Link>{" "}
-                  da MOY.
+                  da MOY.</>}
                 </label>
               </div>
             </div>
@@ -282,7 +287,7 @@ export default function RegisterPage() {
             <button
               type="submit"
               className="btn btn-navy w-100 py-2.5 rounded-3 mb-3"
-              disabled={loading || !acceptedTerms}
+              disabled={loading || !acceptedTerms || !consent.ready}
             >
               {loading ? "Criando conta..." : "Criar Minha Conta"}
             </button>

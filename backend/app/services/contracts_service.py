@@ -10,6 +10,7 @@ Implementa:
 """
 from datetime import datetime, timedelta, timezone
 import hashlib
+import re
 import json
 import os
 import secrets
@@ -24,7 +25,8 @@ from app.models.subscription import SubscriptionPlan
 from app.models.user import User
 from app.services.contract_pdf import generate_contract_pdf
 from app.services.email_service import send_contract_confirmed_email, send_payment_pending_email
-from app.services.privacy_service import get_active_documents, hash_ip
+from app.services.legal_documents import has_publication_approval, has_unresolved_markers
+from app.services.privacy_service import get_active_documents, hash_ip, moy_consent_documents
 from app.services.plan_pricing import PIX_DISCOUNT_PERCENTAGES, pix_price_cents
 
 CONTRACTS_STORAGE_DIR = os.path.join(settings.STORAGE_DIR, "contracts")
@@ -300,6 +302,10 @@ async def ensure_contracts_schema(db: AsyncSession) -> None:
         )
         """,
         """
+        ALTER TABLE customer_contracts ALTER COLUMN terms_version TYPE VARCHAR(32),
+                                      ALTER COLUMN privacy_version TYPE VARCHAR(32)
+        """,
+        """
         CREATE INDEX IF NOT EXISTS idx_customer_contracts_user
         ON customer_contracts (user_id, created_at DESC)
         """,
@@ -348,6 +354,11 @@ async def ensure_contracts_schema(db: AsyncSession) -> None:
 
     for ddl in ddls:
         await db.execute(sa_text(ddl))
+
+    if settings.BRAND_NAME.strip().casefold() == "moy":
+        await db.commit()
+        _CONTRACTS_SCHEMA_READY = True
+        return
 
     # Seed template & v1.0 padrão (idempotente)
     tpl_id = (
@@ -410,7 +421,7 @@ async def get_active_contract_version(db: AsyncSession) -> Dict[str, Any]:
                 JOIN contract_templates ct ON ct.id = cv.template_id
                 WHERE cv.status = 'active' AND ct.is_active = TRUE AND ct.slug = :brand_slug AND cv.published_at <= NOW() AND cv.effective_at <= NOW()
                 ORDER BY published_at DESC
-                LIMIT 1
+                LIMIT 1 FOR SHARE OF ct, cv
             """),
             {"brand_slug": brand_slug},
         )
@@ -419,7 +430,17 @@ async def get_active_contract_version(db: AsyncSession) -> Dict[str, Any]:
         raise ValueError("Nenhuma versão contratual ativa encontrada.")
     if _sha256(row["content_template"]) != row["content_sha256"]:
         raise ValueError("Integridade do contrato inválida")
+    if brand_slug == "assinatura-padrao-moy" and not has_publication_approval("contract", row["version"], row["content_template"]):
+        raise ValueError("Versão contratual sem aprovação para este conteúdo.")
     return dict(row)
+
+
+def incomplete_contract_template(content: str) -> bool:
+    # The standard template defines the fields populated by the rendering service.
+    tokens = set(re.findall(r"\{\{[a-z_]+\}\}", STANDARD_CONTRACT_V1_TEMPLATE))
+    for token in tokens:
+        content = content.replace(token, "")
+    return has_unresolved_markers(content)
 
 
 async def build_dynamic_contract_preview(
@@ -434,9 +455,14 @@ async def build_dynamic_contract_preview(
         raise ValueError("Plano inválido. Escolha TRIMESTRAL, SEMESTRAL ou ANUAL.")
 
     await ensure_contracts_schema(db)
-    active_ver = await get_active_contract_version(db)
-    legal_docs = await get_active_documents(db)
+    if settings.BRAND_NAME.strip().casefold() == "moy":
+        legal_docs = await moy_consent_documents(db, checkout=True)
+        if not legal_docs:
+            raise ValueError("Documentos vigentes para contratação indisponíveis.")
+    else:
+        legal_docs = await get_active_documents(db)
 
+    active_ver = await get_active_contract_version(db)
     plan_meta = PLAN_CONTRACT_CATALOG[code]
     if settings.BRAND_NAME.strip().casefold() == "moy":
         from app.services.entitlement_service import public_plan_benefits, public_plan_limits
@@ -500,9 +526,19 @@ async def build_dynamic_contract_preview(
         "{{privacy_version}}": privacy_ver,
     }
 
-    rendered = active_ver["content_template"]
-    for placeholder, val in replacements.items():
-        rendered = rendered.replace(placeholder, val)
+    template = active_ver["content_template"]
+    if settings.BRAND_NAME.strip().casefold() == "moy":
+        if incomplete_contract_template(template):
+            raise ValueError("Contrato com marcadores pendentes.")
+        rendered = re.sub(r"\{\{[a-z_]+\}\}", lambda m: replacements[m.group()], template)
+        for kind, doc in legal_docs.items():
+            rendered += (f"\n\n{doc['title']} — {doc['identifier']}\n"
+                         f"{kind} | {doc['id']} | {doc['version']} | SHA-256 {doc['content_sha256']}\n"
+                         f"{doc['content_markdown']}")
+    else:
+        rendered = template
+        for placeholder, val in replacements.items():
+            rendered = rendered.replace(placeholder, val)
 
     return {
         "offer_code": offer_code,
@@ -526,6 +562,7 @@ async def build_dynamic_contract_preview(
         "contract_version_id": str(active_ver["id"]),
         "contract_version": active_ver["version"],
         "contract_title": active_ver["title"],
+        "integrated_document_ids": {k: str(d["id"]) for k, d in legal_docs.items() if "id" in d},
         "terms_version": terms_ver,
         "privacy_version": privacy_ver,
         "rendered_text": rendered,
@@ -673,7 +710,8 @@ async def create_and_persist_contract(
             "cid": str(contract_id),
             "uid": str(user.id),
             "actor": user.email,
-            "det": json.dumps({"contract_number": contract_number, "plan_code": preview["plan_code"], "external_payment_id": external_payment_id}),
+            "det": json.dumps({"contract_number": contract_number, "plan_code": preview["plan_code"], "external_payment_id": external_payment_id,
+                                "content_sha256": preview["content_sha256"], "document_ids": preview.get("integrated_document_ids", {})}),
         },
     )
 
@@ -998,6 +1036,8 @@ async def seed_moy_contract_version(db: AsyncSession, activate: bool = False) ->
     Por padrão o template fica inativo e a versão em rascunho.
     Nunca altera ou desativa o template histórico 'assinatura-padrao' (Moy IA v1.0).
     """
+    if activate and not has_publication_approval("contract", "1.0-MOY", STANDARD_CONTRACT_MOY_V1_TEMPLATE):
+        raise ValueError("Ativação sem aprovação para este conteúdo.")
     await ensure_contracts_schema(db)
     t_row = (
         await db.execute(

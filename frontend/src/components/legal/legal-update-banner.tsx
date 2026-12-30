@@ -3,9 +3,12 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { fetchApi } from "@/lib/api";
+import { ConsentDocuments, requiresMoyDocuments, useConsentDocuments } from "@/components/legal/consent-documents";
 import { CheckCircle2, ShieldCheck } from "lucide-react";
 
 export function LegalUpdateBanner() {
+  const consent = useConsentDocuments();
+  const [failure, setFailure] = useState(false);
   const [needsNotice, setNeedsNotice] = useState(false);
   const [busy, setBusy] = useState(false);
   const [dismissed, setDismissed] = useState(false);
@@ -25,10 +28,10 @@ export function LegalUpdateBanner() {
   const handleAcknowledge = async () => {
     setBusy(true);
     try {
-      await fetchApi("/privacy/me/accept-documents", { method: "POST" });
+      await fetchApi("/privacy/me/accept-documents", { method: "POST", body: requiresMoyDocuments ? JSON.stringify(consent.presented) : undefined });
       setDismissed(true);
     } catch {
-      /* mantém visível se falhar */
+      setFailure(true);
     } finally {
       setBusy(false);
     }
@@ -43,10 +46,10 @@ export function LegalUpdateBanner() {
         <ShieldCheck size={20} className="flex-shrink-0 mt-1" style={{ color: "#EA731A" }} aria-hidden="true" />
         <div className="small">
           <div className="fw-bold text-navy mb-1">
-            Atualizamos nossos Termos de Uso e nossa Política de Privacidade (v1.0)
+            Termos de Uso e Política de Privacidade
           </div>
           <div className="text-charcoal">
-            Para garantir mais transparência sobre nossos serviços e a proteção das suas informações, atualizamos nossos documentos institucionais. Consulte os{" "}
+            {requiresMoyDocuments ? <ConsentDocuments documents={consent.documents} /> : <>Para garantir mais transparência sobre nossos serviços e a proteção das suas informações, atualizamos nossos documentos institucionais. Consulte os{" "}
             <Link href="/termos-de-uso" target="_blank" className="text-forest fw-semibold text-decoration-underline">
               Termos de Uso
             </Link>{" "}
@@ -54,7 +57,8 @@ export function LegalUpdateBanner() {
             <Link href="/politica-de-privacidade" target="_blank" className="text-forest fw-semibold text-decoration-underline">
               Política de Privacidade
             </Link>
-            . Seu acesso e assinatura permanecem preservados.
+            . Seu acesso e assinatura permanecem preservados.</>}
+            {failure && <p role="alert">Atualize a página para conferir as versões vigentes.</p>}
           </div>
         </div>
       </div>
@@ -62,7 +66,7 @@ export function LegalUpdateBanner() {
       <div className="d-flex flex-wrap gap-2 flex-shrink-0">
         <button
           type="button"
-          disabled={busy}
+          disabled={busy || !consent.ready || failure}
           onClick={handleAcknowledge}
           className="btn btn-sm btn-navy fw-semibold px-3 py-2 d-inline-flex align-items-center gap-1.5"
         >
