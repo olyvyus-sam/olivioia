@@ -133,16 +133,16 @@ export function FlashcardRunnerModal({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header fixo */}
-        <div className="olivio-qmodal-header bg-navy text-cream border-bottom border-gold px-3 px-md-4 py-2.5 d-flex align-items-center justify-content-between gap-2">
+        <div className="olivio-qmodal-header bg-navy text-cream border-bottom border-[#082446]/12 px-3 px-md-4 py-2.5 d-flex align-items-center justify-content-between gap-2">
           <div className="d-flex align-items-center gap-2 min-w-0">
-            <span className="badge rounded-pill bg-forest text-gold border border-gold flex-shrink-0">
+            <span className="badge rounded-pill bg-[#EA731A]/12 text-[#B8540D] border border-[#EA731A]/25 flex-shrink-0">
               REVISÃO
             </span>
             <div className="min-w-0">
               <div className="fw-extrabold small text-cream text-truncate">
                 Revisão Espaçada de Flashcards
               </div>
-              <div className="text-gold-light" style={{ fontSize: "11px" }}>
+              <div className="text-[#EA731A]-light" style={{ fontSize: "11px" }}>
                 {finished
                   ? "Rodada concluída!"
                   : `Cartão ${currentIndex + 1} de ${cards.length} · ${reviewedInSession} revisado(s)`}
@@ -154,7 +154,7 @@ export function FlashcardRunnerModal({
             type="button"
             onClick={onClose}
             aria-label="Voltar à coleção de flashcards"
-            className="btn btn-sm btn-outline-light border-gold text-cream d-inline-flex align-items-center gap-1 px-2.5 py-1 fw-semibold"
+            className="btn btn-sm btn-outline-light border-[#082446]/12 text-cream d-inline-flex align-items-center gap-1 px-2.5 py-1 fw-semibold"
           >
             <X className="w-3.5 h-3.5" />
             <span>Voltar à coleção</span>
@@ -171,9 +171,9 @@ export function FlashcardRunnerModal({
         {/* Corpo rolável */}
         <div className="olivio-qmodal-body bg-cream px-3 px-md-4 py-4 d-flex flex-column justify-content-center">
           {finished || !currentCard ? (
-            <div className="card bg-white border border-gold rounded-4 p-4 p-md-5 text-center shadow-sm mx-auto" style={{ maxWidth: "520px" }}>
+            <div className="card bg-white border border-[#082446]/12 rounded-4 p-4 p-md-5 text-center shadow-sm mx-auto" style={{ maxWidth: "520px" }}>
               <div
-                className="rounded-4 bg-navy border border-gold text-gold d-flex align-items-center justify-content-center mx-auto mb-3 shadow"
+                className="rounded-4 bg-navy border border-[#082446]/12 text-[#EA731A] d-flex align-items-center justify-content-center mx-auto mb-3 shadow"
                 style={{ width: "60px", height: "60px" }}
               >
                 <Trophy className="w-7 h-7" />
@@ -185,7 +185,7 @@ export function FlashcardRunnerModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="btn btn-gold text-navy fw-extrabold px-4"
+                className="btn btn-primary text-white fw-extrabold px-4"
               >
                 Concluir e Voltar
               </button>
@@ -198,16 +198,16 @@ export function FlashcardRunnerModal({
               onKeyDown={(e) => {
                 if (e.key === "Enter") setIsFlipped((prev) => !prev);
               }}
-              className="card bg-white border-2 border-gold rounded-4 p-4 p-md-5 shadow-sm d-flex flex-column justify-content-between"
+              className="card bg-white border-2 border-[#082446]/12 rounded-4 p-4 p-md-5 shadow-sm d-flex flex-column justify-content-between"
               style={{ minHeight: "320px", cursor: "pointer" }}
             >
               <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 pb-3 border-bottom">
-                <span className="badge rounded-pill bg-navy text-gold px-3 py-1.5">
+                <span className="badge rounded-pill bg-navy text-[#EA731A] px-3 py-1.5">
                   {isFlipped ? "RESPOSTA" : "PERGUNTA"}
                 </span>
                 {currentCard.source_reference && (
                   <span className="small text-secondary d-flex align-items-center gap-1.5">
-                    <BookOpen className="w-3.5 h-3.5 text-forest" />
+                    <BookOpen className="w-3.5 h-3.5 text-[#1CA45D]" />
                     {cleanText(currentCard.source_reference)}
                   </span>
                 )}
@@ -220,7 +220,7 @@ export function FlashcardRunnerModal({
                   </h2>
                 ) : (
                   <div className="d-flex flex-column gap-3">
-                    <div className="p-3 p-md-4 rounded-3 bg-cream border border-gold text-charcoal">
+                    <div className="p-3 p-md-4 rounded-3 bg-cream border border-[#082446]/12 text-charcoal">
                       <p className="mb-0 fw-medium olivio-reading-text" style={{ whiteSpace: "pre-line", lineHeight: 1.68 }}>
                         {cleanText(currentCard.back)}
                       </p>
@@ -246,7 +246,7 @@ export function FlashcardRunnerModal({
 
               <div className="pt-3 border-top d-flex align-items-center justify-content-between small text-secondary">
                 <span className="d-inline-flex align-items-center gap-1">
-                  <RotateCw className="w-3.5 h-3.5 text-gold" />
+                  <RotateCw className="w-3.5 h-3.5 text-[#EA731A]" />
                   {isFlipped ? "Clique no cartão para ver a pergunta" : "Clique ou aperte Espaço para revelar a resposta"}
                 </span>
                 <span className="d-none d-sm-inline" style={{ fontSize: "11px" }}>
@@ -259,12 +259,12 @@ export function FlashcardRunnerModal({
 
         {/* Rodapé fixo com botões de avaliação FSRS */}
         {!finished && currentCard && (
-          <div className="olivio-qmodal-footer bg-white border-top border-gold px-3 px-md-4 py-3">
+          <div className="olivio-qmodal-footer bg-white border-top border-[#082446]/12 px-3 px-md-4 py-3">
             {!isFlipped ? (
               <button
                 type="button"
                 onClick={() => setIsFlipped(true)}
-                className="btn btn-gold text-navy fw-extrabold w-100 py-2.5 shadow-sm"
+                className="btn btn-primary text-white fw-extrabold w-100 py-2.5 shadow-sm"
               >
                 Virar cartão · Revelar Resposta (Espaço)
               </button>
@@ -295,7 +295,7 @@ export function FlashcardRunnerModal({
                     type="button"
                     disabled={submittingReview}
                     onClick={() => handleSelectRating("good")}
-                    className="btn btn-gold text-navy w-100 fw-bold py-2 small d-inline-flex align-items-center justify-content-center gap-1"
+                    className="btn btn-primary text-white w-100 fw-bold py-2 small d-inline-flex align-items-center justify-content-center gap-1"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     <span>3 · Bom</span>
@@ -306,7 +306,7 @@ export function FlashcardRunnerModal({
                     type="button"
                     disabled={submittingReview}
                     onClick={() => handleSelectRating("easy")}
-                    className="btn btn-navy text-gold w-100 fw-bold py-2 small"
+                    className="btn bg-[#082446] text-white w-100 fw-bold py-2 small"
                   >
                     4 · Fácil
                   </button>

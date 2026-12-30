@@ -1,4 +1,5 @@
 "use client";
+import { subscriberStyles } from "@/components/subscriber";
 import { AlignmentBadge } from "@/components/ui/alignment-badge";
 
 import { useCallback, useEffect, useState } from "react";
@@ -157,20 +158,20 @@ export default function FlashcardsPage() {
   };
 
   return (
-    <div className="d-flex flex-column gap-4">
+    <div className={`${subscriberStyles.workspace} max-w-[1440px] mx-auto w-full pb-10 d-flex flex-column gap-4`}>
       {/* Header */}
-      <div className="card bg-navy text-cream border border-gold rounded-4 p-4 shadow-sm">
+      <div className="rounded-2xl bg-white text-[#082446] border border-[#082446]/10 p-5 sm:p-6 shadow-[0_1px_2px_rgba(8,36,70,0.04)]">
         <div className="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
           <div>
-            <div className="d-inline-flex align-items-center gap-2 badge rounded-pill bg-navy-deep text-cream border border-gold px-3 py-1 mb-2">
+            <div className="d-inline-flex align-items-center gap-2 badge rounded-pill bg-navy-deep text-cream border border-[#082446]/12 px-3 py-1 mb-2">
               <Layers className="w-3.5 h-3.5" />
               <span>MEMORIZAÇÃO ATIVA • REVISÃO INTELIGENTE</span>
             </div>
-            <h1 className="h4 fw-extrabold text-cream mb-1">
+            <h1 className="text-xl sm:text-2xl lg:text-[26px] font-extrabold text-[#082446] tracking-tight mb-1">
               Flashcards
             </h1>
             <div className="mt-1"><AlignmentBadge variant={scopeMode} /></div>
-            <p className="small text-cream opacity-75 mb-0">
+            <p className="small text-[#082446]/68 mb-0">
               Fluxo guiado: Iniciar Revisão → Virar cartão (Espaço) → Registrar revisão (1–4) → Voltar à coleção.
             </p>
           </div>
@@ -184,7 +185,7 @@ export default function FlashcardsPage() {
                 setRunnerOpen(true);
               }}
               className={`btn fw-extrabold d-inline-flex align-items-center gap-2 shadow-sm ${
-                cards.length > 0 ? "btn-gold text-navy" : "btn-outline-light text-cream opacity-50"
+                cards.length > 0 ? "btn-primary text-white" : "btn-outline-light text-cream opacity-50"
               }`}
             >
               <Play className="w-4 h-4" />
@@ -194,7 +195,7 @@ export default function FlashcardsPage() {
               type="button"
               onClick={() => setShowGenerateModal(true)}
               className={`btn fw-extrabold d-inline-flex align-items-center gap-2 shadow-sm ${
-                cards.length === 0 ? "btn-gold text-navy" : "btn-outline-light border-gold text-cream"
+                cards.length === 0 ? "btn-primary text-white" : "btn-outline-light border-[#082446]/12 text-cream"
               }`}
             >
               <Plus className="w-4 h-4" />
@@ -205,7 +206,7 @@ export default function FlashcardsPage() {
               disabled={Boolean(selectedExamId)}
               title={selectedExamId ? "A geração oficial exige um tópico validado da sessão." : undefined}
               onClick={() => loadDailyBatch(true, true)}
-              className="btn btn-outline-light border-gold text-cream d-inline-flex align-items-center gap-1"
+              className="btn btn-outline-light border-[#082446]/12 text-cream d-inline-flex align-items-center gap-1"
             >
               <RefreshCw className="w-4 h-4" />
               <span>Novo Lote</span>
@@ -217,21 +218,21 @@ export default function FlashcardsPage() {
       {/* KPIs */}
       <div className="row g-3">
         <div className="col-12 col-md-4">
-          <div className="card bg-white border border-gold rounded-4 p-3 shadow-sm h-100">
+          <div className="card bg-white border border-[#082446]/12 rounded-4 p-3 shadow-sm h-100">
             <div className="small text-secondary fw-bold">CARTÕES NA RODADA</div>
             <div className="h3 fw-extrabold text-navy mb-0">{cards.length}</div>
             <small className="text-secondary">Prontos para revisão no modal</small>
           </div>
         </div>
         <div className="col-12 col-md-4">
-          <div className="card bg-white border border-gold rounded-4 p-3 shadow-sm h-100">
+          <div className="card bg-white border border-[#082446]/12 rounded-4 p-3 shadow-sm h-100">
             <div className="small text-secondary fw-bold">REVISADOS NESTA SESSÃO</div>
             <div className="h3 fw-extrabold text-navy mb-0">{reviewedCount}</div>
             <small className="text-secondary">Agendados automaticamente no melhor momento</small>
           </div>
         </div>
         <div className="col-12 col-md-4">
-          <div className="card bg-white border border-gold rounded-4 p-3 shadow-sm h-100">
+          <div className="card bg-white border border-[#082446]/12 rounded-4 p-3 shadow-sm h-100">
             <div className="small text-secondary fw-bold">PRÁTICA INTEGRADA</div>
             <div className="h6 fw-extrabold text-navy mb-0 mt-1">Flashcard → Questão IA</div>
             <small className="text-secondary">Teste qualquer cartão em questão objetiva</small>
@@ -244,11 +245,11 @@ export default function FlashcardsPage() {
         <div className="alert alert-warning py-2 px-3 small mb-3">{contextNotice}</div>
       )}
       {loading ? (
-        <div className="card bg-white border border-gold rounded-4 p-5 text-center text-secondary">
+        <div className="card bg-white border border-[#082446]/12 rounded-4 p-5 text-center text-secondary">
           Preparando seu lote de Flashcards...
         </div>
       ) : cards.length === 0 ? (
-        <div className="card bg-white border border-gold rounded-4 p-5 text-center shadow-sm">
+        <div className="card bg-white border border-[#082446]/12 rounded-4 p-5 text-center shadow-sm">
           <CheckCircle2 className="w-10 h-10 text-emerald mx-auto mb-3" />
           <h2 className="h5 fw-extrabold text-navy mb-2">Nenhum cartão pendente nesta rodada</h2>
           <p className="small text-secondary mb-3">
@@ -258,20 +259,20 @@ export default function FlashcardsPage() {
             <button
               type="button"
               onClick={() => setShowGenerateModal(true)}
-              className="btn btn-gold text-navy fw-extrabold"
+              className="btn btn-primary text-white fw-extrabold"
             >
               Gerar Novos Cartões com IA
             </button>
           </div>
         </div>
       ) : (
-        <div className="card bg-white border border-gold rounded-4 overflow-hidden shadow-sm">
-          <div className="card-header bg-navy text-gold py-2.5 px-4 d-flex align-items-center justify-content-between">
+        <div className="card bg-white border border-[#082446]/12 rounded-4 overflow-hidden shadow-sm">
+          <div className="card-header bg-navy text-[#EA731A] py-2.5 px-4 d-flex align-items-center justify-content-between">
             <span className="small fw-extrabold d-flex align-items-center gap-2">
               <Sparkles className="w-4 h-4" />
               Cartões da Rodada ({cards.length})
             </span>
-            <small className="text-cream opacity-75">Clique em qualquer cartão para revisar no modal</small>
+            <small className="text-[#082446]/68">Clique em qualquer cartão para revisar no modal</small>
           </div>
           <div className="list-group list-group-flush">
             {cards.map((card, idx) => (
@@ -286,10 +287,10 @@ export default function FlashcardsPage() {
               >
                 <div className="min-w-0 flex-grow-1">
                   <div className="d-flex flex-wrap align-items-center gap-2 mb-1">
-                    <span className="badge bg-navy text-gold">#{idx + 1}</span>
+                    <span className="badge bg-navy text-[#EA731A]">#{idx + 1}</span>
                     {card.source_reference && (
                       <span className="small text-secondary d-inline-flex align-items-center gap-1">
-                        <BookOpen className="w-3.5 h-3.5 text-forest" />
+                        <BookOpen className="w-3.5 h-3.5 text-[#1CA45D]" />
                         {card.source_reference}
                       </span>
                     )}
@@ -298,7 +299,7 @@ export default function FlashcardsPage() {
                     {card.front}
                   </div>
                 </div>
-                <span className="btn btn-sm btn-gold text-navy fw-bold d-inline-flex align-items-center gap-1 flex-shrink-0">
+                <span className="btn btn-sm btn-primary text-white fw-bold d-inline-flex align-items-center gap-1 flex-shrink-0">
                   <span>Revisar</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </span>
@@ -329,13 +330,13 @@ export default function FlashcardsPage() {
           onClick={() => setShowGenerateModal(false)}
         >
           <div
-            className="card bg-white border-2 border-gold rounded-4 shadow-lg w-100 overflow-hidden"
+            className="card bg-white border-2 border-[#082446]/12 rounded-4 shadow-lg w-100 overflow-hidden"
             style={{ maxWidth: "480px" }}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="card-header bg-navy text-cream d-flex align-items-center justify-content-between py-3 px-4">
               <span className="fw-extrabold small d-flex align-items-center gap-2">
-                <Sparkles className="w-4 h-4 text-gold" />
+                <Sparkles className="w-4 h-4 text-[#EA731A]" />
                 Gerar Flashcards com IA
               </span>
               <button
@@ -386,7 +387,7 @@ export default function FlashcardsPage() {
                 <button
                   type="submit"
                   disabled={isGenerating}
-                  className="btn btn-sm btn-gold text-navy fw-extrabold px-4"
+                  className="btn btn-sm btn-primary text-white fw-extrabold px-4"
                 >
                   {isGenerating ? "Gerando cartões..." : "Gerar e Abrir no Modal"}
                 </button>
