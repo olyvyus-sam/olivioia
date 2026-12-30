@@ -112,7 +112,7 @@ export default function EditalVerticalizadoPage() {
 
   return (
     <div
-      className="d-flex flex-column gap-4"
+      className={`${subscriberStyles.workspace} max-w-[1440px] mx-auto w-full pb-10 d-flex flex-column gap-4`}
       data-verticalized-state={data?.has_validated_syllabus ? "validated" : "pending"}
       data-active-exam-id={activeContext?.exam?.id || ""}
       data-active-position-id={activeContext?.position?.id || ""}
