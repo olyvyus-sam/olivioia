@@ -122,25 +122,26 @@ export default function StudySessionPage() {
     loadSession();
   }, [loadSession]);
 
+  const runningId = session?.status === "in_progress" ? session.id : null;
   // Ticker do cronômetro quando em andamento
   useEffect(() => {
-    if (!session || session.status !== "in_progress") return;
+    if (!runningId) return;
     const interval = setInterval(() => {
       setElapsedSeconds((prev) => prev + 1);
     }, 1000);
     return () => clearInterval(interval);
-  }, [session?.status]);
+  }, [runningId]);
 
   // Heartbeat a cada 30s para persistir tempo estudado contra refresh
   useEffect(() => {
-    if (!session || session.status !== "in_progress") return;
+    if (!runningId) return;
     if (elapsedSeconds > 0 && elapsedSeconds % 30 === 0) {
-      fetchApi(`/study-sessions/${session.id}/progress`, {
+      fetchApi(`/study-sessions/${runningId}/progress`, {
         method: "PATCH",
         body: JSON.stringify({ study_seconds: elapsedSeconds }),
       }).catch(() => {});
     }
-  }, [elapsedSeconds, session?.id, session?.status]);
+  }, [elapsedSeconds, runningId]);
 
   // Animação das 6 etapas do Guia IA
   useEffect(() => {
@@ -165,8 +166,7 @@ export default function StudySessionPage() {
         }
       );
       setSession((prev) => (prev ? { ...prev, guide: res.guide } : prev));
-    } catch (err) {
-      console.error("Erro ao gerar guia:", err);
+    } catch {
       setGuideError("Não foi possível gerar o guia de estudo neste momento. Tente novamente em instantes.");
     } finally {
       setGuideLoading(false);
@@ -306,7 +306,7 @@ export default function StudySessionPage() {
   if (loading) {
     return (
       <div className="py-24 text-center space-y-3">
-        <Loader2 className="w-8 h-8 animate-spin text-[#142B45] mx-auto" />
+        <Loader2 className="w-8 h-8 animate-spin motion-reduce:animate-none text-[#142B45] mx-auto" />
         <p className="text-sm text-[#6B7280] font-medium">Preparando sua sala de estudo...</p>
       </div>
     );
@@ -342,7 +342,7 @@ export default function StudySessionPage() {
     if (isActive) {
       return (
         <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-[#EA731A]/25 text-[#142B45] border border-[#D6B46A]">
-          <span className="w-2 h-2 rounded-full bg-[#A9853F] animate-pulse" />
+          <span className="w-2 h-2 rounded-full bg-[#A9853F] animate-pulse motion-reduce:animate-none" />
           Em andamento
         </span>
       );
@@ -399,7 +399,7 @@ export default function StudySessionPage() {
       >
         <Link
           href="/cronograma"
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#082446] hover:text-[#EA731A] transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#EA731A] focus-visible:ring-offset-2 rounded-lg px-1.5 py-1 -ml-1.5 min-h-[36px]"
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#082446] hover:text-[#963F08] transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#EA731A] focus-visible:ring-offset-2 rounded-lg px-1.5 py-1 -ml-1.5 min-h-[36px]"
         >
           <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>Voltar ao cronograma</span>
@@ -476,7 +476,7 @@ export default function StudySessionPage() {
             </div>
 
             <div className="space-y-1">
-              <p className="text-xs sm:text-sm font-bold uppercase tracking-wide text-[#EA731A] m-0">
+              <p className="text-xs sm:text-sm font-bold uppercase tracking-wide text-[#963F08] m-0">
                 {session.discipline_name}
               </p>
               <h1 className="text-xl sm:text-2xl lg:text-[26px] font-extrabold text-[#082446] leading-snug tracking-tight break-words m-0">
@@ -590,7 +590,7 @@ export default function StudySessionPage() {
                   type="button"
                   onClick={handleStartOrResume}
                   data-testid="session-primary-action"
-                  className="w-full justify-center px-5 py-3 rounded-xl bg-[#EA731A] hover:bg-[#d86512] active:scale-[0.99] text-white font-bold text-sm flex items-center gap-2 shadow-sm transition motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#082446] focus-visible:ring-offset-2 min-h-[44px]"
+                  className="w-full justify-center px-5 py-3 rounded-xl bg-[#EA731A] hover:bg-[#ff913d] active:scale-[0.99] text-[#082446] font-bold text-sm flex items-center gap-2 shadow-sm transition motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#082446] focus-visible:ring-offset-2 min-h-[44px]"
                 >
                   <Play className="w-4 h-4 fill-current" aria-hidden="true" />
                   <span>Iniciar estudo</span>
@@ -611,7 +611,7 @@ export default function StudySessionPage() {
                     type="button"
                     onClick={handleOpenCompleteModal}
                     data-testid="session-primary-action"
-                    className="flex-1 justify-center px-5 py-2.5 rounded-xl bg-[#EA731A] hover:bg-[#d86512] text-white font-bold text-sm flex items-center gap-2 shadow-sm transition motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#082446] focus-visible:ring-offset-2 min-h-[44px]"
+                    className="flex-1 justify-center px-5 py-2.5 rounded-xl bg-[#EA731A] hover:bg-[#ff913d] text-[#082446] font-bold text-sm flex items-center gap-2 shadow-sm transition motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#082446] focus-visible:ring-offset-2 min-h-[44px]"
                   >
                     <Check className="w-4 h-4 stroke-[2.5]" aria-hidden="true" />
                     <span>Concluir estudo</span>
@@ -625,7 +625,7 @@ export default function StudySessionPage() {
                     type="button"
                     onClick={handleStartOrResume}
                     data-testid="session-primary-action"
-                    className="flex-1 justify-center px-4 py-2.5 rounded-xl bg-[#EA731A] hover:bg-[#d86512] text-white font-bold text-sm flex items-center gap-2 shadow-sm transition motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#082446] min-h-[44px]"
+                    className="flex-1 justify-center px-4 py-2.5 rounded-xl bg-[#EA731A] hover:bg-[#ff913d] text-[#082446] font-bold text-sm flex items-center gap-2 shadow-sm transition motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#082446] min-h-[44px]"
                   >
                     <Play className="w-4 h-4 fill-current" aria-hidden="true" />
                     <span>Continuar estudo</span>
@@ -779,7 +779,7 @@ export default function StudySessionPage() {
               >
                 <div className="text-center space-y-1.5">
                   <div className="w-11 h-11 rounded-2xl bg-[#F4F1E8] text-[#EA731A] flex items-center justify-center mx-auto">
-                    <Loader2 className="w-5 h-5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                    <Loader2 className="w-5 h-5 animate-spin motion-reduce:animate-none motion-reduce:animate-none" aria-hidden="true" />
                   </div>
                   <h2 className="text-base sm:text-lg font-bold text-[#082446] m-0">
                     Preparando seu guia de estudo
@@ -798,7 +798,7 @@ export default function StudySessionPage() {
                         {done ? (
                           <CheckCircle2 className="w-4 h-4 text-[#1CA45D] shrink-0" aria-hidden="true" />
                         ) : active ? (
-                          <Loader2 className="w-4 h-4 text-[#EA731A] animate-spin motion-reduce:animate-none shrink-0" aria-hidden="true" />
+                          <Loader2 className="w-4 h-4 text-[#EA731A] animate-spin motion-reduce:animate-none motion-reduce:animate-none shrink-0" aria-hidden="true" />
                         ) : (
                           <div className="w-4 h-4 rounded-full border-2 border-[#082446]/15 shrink-0" aria-hidden="true" />
                         )}
@@ -1095,7 +1095,7 @@ export default function StudySessionPage() {
                 <span>Minhas anotações</span>
               </h2>
               {notesSavedLabel && (
-                <span className="text-[11px] font-semibold text-[#1CA45D]">{notesSavedLabel}</span>
+                <span role="status" className="text-xs font-semibold text-[#082446]">{notesSavedLabel}</span>
               )}
             </div>
 

@@ -89,3 +89,19 @@ describe("Sessão de Estudos — Redesign Premium da Área Central", () => {
     expect(content).toContain("min-h-[44px]");
   });
 });
+
+it("preserva títulos semelhantes, extensos e pontuação literal", () => {
+  const title = "C++: " + "Árvore ".repeat(100).trim();
+  expect(formatCleanTopicTitle("C++", title)).toBe(title.slice(5));
+  expect(formatCleanTopicTitle("Direito", "Direitos humanos")).toBe("Direitos humanos");
+  expect(formatCleanTopicTitle(" ", "Tema")).toBe("Tema");
+  expect(formatCleanTopicTitle("", "")).toBe("Tópico da sessão");
+});
+
+it("mantém minutos e percentuais finitos", () => {
+  expect(formatPlannedDuration(95)).toBe("95 min");
+  expect(formatPlannedDuration(Infinity)).toBe("0 min");
+  expect(computeSafePercentage(Infinity, 20)).toBe(0);
+  expect(computeSafePercentage(Infinity, Infinity)).toBe(0);
+  expect(computeSafePercentage(-1, 20)).toBe(0);
+});
