@@ -642,6 +642,7 @@ export default function StudySessionPage() {
                 Voltar aos Planos
               </Link>
             )}
+            </div>
           </div>
         </div>
       </section>
