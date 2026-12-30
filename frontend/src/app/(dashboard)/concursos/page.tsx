@@ -649,9 +649,9 @@ export default function ConcursosCatalogPage() {
     : jobs.find((j) => j.status !== "COMPLETED" && j.status !== "FAILED");
 
   return (
-    <div className="container-fluid py-3 px-2 px-md-4">
+    <div className={`${subscriberStyles.workspace} max-w-[1440px] mx-auto w-full pb-10 container-fluid py-3 px-2 px-md-4`}>
       {/* Cabeçalho Principal */}
-      <div className="card border-navy bg-navy text-white rounded-4 shadow-sm mb-4">
+      <div className="rounded-2xl bg-white text-[#082446] border border-[#082446]/10 shadow-[0_1px_2px_rgba(8,36,70,0.04)] mb-4">
         <div className="card-body p-4 d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3">
           <div>
             <div className="d-inline-flex align-items-center gap-2 inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.09em] text-[#EA731A] mb-1.5">

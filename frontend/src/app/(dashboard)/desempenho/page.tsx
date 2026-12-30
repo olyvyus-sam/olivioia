@@ -364,10 +364,10 @@ export default function DesempenhoPage() {
               <BarChart3 className="w-3.5 h-3.5" />
               Seu Progresso • MOY
             </div>
-            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-white">
+            <h1 className="text-xl sm:text-2xl lg:text-[26px] font-extrabold tracking-tight text-[#082446]">
               Meu Desempenho
             </h1>
-            <p className="text-sm md:text-base text-slate-200 mt-1.5 max-w-2xl">
+            <p className="text-xs sm:text-sm text-[#082446]/70 mt-1.5 max-w-2xl leading-relaxed">
               Acompanhe sua evolução com base nas questões resolvidas, simulados e revisões de flashcards.
             </p>
           </div>
@@ -376,7 +376,7 @@ export default function DesempenhoPage() {
             <button
               type="button"
               onClick={loadData}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-sm font-semibold transition border border-white/15"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#FAF8F3] hover:bg-[#F4F1E8] text-[#082446] text-sm font-semibold transition border border-[#082446]/15 min-h-[44px]"
             >
               <RefreshCw className="w-4 h-4" />
               Atualizar Dados

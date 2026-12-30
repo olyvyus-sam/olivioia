@@ -402,10 +402,10 @@ export default function PerfilPage() {
           <User className="w-3.5 h-3.5" />
           Conta &amp; Personalização • MOY
         </div>
-        <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-white">
+        <h1 className="text-xl sm:text-2xl lg:text-[26px] font-extrabold tracking-tight text-[#082446]">
           Perfil e Metas
         </h1>
-        <p className="text-sm md:text-base text-slate-200 mt-1.5 max-w-2xl">
+        <p className="text-xs sm:text-sm text-[#082446]/70 mt-1.5 max-w-2xl leading-relaxed">
           Configure seus dados cadastrais, metas diárias de resolução, ritmo de
           estudo, aparência da plataforma e credenciais de segurança.
         </p>

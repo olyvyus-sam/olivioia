@@ -9,12 +9,12 @@
 }
 
 /* Neutraliza text-align: justify !important herdado de globals.css */
-.workspace p,
-.workspace li,
-.workspace dd,
-.workspace td,
-.workspace th,
-.workspace blockquote {
+div.workspace.workspace.workspace.workspace p,
+div.workspace.workspace.workspace.workspace li,
+div.workspace.workspace.workspace.workspace dd,
+div.workspace.workspace.workspace.workspace td,
+div.workspace.workspace.workspace.workspace th,
+div.workspace.workspace.workspace.workspace blockquote {
   text-align: left !important;
   text-justify: auto !important;
   hyphens: none !important;
@@ -22,9 +22,9 @@
   word-spacing: normal !important;
 }
 
-.workspace .centeredText,
-.workspace .text-center,
-.workspace .text-center p {
+div.workspace.workspace.workspace.workspace .centeredText,
+div.workspace.workspace.workspace.workspace .text-center,
+div.workspace.workspace.workspace.workspace .text-center p {
   text-align: center !important;
 }
 

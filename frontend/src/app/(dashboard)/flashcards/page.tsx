@@ -163,7 +163,7 @@ export default function FlashcardsPage() {
       <div className="rounded-2xl bg-white text-[#082446] border border-[#082446]/10 p-5 sm:p-6 shadow-[0_1px_2px_rgba(8,36,70,0.04)]">
         <div className="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
           <div>
-            <div className="d-inline-flex align-items-center gap-2 badge rounded-pill bg-navy-deep text-cream border border-[#082446]/12 px-3 py-1 mb-2">
+            <div className="d-inline-flex align-items-center gap-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-[0.08em] bg-[#EA731A]/12 text-[#B8540D] border border-[#EA731A]/25 px-3 py-1 mb-2">
               <Layers className="w-3.5 h-3.5" />
               <span>MEMORIZAÇÃO ATIVA • REVISÃO INTELIGENTE</span>
             </div>
@@ -185,7 +185,7 @@ export default function FlashcardsPage() {
                 setRunnerOpen(true);
               }}
               className={`btn fw-extrabold d-inline-flex align-items-center gap-2 shadow-sm ${
-                cards.length > 0 ? "btn-primary text-white" : "btn-outline-light text-cream opacity-50"
+                cards.length > 0 ? "btn-primary text-white" : "btn-outline-primary opacity-60"
               }`}
             >
               <Play className="w-4 h-4" />
@@ -195,7 +195,7 @@ export default function FlashcardsPage() {
               type="button"
               onClick={() => setShowGenerateModal(true)}
               className={`btn fw-extrabold d-inline-flex align-items-center gap-2 shadow-sm ${
-                cards.length === 0 ? "btn-primary text-white" : "btn-outline-light border-[#082446]/12 text-cream"
+                cards.length === 0 ? "btn-primary text-white" : "btn-outline-primary"
               }`}
             >
               <Plus className="w-4 h-4" />
@@ -206,7 +206,7 @@ export default function FlashcardsPage() {
               disabled={Boolean(selectedExamId)}
               title={selectedExamId ? "A geração oficial exige um tópico validado da sessão." : undefined}
               onClick={() => loadDailyBatch(true, true)}
-              className="btn btn-outline-light border-[#082446]/12 text-cream d-inline-flex align-items-center gap-1"
+              className="btn btn-outline-primary d-inline-flex align-items-center gap-1"
             >
               <RefreshCw className="w-4 h-4" />
               <span>Novo Lote</span>

@@ -140,7 +140,7 @@ export default function CadernoErrosPage() {
             <button
               type="button"
               onClick={() => loadNotebook(includeMastered)}
-              className="btn btn-outline-light border-[#082446]/12 text-cream d-inline-flex align-items-center gap-1"
+              className="btn btn-outline-primary d-inline-flex align-items-center gap-1"
             >
               <RefreshCw className="w-4 h-4" />
               <span>Atualizar</span>

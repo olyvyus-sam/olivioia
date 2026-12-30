@@ -117,7 +117,7 @@ export default function EditalVerticalizadoPage() {
       data-active-exam-id={activeContext?.exam?.id || ""}
       data-active-position-id={activeContext?.position?.id || ""}
     >
-      <div className="card bg-navy text-[#082446] border border-[#082446]/10 rounded-4 p-4 shadow-sm">
+      <div className="rounded-2xl bg-white text-[#082446] border border-[#082446]/10 p-5 sm:p-6 shadow-[0_1px_2px_rgba(8,36,70,0.04)]">
         <div className="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
           <div>
             <div className="d-inline-flex align-items-center gap-2 badge rounded-pill bg-white bg-opacity-10 text-[#082446] border border-white border-opacity-25 px-3 py-1 mb-2">

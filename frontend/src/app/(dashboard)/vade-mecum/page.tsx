@@ -284,7 +284,7 @@ export default function LeiSecaPage() {
             style={{ minWidth: "min(280px, 100%)" }}
           >
             <div className="input-group input-group-sm">
-              <span className="input-group-text bg-navy-deep border-[#082446]/12 text-[#EA731A]">
+              <span className="input-group-text bg-[#FAF8F3] border-[#082446]/15 text-[#EA731A]">
                 <Search className="w-4 h-4" />
               </span>
               <input
@@ -292,7 +292,7 @@ export default function LeiSecaPage() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Buscar lei ou texto de artigo..."
-                className="form-control bg-navy-deep text-cream border-[#082446]/12"
+                className="form-control bg-white text-[#082446] border-[#082446]/15"
               />
             </div>
             <button type="submit" className="btn btn-sm btn-primary fw-bold px-3">
@@ -301,7 +301,7 @@ export default function LeiSecaPage() {
             <button
               type="button"
               onClick={() => setShowImportModal(true)}
-              className="btn btn-sm btn-outline-light border-[#082446]/12 text-[#EA731A] fw-bold d-inline-flex align-items-center gap-1 flex-shrink-0"
+              className="btn btn-sm btn-outline-primary text-[#082446] fw-bold d-inline-flex align-items-center gap-1 flex-shrink-0"
             >
               <Plus className="w-4 h-4" />
               <span>Importar Lei</span>
