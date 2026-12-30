@@ -454,3 +454,16 @@ O commit deste arquivo é o checkpoint documental (`git log -1 --format=%H -- AG
 1. **Item 40 (PENDENTE)**: `ABACATEPAY_CHECKOUT_PUBLIC_KEY` ausente no runtime `moy-prod-backend` (cartão desativado por padrão). Antes de publicar em produção, reconciliar chaves no painel AbacatePay (sem expor valores), confirmar existência/hash/vigência da versão `1.0-MOY` no banco produtivo e plano de rollback.
 2. **Item 42 (BLOQUEADO)**: Deploy produtivo e venda/liquidação real exigem autorização explícita separada.
 3. **Item 43 (BLOQUEADO)**: Monitoramento 72h pós-publicação depende do item 42.
+
+## Operação de Finalização Técnica Integral — 30/12/2026 (retomada OpenCode)
+
+- **Classificação:** FINALIZAÇÃO TÉCNICA PARCIAL — EXISTEM PENDÊNCIAS.
+- **Status comercial:** LANÇAMENTO COMERCIAL NÃO AUTORIZADO — AGUARDANDO AUDITORIA INDEPENDENTE DO CODEX E AUTORIZAÇÃO EXPRESSA DO RESPONSÁVEL.
+- **Checklist:** mantido em **40/43 (93,0%) — NO-GO comercial**; itens 40, 42 e 43 seguem pendentes/bloqueados.
+- **Commit de código:** `0906849e134367237006aef0960ff370c95f5118` — publica canais oficiais confirmados pelo responsável (`suporte@moy.ia.br`, `privacidade@moy.ia.br`) em backend/frontend, sem alterar textos jurídicos, regras comerciais ou segurança.
+- **Pacote documental:** `docs/finalizacao-tecnica/` (16 documentos obrigatórios: índice, estado inicial, rastreabilidade, inventários, relatórios de segurança/financeiro/LGPD/testes/infraestrutura/migração, alterações, pendências, checklist, handoff Codex e relatório executivo).
+- **Evidências novas:** `/home/olyvyus/moy/staging/evidence-commercial-plg-4079a3a/integration/finalizacao-tecnica-20261230/` (`README.md`, `SHA256SUMS`, logs sanitizados, patch). Evidências D2.4 `d24/` e `d24-audit-independent/` preservadas.
+- **Validação:** frontend `tsc` RC=0 e Vitest 59/59; D21 backend 7/7; backend seletivo em PostgreSQL 16 descartável 164 passed / 10 failed em 5 arquivos (falhas registradas sem mascaramento); `alembic upgrade head` RC=0 em banco descartável.
+- **Sem alteração:** `main`, produção, volumes/containers produtivos, documentos jurídicos (rascunhos preservados), regras comerciais, MFA/CSRF/RBAC, integrações reais; sem push/merge/deploy, sem cobrança/estorno real.
+- **Pendências bloqueantes:** textos jurídicos finais/hashes ausentes; itens 40/42/43 de produção; ensaio protegido de migração em clone real não executado; falhas de testes backend; integrações IA/MCP/AbacatePay/e-mail não homologadas ponta a ponta.
+- **Handoff:** `docs/finalizacao-tecnica/14_HANDOFF_PARA_CODEX.md`.

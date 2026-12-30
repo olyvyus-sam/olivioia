@@ -192,3 +192,11 @@ Consolidado em `AGENT_HANDOFF.md` sem alteração de código, produção, cobran
 - [x] Lacuna de evidência de persistência identificada e suprida por teste independente de ciclo completo (PDF gerado pelo app no volume, recriação exclusiva do backend, hash/mtime preservados), em `d24-audit-independent/`.
 - [x] Achados não bloqueantes registrados: `backend-after-id.txt` stale/inconsistente (evidência redundante correta em `containers-after-recreate.txt`) e observação jurídica sobre aceite separado de Termos/Privacidade para usuário pré-existente.
 - [ ] Itens 40 (pendente), 42 e 43 (bloqueados) e aprovações/autorizações do proprietário e jurídico permanecem pendentes/bloqueados — **NO-GO comercial mantido**.
+
+## Nota de retomada técnica — 30/12/2026
+
+- Canais oficiais confirmados pelo responsável (`suporte@moy.ia.br` e `privacidade@moy.ia.br`) foram publicados no código (commit `0906849`) e validados por Vitest 59/59 e D21 7/7.
+- O placar comercial permanece **40/43 (93,0%) — NO-GO**; itens 40, 42 e 43 não foram concluídos nem autorizados.
+- Classificação: **FINALIZAÇÃO TÉCNICA PARCIAL — EXISTEM PENDÊNCIAS**.
+- Status comercial: **LANÇAMENTO COMERCIAL NÃO AUTORIZADO — AGUARDANDO AUDITORIA INDEPENDENTE DO CODEX E AUTORIZAÇÃO EXPRESSA DO RESPONSÁVEL.**
+- Detalhes e evidências: `docs/finalizacao-tecnica/`.
