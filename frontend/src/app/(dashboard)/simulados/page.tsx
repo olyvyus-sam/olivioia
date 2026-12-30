@@ -1,4 +1,5 @@
 "use client";
+import { subscriberStyles } from "@/components/subscriber";
 
 import React, {
   useCallback,
@@ -627,7 +628,7 @@ export default function SimuladosPage() {
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div>
               <div className="flex items-center gap-2">
-                <span className="px-2.5 py-0.5 rounded-full bg-white/15 text-gold text-[11px] font-bold uppercase tracking-wider">
+                <span className="px-2.5 py-0.5 rounded-full bg-white/15 text-[#EA731A] text-[11px] font-bold uppercase tracking-wider">
                   {activeExam.mode === "adaptive"
                     ? "Modo Inteligente"
                     : "Execução Oficial"}
@@ -651,7 +652,7 @@ export default function SimuladosPage() {
                 }`}
                 title="Tempo restante da prova"
               >
-                <Clock className="w-4 h-4 text-gold shrink-0" />
+                <Clock className="w-4 h-4 text-[#EA731A] shrink-0" />
                 <div>
                   <span className="block text-[10px] uppercase tracking-wider text-slate-300">
                     Restante
@@ -708,7 +709,7 @@ export default function SimuladosPage() {
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-4 mb-5 border-b border-slate-100 dark:border-slate-800">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="px-3 py-1 rounded-lg bg-navy text-gold text-xs font-extrabold">
+                    <span className="px-3 py-1 rounded-lg bg-navy text-[#EA731A] text-xs font-extrabold">
                       Questão {currentIndex + 1} de {totalCount}
                     </span>
                     {currentQuestion.discipline_name && (
@@ -755,14 +756,14 @@ export default function SimuladosPage() {
                         }
                         className={`w-full text-left p-4 rounded-xl border transition flex items-start gap-3.5 ${
                           isSelected
-                            ? "border-navy dark:border-gold bg-cream/70 dark:bg-slate-800 ring-2 ring-navy/20 dark:ring-gold/30"
+                            ? "border-navy dark:border-[#EA731A]/35 bg-cream/70 dark:bg-slate-800 ring-2 ring-navy/20 dark:ring-gold/30"
                             : "border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
                         }`}
                       >
                         <span
                           className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs font-extrabold shrink-0 mt-0.5 ${
                             isSelected
-                              ? "bg-navy text-gold"
+                              ? "bg-navy text-[#EA731A]"
                               : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
                           }`}
                         >
@@ -817,7 +818,7 @@ export default function SimuladosPage() {
                     type="button"
                     disabled={submitting}
                     onClick={handleSubmitExam}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-forest text-white text-xs font-bold hover:opacity-95 disabled:opacity-60 transition"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#082446] text-white text-xs font-bold hover:opacity-95 disabled:opacity-60 transition"
                   >
                     {submitting ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
@@ -920,12 +921,12 @@ export default function SimuladosPage() {
     });
 
     return (
-      <div className="space-y-6 pb-12">
+      <div className={`${subscriberStyles.workspace} space-y-5 max-w-[1440px] mx-auto w-full pb-10`}>
         {/* Banner de Resultado */}
         <section className="rounded-2xl bg-navy text-white p-6 md:p-8 shadow-md">
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
             <div>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-gold text-xs font-bold uppercase tracking-wider mb-3">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-[#EA731A] text-xs font-bold uppercase tracking-wider mb-3">
                 <Award className="w-3.5 h-3.5" />
                 Resultado Oficial &amp; Diagnóstico
               </div>
@@ -966,7 +967,7 @@ export default function SimuladosPage() {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6 pt-6 border-t border-white/10">
             <div className="p-3.5 rounded-xl bg-white/5">
               <span className="text-xs text-slate-300">Nota Percentual</span>
-              <p className="text-2xl font-extrabold text-gold mt-0.5">
+              <p className="text-2xl font-extrabold text-[#EA731A] mt-0.5">
                 {scorePct.toFixed(1)}%
               </p>
             </div>
@@ -996,7 +997,7 @@ export default function SimuladosPage() {
           <div className="lg:col-span-5 rounded-2xl bg-cream/80 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-sm flex flex-col justify-between">
             <div>
               <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 mb-3">
-                <Sparkles className="w-5 h-5 text-navy dark:text-gold" />
+                <Sparkles className="w-5 h-5 text-navy dark:text-[#EA731A]" />
                 Parecer Pedagógico
               </h2>
               <p className="text-sm text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line">
@@ -1012,14 +1013,14 @@ export default function SimuladosPage() {
             <div className="mt-6 pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-wrap gap-2">
               <Link
                 href="/flashcards"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-forest text-white text-xs font-semibold hover:opacity-95 transition"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#082446] text-white text-xs font-semibold hover:opacity-95 transition"
               >
                 <Brain className="w-3.5 h-3.5" />
                 Revisar Flashcards
               </Link>
               <Link
                 href="/vade-mecum"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-800 text-navy dark:text-gold text-xs font-semibold border border-slate-200 dark:border-slate-700 hover:opacity-90 transition"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-800 text-navy dark:text-[#EA731A] text-xs font-semibold border border-slate-200 dark:border-slate-700 hover:opacity-90 transition"
               >
                 <Scale className="w-3.5 h-3.5" />
                 Consultar Vade Mecum
@@ -1029,7 +1030,7 @@ export default function SimuladosPage() {
 
           <div className="lg:col-span-7 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-sm">
             <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 mb-4">
-              <Layers className="w-5 h-5 text-navy dark:text-gold" />
+              <Layers className="w-5 h-5 text-navy dark:text-[#EA731A]" />
               Desempenho por Disciplina neste Simulado
             </h2>
 
@@ -1169,7 +1170,7 @@ export default function SimuladosPage() {
                         {item.selected_option || "—"}
                       </strong>
                     </span>
-                    <span className="px-2.5 py-0.5 rounded-md bg-navy text-gold font-bold">
+                    <span className="px-2.5 py-0.5 rounded-md bg-navy text-[#EA731A] font-bold">
                       Gabarito: {item.correct_option}
                     </span>
                   </div>
@@ -1181,7 +1182,7 @@ export default function SimuladosPage() {
 
                 {item.justification && (
                   <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
-                    <strong className="text-navy dark:text-gold block mb-1">
+                    <strong className="text-navy dark:text-[#EA731A] block mb-1">
                       Fundamentação Comentada:
                     </strong>
                     {item.justification}
@@ -1204,12 +1205,12 @@ export default function SimuladosPage() {
   // MODO 3: CENTRAL DE SIMULADOS (CRIAR / SALVOS / HISTÓRICO)
   // =========================================================================
   return (
-    <div className="space-y-6 pb-12">
+    <div className={`${subscriberStyles.workspace} space-y-5 max-w-[1440px] mx-auto w-full pb-10`}>
       {/* Cabeçalho Navy & Gold */}
       <section className="rounded-2xl bg-navy text-white p-6 md:p-8 shadow-md">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-gold text-xs font-semibold uppercase tracking-wider mb-3">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-[#EA731A] text-xs font-semibold uppercase tracking-wider mb-3">
               <Target className="w-3.5 h-3.5" />
               Treinamento Cronometrado • MOY
             </div>
@@ -1315,7 +1316,7 @@ export default function SimuladosPage() {
 
       {loadingHub ? (
         <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-12 flex flex-col items-center justify-center gap-3">
-          <Loader2 className="w-7 h-7 animate-spin text-navy dark:text-gold" />
+          <Loader2 className="w-7 h-7 animate-spin text-navy dark:text-[#EA731A]" />
           <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
             Carregando acervo de concursos, simulados salvos e histórico...
           </p>
@@ -1366,12 +1367,12 @@ export default function SimuladosPage() {
                     }}
                     className={`p-5 rounded-2xl border text-left transition relative ${
                       mode === "adaptive"
-                        ? "border-navy dark:border-gold bg-cream/70 dark:bg-slate-800 ring-2 ring-navy/20 dark:ring-gold/30"
+                        ? "border-navy dark:border-[#EA731A]/35 bg-cream/70 dark:bg-slate-800 ring-2 ring-navy/20 dark:ring-gold/30"
                         : "border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/40"
                     }`}
                   >
                     <div className="flex items-center justify-between mb-2">
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-navy text-gold text-[11px] font-extrabold uppercase">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-navy text-[#EA731A] text-[11px] font-extrabold uppercase">
                         <Sparkles className="w-3.5 h-3.5" />
                         Recomendado • IA
                       </span>
@@ -1392,7 +1393,7 @@ export default function SimuladosPage() {
                     onClick={() => setMode("standard")}
                     className={`p-5 rounded-2xl border text-left transition ${
                       mode === "standard"
-                        ? "border-navy dark:border-gold bg-cream/70 dark:bg-slate-800 ring-2 ring-navy/20 dark:ring-gold/30"
+                        ? "border-navy dark:border-[#EA731A]/35 bg-cream/70 dark:bg-slate-800 ring-2 ring-navy/20 dark:ring-gold/30"
                         : "border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/40"
                     }`}
                   >
@@ -1542,7 +1543,7 @@ export default function SimuladosPage() {
                       >
                         Número de Questões (5 a 60)
                       </label>
-                      <span className="text-base font-extrabold text-navy dark:text-gold">
+                      <span className="text-base font-extrabold text-navy dark:text-[#EA731A]">
                         {totalQuestions} questões
                       </span>
                     </div>
@@ -1571,7 +1572,7 @@ export default function SimuladosPage() {
                           }}
                           className={`px-2.5 py-1 rounded-lg text-xs font-bold transition ${
                             totalQuestions === preset
-                              ? "bg-navy text-gold"
+                              ? "bg-navy text-[#EA731A]"
                               : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
                           }`}
                         >
@@ -1694,9 +1695,9 @@ export default function SimuladosPage() {
                         className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-navy text-white text-sm font-extrabold hover:opacity-95 disabled:opacity-50 disabled:cursor-not-allowed transition shadow-sm"
                       >
                         {creating ? (
-                          <Loader2 className="w-4 h-4 animate-spin text-gold" />
+                          <Loader2 className="w-4 h-4 animate-spin text-[#EA731A]" />
                         ) : (
-                          <Play className="w-4 h-4 text-gold" />
+                          <Play className="w-4 h-4 text-[#EA731A]" />
                         )}
                         {isSimBlocked
                           ? "Indisponível até validação documental"
@@ -1734,7 +1735,7 @@ export default function SimuladosPage() {
                     >
                       <div>
                         <div className="flex items-center justify-between gap-2 mb-2">
-                          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase bg-cream dark:bg-slate-800 text-navy dark:text-gold">
+                          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase bg-cream dark:bg-slate-800 text-navy dark:text-[#EA731A]">
                             {sim.mode === "adaptive"
                               ? "Inteligente"
                               : "Modo Padrão"}
@@ -1774,9 +1775,9 @@ export default function SimuladosPage() {
                           className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-navy text-white text-xs font-bold hover:opacity-95 disabled:opacity-60 transition"
                         >
                           {loadingExamId === sim.id ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin text-gold" />
+                            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#EA731A]" />
                           ) : (
-                            <Play className="w-3.5 h-3.5 text-gold" />
+                            <Play className="w-3.5 h-3.5 text-[#EA731A]" />
                           )}
                           Iniciar Prova
                         </button>
@@ -1798,7 +1799,7 @@ export default function SimuladosPage() {
                     onClick={() => setActiveTab("create")}
                     className="mt-4 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-navy text-white text-xs font-bold"
                   >
-                    <Plus className="w-4 h-4 text-gold" />
+                    <Plus className="w-4 h-4 text-[#EA731A]" />
                     Criar Novo Simulado
                   </button>
                 </div>
@@ -1821,7 +1822,7 @@ export default function SimuladosPage() {
                 </div>
                 <Link
                   href="/desempenho"
-                  className="inline-flex items-center gap-1 text-xs font-bold text-navy dark:text-gold hover:underline"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-navy dark:text-[#EA731A] hover:underline"
                 >
                   Ver evolução consolidada <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
@@ -1865,7 +1866,7 @@ export default function SimuladosPage() {
                                 score >= 75
                                   ? "text-emerald"
                                   : score >= 55
-                                  ? "text-amber-600 dark:text-gold"
+                                  ? "text-amber-600 dark:text-[#EA731A]"
                                   : "text-navy"
                               }`}
                             >
@@ -1879,7 +1880,7 @@ export default function SimuladosPage() {
                               onClick={() =>
                                 startExamById(String(att.simulated_exam_id))
                               }
-                              className="px-3 py-2 rounded-xl bg-cream dark:bg-slate-800 text-navy dark:text-gold text-xs font-bold hover:opacity-90 transition"
+                              className="px-3 py-2 rounded-xl bg-cream dark:bg-slate-800 text-navy dark:text-[#EA731A] text-xs font-bold hover:opacity-90 transition"
                             >
                               Refazer
                             </button>
@@ -1903,7 +1904,7 @@ export default function SimuladosPage() {
                     onClick={() => setActiveTab("create")}
                     className="mt-4 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-navy text-white text-xs font-bold"
                   >
-                    <Play className="w-4 h-4 text-gold" />
+                    <Play className="w-4 h-4 text-[#EA731A]" />
                     Iniciar Primeiro Simulado
                   </button>
                 </div>

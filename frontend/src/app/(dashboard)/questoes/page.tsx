@@ -32,6 +32,7 @@ import { useQuestionModal } from "@/contexts/question-modal-context";
 import { useStudyContext } from "@/contexts/study-context";
 import { normalizeQuestion } from "@/types/question-modal";
 import { QuestionBankExplorer } from "@/components/questoes/question-bank-explorer";
+import { subscriberStyles } from "@/components/subscriber";
 
 interface DisciplineSummary {
   id: string;
@@ -463,12 +464,12 @@ export default function QuestoesPage() {
   };
 
   return (
-    <div className="space-y-8 max-w-5xl mx-auto pb-16">
+    <div className={`${subscriberStyles.workspace} space-y-5 max-w-[1440px] mx-auto w-full pb-10`}>
       {/* Cabeçalho */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
         <div>
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-navy text-gold border border-gold flex items-center justify-center font-bold shadow-sm">
+            <div className="w-10 h-10 rounded-xl bg-navy text-[#EA731A] border border-[#EA731A]/35 flex items-center justify-center font-bold shadow-sm">
               <CheckCircle2 className="w-6 h-6" />
             </div>
             <div>
@@ -486,7 +487,7 @@ export default function QuestoesPage() {
             type="button"
             onClick={() => setActiveTabMode("generator")}
             className={`btn btn-sm fw-bold rounded-3 px-3 py-2 ${
-              activeTabMode === "generator" ? "btn-navy text-gold border border-gold" : "btn-outline-secondary"
+              activeTabMode === "generator" ? "bg-[#082446] text-white border border-[#EA731A]/35" : "btn-outline-secondary"
             }`}
           >
             Praticar Agora
@@ -495,7 +496,7 @@ export default function QuestoesPage() {
             type="button"
             onClick={() => setActiveTabMode("explorer")}
             className={`btn btn-sm fw-bold rounded-3 px-3 py-2 ${
-              activeTabMode === "explorer" ? "btn-navy text-gold border border-gold" : "btn-outline-secondary"
+              activeTabMode === "explorer" ? "bg-[#082446] text-white border border-[#EA731A]/35" : "btn-outline-secondary"
             }`}
           >
             Explorar Banco de Questões
@@ -521,14 +522,14 @@ export default function QuestoesPage() {
         <div className="space-y-6">
           {/* BANNER DE RETOMADA DA SESSÃO DO DIA */}
           {savedDailySession && (
-            <div className="card bg-navy text-cream border-2 border-gold rounded-4 p-4 shadow-lg">
+            <div className="card bg-navy text-cream border-2 border-[#EA731A]/35 rounded-4 p-4 shadow-lg">
               <div className="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
                 <div className="space-y-1">
                   <div className="d-flex align-items-center gap-2">
-                    <span className="badge rounded-pill bg-gold text-navy fw-extrabold">
+                    <span className="badge rounded-pill bg-[#EA731A] text-navy fw-extrabold">
                       ⚡ SESSÃO DE QUESTÕES EM ANDAMENTO
                     </span>
-                    <span className="small text-gold-light">
+                    <span className="small text-[#EA731A]-light">
                       Salvo hoje às {savedDailySession.savedAt}
                     </span>
                   </div>
@@ -555,7 +556,7 @@ export default function QuestoesPage() {
                   <button
                     type="button"
                     onClick={handleResumeDailySession}
-                    className="btn btn-gold d-inline-flex align-items-center gap-2 px-4 py-2.5 rounded-3 shadow-sm"
+                    className="btn btn-primary d-inline-flex align-items-center gap-2 px-4 py-2.5 rounded-3 shadow-sm"
                   >
                     <Play className="w-4 h-4" />
                     <span>Continuar de Onde Parou</span>
@@ -563,10 +564,10 @@ export default function QuestoesPage() {
                   <button
                     type="button"
                     onClick={handleDiscardSavedSession}
-                    className="btn btn-outline-light border-gold text-cream d-inline-flex align-items-center gap-1.5 px-3 py-2.5 rounded-3 small"
+                    className="btn btn-outline-light border-[#EA731A]/35 text-cream d-inline-flex align-items-center gap-1.5 px-3 py-2.5 rounded-3 small"
                     title="Descartar sessão salva e começar outro simulado"
                   >
-                    <Trash2 className="w-4 h-4 text-gold" />
+                    <Trash2 className="w-4 h-4 text-[#EA731A]" />
                     <span>Descartar</span>
                   </button>
                 </div>
@@ -621,8 +622,8 @@ export default function QuestoesPage() {
                             }}
                             className={`p-4 rounded-xl border cursor-pointer transition-all flex flex-col md:flex-row md:items-center justify-between gap-3 ${
                               isSelected
-                                ? "border-gold bg-navy text-cream shadow-md"
-                                : "border-slate-200 hover:border-gold bg-white text-charcoal"
+                                ? "border-[#EA731A]/35 bg-navy text-cream shadow-md"
+                                : "border-slate-200 hover:border-[#EA731A]/35 bg-white text-charcoal"
                             }`}
                           >
                             <div className="space-y-1">
@@ -651,7 +652,7 @@ export default function QuestoesPage() {
                     <CardHeader className="pb-3">
                       <div className="flex items-center justify-between">
                         <CardTitle className="text-base font-semibold flex items-center gap-2">
-                          <Layers className="w-5 h-5 text-forest" />
+                          <Layers className="w-5 h-5 text-[#1CA45D]" />
                           2. Conteúdo para Praticar
                         </CardTitle>
                         <Badge variant="secondary" className="text-xs">
@@ -668,11 +669,11 @@ export default function QuestoesPage() {
                           onClick={() => setSelectedDisciplineId(null)}
                           className={`p-3.5 rounded-xl border cursor-pointer transition-all flex items-start gap-3 ${
                             selectedDisciplineId === null
-                              ? "border-gold bg-navy text-cream shadow-sm"
-                              : "border-slate-200 hover:border-gold bg-white"
+                              ? "border-[#EA731A]/35 bg-navy text-cream shadow-sm"
+                              : "border-slate-200 hover:border-[#EA731A]/35 bg-white"
                           }`}
                         >
-                          <div className="w-8 h-8 rounded-lg bg-gold text-navy flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">
+                          <div className="w-8 h-8 rounded-lg bg-[#EA731A] text-navy flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">
                             ★
                           </div>
                           <div className="flex-1">
@@ -693,11 +694,11 @@ export default function QuestoesPage() {
                               onClick={() => setSelectedDisciplineId(d.id)}
                               className={`p-3.5 rounded-xl border cursor-pointer transition-all flex items-start gap-3 ${
                                 isSelected
-                                  ? "border-gold bg-navy text-cream shadow-sm"
-                                  : "border-slate-200 hover:border-gold bg-white"
+                                  ? "border-[#EA731A]/35 bg-navy text-cream shadow-sm"
+                                  : "border-slate-200 hover:border-[#EA731A]/35 bg-white"
                               }`}
                             >
-                              <div className="w-8 h-8 rounded-lg bg-forest text-gold flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">
+                              <div className="w-8 h-8 rounded-lg bg-[#EA731A]/12 text-[#EA731A] flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">
                                 <BookOpen className="w-4 h-4" />
                               </div>
                               <div className="flex-1">
@@ -722,7 +723,7 @@ export default function QuestoesPage() {
                 <Card className="shadow-md sticky top-6">
                   <CardHeader className="pb-3">
                     <CardTitle className="text-base font-semibold flex items-center gap-2">
-                      <Sparkles className="w-5 h-5 text-gold-deep" />
+                      <Sparkles className="w-5 h-5 text-[#EA731A]-deep" />
                       3. Personalizar estudo
                     </CardTitle>
                     <CardDescription>
@@ -748,7 +749,7 @@ export default function QuestoesPage() {
                             onClick={() => setQuantity(qNum)}
                             className={`py-2 text-xs font-bold rounded-lg border transition-all ${
                               quantity === qNum
-                                ? "border-gold bg-navy text-gold shadow-sm"
+                                ? "border-[#EA731A]/35 bg-navy text-[#EA731A] shadow-sm"
                                 : "border-slate-200 text-charcoal hover:bg-cream"
                             }`}
                           >
@@ -884,7 +885,7 @@ export default function QuestoesPage() {
                       </Button>
                     </div>
 
-                    <div className="p-3 rounded-lg bg-cream border border-gold text-[11px] text-charcoal space-y-1">
+                    <div className="p-3 rounded-lg bg-cream border border-[#EA731A]/35 text-[11px] text-charcoal space-y-1">
                       <p className="font-bold text-navy">
                         ✓ Atualização diária automática com novas questões inéditas
                       </p>
@@ -899,8 +900,8 @@ export default function QuestoesPage() {
         </div>
       ) : (
         /* LOTE ATIVO — RESOLUÇÃO EXCLUSIVA NO MODAL FLUTUANTE */
-        <div className="card bg-navy text-cream border-2 border-gold rounded-4 p-4 p-md-5 shadow-lg text-center">
-          <div className="d-inline-flex align-items-center gap-2 badge rounded-pill bg-forest text-gold border border-gold px-3 py-1.5 mx-auto mb-3">
+        <div className="card bg-navy text-cream border-2 border-[#EA731A]/35 rounded-4 p-4 p-md-5 shadow-lg text-center">
+          <div className="d-inline-flex align-items-center gap-2 badge rounded-pill bg-[#EA731A]/12 text-[#EA731A] border border-[#EA731A]/35 px-3 py-1.5 mx-auto mb-3">
             <Sparkles className="w-4 h-4" />
             <span>LOTE DE QUESTÕES PRONTO NO MODAL FLUTUANTE</span>
           </div>
@@ -928,14 +929,14 @@ export default function QuestoesPage() {
                   initialIndex: currentIndex,
                 })
               }
-              className="btn btn-gold btn-lg text-navy fw-extrabold px-4 shadow-sm"
+              className="btn btn-primary btn-lg text-navy fw-extrabold px-4 shadow-sm"
             >
               Abrir / Continuar no Modal Flutuante
             </button>
             <button
               type="button"
               onClick={handleResetAndClearSession}
-              className="btn btn-outline-light border-gold text-cream px-4 fw-semibold"
+              className="btn btn-outline-light border-[#EA731A]/35 text-cream px-4 fw-semibold"
             >
               Configurar Novo Lote
             </button>

@@ -380,9 +380,9 @@ export function QuestionRunnerModal({
         onClick={(e) => e.stopPropagation()}
       >
         {/* ═══ HEADER FIXO ═══ */}
-        <div className="olivio-qmodal-header bg-navy text-cream border-bottom border-gold px-3 px-md-4 py-2.5 d-flex align-items-center justify-content-between gap-2">
+        <div className="olivio-qmodal-header bg-navy text-cream border-bottom border-[#EA731A]/35 px-3 px-md-4 py-2.5 d-flex align-items-center justify-content-between gap-2">
           <div className="d-flex align-items-center gap-2 min-w-0">
-            <span className="badge rounded-pill bg-forest text-gold border border-gold flex-shrink-0">
+            <span className="badge rounded-pill bg-[#EA731A]/12 text-[#EA731A] border border-[#EA731A]/35 flex-shrink-0">
               {mode === "exam" ? "SIMULADO" : mode === "review" ? "REVISÃO" : "PRÁTICA"}
             </span>
             <div className="min-w-0">
@@ -390,7 +390,7 @@ export function QuestionRunnerModal({
                 {config.title || "Caderno de Questões MOY"}
               </div>
               {config.subtitle && (
-                <div className="text-gold-light text-truncate" style={{ fontSize: "11px" }}>
+                <div className="text-[#EA731A]-light text-truncate" style={{ fontSize: "11px" }}>
                   {config.subtitle}
                 </div>
               )}
@@ -399,7 +399,7 @@ export function QuestionRunnerModal({
 
           <div className="d-flex align-items-center gap-1.5 flex-shrink-0">
             {mode === "exam" && !examSummary && (
-              <span className="badge bg-navy-deep border border-gold text-gold d-inline-flex align-items-center gap-1 px-2.5 py-1.5 font-monospace">
+              <span className="badge bg-navy-deep border border-[#EA731A]/35 text-[#EA731A] d-inline-flex align-items-center gap-1 px-2.5 py-1.5 font-monospace">
                 <Clock className="w-3.5 h-3.5" />
                 {formatTime(elapsedSeconds)}
               </span>
@@ -430,7 +430,7 @@ export function QuestionRunnerModal({
               type="button"
               onClick={handleRequestClose}
               aria-label="Fechar modal de questões"
-              className="btn btn-sm btn-outline-light border-gold text-gold p-1.5"
+              className="btn btn-sm btn-outline-light border-[#EA731A]/35 text-[#EA731A] p-1.5"
             >
               <X className="w-4 h-4" />
             </button>
@@ -452,7 +452,7 @@ export function QuestionRunnerModal({
                     ? "bg-success text-white border-success"
                     : "bg-danger text-white border-danger";
                 } else if (isSel) {
-                  cls = "bg-gold text-navy border-gold fw-extrabold";
+                  cls = "bg-[#EA731A] text-navy border-[#EA731A]/35 fw-extrabold";
                 }
                 return (
                   <button
@@ -465,7 +465,7 @@ export function QuestionRunnerModal({
                     style={{
                       fontSize: "11px",
                       minWidth: "30px",
-                      outline: isCurrent ? "2px solid #D6B46A" : "none",
+                      outline: isCurrent ? "2px solid #EA731A" : "none",
                       outlineOffset: "1px",
                     }}
                   >
@@ -497,7 +497,7 @@ export function QuestionRunnerModal({
                     }}
                     className={`btn btn-sm rounded-pill px-2.5 py-0.5 ${
                       reviewFilter === f.k
-                        ? "btn-gold text-navy fw-bold"
+                        ? "btn-primary text-white fw-bold"
                         : "btn-outline-light border-secondary text-cream"
                     }`}
                     style={{ fontSize: "11px" }}
@@ -507,7 +507,7 @@ export function QuestionRunnerModal({
                 ))}
               </div>
             ) : (
-              <div className="small text-gold-light fw-bold flex-shrink-0" style={{ fontSize: "11px" }}>
+              <div className="small text-[#EA731A]-light fw-bold flex-shrink-0" style={{ fontSize: "11px" }}>
                 {mode === "exam"
                   ? `${answeredCount}/${questions.length} respondidas`
                   : `${Object.keys(feedbackMap).length}/${questions.length} corrigidas · ${correctCount} acerto(s)`}
@@ -527,7 +527,7 @@ export function QuestionRunnerModal({
 
           {config.isLoading ? (
             <div className="py-5 text-center d-flex flex-column align-items-center gap-3">
-              <div className="spinner-border text-gold" role="status" style={{ width: "2.5rem", height: "2.5rem" }} />
+              <div className="spinner-border text-[#EA731A]" role="status" style={{ width: "2.5rem", height: "2.5rem" }} />
               <div>
                 <div className="fw-extrabold text-navy mb-1">
                   {config.loadingMessage || "Elaborando questão calibrada no estilo da banca..."}
@@ -539,9 +539,9 @@ export function QuestionRunnerModal({
             </div>
           ) : examSummary ? (
             /* ═══ RESULTADO DO SIMULADO ═══ */
-            <div className="card bg-white border border-gold rounded-4 p-4 text-center shadow-sm mx-auto" style={{ maxWidth: "620px" }}>
+            <div className="card bg-white border border-[#EA731A]/35 rounded-4 p-4 text-center shadow-sm mx-auto" style={{ maxWidth: "620px" }}>
               <div
-                className="rounded-4 bg-navy border border-gold text-gold d-flex align-items-center justify-content-center mx-auto mb-3 shadow"
+                className="rounded-4 bg-navy border border-[#EA731A]/35 text-[#EA731A] d-flex align-items-center justify-content-center mx-auto mb-3 shadow"
                 style={{ width: "60px", height: "60px" }}
               >
                 <Trophy className="w-7 h-7" />
@@ -553,7 +553,7 @@ export function QuestionRunnerModal({
 
               <div className="row g-3 mb-4">
                 <div className="col-4">
-                  <div className="p-3 rounded-3 bg-cream border border-gold">
+                  <div className="p-3 rounded-3 bg-cream border border-[#EA731A]/35">
                     <div className="small text-secondary fw-bold">NOTA</div>
                     <div className="h4 fw-extrabold text-navy mb-0">
                       {Math.round(examSummary.score_percentage)}%
@@ -561,7 +561,7 @@ export function QuestionRunnerModal({
                   </div>
                 </div>
                 <div className="col-4">
-                  <div className="p-3 rounded-3 bg-cream border border-gold">
+                  <div className="p-3 rounded-3 bg-cream border border-[#EA731A]/35">
                     <div className="small text-secondary fw-bold">ACERTOS</div>
                     <div className="h4 fw-extrabold text-emerald mb-0">
                       {examSummary.correct_count}/{examSummary.total_questions}
@@ -569,7 +569,7 @@ export function QuestionRunnerModal({
                   </div>
                 </div>
                 <div className="col-4">
-                  <div className="p-3 rounded-3 bg-cream border border-gold">
+                  <div className="p-3 rounded-3 bg-cream border border-[#EA731A]/35">
                     <div className="small text-secondary fw-bold">TEMPO</div>
                     <div className="h4 fw-extrabold text-navy mb-0 font-monospace">
                       {formatTime(examSummary.time_spent_seconds ?? elapsedSeconds)}
@@ -586,7 +586,7 @@ export function QuestionRunnerModal({
                     setMode("review");
                     setCurrentIndex(0);
                   }}
-                  className="btn btn-gold text-navy fw-extrabold px-4"
+                  className="btn btn-primary text-white fw-extrabold px-4"
                 >
                   Revisar Questões Comentadas
                 </button>
@@ -609,16 +609,16 @@ export function QuestionRunnerModal({
               {/* Metadados da questão */}
               <div className="d-flex flex-wrap align-items-center justify-content-between gap-2">
                 <div className="d-flex flex-wrap align-items-center gap-1.5">
-                  <span className="badge bg-navy text-gold">
+                  <span className="badge bg-navy text-[#EA731A]">
                     Questão {safeIndex + 1} de {visibleQuestions.length}
                   </span>
                   {currentQ.discipline_name && (
-                    <span className="badge bg-white text-navy border border-gold">
+                    <span className="badge bg-white text-navy border border-[#EA731A]/35">
                       {currentQ.discipline_name}
                     </span>
                   )}
                   {currentQ.board_name && (
-                    <span className="badge bg-forest text-gold border border-gold">
+                    <span className="badge bg-[#EA731A]/12 text-[#EA731A] border border-[#EA731A]/35">
                       {currentQ.board_name}
                     </span>
                   )}
@@ -648,7 +648,7 @@ export function QuestionRunnerModal({
 
               {/* Enunciado */}
               <div
-                className="card bg-white border border-gold rounded-4 p-3 p-md-4 shadow-sm text-charcoal"
+                className="card bg-white border border-[#EA731A]/35 rounded-4 p-3 p-md-4 shadow-sm text-charcoal"
                 style={{ fontSize: fontSizePx, lineHeight: 1.68 }}
               >
                 <p className="mb-0 fw-medium olivio-reading-text" style={{ whiteSpace: "pre-line" }}>
@@ -673,7 +673,7 @@ export function QuestionRunnerModal({
                   } else if (isWrongSelected) {
                     cardClass = "bg-danger bg-opacity-10 border-2 border-danger text-navy";
                   } else if (isSelected) {
-                    cardClass = "bg-navy text-cream border-2 border-gold shadow-sm";
+                    cardClass = "bg-navy text-cream border-2 border-[#EA731A]/35 shadow-sm";
                   }
 
                   return (
@@ -704,8 +704,8 @@ export function QuestionRunnerModal({
                               : isWrongSelected
                               ? "bg-danger text-white"
                               : isSelected
-                              ? "bg-gold text-navy"
-                              : "bg-navy text-gold"
+                              ? "bg-[#EA731A] text-navy"
+                              : "bg-navy text-[#EA731A]"
                           }`}
                           style={{ minWidth: "28px", fontSize: "12px" }}
                         >
@@ -731,7 +731,7 @@ export function QuestionRunnerModal({
                             onClick={(e) => handleToggleStrike(opt.letter, e)}
                             title={isStriked ? "Restaurar alternativa" : "Riscar alternativa eliminada"}
                             className={`btn btn-sm p-1 border-0 ${
-                              isSelected ? "text-gold" : "text-secondary opacity-75"
+                              isSelected ? "text-[#EA731A]" : "text-secondary opacity-75"
                             }`}
                           >
                             <EyeOff className="w-3.5 h-3.5" />
@@ -771,7 +771,7 @@ export function QuestionRunnerModal({
                       <button
                         type="button"
                         onClick={handleSaveToFlashcard}
-                        className="btn btn-sm btn-gold text-navy fw-bold d-inline-flex align-items-center gap-1"
+                        className="btn btn-sm btn-primary text-white fw-bold d-inline-flex align-items-center gap-1"
                         style={{ fontSize: "11px" }}
                       >
                         <Layers className="w-3.5 h-3.5" />
@@ -782,7 +782,7 @@ export function QuestionRunnerModal({
                           `Explique esta questão e por que o gabarito é ${currentFeedback.correct_option}: "${currentQ.statement.slice(0, 350)}"`
                         )}`}
                         onClick={onClose}
-                        className="btn btn-sm btn-navy text-gold fw-bold d-inline-flex align-items-center gap-1"
+                        className="btn btn-sm bg-[#082446] text-white fw-bold d-inline-flex align-items-center gap-1"
                         style={{ fontSize: "11px" }}
                       >
                         <Bot className="w-3.5 h-3.5" />
@@ -810,7 +810,7 @@ export function QuestionRunnerModal({
 
         {/* ═══ RODAPÉ FIXO DE AÇÕES (ZERO CORTE NO MOBILE) ═══ */}
         {!config.isLoading && !examSummary && currentQ && (
-          <div className="olivio-qmodal-footer bg-white border-top border-gold px-3 px-md-4 py-2.5">
+          <div className="olivio-qmodal-footer bg-white border-top border-[#EA731A]/35 px-3 px-md-4 py-2.5">
             <div className="olivio-qmodal-footer-grid">
               <div className="olivio-qmodal-footer-nav">
                 <button
@@ -828,7 +828,7 @@ export function QuestionRunnerModal({
                     type="button"
                     disabled={generatingMore}
                     onClick={handleGenerateAnother}
-                    className="btn btn-sm btn-outline-secondary border-gold text-navy fw-bold d-inline-flex align-items-center gap-1"
+                    className="btn btn-sm btn-outline-secondary border-[#EA731A]/35 text-navy fw-bold d-inline-flex align-items-center gap-1"
                   >
                     <Plus className="w-3.5 h-3.5 flex-shrink-0" />
                     <span>{generatingMore ? "Gerando..." : "+1 Questão"}</span>
@@ -839,7 +839,7 @@ export function QuestionRunnerModal({
                   <button
                     type="button"
                     onClick={() => setCurrentIndex(safeIndex + 1)}
-                    className="btn btn-sm btn-navy text-gold fw-bold d-inline-flex align-items-center gap-1 px-3"
+                    className="btn btn-sm bg-[#082446] text-white fw-bold d-inline-flex align-items-center gap-1 px-3"
                   >
                     <span>Próxima</span>
                     <ChevronRight className="w-4 h-4 flex-shrink-0" />
@@ -849,7 +849,7 @@ export function QuestionRunnerModal({
                     <button
                       type="button"
                       onClick={onClose}
-                      className="btn btn-sm btn-navy text-gold fw-bold px-3"
+                      className="btn btn-sm bg-[#082446] text-white fw-bold px-3"
                     >
                       Concluir
                     </button>
@@ -864,7 +864,7 @@ export function QuestionRunnerModal({
                       type="button"
                       disabled={!currentSelected || Boolean(submittingId)}
                       onClick={handleConfirmPracticeAnswer}
-                      className="btn btn-gold text-navy fw-extrabold px-4 shadow-sm"
+                      className="btn btn-primary text-white fw-extrabold px-4 shadow-sm"
                     >
                       {submittingId ? "Corrigindo..." : "Confirmar Resposta"}
                     </button>

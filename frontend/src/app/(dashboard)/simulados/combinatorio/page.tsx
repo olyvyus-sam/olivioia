@@ -1,4 +1,5 @@
 "use client";
+import { subscriberStyles } from "@/components/subscriber";
 
 import React, { useEffect, useState } from "react";
 import { intelligenceApi } from "@/lib/intelligence-api";
@@ -152,7 +153,7 @@ export default function SimuladoCombinatorioPage() {
   const isCompleted = simData?.status === "completed" || Boolean(submitResult);
 
   return (
-    <div className="min-h-screen bg-[#F4F1E8] p-4 md:p-8 space-y-6">
+    <div className={`${subscriberStyles.workspace} max-w-[1440px] mx-auto w-full pb-10 space-y-5`}>
       {/* Header */}
       <div className="bg-[#082446] text-white rounded-2xl p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>

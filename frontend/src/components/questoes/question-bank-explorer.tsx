@@ -362,7 +362,7 @@ export function QuestionBankExplorer({
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div>
             <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <Filter className="w-5 h-5 text-navy dark:text-gold" />
+              <Filter className="w-5 h-5 text-navy dark:text-[#EA731A]" />
               Explorar Acervo de Questões (Multi-Filtro)
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -370,7 +370,7 @@ export function QuestionBankExplorer({
               recomendação inteligente.
             </p>
           </div>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cream dark:bg-slate-800 text-navy dark:text-gold text-xs font-extrabold self-start sm:self-auto">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cream dark:bg-slate-800 text-navy dark:text-[#EA731A] text-xs font-extrabold self-start sm:self-auto">
             <Target className="w-3.5 h-3.5" />
             {total.toLocaleString("pt-BR")} questões encontradas
           </span>
@@ -392,7 +392,7 @@ export function QuestionBankExplorer({
             type="submit"
             className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-navy text-white text-sm font-bold hover:opacity-95 transition shrink-0"
           >
-            <Search className="w-4 h-4 text-gold" />
+            <Search className="w-4 h-4 text-[#EA731A]" />
             Buscar
           </button>
         </form>
@@ -555,7 +555,7 @@ export function QuestionBankExplorer({
           <button
             type="button"
             onClick={handleResetFilters}
-            className="text-xs font-semibold text-navy dark:text-gold hover:underline"
+            className="text-xs font-semibold text-navy dark:text-[#EA731A] hover:underline"
           >
             Limpar todos os filtros
           </button>
@@ -565,7 +565,7 @@ export function QuestionBankExplorer({
       {/* Lista de Questões e Resolução Inline */}
       {loading ? (
         <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-12 flex flex-col items-center justify-center gap-3">
-          <Loader2 className="w-7 h-7 animate-spin text-navy dark:text-gold" />
+          <Loader2 className="w-7 h-7 animate-spin text-navy dark:text-[#EA731A]" />
           <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
             Consultando banco de questões...
           </p>
@@ -626,7 +626,7 @@ export function QuestionBankExplorer({
                 {/* Metadados da Questão */}
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="px-2.5 py-1 rounded-lg bg-navy text-gold text-xs font-extrabold">
+                    <span className="px-2.5 py-1 rounded-lg bg-navy text-[#EA731A] text-xs font-extrabold">
                       #{skip + idx + 1}
                     </span>
                     {q.recommended_for_you && (
@@ -700,8 +700,8 @@ export function QuestionBankExplorer({
                       }
                     } else if (isPicked) {
                       cardClass =
-                        "border-navy dark:border-gold bg-cream/70 dark:bg-slate-800 ring-2 ring-navy/20 dark:ring-gold/30";
-                      badgeClass = "bg-navy text-gold";
+                        "border-navy dark:border-[#EA731A]/35 bg-cream/70 dark:bg-slate-800 ring-2 ring-navy/20 dark:ring-gold/30";
+                      badgeClass = "bg-navy text-[#EA731A]";
                     }
 
                     return (
@@ -746,9 +746,9 @@ export function QuestionBankExplorer({
                       className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-navy text-white text-xs font-extrabold hover:opacity-95 disabled:opacity-45 transition"
                     >
                       {isSubmitting ? (
-                        <Loader2 className="w-4 h-4 animate-spin text-gold" />
+                        <Loader2 className="w-4 h-4 animate-spin text-[#EA731A]" />
                       ) : (
-                        <CheckCircle2 className="w-4 h-4 text-gold" />
+                        <CheckCircle2 className="w-4 h-4 text-[#EA731A]" />
                       )}
                       Responder Questão
                     </button>
@@ -782,7 +782,7 @@ export function QuestionBankExplorer({
                     {/* Justificativa do Gabarito */}
                     {result.justification && (
                       <div className="p-4 rounded-xl bg-cream/60 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
-                        <h4 className="text-xs font-extrabold uppercase tracking-wider text-navy dark:text-gold mb-1.5">
+                        <h4 className="text-xs font-extrabold uppercase tracking-wider text-navy dark:text-[#EA731A] mb-1.5">
                           Gabarito Comentado
                         </h4>
                         <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line">
@@ -800,7 +800,7 @@ export function QuestionBankExplorer({
                         <ul className="space-y-1.5 text-xs text-slate-600 dark:text-slate-300">
                           {distractorEntries.map(([letter, explanation]) => (
                             <li key={letter} className="leading-relaxed">
-                              <strong className="text-navy dark:text-gold">
+                              <strong className="text-navy dark:text-[#EA731A]">
                                 ({letter.toUpperCase()})
                               </strong>{" "}
                               {explanation}
@@ -824,7 +824,7 @@ export function QuestionBankExplorer({
                         {!result.is_correct && (
                           <Link
                             href="/caderno-erros"
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-cream dark:bg-slate-800 text-navy dark:text-gold font-bold hover:opacity-90 transition"
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-cream dark:bg-slate-800 text-navy dark:text-[#EA731A] font-bold hover:opacity-90 transition"
                           >
                             <BookOpen className="w-3.5 h-3.5" />
                             Revisar no Caderno de Erros
