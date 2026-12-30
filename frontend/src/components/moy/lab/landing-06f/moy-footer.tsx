@@ -157,7 +157,7 @@ export function MoyFooter({ id = "rodape" }: { id?: string }) {
 
               <li>
                 <Link href="/contato" className="moy-footer-link" data-testid="f06-contato-link">
-                  <span>Canais oficiais (em homologação)</span>
+                  <span>Canais oficiais de atendimento</span>
                 </Link>
               </li>
             </ul>

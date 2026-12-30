@@ -140,7 +140,7 @@ export function ContactModal({ isOpen, onClose }: ContactModalProps) {
 
     if (CONTACT_DELIVERY_MODE !== "mailto") {
       setFormError(
-        "Os canais oficiais de atendimento estão em processo de homologação. Use a área autenticada da plataforma ou a Central de Privacidade."
+        "O envio direto pelo formulário está indisponível no momento. Use o canal oficial exibido ou a Central de Privacidade."
       );
       return;
     }
@@ -558,13 +558,12 @@ export function ContactModal({ isOpen, onClose }: ContactModalProps) {
                   aria-hidden="true"
                 />
                 <span>
-                  Os canais externos de atendimento estão em processo de homologação.
-                  Nenhum e-mail ou WhatsApp não confirmado é publicado.{" "}
+                  O envio é concluído no seu aplicativo de e-mail para o canal oficial{" "}
                   <span className="fw-semibold" style={{ color: "#142B45" }}>
                     {CONTACT_CHANNEL_LABEL}
                   </span>
-                  . Seus dados pessoais são usados exclusivamente para retorno ao contato
-                  (LGPD).
+                  . Nenhuma mensagem é armazenada automaticamente pela plataforma. Seus
+                  dados pessoais são usados exclusivamente para retorno ao contato (LGPD).
                 </span>
               </div>
 

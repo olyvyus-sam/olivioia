@@ -24,20 +24,21 @@ TRIAL_MAX_PER_CPF = 1
 PIX_DISCOUNT_MAX_PER_CPF = 1
 PLAN_ORDER = ("TRIMESTRAL", "SEMESTRAL", "ANUAL")
 
-# Canais propostos. Somente podem ser publicados em UI/documentos após
-# confirmação de existência e funcionamento (decisão humana pendente).
+# Canais oficiais confirmados pelo responsável em 30/12/2026.
+# A confirmação humana autoriza a publicação operacional em UI/API; não
+# substitui a aprovação formal de conteúdo/versão dos documentos jurídicos.
 OFFICIAL_CONTACTS: Dict[str, Dict[str, Any]] = {
     "support": {
         "address": "suporte@moy.ia.br",
-        "status": "pending_homologation",
-        "published": False,
-        "note": "Confirmar existência, recebimento e responsável antes de publicar.",
+        "status": "confirmed",
+        "published": True,
+        "note": "Canal confirmado pelo responsável; publicado em UI/API operacional.",
     },
     "privacy": {
         "address": "privacidade@moy.ia.br",
-        "status": "pending_homologation",
-        "published": False,
-        "note": "Confirmar existência, recebimento e encarregado antes de publicar.",
+        "status": "confirmed",
+        "published": True,
+        "note": "Canal confirmado pelo responsável; publicado em UI/API operacional.",
     },
 }
 

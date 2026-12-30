@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PublicHeader } from "@/components/marketing/public-header";
 import { PublicFooter } from "@/components/marketing/public-footer";
+import { PRIVACY_EMAIL } from "@/lib/contact";
 import { ArrowRight, CheckCircle2, Database, FileText, Lock, Mail, ShieldCheck, Sliders } from "lucide-react";
 
 export const metadata: Metadata = {
@@ -77,7 +78,11 @@ export default function PrivacidadeEDadosPage() {
                   Controlador: <strong>Olivio Pereira Ferreira</strong> (CNPJ 39.936.344/0001-42) — Rua Ernestina Monteiro Pordeus, 113, Manaíra, João Pessoa - PB.
                 </p>
                 <p className="small text-muted mb-2">
-                  O canal externo de privacidade está em processo de homologação e não é publicado até confirmação de recebimento. Enquanto isso, registre solicitações de titular na Central de Privacidade da área autenticada, com protocolo.
+                  Canal oficial de privacidade:{" "}
+                  <a className="fw-bold text-forest" href={`mailto:${PRIVACY_EMAIL}`}>
+                    {PRIVACY_EMAIL}
+                  </a>
+                  . Você também pode registrar solicitações de titular na Central de Privacidade da área autenticada, com protocolo.
                 </p>
                 <Link href="/perfil#privacidade" className="small fw-bold text-forest">
                   Central de Privacidade

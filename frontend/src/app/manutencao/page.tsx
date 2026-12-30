@@ -1,5 +1,6 @@
 import { MaintenanceScreen } from "@/components/system/maintenance-screen";
 import { resolveInternalBackendOrigin } from "@/lib/internal-api";
+import { CONTACT_EMAIL } from "@/lib/contact";
 
 export const dynamic = "force-dynamic";
 
@@ -75,6 +76,7 @@ export default async function MaintenancePage({
       startedAt={isPreview ? null : (scopeData?.scheduled_start_at || scopeData?.updated_at)}
       estimatedReturnAt={isPreview ? (previewReturn || null) : scopeData?.estimated_return_at}
       studentAreaOperational={studentAreaOperational}
+      supportChannel={CONTACT_EMAIL}
     />
   );
 }

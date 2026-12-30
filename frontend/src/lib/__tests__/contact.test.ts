@@ -2,15 +2,19 @@ import { describe, expect, it } from "vitest";
 import {
   buildContactMailtoUrl,
   checkContactRateLimit,
+  CONTACT_DELIVERY_MODE,
   CONTACT_EMAIL,
   CONTACT_SUBJECTS,
+  PRIVACY_EMAIL,
   isLikelySpamSubmission,
   validateContactForm,
 } from "../contact";
 
 describe("contact utilities", () => {
-  it("does not expose unapproved contact email and keeps all 6 required subjects", () => {
-    expect(CONTACT_EMAIL).toBe("");
+  it("publishes owner-confirmed official channels and keeps all 6 required subjects", () => {
+    expect(CONTACT_EMAIL).toBe("suporte@moy.ia.br");
+    expect(PRIVACY_EMAIL).toBe("privacidade@moy.ia.br");
+    expect(CONTACT_DELIVERY_MODE).toBe("mailto");
     expect(CONTACT_SUBJECTS).toEqual([
       "Informações sobre a plataforma",
       "Planos e assinaturas",
@@ -66,7 +70,7 @@ describe("contact utilities", () => {
     });
   });
 
-  it("blocks mailto while no official channel is homologated", () => {
+  it("builds a functional mailto link for the confirmed official support channel", () => {
     const url = buildContactMailtoUrl({
       fullName: "João Oliveira",
       email: "joao@exemplo.com",
@@ -74,7 +78,9 @@ describe("contact utilities", () => {
       message: "Olá! Temos interesse em parceria institucional com a MOY.",
     });
 
-    expect(url).toBe("#canal-em-homologacao");
+    expect(url).toMatch(/^mailto:suporte@moy\.ia\.br\?subject=/);
+    expect(decodeURIComponent(url)).toContain("[MOY] Parcerias — João Oliveira");
+    expect(decodeURIComponent(url)).toContain("Olá! Temos interesse em parceria institucional com a MOY.");
     expect(url).not.toContain("olivio");
     expect(url).not.toContain("gmail.com");
   });

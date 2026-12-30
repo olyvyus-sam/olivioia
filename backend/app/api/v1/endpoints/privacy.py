@@ -39,7 +39,7 @@ from app.services.cancellation_service import (
     list_user_cancellations,
     register_manual_refund,
 )
-from app.services.commercial_rules import public_commercial_rules
+from app.services.commercial_rules import OFFICIAL_CONTACTS, public_commercial_rules
 from app.services.legal_documents import LEGAL_DOC_TYPES, has_publication_approval, has_unresolved_markers
 
 router = APIRouter()
@@ -368,8 +368,9 @@ async def export_my_personal_data(
         "controller": {
             "name": "MOY — Mind Over Yesterday (Olivio Pereira Ferreira)",
             "cnpj": "39.936.344/0001-42",
-            "contact": None,
-            "contact_status": "pending_homologation",
+            "contact": OFFICIAL_CONTACTS["privacy"]["address"],
+            "contact_status": OFFICIAL_CONTACTS["privacy"]["status"],
+            "support_contact": OFFICIAL_CONTACTS["support"]["address"],
         },
         "profile": {
             "full_name": current_user.full_name,

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Mail, ShieldCheck, FileText } from "lucide-react";
 import { PublicHeader } from "@/components/marketing/public-header";
 import { PublicFooter } from "@/components/marketing/public-footer";
+import { CONTACT_EMAIL, PRIVACY_EMAIL } from "@/lib/contact";
 
 export const metadata: Metadata = {
   title: "Contato e Suporte Oficial",
@@ -36,6 +37,7 @@ export default function ContatoPage() {
           contactPoint: {
             "@type": "ContactPoint",
             contactType: "customer support",
+            email: CONTACT_EMAIL,
             availableLanguage: ["Portuguese"],
           },
         },
@@ -79,9 +81,18 @@ export default function ContatoPage() {
               <div className="col-12 col-md-6">
                 <div className="h-100 bg-white rounded-4 p-4 shadow-sm" style={{ border: "1px solid rgba(20, 43, 69, 0.1)" }}>
                   <Mail size={22} className="text-forest mb-2" aria-hidden="true" />
-                  <h2 className="h5 fw-bold text-navy font-display">Canais Oficiais em Homologação</h2>
+                  <h2 className="h5 fw-bold text-navy font-display">Canais Oficiais de Atendimento</h2>
+                  <p className="small text-secondary mb-2" style={{ lineHeight: 1.65 }}>
+                    Suporte técnico e comercial:{" "}
+                    <a className="fw-semibold text-forest" href={`mailto:${CONTACT_EMAIL}`}>
+                      {CONTACT_EMAIL}
+                    </a>
+                  </p>
                   <p className="small text-secondary mb-3" style={{ lineHeight: 1.65 }}>
-                    Os canais oficiais de atendimento (e-mail, privacidade e suporte) estão em processo de homologação e somente serão publicados após confirmação de existência e funcionamento.
+                    Privacidade e proteção de dados (LGPD):{" "}
+                    <a className="fw-semibold text-forest" href={`mailto:${PRIVACY_EMAIL}`}>
+                      {PRIVACY_EMAIL}
+                    </a>
                   </p>
                   <Link href="/privacidade-e-dados" className="btn btn-navy btn-sm fw-semibold">
                     Central de Privacidade
@@ -93,7 +104,7 @@ export default function ContatoPage() {
                   <ShieldCheck size={22} className="text-forest mb-2" aria-hidden="true" />
                   <h2 className="h5 fw-bold text-navy font-display">Suporte Técnico na Plataforma</h2>
                   <p className="small text-secondary mb-3" style={{ lineHeight: 1.65 }}>
-                    O suporte técnico e financeiro é tratado na área autenticada da plataforma, com registro de protocolo. Os canais externos serão divulgados somente após homologação.
+                    O suporte técnico e financeiro também pode ser tratado na área autenticada da plataforma, com registro de protocolo, ou pelo e-mail oficial {CONTACT_EMAIL}.
                   </p>
                   <Link href="/login" className="btn btn-outline-navy btn-sm fw-semibold">
                     Acessar minha conta

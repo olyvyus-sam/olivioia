@@ -1,7 +1,7 @@
 "use client";
 
 import { Headset } from "lucide-react";
-import type { SupportIntegrationConfig } from "@/lib/contact";
+import { CONTACT_EMAIL, type SupportIntegrationConfig } from "@/lib/contact";
 
 interface TechnicalSupportTriggerProps {
   /**
@@ -12,9 +12,10 @@ interface TechnicalSupportTriggerProps {
 }
 
 const DEFAULT_CONFIG: SupportIntegrationConfig = {
-  mode: "coming_soon",
-  label: "Suporte Técnico (em homologação)",
-  ariaDescription: "Canal de suporte técnico em processo de homologação; nenhum e-mail ou WhatsApp externo está publicado.",
+  mode: "email",
+  label: "Suporte Técnico",
+  href: `mailto:${CONTACT_EMAIL}`,
+  ariaDescription: `Enviar e-mail ao canal oficial de suporte técnico: ${CONTACT_EMAIL}.`,
 };
 
 export function TechnicalSupportTrigger({

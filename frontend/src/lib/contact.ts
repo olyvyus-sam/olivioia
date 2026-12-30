@@ -1,7 +1,8 @@
-// Nenhum e-mail/WhatsApp externo está publicado enquanto os canais oficiais
-// não forem homologados (confirmação de existência e funcionamento).
-export const CONTACT_EMAIL = "";
-export const CONTACT_CHANNEL_LABEL = "Canais oficiais em homologação";
+// Canais oficiais confirmados pelo responsável em 30/12/2026.
+// A publicação operacional não altera o conteúdo/versão dos documentos jurídicos.
+export const CONTACT_EMAIL = "suporte@moy.ia.br";
+export const PRIVACY_EMAIL = "privacidade@moy.ia.br";
+export const CONTACT_CHANNEL_LABEL = CONTACT_EMAIL;
 
 export const CONTACT_SUBJECTS = [
   "Informações sobre a plataforma",
@@ -16,14 +17,14 @@ export type ContactSubject = (typeof CONTACT_SUBJECTS)[number];
 
 /**
  * Modo de entrega do formulário de contato.
- * - "mailto": modo ativo enquanto não há serviço de e-mail transacional
- *   configurado no servidor (abre o cliente de e-mail do usuário sem simular envio).
+ * - "mailto": modo ativo; abre o cliente de e-mail do usuário para o canal
+ *   oficial confirmado, sem simular envio automático nem armazenar mensagens.
  * - "api": preparado para integração futura com endpoint autenticado no backend
  *   (sem nunca expor credenciais de e-mail no frontend).
  */
 export type ContactDeliveryMode = "mailto" | "api";
 
-export const CONTACT_DELIVERY_MODE: ContactDeliveryMode = "api";
+export const CONTACT_DELIVERY_MODE: ContactDeliveryMode = "mailto";
 
 export const CONTACT_LIMITS = {
   nameMin: 3,
@@ -53,6 +54,7 @@ export interface ContactFieldErrors {
 
 export type SupportChannelMode =
   | "coming_soon"
+  | "email"
   | "chat"
   | "help_center"
   | "ticket";

@@ -92,7 +92,7 @@ def test_d21_legal_drafts_are_unpublished_hashed_and_preserve_moy_contract_sha()
     assert "por período determinado" in draft_contract.lower()
 
 
-def test_d21_commercial_rules_single_source_limits_and_pending_contacts():
+def test_d21_commercial_rules_single_source_limits_and_confirmed_contacts():
     rules = public_commercial_rules()
     assert rules["trial"]["duration_hours"] == TRIAL_DURATION_HOURS == 168
     assert rules["trial"]["max_per_cpf"] == 1
@@ -101,10 +101,12 @@ def test_d21_commercial_rules_single_source_limits_and_pending_contacts():
     assert rules["payment"]["automated_refund_supported"] is False
     assert rules["withdrawal"]["start_policy"] == "earliest_of_acceptance_and_payment_confirmation"
     assert rules["withdrawal"]["legal_definition_pending"] is True
-    assert OFFICIAL_CONTACTS["support"]["published"] is False
-    assert OFFICIAL_CONTACTS["privacy"]["published"] is False
-    assert rules["contacts"]["support"]["address"] is None
-    assert rules["contacts"]["privacy"]["address"] is None
+    assert OFFICIAL_CONTACTS["support"]["published"] is True
+    assert OFFICIAL_CONTACTS["privacy"]["published"] is True
+    assert OFFICIAL_CONTACTS["support"]["status"] == "confirmed"
+    assert OFFICIAL_CONTACTS["privacy"]["status"] == "confirmed"
+    assert rules["contacts"]["support"]["address"] == "suporte@moy.ia.br"
+    assert rules["contacts"]["privacy"]["address"] == "privacidade@moy.ia.br"
     plans = {p["code"]: p for p in rules["plans"]}
     assert plans["TRIMESTRAL"]["pix_price_cents"] == 12_340
     assert plans["SEMESTRAL"]["pix_price_cents"] == 22_071
