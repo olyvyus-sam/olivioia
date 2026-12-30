@@ -584,7 +584,7 @@ function NovoPlanoWizardInner() {
       await loadExamAndPositions(draft.examId);
       await loadSyllabusAndReadiness(draft.examId);
       setTimeout(() => {
-        setShowComplementaryModal(false);
+        setCompModalOpen(false);
       }, 1200);
     } catch (err: any) {
       setCompFeedback(err?.message || "Erro ao enviar documento complementar.");
