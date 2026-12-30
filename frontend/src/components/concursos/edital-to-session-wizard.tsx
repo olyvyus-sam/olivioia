@@ -1065,14 +1065,6 @@ export function EditalToSessionWizard({
                   <span>Revisar configuração antes de finalizar</span>
                 </div>
                 <dl className="row small mb-0">
-                  {initialJobId && (
-                    <>
-                      <dt className="col-sm-4 text-secondary">Análise do Edital</dt>
-                      <dd className="col-sm-8">
-                        <code>{initialJobId}</code>
-                      </dd>
-                    </>
-                  )}
                   <dt className="col-sm-4 text-secondary">Concurso</dt>
                   <dd className="col-sm-8 fw-bold text-navy">{examTitle}</dd>
                   <dt className="col-sm-4 text-secondary">Cargo</dt>

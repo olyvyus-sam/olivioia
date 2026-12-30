@@ -2021,12 +2021,21 @@ class CatalogPipelineService:
         positions_added = 0
         disciplines_added = 0
         topics_added = 0
+        ai_linked_topics = 0
 
         # Para qualquer documento complementar do edital (portal oficial ou enviado pelo usuário),
-        # lê, extrai e estrutura automaticamente cargos, disciplinas e tópicos reais via IA.
+        # lê, extrai e estrutura automaticamente cargos, disciplinas e tópicos reais via IA
+        # e vincula com evidência documental ao cargo selecionado no SSOT.
         if category == "EDITAL_COMPLEMENTAR" and target_notice is not None and extract_syllabus:
             try:
                 from app.services.contest_dna_service import _extract_positions_and_syllabus_with_gemini
+                from app.services.evidence_validation import find_contextual_excerpt
+                from app.services.ssot_engine import (
+                    DisciplineScopeTypeEnum,
+                    InfoValidationStatusEnum,
+                    ensure_ssot_schema,
+                    link_discipline_to_position,
+                )
 
                 header_hint = {
                     "exam_title": exam_obj.title,
@@ -2055,6 +2064,21 @@ class CatalogPipelineService:
                     )
                     positions_added += 1
 
+                page_texts_map = {int(pnum): ptxt for pnum, ptxt in (pages or [])}
+                default_page = min(page_texts_map.keys()) if page_texts_map else 1
+
+                def _find_evidence_page(needle: str) -> tuple[int, str]:
+                    norm_needle = cls.normalize_text(needle)
+                    for pnum, ptxt in page_texts_map.items():
+                        if norm_needle and norm_needle in cls.normalize_text(ptxt):
+                            excerpt = find_contextual_excerpt(ptxt, needle) or needle
+                            return pnum, excerpt
+                    return default_page, (find_contextual_excerpt(page_texts_map.get(default_page, ""), needle) or needle)
+
+                validated_status = InfoValidationStatusEnum.VALIDATED.value
+                if selected_position is not None and ai_disciplines:
+                    await ensure_ssot_schema(db)
+
                 existing_disc_map = {
                     cls.normalize_text(d.name): d for d in (target_notice.disciplines or [])
                 }
@@ -2066,6 +2090,7 @@ class CatalogPipelineService:
                         continue
                     d_key = cls.normalize_text(d_name)
                     db_disc = existing_disc_map.get(d_key)
+                    d_page, d_excerpt = _find_evidence_page(d_name)
                     if not db_disc:
                         try:
                             d_weight = float(d_raw.get("weight") or 1.0)
@@ -2076,35 +2101,80 @@ class CatalogPipelineService:
                             name=d_name[:145],
                             weight=d_weight,
                             order_index=base_idx + d_idx,
+                            validation_status=validated_status if selected_position is not None else "LEGACY_UNVERIFIED",
+                            evidence_document_id=doc.id if selected_position is not None else None,
+                            evidence_page=d_page if selected_position is not None else None,
+                            evidence_excerpt=d_excerpt[:500] if selected_position is not None else None,
                         )
                         db.add(db_disc)
                         await db.flush()
                         existing_disc_map[d_key] = db_disc
                         disciplines_added += 1
+                    elif selected_position is not None:
+                        db_disc.validation_status = validated_status
+                        db_disc.evidence_document_id = doc.id
+                        db_disc.evidence_page = d_page
+                        db_disc.evidence_excerpt = d_excerpt[:500]
 
-                    existing_topic_titles = (
-                        await db.execute(select(Topic.title).where(Topic.discipline_id == db_disc.id))
+                    if selected_position is not None:
+                        scope = (
+                            DisciplineScopeTypeEnum.SPECIALTY_SPECIFIC
+                            if getattr(selected_position, "specialty", None)
+                            else DisciplineScopeTypeEnum.SPECIFIC
+                        )
+                        await link_discipline_to_position(
+                            db,
+                            exam_id=target_notice.exam_id,
+                            notice_id=target_notice.id,
+                            position_id=selected_position.id,
+                            discipline_id=db_disc.id,
+                            scope_type=scope.value,
+                            validation_status=validated_status,
+                            evidence_document_id=doc.id,
+                            evidence_page=d_page,
+                            evidence_excerpt=d_excerpt[:500],
+                        )
+                        selected_position.validation_status = validated_status
+
+                    existing_topic_rows = (
+                        await db.execute(select(Topic).where(Topic.discipline_id == db_disc.id))
                     ).scalars().all()
-                    existing_topics = {
-                        cls.normalize_text(t_title) for t_title in existing_topic_titles if t_title
+                    existing_topics_map = {
+                        (t.scope_position_id, cls.normalize_text(t.title)): t
+                        for t in existing_topic_rows
+                        if t.title
                     }
-                    t_base = len(existing_topics)
+                    t_base = len(existing_topic_rows)
                     raw_topics = [str(t).strip() for t in (d_raw.get("topics") or []) if str(t).strip()]
-                    if not raw_topics and t_base == 0:
-                        raw_topics = []
+                    pos_scope = selected_position.id if selected_position is not None else None
                     for t_idx, t_title in enumerate(raw_topics):
                         t_key = cls.normalize_text(t_title)
-                        if not t_key or t_key in existing_topics:
+                        if not t_key:
                             continue
-                        existing_topics.add(t_key)
-                        db.add(
-                            Topic(
+                        t_page, t_excerpt = _find_evidence_page(t_title)
+                        existing_t = existing_topics_map.get((pos_scope, t_key))
+                        if existing_t is None:
+                            new_t = Topic(
                                 discipline_id=db_disc.id,
                                 title=t_title[:450],
                                 order_index=t_base + t_idx,
+                                scope_position_id=pos_scope,
+                                validation_status=validated_status if selected_position is not None else "LEGACY_UNVERIFIED",
+                                evidence_document_id=doc.id if selected_position is not None else None,
+                                evidence_page=t_page if selected_position is not None else None,
+                                evidence_excerpt=t_excerpt[:500] if selected_position is not None else None,
                             )
-                        )
-                        topics_added += 1
+                            db.add(new_t)
+                            existing_topics_map[(pos_scope, t_key)] = new_t
+                            topics_added += 1
+                            if selected_position is not None:
+                                ai_linked_topics += 1
+                        elif selected_position is not None:
+                            existing_t.validation_status = validated_status
+                            existing_t.evidence_document_id = doc.id
+                            existing_t.evidence_page = t_page
+                            existing_t.evidence_excerpt = t_excerpt[:500]
+                            ai_linked_topics += 1
             except Exception as syl_exc:
                 logger.warning(f"[CatalogPipelineService] Extração de disciplinas do doc complementar falhou: {syl_exc}")
 
@@ -2115,7 +2185,7 @@ class CatalogPipelineService:
             "extracted_topics_count": topics_added,
         }
         from app.services.document_provenance import build_document_provenance, is_real_institutional_url, is_synthetic_document
-        validated_topics = 0
+        validated_topics = ai_linked_topics
         _target_positions_for_link = [selected_position] if selected_position else list(target_notice.positions)
         _has_det_comp_syllabus = False
         if category == "EDITAL_COMPLEMENTAR" and extract_syllabus and _target_positions_for_link:
@@ -2123,6 +2193,7 @@ class CatalogPipelineService:
                 pages, [p.title for p in _target_positions_for_link]
             )
             _has_det_comp_syllabus = bool(_comp_blocks and any(b.topics for b in _comp_blocks))
+        _has_ai_comp_syllabus = bool(selected_position is not None and ai_linked_topics > 0)
         _real_url = verified_source_url if is_real_institutional_url(verified_source_url) else None
         _is_syn_comp = is_synthetic_document(doc.title, pages[0][1] if pages else "")
         _comp_prov = build_document_provenance(
@@ -2131,16 +2202,18 @@ class CatalogPipelineService:
             official_source_url=_real_url,
             extraction_status="completed",
             structural_validation_status="valid",
-            syllabus_validation_status="validated" if _has_det_comp_syllabus else "missing",
+            syllabus_validation_status="validated" if (_has_det_comp_syllabus or _has_ai_comp_syllabus) else "missing",
             human_review_status="not_reviewed",
             is_synthetic=_is_syn_comp,
         )
         doc.official_notice_id = target_notice.id
+        _complete_positions = [str(selected_position.id)] if _has_ai_comp_syllabus else []
         doc.metadata_payload = {
             **doc.metadata_payload,
             "notice_id": str(target_notice.id),
             "provenance": _comp_prov,
             "is_synthetic": _is_syn_comp,
+            "complete_syllabus_positions": _complete_positions,
         }
         if _real_url and category == "EDITAL_COMPLEMENTAR" and is_shared_catalog:
             doc.official_verification_status = "verified"
@@ -2149,11 +2222,12 @@ class CatalogPipelineService:
             doc.official_verified_at = datetime.now(timezone.utc)
         await db.flush()
         if (_real_url and category == "EDITAL_COMPLEMENTAR" and is_shared_catalog) or _has_det_comp_syllabus:
-            validated_topics = await cls.link_verified_document_syllabus(
+            det_validated = await cls.link_verified_document_syllabus(
                 db, target_notice, doc,
                 _target_positions_for_link,
                 pages,
             )
+            validated_topics = max(validated_topics, det_validated)
         await db.commit()
 
         # A extração de disciplinas não comprova que uma pendência documental foi resolvida.
