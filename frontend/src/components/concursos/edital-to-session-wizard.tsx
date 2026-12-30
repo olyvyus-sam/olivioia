@@ -922,7 +922,10 @@ export function EditalToSessionWizard({
                   <dt className="col-sm-4 text-secondary">Cargo / Área</dt>
                   <dd className="col-sm-8 fw-bold text-navy">
                     {selectedPosition?.title}
-                    {selectedPosition?.area ? ` — ${selectedPosition.area}` : ""}
+                    {selectedPosition?.area &&
+                    !(selectedPosition?.title || "").toUpperCase().includes(selectedPosition.area.toUpperCase())
+                      ? ` — ${selectedPosition.area}`
+                      : ""}
                   </dd>
                   <dt className="col-sm-4 text-secondary">Situação do Programa</dt>
                   <dd className="col-sm-8">

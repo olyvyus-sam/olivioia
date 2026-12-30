@@ -478,11 +478,22 @@ async def select_study_context(
 
     # 2. Localiza o cargo selecionado
     chosen_position: Optional[ExamPosition] = None
-    latest_notice_for_selection = max(exam.notices, key=lambda notice: notice.version_sequence) if exam.notices else None
+    ordered_notices = sorted(exam.notices, key=lambda notice: notice.version_sequence, reverse=True) if exam.notices else []
+    latest_notice_for_selection = ordered_notices[0] if ordered_notices else None
     all_positions: List[ExamPosition] = [
         position for position in (latest_notice_for_selection.positions if latest_notice_for_selection else [])
         if _is_selectable_position(position)
     ]
+    if not all_positions and len(ordered_notices) > 1:
+        for fallback_notice in ordered_notices[1:]:
+            fb_positions = [
+                position for position in (fallback_notice.positions or [])
+                if _is_selectable_position(position)
+            ]
+            if fb_positions:
+                latest_notice_for_selection = fallback_notice
+                all_positions = fb_positions
+                break
 
     if body.position_id:
         for p in all_positions:

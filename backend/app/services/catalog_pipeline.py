@@ -2077,8 +2077,11 @@ class CatalogPipelineService:
                         existing_disc_map[d_key] = db_disc
                         disciplines_added += 1
 
+                    existing_topic_titles = (
+                        await db.execute(select(Topic.title).where(Topic.discipline_id == db_disc.id))
+                    ).scalars().all()
                     existing_topics = {
-                        cls.normalize_text(t.title) for t in (getattr(db_disc, "topics", None) or [])
+                        cls.normalize_text(t_title) for t_title in existing_topic_titles if t_title
                     }
                     t_base = len(existing_topics)
                     raw_topics = [str(t).strip() for t in (d_raw.get("topics") or []) if str(t).strip()]
