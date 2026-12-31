@@ -334,18 +334,19 @@ async def create_simulated_exam(
         random.shuffle(shuffled)
 
         def _priority(item):
-            qid, d_id = item
+            # candidates são tuplas (id, discipline_id, statement) na query base.
+            qid, d_id = item[0], item[1]
             is_unanswered = 0 if qid not in answered_ids else 1
             is_weak_disc = 0 if d_id in weak_disciplines else 1
             is_prev_wrong = 0 if qid in wrong_ids else 1
             return (is_unanswered, is_weak_disc, is_prev_wrong)
 
         shuffled.sort(key=_priority)
-        selected_ids = [str(qid) for qid, _ in shuffled[: exam_in.total_questions]]
+        selected_ids = [str(item[0]) for item in shuffled[: exam_in.total_questions]]
     else:
         shuffled = list(candidates)
         random.shuffle(shuffled)
-        selected_ids = [str(qid) for qid, _ in shuffled[: exam_in.total_questions]]
+        selected_ids = [str(item[0]) for item in shuffled[: exam_in.total_questions]]
 
     simulated = SimulatedExam(
         user_id=current_user.id,
