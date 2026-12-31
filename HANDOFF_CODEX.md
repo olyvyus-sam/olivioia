@@ -23,8 +23,10 @@
 - **Ferramentas portáteis:** Git `/tmp/opencode/gitroot/usr/bin/git` (definir também
   `GIT_EXEC_PATH=/tmp/opencode/gitroot/usr/lib/git-core` para HTTPS), Node
   `/tmp/opencode/node/bin`, Python `/tmp/opencode/venv`. Sem Docker/PostgreSQL.
-- **Push:** ver resultado no fechamento/relatório final (credencial SSH recusada e
-  token ausente no início da operação). Nunca fazer force push/merge/deploy.
+- **Push:** impedido por falta de credencial (HTTPS sem usuário/token; SSH
+  `Permission denied (publickey)`). Branch remota `fix/moy-rip-002-reconciliacao`
+  ainda não existe. Para publicar: `git push -u origin fix/moy-rip-002-reconciliacao`.
+  Nunca fazer force push/merge/deploy.
 - Produção `moy.ia.br` não foi alterada; nenhuma migração foi aplicada.
 
 ## Validação já executada (real)

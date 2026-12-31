@@ -109,9 +109,20 @@
 
 - Remoto oficial configurado no repositório local como `origin`
   (`https://github.com/olyvyus-sam/olivioia.git`). A branch original permanece intacta.
-- Tentativa de publicação exclusiva da branch `fix/moy-rip-002-reconciliacao` via
-  HTTPS e SSH; resultado e eventuais SHAs remotos registrados no fechamento desta
-  operação em `HANDOFF_CODEX.md`/relatório final. Nenhum force push, merge ou deploy.
+- **Tentativa real de push (HTTPS, não interativo):** falhou com
+  `fatal: could not read Username for 'https://github.com': terminal prompts disabled`
+  (código 128). A chave SSH local foi recusada pelo GitHub (`Permission denied
+  (publickey)`); não há token/credencial Git configurada no ambiente.
+- **Situação do push:** **impedido por falta de credencial de escrita**. Nenhum force
+  push, merge ou deploy foi realizado; a branch remota não foi criada.
+- **SHA local no momento da tentativa:** `97c4a5b6ce88e8fce32174d017d0a09c032ae910`
+  (o commit documental seguinte altera apenas `HANDOFF_CODEX.md` e este relatório).
+- Para publicar quando houver credencial autorizada:
+  ```bash
+  cd /home/olyvyus/moy/workspace/olivioia-rip002-reconciliacao
+  git push -u origin fix/moy-rip-002-reconciliacao
+  git ls-remote origin refs/heads/fix/moy-rip-002-reconciliacao
+  ```
 
 ## 7. Continuidade — MOY-RIP-002-B..H
 
