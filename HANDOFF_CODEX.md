@@ -1,3 +1,21 @@
+# MOY-RIP-002-C — checkpoint de 31/12/2026
+
+misscat, /home/olyvyus/moy/staging/rip002c-6a0e565/work
+https://github.com/olyvyus-sam/olivioia.git · qa/moy-rip-002-c
+Entrada preservada 6a0e565. Commits a85461a, 07db883 e 9dbb187.
+Consultar docs/moy/MOY_RIP_002_C.md. Na raiz pai executar
+sha256sum -c SHA256SUMS e git -C work bundle verify ../candidate.bundle
+a partir de /home/olyvyus/moy/staging/rip002c-6a0e565.
+
+467 aprovados, zero falhas e ignorados, PostgreSQL 16 até 027.
+Rollback 027 → 025 → 027 preservou modo e histórico sintéticos. Usar a 026
+deste candidato. Diff SQL bruto tem extensões deliberadas. Não autopublicar os
+15 commits comerciais ausentes de origin/integration/moy-plg-pci-4079a3a.
+
+Retomada por revisor independente: avaliar 6a0e565..HEAD e as evidências antes
+da homologação. Não iniciar D automaticamente. NO-GO comercial.
+As seções abaixo são o histórico anterior.
+
 # Candidato local PostgreSQL — QA, misscat
 
 Worktree /home/olyvyus/moy/staging/rip002b-verificacao-WOljYHoH/qa
