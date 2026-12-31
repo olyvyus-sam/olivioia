@@ -96,6 +96,50 @@ function fmtTimer(sec: number): string {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
+export function normalizeSimuladoOptions(raw: unknown): SimuladoOption[] {
+  const letters = ["A", "B", "C", "D", "E", "F", "G", "H"];
+  if (!raw) return [];
+  if (Array.isArray(raw)) {
+    return raw
+      .map((item, idx) => {
+        if (typeof item === "string") {
+          return { letter: letters[idx] || String(idx + 1), text: item };
+        }
+        if (item && typeof item === "object") {
+          const obj = item as Record<string, unknown>;
+          const rawLetter = obj.letter ?? obj.key ?? obj.label ?? obj.option ?? letters[idx] ?? String(idx + 1);
+          const rawText = obj.text ?? obj.content ?? obj.value ?? obj.description ?? "";
+          return {
+            letter: String(rawLetter).trim().toUpperCase(),
+            text: String(rawText),
+          };
+        }
+        return null;
+      })
+      .filter((x): x is SimuladoOption => Boolean(x && x.letter));
+  }
+  if (typeof raw === "object") {
+    return Object.entries(raw as Record<string, unknown>).map(([k, v]) => ({
+      letter: String(k).trim().toUpperCase(),
+      text: typeof v === "string" ? v : v && typeof v === "object" && "text" in v ? String((v as any).text) : String(v ?? ""),
+    }));
+  }
+  return [];
+}
+
+function normalizeSimuladoQuestions(rawList: unknown): SimuladoQuestion[] {
+  if (!Array.isArray(rawList)) return [];
+  return rawList.map((q: any, idx: number) => ({
+    id: String(q?.id ?? `q-${idx}`),
+    statement: String(q?.statement ?? ""),
+    options: normalizeSimuladoOptions(q?.options ?? q?.options_json),
+    question_type: String(q?.question_type ?? "multipla_escolha"),
+    is_ai_generated: Boolean(q?.is_ai_generated),
+    discipline_name: String(q?.discipline_name ?? ""),
+    answered: q?.answered,
+  }));
+}
+
 export function SessionSimuladoModal({
   isOpen,
   onClose,
@@ -149,7 +193,7 @@ export function SessionSimuladoModal({
           if (cancelledRef.current) return;
           setSimuladoId(data.id);
           setQuestionFormat(data.question_format || "multipla_escolha_5");
-          const qs: SimuladoQuestion[] = data.questions || [];
+          const qs: SimuladoQuestion[] = normalizeSimuladoQuestions(data?.questions);
           setQuestions(qs);
           const restored: Record<string, AnswerFeedback> = {};
           let firstUnanswered = 0;
@@ -225,7 +269,7 @@ export function SessionSimuladoModal({
       });
       if (cancelledRef.current) return;
       setSimuladoId(data.id);
-      setQuestions(data.questions || []);
+      setQuestions(normalizeSimuladoQuestions(data?.questions));
       setAnswersMap({});
       setCurrentIdx(0);
       setSelectedOption(null);
@@ -640,8 +684,8 @@ export function SessionSimuladoModal({
 
               {/* Alternativas */}
               <div className="space-y-2.5">
-                {currentQ.options.map((opt) => {
-                  const letter = opt.letter.toUpperCase();
+                {normalizeSimuladoOptions(currentQ.options).map((opt) => {
+                  const letter = String(opt.letter || "").toUpperCase();
                   const isSelected = currentFeedback
                     ? currentFeedback.selected_option === letter
                     : selectedOption === letter;
