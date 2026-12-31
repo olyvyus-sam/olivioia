@@ -1,3 +1,5 @@
+Ver docs/moy/MOY_RIP_002_B.md. Retomar em qa/moy-rip-002-b 6a0e565 no misscat, revisar delta antes de C. Correções funcionais até e3142e8.
+
 # MOY-RIP-002-B — continuidade no misscat
 
 - Origem oficial https://github.com/olyvyus-sam/olivioia.git. Recuperado em
