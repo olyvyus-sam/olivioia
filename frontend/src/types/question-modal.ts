@@ -46,6 +46,12 @@ export interface QuestionModalConfig {
   mode: QuestionModalMode;
   questions: NormalizedQuestion[];
   initialIndex?: number;
+  initialAnswers?: Record<string, string>;
+  initialElapsedSeconds?: number;
+  onExamProgress?: (
+    answers: Record<string, string>,
+    elapsedSeconds: number
+  ) => void;
   isLoading?: boolean;
   loadingMessage?: string;
   isReviewContext?: boolean;

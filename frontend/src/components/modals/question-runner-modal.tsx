@@ -65,7 +65,9 @@ export function QuestionRunnerModal({
   const [mode, setMode] = useState<QuestionModalMode>(config.mode);
   const [questions, setQuestions] = useState<NormalizedQuestion[]>(() => dedupeModalQuestions(config.questions));
   const [currentIndex, setCurrentIndex] = useState<number>(config.initialIndex ?? 0);
-  const [selectedMap, setSelectedMap] = useState<Record<string, string>>({});
+  const [selectedMap, setSelectedMap] = useState<Record<string, string>>(
+    () => ({ ...(config.initialAnswers ?? {}) })
+  );
   const [feedbackMap, setFeedbackMap] = useState<Record<string, QuestionAttemptFeedback>>({});
   const [strikedMap, setStrikedMap] = useState<Record<string, Record<string, boolean>>>({});
   const [flaggedMap, setFlaggedMap] = useState<Record<string, boolean>>({});
@@ -75,7 +77,9 @@ export function QuestionRunnerModal({
   const [reviewFilter, setReviewFilter] = useState<"all" | "wrong" | "correct">("all");
   const [expanded, setExpanded] = useState(false);
   const [fontScale, setFontScale] = useState<"sm" | "md" | "lg">("md");
-  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [elapsedSeconds, setElapsedSeconds] = useState(
+    () => Number(config.initialElapsedSeconds ?? 0)
+  );
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [generatingMore, setGeneratingMore] = useState(false);
   const questionStartRef = useRef<number>(Date.now());
@@ -126,6 +130,24 @@ export function QuestionRunnerModal({
       document.body.style.overflow = prevOverflow;
     };
   }, []);
+
+  // Autosave do rascunho (MOY-FIX-01): respostas e tempo para retomada posterior.
+  const progressRef = useRef({ selectedMap, elapsedSeconds });
+  progressRef.current = { selectedMap, elapsedSeconds };
+  useEffect(() => {
+    if (mode !== "exam" || examSummary || !config.onExamProgress) return;
+    const onAnswerTimer = setTimeout(() => {
+      config.onExamProgress?.(progressRef.current.selectedMap, progressRef.current.elapsedSeconds);
+    }, 1200);
+    return () => clearTimeout(onAnswerTimer);
+  }, [selectedMap, mode, examSummary, config]);
+  useEffect(() => {
+    if (mode !== "exam" || examSummary || !config.onExamProgress) return;
+    const interval = setInterval(() => {
+      config.onExamProgress?.(progressRef.current.selectedMap, progressRef.current.elapsedSeconds);
+    }, 15000);
+    return () => clearInterval(interval);
+  }, [mode, examSummary, config]);
 
   // Cronômetro ao vivo no modo exam
   useEffect(() => {

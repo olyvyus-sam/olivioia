@@ -86,6 +86,10 @@ interface SavedSimulado {
   duration_minutes: number;
   created_at?: string;
   questions?: unknown[];
+  status?: string;
+  mode_label?: string;
+  answers_draft?: Record<string, string>;
+  elapsed_seconds?: number;
 }
 
 interface SimuladoHistoryItem {
@@ -239,6 +243,20 @@ export default function SimuladosPage() {
   );
   const [loadingHub, setLoadingHub] = useState<boolean>(true);
   const [hubError, setHubError] = useState<string | null>(null);
+  const [partialErrors, setPartialErrors] = useState<Record<string, string>>({});
+  const [refreshNotice, setRefreshNotice] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<SavedSimulado | null>(null);
+  const [historyActionError, setHistoryActionError] = useState<string | null>(null);
+  const [retryingAttemptId, setRetryingAttemptId] = useState<string | null>(null);
+  const [reviewingAttemptId, setReviewingAttemptId] = useState<string | null>(null);
+  const [historyReview, setHistoryReview] = useState<{
+    title: string;
+    total_score: number;
+    correct_count: number;
+    total_questions: number;
+    time_spent_seconds: number;
+    review_items: ReviewItem[];
+  } | null>(null);
 
   // Formulário de Criação de Novo Simulado
   const { hasFeature, openUpgradeModal } = useEntitlements();
@@ -283,6 +301,7 @@ export default function SimuladosPage() {
   const loadHubData = useCallback(async () => {
     setLoadingHub(true);
     setHubError(null);
+    setPartialErrors({});
     try {
       const [examsRes, savedRes, historyRes] = await Promise.allSettled([
         fetchApi("/questions/exams-summary"),
@@ -303,6 +322,10 @@ export default function SimuladosPage() {
         );
       }
 
+      const nextPartialErrors: Record<string, string> = {};
+      const errorMessage = (reason: unknown, fallback: string) =>
+        reason instanceof Error && reason.message ? reason.message : fallback;
+
       if (examsRes.status === "fulfilled" && examsRes.value) {
         const raw = examsRes.value as
           | ExamSummaryItem[]
@@ -311,6 +334,11 @@ export default function SimuladosPage() {
           ? raw
           : raw.exams ?? raw.items ?? [];
         setExamsSummary(list);
+      } else if (examsRes.status === "rejected") {
+        nextPartialErrors.exams = errorMessage(
+          examsRes.reason,
+          "Não foi possível carregar os concursos e disciplinas."
+        );
       }
 
       if (savedRes.status === "fulfilled" && savedRes.value) {
@@ -318,6 +346,11 @@ export default function SimuladosPage() {
           | SavedSimulado[]
           | { items?: SavedSimulado[] };
         setSavedSimulados(Array.isArray(raw) ? raw : raw.items ?? []);
+      } else if (savedRes.status === "rejected") {
+        nextPartialErrors.saved = errorMessage(
+          savedRes.reason,
+          "Não foi possível carregar seus simulados salvos."
+        );
       }
 
       if (historyRes.status === "fulfilled" && historyRes.value) {
@@ -327,7 +360,18 @@ export default function SimuladosPage() {
         setAttemptsHistory(
           Array.isArray(raw) ? raw : raw.items ?? raw.attempts ?? []
         );
+      } else if (historyRes.status === "rejected") {
+        nextPartialErrors.history = errorMessage(
+          historyRes.reason,
+          "Não foi possível carregar o histórico de simulados concluídos."
+        );
       }
+      setPartialErrors(nextPartialErrors);
+      setRefreshNotice(
+        Object.keys(nextPartialErrors).length === 0
+          ? "Dados atualizados agora."
+          : "Atualização parcial: alguns dados não puderam ser recarregados."
+      );
     } catch (err: unknown) {
       setHubError(
         err instanceof Error
@@ -396,19 +440,53 @@ export default function SimuladosPage() {
         duration_minutes: durMins,
         questions: normalizedQuestions,
       });
+      const draftAnswers: Record<string, string> =
+        detail.answers_draft && typeof detail.answers_draft === "object"
+          ? ({ ...(detail.answers_draft as Record<string, string>) } as Record<string, string>)
+          : {};
+      const draftElapsed = Math.max(0, Number(detail.elapsed_seconds ?? 0) || 0);
+      const isResume = Object.keys(draftAnswers).length > 0 || draftElapsed > 0;
       setCurrentIndex(0);
-      setAnswers({});
+      setAnswers(draftAnswers);
       setFlaggedIds({});
-      setRemainingSeconds(durMins * 60);
-      setElapsedSeconds(0);
+      setRemainingSeconds(Math.max(0, durMins * 60 - draftElapsed));
+      setElapsedSeconds(draftElapsed);
       setSubmitResult(null);
       setViewMode("hub");
       openQuestionModal({
         title: String(detail.title ?? "Simulado Personalizado"),
-        subtitle: `${normalizedQuestions.length} questões • Tempo estimado: ${durMins} min`,
+        subtitle: isResume
+          ? `${normalizedQuestions.length} questões • Retomando rascunho salvo (${Object.keys(draftAnswers).length} respondidas)`
+          : `${normalizedQuestions.length} questões • Tempo estimado: ${durMins} min`,
         mode: "exam",
         questions: normalizedQuestions.map((item: any) => normalizeModalQuestion(item)),
         initialIndex: 0,
+        initialAnswers: draftAnswers,
+        initialElapsedSeconds: draftElapsed,
+        onExamProgress: (progressAnswers, progressElapsed) => {
+          fetchApi(`/simulated-exams/${String(detail.id ?? simuladoId)}/progress`, {
+            method: "PATCH",
+            body: JSON.stringify({
+              answers: progressAnswers,
+              elapsed_seconds: Math.max(0, Math.round(progressElapsed)),
+            }),
+          })
+            .then(() => {
+              setSavedSimulados((prev) =>
+                prev.map((item) =>
+                  item.id === String(detail.id ?? simuladoId)
+                    ? {
+                        ...item,
+                        answers_draft: progressAnswers,
+                        elapsed_seconds: Math.max(0, Math.round(progressElapsed)),
+                        status: "in_progress",
+                      }
+                    : item
+                )
+              );
+            })
+            .catch(() => {});
+        },
         onSubmitExam: async (modalAnswers, modalElapsed) => {
           const payloadAnswers: Record<string, string> = {};
           Object.entries(modalAnswers).forEach(([k, v]) => {
@@ -438,11 +516,7 @@ export default function SimuladosPage() {
           };
         },
         onClose: () => {
-          fetchApi<any>("/simulated-exams/attempts/history")
-            .then((h) => {
-              if (Array.isArray(h)) setAttemptsHistory(h);
-            })
-            .catch(() => {});
+          loadHubData();
         },
       });
     } catch (err: unknown) {
@@ -454,7 +528,7 @@ export default function SimuladosPage() {
     } finally {
       setLoadingExamId(null);
     }
-  }, []);
+  }, [loadHubData]);
 
   const handleCreateSimulado = async (startImmediately: boolean) => {
     setCreateError(null);
@@ -523,14 +597,78 @@ export default function SimuladosPage() {
         method: "DELETE",
       });
       setSavedSimulados((prev) => prev.filter((item) => item.id !== simuladoId));
+      setPendingDelete(null);
     } catch (err: unknown) {
-      setHubError(
-        err instanceof Error
-          ? err.message
-          : "Não foi possível excluir o simulado selecionado."
-      );
+      setPartialErrors((prev) => ({
+        ...prev,
+        saved:
+          err instanceof Error
+            ? err.message
+            : "Não foi possível excluir o simulado selecionado.",
+      }));
     } finally {
       setDeletingExamId(null);
+    }
+  };
+
+  const handleRetryFromHistory = async (att: SimuladoHistoryItem) => {
+    const attemptKey = att.attempt_id ?? att.id ?? "";
+    const sourceId = att.simulated_exam_id;
+    if (!sourceId) return;
+    setHistoryActionError(null);
+    setRetryingAttemptId(attemptKey);
+    try {
+      const clone = (await fetchApi(`/simulated-exams/${sourceId}/retry`, {
+        method: "POST",
+      })) as SavedSimulado;
+      if (!clone?.id) {
+        throw new Error("Não foi possível preparar uma nova tentativa.");
+      }
+      await loadHubData();
+      await startExamById(clone.id);
+    } catch (err: unknown) {
+      setHistoryActionError(
+        err instanceof Error
+          ? err.message
+          : "Não foi possível refazer este simulado agora. Tente novamente."
+      );
+    } finally {
+      setRetryingAttemptId(null);
+    }
+  };
+
+  const handleReviewAttempt = async (att: SimuladoHistoryItem) => {
+    const attemptId = att.attempt_id ?? att.id;
+    if (!attemptId) return;
+    setHistoryActionError(null);
+    setReviewingAttemptId(attemptId);
+    try {
+      const res = (await fetchApi(
+        `/simulated-exams/attempts/${attemptId}/review`
+      )) as {
+        title?: string;
+        total_score?: number;
+        correct_count?: number;
+        total_questions?: number;
+        time_spent_seconds?: number;
+        review_items?: ReviewItem[];
+      };
+      setHistoryReview({
+        title: String(res?.title ?? att.simulated_title ?? att.title ?? "Simulado"),
+        total_score: Number(res?.total_score ?? att.total_score ?? 0),
+        correct_count: Number(res?.correct_count ?? att.correct_count ?? 0),
+        total_questions: Number(res?.total_questions ?? att.total_questions ?? 0),
+        time_spent_seconds: Number(res?.time_spent_seconds ?? att.time_spent_seconds ?? 0),
+        review_items: Array.isArray(res?.review_items) ? res.review_items : [],
+      });
+    } catch (err: unknown) {
+      setHistoryActionError(
+        err instanceof Error
+          ? err.message
+          : "Não foi possível carregar o gabarito comentado desta tentativa."
+      );
+    } finally {
+      setReviewingAttemptId(null);
     }
   };
 
@@ -1222,14 +1360,26 @@ export default function SimuladosPage() {
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={loadHubData}
-            className="self-start lg:self-auto inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-sm font-semibold transition border border-white/15"
-          >
-            <RefreshCw className="w-4 h-4" />
-            Atualizar
-          </button>
+          <div className="flex items-center gap-3 self-start lg:self-auto">
+            {refreshNotice && (
+              <span
+                role="status"
+                className="text-xs text-slate-200 bg-white/10 px-3 py-1.5 rounded-lg border border-white/10"
+              >
+                {refreshNotice}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={loadHubData}
+              disabled={loadingHub}
+              aria-busy={loadingHub}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-sm font-semibold transition border border-white/15 disabled:opacity-70"
+            >
+              <RefreshCw className={`w-4 h-4 ${loadingHub ? "animate-spin" : ""}`} />
+              {loadingHub ? "Atualizando..." : "Atualizar"}
+            </button>
+          </div>
         </div>
 
         {/* Abas de Navegação */}
@@ -1345,6 +1495,19 @@ export default function SimuladosPage() {
           {/* ABA 1: CRIAR NOVO SIMULADO */}
           {activeTab === "create" && (
             <section className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 md:p-8 shadow-sm space-y-6">
+              {partialErrors.exams && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/30 p-3 text-xs text-slate-800 dark:text-amber-100 flex items-center justify-between gap-3"
+                >
+                  <span>
+                    {partialErrors.exams} Você ainda pode criar um simulado geral ou tentar atualizar.
+                  </span>
+                  <button type="button" onClick={loadHubData} className="font-bold underline shrink-0">
+                    Tentar novamente
+                  </button>
+                </div>
+              )}
               <div>
                 <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
                   1. Escolha a Inteligência de Seleção
@@ -1648,7 +1811,10 @@ export default function SimuladosPage() {
                         0
                       );
                 const hasZeroQuestions = !loadingHub && availableQCount === 0;
-                const disableStart = creating || isSimBlocked || hasZeroQuestions;
+                // MOY-RIP-001: acervo interno vazio NÃO bloqueia a criação. A MOY
+                // buscará questões licenciadas (API das Questões) e, se necessário,
+                // geração inédita validada por IA, sempre com proveniência explícita.
+                const disableStart = creating || isSimBlocked;
                 return (
                   <>
                     {!isSimBlocked && hasZeroQuestions && (
@@ -1659,22 +1825,29 @@ export default function SimuladosPage() {
                         <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                         <div className="space-y-1">
                           <p className="font-bold">
-                            Acervo de questões vazio (0 questões disponíveis para este filtro).
+                            Nenhuma questão pronta no acervo interno para este filtro.
                           </p>
                           <p>
-                            {simState === "limited"
-                              ? "O modo treino pedagógico é aplicável ao seu cargo, mas ainda não há questões cadastradas no banco para montar um simulado."
-                              : "Ainda não há questões cadastradas no banco para montar este simulado."}{" "}
-                            Enquanto isso, continue seus estudos em{" "}
-                            <Link href="/resumos" className="underline font-bold">
-                              Resumos e Mapas
-                            </Link>{" "}
-                            ou{" "}
-                            <Link href="/flashcards" className="underline font-bold">
-                              Flashcards
-                            </Link>
-                            .
+                            Ao gerar, a MOY aplicará a política MOY-RIP-001: buscará
+                            questões licenciadas na API das Questões e, se ainda faltarem,
+                            produzirá questões inéditas validadas por IA, identificando a
+                            origem de cada uma. Se nenhuma fonte estiver disponível, você
+                            verá uma mensagem clara para tentar novamente.
                           </p>
+                        </div>
+                      </div>
+                    )}
+                    {creating && (
+                      <div
+                        role="status"
+                        aria-live="polite"
+                        className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-200 flex items-start gap-2.5"
+                      >
+                        <Loader2 className="w-4 h-4 animate-spin text-navy dark:text-gold shrink-0 mt-0.5" />
+                        <div className="space-y-1">
+                          <p className="font-bold">Seu simulado está sendo preparado.</p>
+                          <p>Estamos buscando questões compatíveis com o seu concurso.</p>
+                          <p>Depois, validamos cada questão e o gabarito antes de entregar.</p>
                         </div>
                       </div>
                     )}
@@ -1685,7 +1858,7 @@ export default function SimuladosPage() {
                         onClick={() => handleCreateSimulado(false)}
                         className="inline-flex items-center gap-2 px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-sm font-bold hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed transition"
                       >
-                        Salvar para Depois
+                        {creating ? "Preparando simulado..." : "Salvar para Depois"}
                       </button>
                       <button
                         type="button"
@@ -1700,8 +1873,8 @@ export default function SimuladosPage() {
                         )}
                         {isSimBlocked
                           ? "Indisponível até validação documental"
-                          : hasZeroQuestions
-                            ? "Sem questões no acervo para iniciar"
+                          : creating
+                            ? "Seu simulado está sendo preparado"
                             : "Gerar e Iniciar Simulado Agora"}
                       </button>
                     </div>
@@ -1724,6 +1897,22 @@ export default function SimuladosPage() {
                   </p>
                 </div>
               </div>
+
+              {partialErrors.saved && (
+                <div
+                  role="alert"
+                  className="mb-4 rounded-xl border border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-950/20 p-3 text-xs text-red-700 dark:text-red-300 flex items-center justify-between gap-3"
+                >
+                  <span>{partialErrors.saved}</span>
+                  <button
+                    type="button"
+                    onClick={loadHubData}
+                    className="font-bold underline shrink-0"
+                  >
+                    Tentar novamente
+                  </button>
+                </div>
+              )}
 
               {savedSimulados.length > 0 ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1750,22 +1939,59 @@ export default function SimuladosPage() {
                           {sim.total_questions} questões • Duração:{" "}
                           {sim.duration_minutes} min
                         </p>
+                        {(() => {
+                          const answered = Object.keys(sim.answers_draft ?? {}).length;
+                          const elapsed = Number(sim.elapsed_seconds ?? 0);
+                          if (answered === 0 && elapsed === 0) return null;
+                          return (
+                            <p className="text-xs font-semibold text-[#EA731A] mt-1.5">
+                              {answered > 0
+                                ? `Rascunho salvo: ${answered}/${sim.total_questions} respondidas`
+                                : "Rascunho salvo"}
+                              {elapsed > 0 ? ` • ${formatHumanDuration(elapsed)} decorridos` : ""}
+                            </p>
+                          );
+                        })()}
                       </div>
 
-                      <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-200/70 dark:border-slate-700">
-                        <button
-                          type="button"
-                          disabled={deletingExamId === sim.id}
-                          onClick={() => handleDeleteSimulado(sim.id)}
-                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-navy hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 transition"
-                        >
-                          {deletingExamId === sim.id ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          ) : (
-                            <Trash2 className="w-3.5 h-3.5" />
-                          )}
-                          Excluir
-                        </button>
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-200/70 dark:border-slate-700">
+                        {pendingDelete?.id === sim.id ? (
+                          <div className="flex items-center gap-2 text-xs" role="alertdialog" aria-label="Confirmar exclusão">
+                            <span className="text-slate-700 dark:text-slate-200 font-semibold">
+                              Excluir este simulado?
+                            </span>
+                            <button
+                              type="button"
+                              disabled={deletingExamId === sim.id}
+                              onClick={() => handleDeleteSimulado(sim.id)}
+                              className="px-2.5 py-1.5 rounded-lg bg-red-600 text-white font-bold disabled:opacity-50"
+                            >
+                              {deletingExamId === sim.id ? "Excluindo..." : "Confirmar"}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={deletingExamId === sim.id}
+                              onClick={() => setPendingDelete(null)}
+                              className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 font-semibold"
+                            >
+                              Cancelar
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={deletingExamId === sim.id}
+                            onClick={() => setPendingDelete(sim)}
+                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-navy hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 transition"
+                          >
+                            {deletingExamId === sim.id ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <Trash2 className="w-3.5 h-3.5" />
+                            )}
+                            Excluir
+                          </button>
+                        )}
 
                         <button
                           type="button"
@@ -1778,7 +2004,7 @@ export default function SimuladosPage() {
                           ) : (
                             <Play className="w-3.5 h-3.5 text-gold" />
                           )}
-                          Iniciar Prova
+                          {Object.keys(sim.answers_draft ?? {}).length > 0 ? "Retomar Prova" : "Iniciar Prova"}
                         </button>
                       </div>
                     </div>
@@ -1827,6 +2053,25 @@ export default function SimuladosPage() {
                 </Link>
               </div>
 
+              {(partialErrors.history || historyActionError) && (
+                <div
+                  role="alert"
+                  className="mb-4 rounded-xl border border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-950/20 p-3 text-xs text-red-700 dark:text-red-300 flex items-center justify-between gap-3"
+                >
+                  <span>{historyActionError || partialErrors.history}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHistoryActionError(null);
+                      loadHubData();
+                    }}
+                    className="font-bold underline shrink-0"
+                  >
+                    Tentar novamente
+                  </button>
+                </div>
+              )}
+
               {attemptsHistory.length > 0 ? (
                 <div className="space-y-3">
                   {attemptsHistory.map((att, idx) => {
@@ -1873,17 +2118,26 @@ export default function SimuladosPage() {
                             </span>
                           </div>
 
-                          {att.simulated_exam_id && (
+                          <div className="flex flex-col gap-1.5">
                             <button
                               type="button"
-                              onClick={() =>
-                                startExamById(String(att.simulated_exam_id))
-                              }
-                              className="px-3 py-2 rounded-xl bg-cream dark:bg-slate-800 text-navy dark:text-gold text-xs font-bold hover:opacity-90 transition"
+                              disabled={reviewingAttemptId === id}
+                              onClick={() => handleReviewAttempt(att)}
+                              className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-navy dark:text-gold text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-60 transition"
                             >
-                              Refazer
+                              {reviewingAttemptId === id ? "Abrindo..." : "Revisar questões"}
                             </button>
-                          )}
+                            {att.simulated_exam_id && (
+                              <button
+                                type="button"
+                                disabled={retryingAttemptId === id}
+                                onClick={() => handleRetryFromHistory(att)}
+                                className="px-3 py-2 rounded-xl bg-cream dark:bg-slate-800 text-navy dark:text-gold text-xs font-bold hover:opacity-90 disabled:opacity-60 transition"
+                              >
+                                {retryingAttemptId === id ? "Preparando..." : "Refazer"}
+                              </button>
+                            )}
+                          </div>
                         </div>
                       </div>
                     );
@@ -1911,6 +2165,89 @@ export default function SimuladosPage() {
             </section>
           )}
         </>
+      )}
+
+      {historyReview && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Revisão de questões do simulado"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+        >
+          <div className="w-full max-w-3xl max-h-[86vh] overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-5 md:p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-4 mb-4">
+              <div>
+                <h2 className="text-lg font-extrabold text-slate-900 dark:text-slate-100">
+                  {historyReview.title}
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                  Nota: {historyReview.total_score.toFixed(1)}% • Acertos:{" "}
+                  {historyReview.correct_count}/{historyReview.total_questions} • Tempo:{" "}
+                  {formatHumanDuration(historyReview.time_spent_seconds)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setHistoryReview(null)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200"
+              >
+                <XCircle className="w-4 h-4" />
+                Fechar
+              </button>
+            </div>
+
+            {historyReview.review_items.length === 0 ? (
+              <p className="text-sm text-slate-600 dark:text-slate-300">
+                Esta tentativa não possui questões revisáveis registradas.
+              </p>
+            ) : (
+              <div className="space-y-4">
+                {historyReview.review_items.map((item, index) => (
+                  <div
+                    key={item.question_id}
+                    className="rounded-xl border border-slate-200 dark:border-slate-700 p-4"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                      <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+                        Questão {index + 1} {item.discipline_name ? `• ${item.discipline_name}` : ""}
+                      </span>
+                      <span
+                        className={`text-xs font-bold px-2.5 py-1 rounded-full ${
+                          item.is_correct
+                            ? "bg-emerald-100 text-emerald-800"
+                            : "bg-red-100 text-red-700"
+                        }`}
+                      >
+                        {item.is_correct ? "Acertou" : "Errou"}
+                      </span>
+                    </div>
+                    <p className="text-sm text-slate-800 dark:text-slate-100 whitespace-pre-wrap">
+                      {item.statement}
+                    </p>
+                    <div className="mt-3 text-xs text-slate-700 dark:text-slate-300 space-y-1">
+                      <p>
+                        <strong>Sua resposta:</strong> {item.selected_option || "Não respondida"}
+                      </p>
+                      <p>
+                        <strong>Gabarito:</strong> {item.correct_option}
+                      </p>
+                      {item.justification && (
+                        <p className="mt-2 p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60">
+                          <strong>Comentário:</strong> {item.justification}
+                        </p>
+                      )}
+                      {item.source_reference && (
+                        <p className="text-slate-500 dark:text-slate-400">
+                          Fonte: {item.source_reference}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
       )}
     </div>
   );

@@ -62,3 +62,56 @@ Antes de analisar ou alterar código, leia também `ARCHITECTURE_AND_UX_RULES.md
     avisos, testes ignorados e bloqueios devem ser apresentados separadamente.
 20. Homologação exige revisão independente após evidência reproduzível. Quantidade de
     testes aprovados, isoladamente, não constitui homologação.
+
+## MOY-RIP-001 (regra permanente)
+
+21. Todo módulo pedagógico (simulados, banco de questões, flashcards, resumos, guias,
+    tutor, plano de estudos, raio-x, prova didática, correção, vade mecum, revisões,
+    sessões) deve recuperar/enriquecer conteúdo pela política MOY-RIP-001
+    (`backend/app/services/pedagogical_retrieval.py`): L1 SSOT → L2 acervo interno →
+    L3 API das Questões via QG-01 → L4 fontes externas autorizadas → L5 geração por IA
+    validada, com proveniência explícita e falha transparente. Isso é política de
+    backend, não apenas instrução de prompt.
+22. A ausência de material didático ou de questões dentro do edital nunca bloqueia a
+    produção pedagógica; porém nenhum conteúdo gerado pode ser apresentado como fonte
+    oficial, e dados oficiais (estrutura da prova, tópicos, banca) jamais são inventados.
+23. Não introduzir novos serviços pagos. Reutilizar QG-01/cache 30 dias/cotas,
+    `ai_orchestrator`, `UniversalQuestionEngine`, `ssot_engine`, `RAGEngineService`.
+    Nunca usar Grok/xAI.
+24. Mudanças em simulados/RIP devem vir acompanhadas de testes em
+    `backend/tests/test_moy_rip_001.py` (ou equivalente) e atualização dos documentos
+    em `docs/moy/`.
+
+
+## MOY-RIP-002 — Controle preventivo de tokens, checkpoints e continuidade
+
+25. Antes de iniciar operação potencialmente longa, verifique a capacidade disponível
+    quando houver métrica acessível; sem métrica, use estimativa conservadora e jamais
+    invente percentuais. Diferencie janela de contexto de cota do provedor.
+26. Divida operações longas em subetapas pequenas e faça checkpoints incrementais com
+    registro do estado (branch, SHA, alterações pendentes e próximo passo). Em faixas
+    de 30–50% de capacidade restante, reduza leituras e antecipe o handoff.
+27. Preserve o trabalho antes de qualquer operação Git crítica ou arriscada: bundle
+    Git, patches e backup das alterações não commitadas devem existir e ser
+    verificáveis, sem segredos, `.env`, chaves ou dados pessoais.
+28. Mantenha commits pequenos e publicações apenas em branch dedicada, com verificação
+    de SHA local/remoto. São proibidos force push, merge automático na branch
+    principal, reset destrutivo, exclusão da branch original, deploy em produção e
+    alteração de dados produtivos sem autorização explícita.
+29. `HANDOFF_CODEX.md` deve ser mantido permanentemente atualizado com estado real,
+    decisões, bloqueios, backups, testes executados e prompt de retomada. Ao atingir
+    a faixa de 10–15% de capacidade restante (ou estimativa conservadora equivalente),
+    interrompa novas funcionalidades, preserve tudo, atualize o handoff, faça commits
+    e push tecnicamente seguros, confirme a sincronização e encerre preventivamente.
+30. É proibido esgotar a sessão até 0% sem preservação do trabalho; uma etapa parcial
+    documentada e recuperável é preferível à perda de alterações.
+
+## Transferência operacional entre agentes
+
+31. Antes de operar, Codex, OpenCode e Antigravity registram host real, diretório
+    de trabalho, URL oficial, branch, SHA de referência e caminho persistente dos
+    artefatos. O misscat é a referência central de continuidade operacional da MOY.
+32. Em ambiente local ou isolado, transfira os artefatos ao misscat ou repositório
+    oficial antes de declarar conclusão. Registre no HANDOFF_CODEX.md os caminhos,
+    SHAs, checksums e instruções de verificação pelo destinatário. Se a transferência
+    falhar, preserve o checkpoint e declare o bloqueio. Mantêm-se as regras 25–30.

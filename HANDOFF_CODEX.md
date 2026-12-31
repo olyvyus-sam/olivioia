@@ -1,0 +1,95 @@
+# Candidato local PostgreSQL — QA, misscat
+
+Worktree /home/olyvyus/moy/staging/rip002b-verificacao-WOljYHoH/qa
+em qa/moy-rip-002-b, base comercial local 1802dae. Esta cópia inclui apenas o
+delta RIP corrigido sobre essa base e as fixtures PostgreSQL sem bypass. Executar
+bash scripts/qa/rip002_postgres.sh no misscat com a imagem de dependências local.
+As referências do checkout repo abaixo são da outra branch. Não fazer push deste
+histórico comercial sem revisão específica dos commits inéditos.
+
+# MOY-RIP-002-B — continuidade no misscat
+
+- Origem oficial https://github.com/olyvyus-sam/olivioia.git. Recuperado em
+  /home/olyvyus/moy/staging/rip002b-verificacao-WOljYHoH/repo, misscat.
+- Pacote /home/olyvyus/moy/handoff/moy-rip-002-a, sha256sum -c SHA256SUMS
+  17/17, três bundles completos, git fsck --full limpo. 353 entradas conferidas.
+- fix/moy-rip-002-reconciliacao publicada em 3b0d7bdfc0efc1c940d85c0a7dc81a077594204d.
+  Correções em fix/moy-rip-002-b-isolation. Os caminhos e bloqueios abaixo são
+  históricos do Acer. Não usar o origin do bundle como destino de publicação.
+- NO-GO. A base 4ca9b9d não contém 022–025. C depende de integração revisada.
+  Evidências e worktree qa em ../ (relativo a repo). Não promover para main.
+
+# HANDOFF_CODEX.md — MOY-RIP-002-A (reconciliação Git + transferência)
+
+## Estado atual (fonte da verdade)
+
+- **Repositório oficial:** `https://github.com/olyvyus-sam/olivioia.git` (público),
+  `main` oficial verificada em `4ca9b9d74a17c9e32eed1dcdfa8813d1852f4e93`.
+- **Worktree reconciliado (trabalhar aqui):**
+  `/home/olyvyus/moy/workspace/olivioia-rip002-reconciliacao`
+  branch `fix/moy-rip-002-reconciliacao`.
+  Commits: `204d616` (backend), `0e368e6` (frontend), `e4279ba` (docs),
+  `566de99` (correção de indexação de tuplas preservando o isolamento por user_id da main).
+- **Diretório original preservado (não apagar):**
+  `/home/olyvyus/moy/workspace/olivioia`, branch
+  `fix/moy-simulados-inteligencia-pedagogica-universal` em
+  `daa55e519f848dfc2e3ea6553af01492daac77d0` (baseline local `060a61d`).
+- **Históricos:** independentes (Cenário C). O snapshot não tem ancestralidade com o
+  oficial; `e3012a3` não existe no repositório oficial. A estratégia foi cherry-pick
+  dos 3 commits sobre `official/main`, sem unir históricos e sem `--allow-unrelated-histories`.
+- **Backups (verificados):** `/home/olyvyus/moy/backups/moy-rip-002-a/` e
+  `/tmp/opencode/moy-rip-002-a-backup/` — bundle completo, patches, tar da árvore,
+  `MANIFEST.txt` e `SHA256SUMS`.
+- **Espelho oficial local:** `/home/olyvyus/moy/reference/olivioia.git`.
+- **Ferramentas portáteis:** Git `/tmp/opencode/gitroot/usr/bin/git` (definir também
+  `GIT_EXEC_PATH=/tmp/opencode/gitroot/usr/lib/git-core` para HTTPS), Node
+  `/tmp/opencode/node/bin`, Python `/tmp/opencode/venv`. Sem Docker/PostgreSQL.
+- **Push:** impedido por falta de credencial (HTTPS sem usuário/token; SSH
+  `Permission denied (publickey)`). Branch remota `fix/moy-rip-002-reconciliacao`
+  ainda não existe. Para publicar: `git push -u origin fix/moy-rip-002-reconciliacao`.
+  Nunca fazer force push/merge/deploy.
+- Produção `moy.ia.br` não foi alterada; nenhuma migração foi aplicada.
+
+## Validação já executada (real)
+
+- `py_compile` dos `.py` alterados: OK.
+- Sem marcadores de conflito.
+- `pytest tests/test_moy_rip_001.py -q -o asyncio_mode=auto`: **16 passed**.
+- `npx tsc --noEmit`: OK (worktree reconciliado).
+- `npx vitest run`: **9 arquivos / 54 testes passed**.
+- Não executados: suíte backend completa, E2E, chamadas reais a APIs/IA.
+
+## Decisões e riscos
+
+- A `main` oficial continha correção de isolamento por `user_id` em `simulated_exams.py`
+  ausente no snapshot; foi preservada.
+- A `main` oficial quebrava a criação de simulado ao desempacotar tuplas de 2 campos
+  para candidatos de 3 colunas; corrigido em `566de99`.
+- Detalhes completos: `docs/moy/MOY_RIP_002_A_RELATORIO_RECONCILIACAO.md`.
+- Riscos abertos: push pendente de credencial; migração 026 não homologada em staging;
+  RIP ainda não universalizado em todos os módulos; suíte completa com falhas
+  ambientais/pré-existentes a tratar em MOY-RIP-002-F.
+
+## Próximas etapas (MOY-RIP-002)
+
+- **B:** auditoria independente do diff reconciliado (`official/main..HEAD`).
+- **C:** homologar migração 026 em PostgreSQL/staging descartável.
+- **D:** universalizar `pedagogical_retrieval` nos módulos restantes da matriz.
+- **E:** validar API das Questões/QG-01 e IAs reais com cota/orçamento.
+- **F:** corrigir/validar suíte completa no CI oficial.
+- **G:** homologação UX/UI desktop e mobile.
+- **H:** preview integrado e auditoria final.
+
+## Prompt de retomada ao Codex
+
+```text
+Retome em /home/olyvyus/moy/workspace/olivioia-rip002-reconciliacao (branch
+fix/moy-rip-002-reconciliacao). Leia AGENTS.md (itens 25–30), HANDOFF_CODEX.md,
+docs/moy/MOY_RIP_002_A_RELATORIO_RECONCILIACAO.md, docs/moy/MOY_RIP_001.md e
+docs/moy/MOY_RIP_001_MATRIZ_INTEGRACAO.md. Se o push ainda não ocorreu, obtenha
+transporte autorizado e publique somente esta branch dedicada (sem force push, sem
+merge/deploy). Execute MOY-RIP-002-B a H na ordem documentada, começando pela
+auditoria independente do diff contra 4ca9b9d. Faça checkpoints e atualize este
+handoff ao atingir 15% de capacidade restante. Nunca use Grok nem altere /gestao
+ou produção.
+```

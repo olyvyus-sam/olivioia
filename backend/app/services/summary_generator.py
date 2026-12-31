@@ -475,6 +475,48 @@ Foco exclusivo em:
 
         combined_chunks.sort(key=chunk_relevance, reverse=True)
 
+        # ------------------------------------------------------------------
+        # MOY-RIP-001: se o acervo imediato (edital + materiais internos) for
+        # insuficiente, recupera evidências autorizadas ANTES de gerar.
+        # A ausência de material didático no edital nunca bloqueia o resumo.
+        # ------------------------------------------------------------------
+        if len(combined_chunks) < 2:
+            try:
+                from app.services.pedagogical_retrieval import pedagogical_retrieval
+
+                rip = await pedagogical_retrieval.collect_study_evidence(
+                    db,
+                    user_id=user_id,
+                    topic_title=topic_title,
+                    discipline_name=None,
+                    exam_id=exam_id,
+                    discipline_id=discipline_id,
+                    official_topic=official_topic,
+                )
+                existing_keys = {(c.get("title"), c.get("page")) for c in combined_chunks}
+                for ev in rip.evidence:
+                    key = (ev.title, ev.page)
+                    if key in existing_keys:
+                        continue
+                    existing_keys.add(key)
+                    combined_chunks.append(
+                        {
+                            "title": ev.title,
+                            "page": ev.page or 0,
+                            "text": ev.text,
+                            "provenance": {
+                                "origin": ev.source.source_type,
+                                "verified": ev.source.validation_status == "validated",
+                                "is_private": ev.source.source_type == "internal_document",
+                                "document_id": ev.source.source_id or "",
+                                "title": ev.title,
+                            },
+                        }
+                    )
+            except Exception:
+                # Recuperação complementar nunca derruba a geração já disponível.
+                pass
+
         context_blocks = []
         sources_cited = []
         source_provenances: List[Dict[str, Any]] = []
@@ -501,6 +543,12 @@ Foco exclusivo em:
             "didático e 100% fiel às fontes fornecidas entre as tags <fonte>."
         )
 
+        if not combined_chunks:
+            assembled_context = (
+                "(Nenhuma fonte documental recuperada. Produza explicação pedagógica geral e introdutória, "
+                "sinalizando explicitamente no início que se trata de conteúdo pedagógico interpretativo gerado por IA, "
+                "sem inventar dispositivos, números, datas ou referências.)"
+            )
         user_prompt = f"FONTES DOCUMENTAIS:\n{assembled_context}\n\nSOLICITAÇÃO:\n{instructions}"
 
         import os as _os
