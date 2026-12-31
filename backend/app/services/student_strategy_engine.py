@@ -30,11 +30,12 @@ class StudentStrategyEngineService:
     ) -> StudentBoardStrategy:
         """Gera a estratégia individualizada do estudante para a banca selecionada."""
         # 1. Garante perfil global da banca atualizado com contagem viva
+        from app.services import content_access as access
         live_q_count = (
             await session.execute(
                 select(func.count(Question.id)).where(
                     Question.board_id == board_id,
-                    Question.is_annulled == False,
+                    access.reusable_question(None),
                 )
             )
         ).scalar_one()

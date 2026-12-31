@@ -637,7 +637,7 @@ async def import_ufrn_151_2026(
                 select(Question).where(
                     Question.exam_id == exam.id,
                     Question.content_hash == c_hash,
-                    access.reusable_question(None),
+                    access.authorial_question(),
                     Question.ssot_snapshot_id == ssot_snapshot_id,
                 )
             )
@@ -1293,7 +1293,7 @@ async def generate_grounded_simulation(
         }
 
     # Seleciona questões aprovadas e não anuladas do banco do concurso (priorizando eixos pedidos e questões com erro recente)
-    q_stmt = select(Question).where(access.reusable_question(user_id), await access.practice_scope(db, user_id, exam_id, historical_bank=True)).where(
+    q_stmt = select(Question).where((access.reusable_question(user_id) | access.authorial_question()), await access.practice_scope(db, user_id, exam_id, historical_bank=True)).where(
         Question.exam_id == exam_id,
         Question.is_annulled == False,  # noqa: E712
         Question.review_status == "approved",
@@ -1397,10 +1397,9 @@ async def _plan_topics(db, exam_id, snapshot):
     # An authorial revision plan may use only already approved questions in
     # the enrolled collection. It does not consume a pending document.
     approved = select(Question.id).where(
-        access.reusable_question(None), Question.exam_id == exam_id,
+        access.authorial_question(), Question.exam_id == exam_id,
         Question.ssot_snapshot_id == UUID(snapshot["snapshot_id"]),
         Question.discipline_id == Discipline.id, Question.topic_id == Topic.id,
-        Question.taxonomic_metadata["question_origin"].as_string() == "inedita_autoral",
         Question.review_status == "approved").correlate(Discipline, Topic).exists()
     stmt = (select(Discipline.id, Topic.id)
             .join(Topic, Topic.discipline_id == Discipline.id)

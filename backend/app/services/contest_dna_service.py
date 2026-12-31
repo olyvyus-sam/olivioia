@@ -1208,25 +1208,19 @@ async def _build_board_xray_from_real_evidence(
             {"questions_analyzed": 0, "board_only": True, "confidence": 0.0},
         )
 
-    # Busca questões OFICIAIS EXCLUSIVAMENTE da própria banca (nunca mistura outras bancas nem questões IA)
+    # Busca questões OFICIAIS EXCLUSIVAMENTE da própria banca via política central.
+    from app.services import content_access as access
     q_rows = (
         await db.execute(
-            sa_text("""
-                SELECT q.statement, q.difficulty_level, COALESCE(d.name, 'Geral') AS discipline_name
-                FROM questions q
-                JOIN exam_boards eb ON eb.id = q.board_id
-                LEFT JOIN disciplines d ON d.id = q.discipline_id
-                WHERE eb.name ILIKE :bpat
-                  AND (q.paper_id IS NOT NULL OR length(trim(q.official_exam_name)) > 0)
-                  AND q.is_ai_generated IS FALSE AND NOT q.is_annulled AND NOT q.answer_changed
-                  AND q.review_status IN ('approved', 'validated')
-                  AND jsonb_typeof(q.taxonomic_metadata) = 'object'
-                  AND NOT (q.taxonomic_metadata ?| array['owner_user_id','generated_by_user_id','source_layer','engine',
-                      'external_id','license_expires_at','revoked_at','expires_at','revoked',
-                      'provider_code','visibility','license_status','is_private','user_id'])
-                LIMIT 400
-            """),
-            {"bpat": f"%{board_clean[:25]}%"},
+            select(
+                Question.statement,
+                Question.difficulty_level,
+                func.coalesce(Discipline.name, "Geral").label("discipline_name"),
+            )
+            .join(ExamBoard, ExamBoard.id == Question.board_id)
+            .outerjoin(Discipline, Discipline.id == Question.discipline_id)
+            .where(ExamBoard.name.ilike(f"%{board_clean[:25]}%"), access.reusable_question(None))
+            .limit(400)
         )
     ).mappings().all()
 

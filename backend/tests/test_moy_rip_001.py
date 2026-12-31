@@ -8,6 +8,7 @@ ASGI real com PostgreSQL descartável (fixture `client`).
 from __future__ import annotations
 
 import uuid
+from datetime import datetime, timezone, timedelta
 
 import pytest
 from httpx import AsyncClient
@@ -719,3 +720,175 @@ async def test_mirror_requires_live_grant(db_session):
         setattr(obj, key, value)
         assert not await visible(uid)
         setattr(obj, key, previous)
+@pytest.mark.asyncio
+async def test_incomplete_intelligence_simulation_submit_is_atomic(client, db_session):
+    """Item 05: missing/unavailable questions return 409 and persist no partial attempt."""
+    from sqlalchemy import func, select as sa_select
+    from app.models.question import Question, QuestionAttempt, SimulatedExam, SimulatedExamAttempt
+    from app.services.content_access import private_origin
+
+    headers, student = await _make_student_headers(db_session, f"{uuid.uuid4().hex}@example.invalid")
+    other_id = uuid.uuid4()
+    own = Question(statement="QA own", options_json=[], correct_option="A", justification="QA",
+                   source_reference="QA", review_status="validated", taxonomic_metadata=private_origin(student.id))
+    foreign = Question(statement="QA foreign", options_json=[], correct_option="A", justification="QA",
+                       source_reference="QA", review_status="validated", taxonomic_metadata=private_origin(other_id))
+    db_session.add_all([own, foreign])
+    await db_session.flush()
+    sim = SimulatedExam(user_id=student.id, title="QA incomplete", total_questions=2, duration_minutes=10,
+                        question_ids=[str(own.id), str(foreign.id)], status="in_progress")
+    db_session.add(sim)
+    await db_session.commit()
+    r = await client.post(
+        f"/api/v1/intelligence/simulations/{sim.id}/submit", headers=headers,
+        json={"answers": {str(own.id): "A"}, "assertion_judgments": {}, "elapsed_seconds": 5},
+    )
+    assert r.status_code == 409, r.text
+    await db_session.refresh(sim)
+    assert sim.status == "in_progress"
+    assert await db_session.scalar(sa_select(func.count(SimulatedExamAttempt.id)).where(
+        SimulatedExamAttempt.simulated_exam_id == sim.id)) == 0
+    assert await db_session.scalar(sa_select(func.count(QuestionAttempt.id)).where(
+        QuestionAttempt.user_id == student.id)) == 0
+
+
+@pytest.mark.asyncio
+async def test_legacy_owner_fallback_and_bancadna_quota_excludes_derivatives(db_session):
+    """Items 03 and 06: legacy owner fallback and quota only for BancaDNA generations."""
+    from sqlalchemy import select as sa_select
+    from app.models.banca_dna import GeneratedBancaQuestion
+    from app.models.exam import ExamBoard
+    from app.models.question import Question
+    from app.services.content_access import private_origin, reusable_question
+    from app.services.entitlement_service import entitlement_service
+
+    _, owner = await _make_student_headers(db_session, f"{uuid.uuid4().hex}@example.invalid")
+    _, other = await _make_student_headers(db_session, f"{uuid.uuid4().hex}@example.invalid")
+    base = dict(options_json=[], correct_option="A", justification="QA", source_reference="QA",
+                review_status="validated", is_ai_generated=True)
+    legacy = Question(statement="QA legacy", taxonomic_metadata={"generated_by_user_id": str(owner.id)}, **base)
+    conflict = Question(statement="QA conflict", taxonomic_metadata={
+        "owner_user_id": str(owner.id), "generated_by_user_id": str(other.id)}, **base)
+    converted = Question(statement="QA flashcard-derived", taxonomic_metadata=private_origin(owner.id), **base)
+    foreign = Question(statement="QA foreign", taxonomic_metadata=private_origin(other.id), **base)
+    board = ExamBoard(name=f"QA board {uuid.uuid4().hex[:8]}", description="QA", historical_tendencies={})
+    db_session.add_all([legacy, conflict, converted, foreign, board])
+    await db_session.flush()
+    direct = GeneratedBancaQuestion(
+        board_id=board.id, generated_by_user_id=owner.id, discipline="QA", topic="QA",
+        difficulty_level=3, statement="QA direct", options=[{"key": "A", "text": "A"}],
+        correct_option="A", explanation="QA", distractor_mechanisms_used=[], fidelity_score=95.0,
+        fidelity_dimensions={}, validation_pipeline_result={}, is_validated=True,
+    )
+    db_session.add(direct)
+    await db_session.commit()
+    assert "generated_by_user_id" not in converted.taxonomic_metadata
+    assert bool(await db_session.scalar(sa_select(Question.id).where(
+        Question.id == legacy.id, reusable_question(owner.id))))
+    assert bool(await db_session.scalar(sa_select(Question.id).where(
+        Question.id == converted.id, reusable_question(owner.id))))
+    for q in (conflict, foreign):
+        assert not await db_session.scalar(sa_select(Question.id).where(
+            Question.id == q.id, reusable_question(owner.id)))
+    for q in (legacy, converted):
+        assert not await db_session.scalar(sa_select(Question.id).where(
+            Question.id == q.id, reusable_question(None)))
+    usage = await entitlement_service.get_usage_in_cycle(
+        db_session, owner, datetime.now(timezone.utc) - timedelta(days=1))
+    assert usage["banca_dna_generations_per_month"] == 2
+
+
+@pytest.mark.asyncio
+async def test_unverified_authorial_document_links_remain_unverified_and_separate(db_session):
+    """Items 09 and 11: authorial material never becomes official evidence; legacy links persist."""
+    from sqlalchemy import select as sa_select
+    from app.models.document import Document, DocumentStatusEnum
+    from app.models.exam import Discipline, Exam, ExamNotice, ExamPosition, PositionDiscipline, Topic
+    from app.models.question import Question
+    from app.services.content_access import authorial_question, shared_document
+    from app.services.document_provenance import is_document_pedagogically_eligible
+    from app.services.content_access import reusable_question
+
+    exam = Exam(title=f"QA {uuid.uuid4().hex[:8]}", organization="QA", year=2026)
+    db_session.add(exam)
+    await db_session.flush()
+    notice = ExamNotice(exam_id=exam.id, notice_number="QA", original_file_path="qa.txt", parsed_metadata={})
+    db_session.add(notice)
+    await db_session.flush()
+    position = ExamPosition(notice_id=notice.id, title="QA", validation_status="LEGACY_UNVERIFIED")
+    db_session.add(position)
+    await db_session.flush()
+    disc = Discipline(notice_id=notice.id, name="QA", validation_status="VALIDATED")
+    db_session.add(disc)
+    await db_session.flush()
+    common = dict(user_id=None, exam_id=exam.id, official_notice_id=notice.id, title="QA",
+                  original_filename="qa.pdf", storage_path="qa", file_type="application/pdf",
+                  file_size_bytes=1, sha256_hash="c" * 64, status=DocumentStatusEnum.COMPLETED)
+    authorial_doc = Document(official_verification_status="pending", metadata_payload={
+        "doc_category": "EDITAL_PRINCIPAL", "is_shared_catalog": True,
+        "source_authority": "material_autoral_secundario_verificado"}, **common)
+    verified_fields = dict(official_verification_status="verified",
+        official_verified_at=datetime.now(timezone.utc),
+        official_verification_method="official_research")
+    marked_doc = Document(official_source_url="https://example.invalid/marked.pdf",
+        metadata_payload={"doc_category": "EDITAL_PRINCIPAL", "is_shared_catalog": True,
+        "source_authority": "material_autoral_secundario_verificado"}, **common, **verified_fields)
+    official_doc = Document(official_source_url="https://example.invalid/official.pdf",
+        metadata_payload={"doc_category": "EDITAL_PRINCIPAL", "is_shared_catalog": True,
+        "source_authority": "official_portal"}, **common, **verified_fields)
+    db_session.add_all([authorial_doc, marked_doc, official_doc])
+    await db_session.flush()
+    # Authorial material may be linked only as unverified legacy evidence, never promoted.
+    topic = Topic(discipline_id=disc.id, title="QA", validation_status="LEGACY_UNVERIFIED",
+                  evidence_document_id=authorial_doc.id, scope_position_id=position.id)
+    db_session.add(topic)
+    await db_session.flush()
+    link = PositionDiscipline(exam_id=exam.id, notice_id=notice.id, position_id=position.id,
+                              discipline_id=disc.id, validation_status="LEGACY_UNVERIFIED",
+                              evidence_document_id=authorial_doc.id, evidence_page=17)
+    q_authorial = Question(statement="QA authorial", options_json=[], correct_option="A", justification="QA",
+                           source_reference="QA", is_ai_generated=False, review_status="approved",
+                           official_exam_name="Material Autoral Inédito — QA (Não Oficial)",
+                           taxonomic_metadata={"question_origin": "inedita_autoral", "is_official_exam_question": False})
+    q_official = Question(statement="QA official", options_json=[], correct_option="A", justification="QA",
+                          source_reference="QA", is_ai_generated=False, review_status="approved",
+                          official_exam_name="Concurso Oficial QA", taxonomic_metadata={})
+    db_session.add_all([link, q_authorial, q_official])
+    await db_session.commit()
+    assert not is_document_pedagogically_eligible(authorial_doc, notice_id=notice.id)
+    assert not is_document_pedagogically_eligible(marked_doc, notice_id=notice.id)
+    shared_ids = set((await db_session.execute(sa_select(Document.id).where(shared_document()))).scalars().all())
+    assert authorial_doc.id not in shared_ids and marked_doc.id not in shared_ids
+    assert official_doc.id in shared_ids
+    assert await db_session.scalar(sa_select(Question.id).where(
+        Question.id == q_authorial.id, authorial_question())) == q_authorial.id
+    assert not await db_session.scalar(sa_select(Question.id).where(
+        Question.id == q_authorial.id, reusable_question(None)))
+    assert await db_session.scalar(sa_select(Question.id).where(
+        Question.id == q_official.id, reusable_question(None))) == q_official.id
+    await db_session.refresh(link)
+    await db_session.refresh(authorial_doc)
+    await db_session.refresh(topic)
+    assert link.validation_status == "LEGACY_UNVERIFIED"
+    assert link.evidence_document_id == authorial_doc.id
+    assert authorial_doc.official_verification_status == "pending"
+    assert authorial_doc.metadata_payload["source_authority"] == "material_autoral_secundario_verificado"
+    assert topic.evidence_document_id == authorial_doc.id
+    assert topic.validation_status == "LEGACY_UNVERIFIED"
+    from sqlalchemy.exc import IntegrityError
+    with pytest.raises(IntegrityError):
+        async with db_session.begin_nested():
+            await db_session.execute(
+                text("UPDATE topics SET validation_status = 'VALIDATED' WHERE id = :id"),
+                {"id": topic.id},
+            )
+    with pytest.raises(IntegrityError):
+        async with db_session.begin_nested():
+            await db_session.execute(
+                text("UPDATE position_disciplines SET validation_status = 'VALIDATED' WHERE id = :id"),
+                {"id": link.id},
+            )
+    await db_session.refresh(topic)
+    await db_session.refresh(link)
+    assert topic.validation_status == "LEGACY_UNVERIFIED"
+    assert link.validation_status == "LEGACY_UNVERIFIED"

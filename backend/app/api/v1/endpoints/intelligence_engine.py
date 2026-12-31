@@ -542,7 +542,7 @@ async def list_intelligence_questions(
 
     qs = (
         await db.execute(
-            select(Question).where(access.reusable_question(current_user.id))
+            select(Question).where(access.reusable_question(current_user.id) | access.authorial_question())
             .where(await access.practice_scope(db, current_user.id, resolved_exam_id, historical_bank=True))
             .order_by(Question.question_number_in_paper.asc(), Question.created_at.asc())
         )
@@ -568,7 +568,7 @@ async def answer_single_question(
     current_user: User = Depends(get_current_user),
 ):
     """Submete resposta individual, classifica erro conceitual vs combinatório e registra no Caderno de Erros."""
-    q = (await db.execute(select(Question).where(access.reusable_question(current_user.id)).where(Question.id == question_id))).scalar_one_or_none()
+    q = (await db.execute(select(Question).where(access.reusable_question(current_user.id) | access.authorial_question()).where(Question.id == question_id))).scalar_one_or_none()
     if not q:
         raise HTTPException(status_code=404, detail="Questão não encontrada.")
 
@@ -665,7 +665,7 @@ async def get_simulation_session(
         raise HTTPException(status_code=404, detail="Simulado não encontrado ou acesso negado.")
 
     q_uuids = [UUID(qid) for qid in (sim.question_ids or [])]
-    qs = (await db.execute(select(Question).where(access.reusable_question(current_user.id)).where(Question.id.in_(q_uuids)))).scalars().all() if q_uuids else []
+    qs = (await db.execute(select(Question).where(access.simulation_question(current_user.id, ssot_snapshot_id=sim.ssot_snapshot_id, exam_id=sim.exam_id)).where(Question.id.in_(q_uuids)))).scalars().all() if q_uuids else []
     if not q_uuids or len(qs) != len(q_uuids):
         raise HTTPException(409, "Caderno indisponível.")
     q_map = {str(q.id): q for q in qs}
@@ -743,7 +743,7 @@ async def submit_simulation_session(
         raise HTTPException(status_code=404, detail="Simulado não encontrado ou acesso negado.")
 
     q_uuids = [UUID(qid) for qid in (sim.question_ids or [])]
-    qs = (await db.execute(select(Question).where(access.reusable_question(current_user.id)).where(Question.id.in_(q_uuids)))).scalars().all() if q_uuids else []
+    qs = (await db.execute(select(Question).where(access.simulation_question(current_user.id, ssot_snapshot_id=sim.ssot_snapshot_id, exam_id=sim.exam_id)).where(Question.id.in_(q_uuids)))).scalars().all() if q_uuids else []
     if not q_uuids or len(qs) != len(q_uuids):
         raise HTTPException(409, "Caderno indisponível.")
     q_map = {str(q.id): q for q in qs}
@@ -1161,7 +1161,7 @@ async def get_real_dashboard_metrics(
     q_attempts = (
         await db.execute(
             select(QuestionAttempt, Question)
-            .join(Question, QuestionAttempt.question_id == Question.id).where(access.reusable_question(current_user.id))
+            .join(Question, QuestionAttempt.question_id == Question.id).where(access.reusable_question(current_user.id) | access.authorial_question())
             .where(
                 QuestionAttempt.user_id == current_user.id,
                 Question.exam_id == resolved_exam_id,

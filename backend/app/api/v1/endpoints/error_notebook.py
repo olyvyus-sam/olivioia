@@ -36,7 +36,7 @@ async def get_error_notebook(
     """
     stmt = (
         select(QuestionAttempt, Question, Discipline.name.label("discipline_name"))
-        .join(Question, QuestionAttempt.question_id == Question.id).where(access.reusable_question(current_user.id))
+        .join(Question, QuestionAttempt.question_id == Question.id).where(access.reusable_question(current_user.id) | access.authorial_question())
         .outerjoin(Discipline, Question.discipline_id == Discipline.id)
         .where(QuestionAttempt.user_id == current_user.id)
         .order_by(QuestionAttempt.created_at.desc())
@@ -203,7 +203,7 @@ async def mark_error_reviewed(
     """
     attempted = select(QuestionAttempt.id).join(Question, Question.id == QuestionAttempt.question_id).where(
         QuestionAttempt.user_id == current_user.id, Question.id == question_id,
-        access.reusable_question(current_user.id))
+        access.reusable_question(current_user.id) | access.authorial_question())
     if not await db.scalar(attempted):
         raise HTTPException(404, "Questão indisponível.")
     now_utc = datetime.now(timezone.utc)

@@ -11,12 +11,9 @@ def private_origin(user_id):
     return {"owner_user_id": str(user_id) if user_id else None, "source_layer": "ai_generated"}
 
 
-def reusable_question(user_id, *, attempt=False):
+def _valid_question():
     meta = Q.taxonomic_metadata
-    legacy = meta["generated_by_user_id"].as_string()
-    owner = func.coalesce(meta["owner_user_id"].as_string(), legacy)
-    layer = meta["source_layer"].as_string()
-    valid = (
+    return (
         Q.review_status.in_(("approved", "validated"))
         & Q.is_annulled.is_(False) & Q.answer_changed.is_(False)
         & (func.jsonb_typeof(meta) == "object")
@@ -26,12 +23,33 @@ def reusable_question(user_id, *, attempt=False):
         & ~meta.has_key("visibility") & ~meta.has_key("license_status")
         & ~meta.has_key("is_private") & ~meta.has_key("user_id")
     )
+
+
+def authorial_question():
+    """Authorial material is usable only inside its validated snapshot context."""
+    meta = Q.taxonomic_metadata
+    return (
+        _valid_question()
+        & (meta["question_origin"].as_string() == "inedita_autoral")
+        & (meta["is_official_exam_question"].as_boolean().is_(False))
+    )
+
+
+def reusable_question(user_id, *, attempt=False):
+    meta = Q.taxonomic_metadata
+    legacy = meta["generated_by_user_id"].as_string()
+    owner = func.coalesce(meta["owner_user_id"].as_string(), legacy)
+    layer = meta["source_layer"].as_string()
+    valid = _valid_question()
     public = (
         Q.is_ai_generated.is_(False)
         & (Q.paper_id.is_not(None) | (func.length(func.trim(Q.official_exam_name)) > 0))
         & ~meta.has_key("generated_by_user_id") & ~meta.has_key("owner_user_id")
         & ~meta.has_key("engine")
         & ~meta.has_key("source_layer")
+        & func.coalesce(meta["question_origin"].as_string(), "").is_distinct_from("inedita_autoral")
+        & func.coalesce(meta["is_official_exam_question"].as_boolean(), True).is_(True)
+        & func.coalesce(meta["source_authority"].as_string(), "").is_distinct_from("material_autoral_secundario_verificado")
     )
     internal = public & ~meta.has_key("provider_code")
     if user_id is not None:
@@ -52,6 +70,16 @@ def reusable_question(user_id, *, attempt=False):
         )
         allowed = allowed | (mine & (layer == "external_licensed_cache") & live)
     return valid & allowed
+
+
+def simulation_question(user_id, *, ssot_snapshot_id=None, exam_id=None, attempt=False):
+    """Questions visible in an owned simulation, including authorial ones only in its own context."""
+    allowed = reusable_question(user_id, attempt=attempt)
+    if ssot_snapshot_id is not None:
+        return allowed | (authorial_question() & (Q.ssot_snapshot_id == ssot_snapshot_id))
+    if exam_id is not None:
+        return allowed | (authorial_question() & (Q.exam_id == exam_id))
+    return allowed
 
 
 def require_available(meta, user_id):
@@ -89,8 +117,7 @@ async def practice_scope(db, user_id, exam_id, *, historical_bank=False):
     scope = (Q.exam_id == exam_id) & enrolled
     paper = False
     if historical_bank and snapshot and snapshot["state"] == "VALIDATED":
-        paper = (reusable_question(None) & (Q.ssot_snapshot_id == UUID(snapshot["snapshot_id"]))
-                         & (Q.taxonomic_metadata["question_origin"].as_string() == "inedita_autoral"))
+        paper = authorial_question() & (Q.ssot_snapshot_id == UUID(snapshot["snapshot_id"]))
     if not snapshot or not snapshot.get("readiness_matrix", {}).get("questoes_contextuais", {}).get("allowed"):
         return scope & paper
     topics = [UUID(t["id"]) for d in snapshot["official_facts"]["validated_disciplines"]

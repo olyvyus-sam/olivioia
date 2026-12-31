@@ -1123,7 +1123,8 @@ async def get_session_simulado(
         raise HTTPException(status_code=404, detail="Simulado não encontrado.")
 
     q_uuids = [uuid.UUID(str(qid)) for qid in (sim.question_ids or [])]
-    q_rows = (await db.execute(select(Question).where(access.reusable_question(current_user.id, attempt=True)).where(Question.id.in_(q_uuids)))).scalars().all()
+    q_rows = (await db.execute(select(Question).where(access.simulation_question(
+        current_user.id, ssot_snapshot_id=sim.ssot_snapshot_id, exam_id=sim.exam_id, attempt=True)).where(Question.id.in_(q_uuids)))).scalars().all()
     if len(q_rows) != len(set(q_uuids)):
         raise HTTPException(409, "Questão indisponível.")
     for row in q_rows:
@@ -1259,7 +1260,8 @@ async def finish_session_simulado(
     merged_answers.update({k: v for k, v in payload.answers.items() if v})
 
     q_uuids = [uuid.UUID(str(qid)) for qid in (sim.question_ids or [])]
-    q_rows = (await db.execute(select(Question).where(access.reusable_question(current_user.id, attempt=True)).where(Question.id.in_(q_uuids)))).scalars().all()
+    q_rows = (await db.execute(select(Question).where(access.simulation_question(
+        current_user.id, ssot_snapshot_id=sim.ssot_snapshot_id, exam_id=sim.exam_id, attempt=True)).where(Question.id.in_(q_uuids)))).scalars().all()
     if len(q_rows) != len(set(q_uuids)):
         raise HTTPException(409, "Questão indisponível.")
     for row in q_rows:

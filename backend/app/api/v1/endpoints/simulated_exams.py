@@ -55,7 +55,8 @@ _require_available = access.require_available
 
 
 async def _load_questions_with_disciplines(
-    db: AsyncSession, question_ids: List[str], user_id: uuid.UUID
+    db: AsyncSession, question_ids: List[str], user_id: uuid.UUID, *,
+    ssot_snapshot_id=None, exam_id=None,
 ) -> List[QuestionRead]:
     if not question_ids:
         return []
@@ -69,7 +70,8 @@ async def _load_questions_with_disciplines(
         return []
 
     stmt = (
-        select(Question, Discipline.name).where(access.reusable_question(user_id, attempt=True))
+        select(Question, Discipline.name).where(access.simulation_question(
+            user_id, ssot_snapshot_id=ssot_snapshot_id, exam_id=exam_id, attempt=True))
         .outerjoin(Discipline, Discipline.id == Question.discipline_id)
         .where(Question.id.in_(uuids))
     )
@@ -366,7 +368,8 @@ async def create_simulated_exam(
     await db.commit()
     await db.refresh(simulated)
 
-    questions_list = await _load_questions_with_disciplines(db, selected_ids, current_user.id)
+    questions_list = await _load_questions_with_disciplines(
+        db, selected_ids, current_user.id, ssot_snapshot_id=snapshot_id, exam_id=exam_in.exam_id)
 
     return SimulatedExamRead(
         id=simulated.id,
@@ -485,7 +488,8 @@ async def review_simulated_exam_attempt(
             continue
     rows = (
         await db.execute(
-            select(Question, Discipline.name).where(access.reusable_question(current_user.id, attempt=True))
+            select(Question, Discipline.name).where(access.simulation_question(
+                current_user.id, ssot_snapshot_id=sim.ssot_snapshot_id, exam_id=sim.exam_id, attempt=True))
             .outerjoin(Discipline, Discipline.id == Question.discipline_id)
             .where(Question.id.in_(question_uuids))
         )
@@ -562,7 +566,9 @@ async def get_simulated_exam_for_test(
     if not sim:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Simulado não encontrado.")
 
-    questions_list = await _load_questions_with_disciplines(db, sim.question_ids or [], current_user.id)
+    questions_list = await _load_questions_with_disciplines(
+        db, sim.question_ids or [], current_user.id,
+        ssot_snapshot_id=sim.ssot_snapshot_id, exam_id=sim.exam_id)
     return SimulatedExamRead(
         id=sim.id,
         title=sim.title,
@@ -651,7 +657,9 @@ async def retry_simulated_exam(
 
     if await _simulated_exam_context_status(db, current_user, original) == "historical":
         raise HTTPException(409, "Contexto histórico disponível somente para consulta.")
-    questions_list = await _load_questions_with_disciplines(db, original.question_ids, current_user.id)
+    questions_list = await _load_questions_with_disciplines(
+        db, original.question_ids, current_user.id,
+        ssot_snapshot_id=original.ssot_snapshot_id, exam_id=original.exam_id)
     clone = SimulatedExam(
         user_id=current_user.id,
         exam_id=original.exam_id,
@@ -744,7 +752,8 @@ async def submit_simulated_exam(
 
     rows = (
         await db.execute(
-            select(Question, Discipline.name).where(access.reusable_question(current_user.id, attempt=True))
+            select(Question, Discipline.name).where(access.simulation_question(
+                current_user.id, ssot_snapshot_id=sim.ssot_snapshot_id, exam_id=sim.exam_id, attempt=True))
             .outerjoin(Discipline, Discipline.id == Question.discipline_id)
             .where(Question.id.in_(sim_q_uuids))
         )
