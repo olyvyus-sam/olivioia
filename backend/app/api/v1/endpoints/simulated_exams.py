@@ -54,6 +54,8 @@ def _require_available(meta, user_id):
     owner = meta.get("generated_by_user_id")
     if (owner is not None and owner != str(user_id)) or (meta.get("engine") == "MOY-RIP-001" and not owner):
         raise HTTPException(409, "Questão indisponível para esta tentativa.")
+    if meta.get("source_layer") == "external_redacted":
+        raise HTTPException(409, "Licença encerrada.")
     if meta.get("source_layer") == "external_licensed_cache":
         try:
             expiry = datetime.fromisoformat(str(meta.get("license_expires_at")).replace("Z", "+00:00"))
@@ -139,6 +141,8 @@ async def create_simulated_exam(
             if topic.get("validation_status") == "VALIDATED"
         ]
         snapshot_id = uuid.UUID(snapshot["snapshot_id"])
+        if not scoped_topic_ids:
+            raise HTTPException(422, "Nenhum tópico validado para o escopo solicitado.")
     if (exam_in.mode or "standard").lower() == "adaptive":
         from app.services.entitlement_service import entitlement_service
         await entitlement_service.enforce_feature(db, current_user, "adaptive_simulated_exams")
@@ -187,7 +191,7 @@ async def create_simulated_exam(
     # Nível 5 (geração inédita validada por IA). Nada é simulado ou inventado.
     # ------------------------------------------------------------------
     rip_blocked_reason: str | None = None
-    if not candidates:
+    if len(candidates) < exam_in.total_questions:
         from app.services.pedagogical_retrieval import pedagogical_retrieval
 
         discipline_name = "Conhecimentos Gerais"
@@ -235,7 +239,7 @@ async def create_simulated_exam(
             if disc_row is not None:
                 discipline_name = disc_row.name
 
-        rip_quantity = min(max(int(exam_in.total_questions or 20), 1), 60)
+        rip_quantity = min(exam_in.total_questions - len(candidates), 60)
         rip_result = await pedagogical_retrieval.retrieve_questions(
             db,
             user_id=current_user.id,
@@ -259,6 +263,10 @@ async def create_simulated_exam(
         if rip_result.questions:
             persisted_rows: List[Question] = []
             for qitem in rip_result.questions:
+                signature = canonical_statement_signature(qitem["statement"])
+                if signature in excluded_sigs or signature in _seen_c_sigs:
+                    continue
+                _seen_c_sigs.add(signature)
                 origin = qitem["origin"]
                 provenance = qitem.get("provenance") or {}
                 is_external = origin == "questao_externa_licenciada"
@@ -296,7 +304,7 @@ async def create_simulated_exam(
                 db.add(q_row)
                 persisted_rows.append(q_row)
             await db.flush()
-            candidates = [(q.id, q.discipline_id, q.statement) for q in persisted_rows]
+            candidates.extend((q.id, q.discipline_id, q.statement) for q in persisted_rows)
 
     if not candidates:
         raise HTTPException(

@@ -944,7 +944,6 @@ class PedagogicalRetrievalOrchestrator:
         if len(grounded_excerpt) < RIP_MIN_AI_EVIDENCE_CHARS:
             grounded_excerpt = ""
 
-        external_required = bool(exam_id is not None or context.get("has_official_snapshot"))
         gateway = MoyQuestionGatewayPortAdapter(
             db,
             user_id=user_id,
@@ -1025,7 +1024,8 @@ class PedagogicalRetrievalOrchestrator:
             elif cand.question_origin == "ai_generated_grounded":
                 origin = ORIGIN_AI_NOVEL
             else:
-                origin = ORIGIN_AUTHORIZED_BANK
+                discarded += 1
+                continue
             questions.append(
                 self._candidate_to_question(
                     cand, origin=origin, board_name=board_name, ai_provider=selection.ai_provider_used

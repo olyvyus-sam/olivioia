@@ -77,6 +77,39 @@ def assert_ai_operation_allowed(
         )
 
 
+async def _redact_mirrors(db, provider_code, *, expired_at=None):
+    """Erase licensed material without cascading DELETE to student attempts."""
+    from app.models.question import Question
+
+    stmt = select(Question).where(
+        Question.taxonomic_metadata["source_layer"].as_string() == "external_licensed_cache"
+    ).with_for_update()
+    count = 0
+    for row in (await db.execute(stmt)).scalars():
+        meta = row.taxonomic_metadata
+        # Existing RIP mirrors were imported exclusively through API das Questões.
+        provider = meta.get("provider_code") or "api_das_questoes"
+        if provider_code and provider != provider_code:
+            continue
+        if expired_at is not None:
+            try:
+                until = datetime.fromisoformat(str(meta.get("license_expires_at")).replace("Z", "+00:00"))
+                if until.tzinfo is not None and until > expired_at:
+                    continue
+            except ValueError:
+                pass  # Missing or invalid expiry cannot authorize retention.
+        row.statement = row.correct_option = row.justification = ""
+        row.options_json = []
+        row.distractor_explanations = {}
+        row.source_reference = "Licença encerrada"
+        row.official_exam_name = row.content_hash = None
+        row.review_status = "expired"
+        row.is_annulled = True
+        row.taxonomic_metadata = {"source_layer": "external_redacted", "provider_code": provider}
+        count += 1
+    return count
+
+
 async def purge_expired_cache(db: AsyncSession, provider_code: str | None = None) -> Dict[str, Any]:
     """Remove fisicamente questões externas expiradas do cache técnico (Cláusula 2)."""
     now = datetime.now(timezone.utc)
@@ -86,35 +119,7 @@ async def purge_expired_cache(db: AsyncSession, provider_code: str | None = None
     result = await db.execute(stmt)
     purged_cache = int(result.rowcount or 0)
 
-    # MOY-RIP-001 / Cláusula 2 (cache máximo 30 dias): questões externas espelhadas
-    # no banco interno para composição de simulados também são eliminadas ao expirar.
-    from app.models.question import Question
-
-    purged_mirrors = 0
-    try:
-        mirror_rows = (
-            await db.execute(
-                select(Question).where(
-                    Question.taxonomic_metadata["source_layer"].astext == "external_licensed_cache"
-                )
-            )
-        ).scalars().all()
-        for row in mirror_rows:
-            expires_raw = (row.taxonomic_metadata or {}).get("license_expires_at")
-            if not expires_raw:
-                continue
-            try:
-                expires = datetime.fromisoformat(str(expires_raw).replace("Z", "+00:00"))
-            except ValueError:
-                continue
-            if expires.tzinfo is None:
-                expires = expires.replace(tzinfo=timezone.utc)
-            if expires <= now:
-                await db.delete(row)
-                purged_mirrors += 1
-    except Exception:
-        purged_mirrors = 0
-
+    purged_mirrors = await _redact_mirrors(db, provider_code, expired_at=now)
     await db.commit()
     return {
         "purged_count": purged_cache,
@@ -134,11 +139,13 @@ async def purge_all_provider_content(db: AsyncSession, provider_code: str) -> Di
     result = await db.execute(
         delete(ExternalQuestionCache).where(ExternalQuestionCache.provider_code == provider_code)
     )
+    count = await _redact_mirrors(db, provider_code)
     await db.commit()
     return {
         "purged_count": int(result.rowcount or 0),
         "purged_at": now.isoformat(),
         "scope": "full_provider_wipe",
+        "purged_mirrored_questions": count,
         "provider_code": provider_code,
         "student_id_history_preserved": True,
     }

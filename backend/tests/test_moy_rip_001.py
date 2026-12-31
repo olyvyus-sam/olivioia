@@ -574,3 +574,61 @@ def test_licensed_mirror_requires_valid_expiry(expiry):
     with pytest.raises(HTTPException) as exc:
         _require_available({"source_layer": "external_licensed_cache", "license_expires_at": expiry}, uuid.uuid4())
     assert exc.value.status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_expired_question_preserves_attempt(db_session):
+    from app.models.question import Question, QuestionAttempt
+    from app.services.question_gateway.license_guard import purge_expired_cache, purge_all_provider_content
+    from sqlalchemy import select
+
+    _, student = await _make_student_headers(db_session, f"{uuid.uuid4().hex}@example.invalid")
+    q = Question(statement="QA", options_json=[], correct_option="A", justification="test",
+                 source_reference="QA", taxonomic_metadata={"source_layer": "external_licensed_cache",
+                 "provider_code": "rip_test", "license_expires_at": "2000-01-01T00:00:00Z"})
+    db_session.add(q)
+    await db_session.flush()
+    attempt = QuestionAttempt(user_id=student.id, question_id=q.id, selected_option="A", is_correct=True)
+    db_session.add(attempt)
+    await db_session.commit()
+    assert (await purge_expired_cache(db_session, "other_test"))["purged_mirrored_questions"] == 0
+    assert (await purge_expired_cache(db_session, "rip_test"))["purged_mirrored_questions"] == 1
+    await db_session.refresh(q)
+    assert not q.statement and not q.correct_option and q.review_status == "expired"
+    assert await db_session.scalar(select(QuestionAttempt.is_correct).where(QuestionAttempt.id == attempt.id))
+    assert (await purge_all_provider_content(db_session, "rip_test"))["purged_mirrored_questions"] == 0
+
+
+@pytest.mark.asyncio
+async def test_partial_pool_requests_only_gap(client, db_session, monkeypatch):
+    from types import SimpleNamespace
+    from app.services.pedagogical_retrieval import pedagogical_retrieval
+    from app.models.question import Question
+    from sqlalchemy import select
+
+    headers, user = await _make_student_headers(db_session, f"{uuid.uuid4().hex}@example.invalid")
+    calls = []
+    for i in range(4):
+        db_session.add(Question(
+            statement=f"Questão exclusiva do cenário parcial {i}", options_json=[], correct_option="A",
+            justification="QA", source_reference="QA", review_status="validated",
+            taxonomic_metadata={"generated_by_user_id": str(user.id)},
+        ))
+    await db_session.commit()
+
+    async def fill(db, **kwargs):
+        calls.append(kwargs["quantity"])
+        item = dict(statement="Questão nova somente para o titular", origin=ORIGIN_AI_NOVEL,
+                    options=[{"letter":"A", "text":"Sim"}, {"letter":"B", "text":"Não"}],
+                    correct_option="A", justification="QA")
+        return SimpleNamespace(blocked_reason=None, questions=[item, item], ai_provider="test")
+
+    monkeypatch.setattr(pedagogical_retrieval, "retrieve_questions", fill)
+    result = await client.post("/api/v1/simulated-exams", headers=headers,
+        json={"title":"QA parcial", "total_questions": 5, "duration_minutes": 10})
+    assert result.status_code == 201
+    assert calls == [1]
+    items = (await db_session.execute(select(Question).where(
+        Question.statement == "Questão nova somente para o titular"))).scalars().all()
+    assert len(items) == 1
+    assert items[0].taxonomic_metadata["generated_by_user_id"] == str(user.id)
