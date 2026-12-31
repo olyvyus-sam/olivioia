@@ -16,11 +16,29 @@ branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
 
+# Keep non-default modes on downgrade. 025 ignores this backward-compatible
+# extension and its server default covers rows inserted by the old application.
+_PRESERVED = "rip026_preserved_mode"
+
+
+def _columns():
+    columns = {c["name"]: c for c in sa.inspect(op.get_bind()).get_columns("simulated_exams")}
+    if "mode" in columns and _PRESERVED in columns:
+        raise RuntimeError("Ambiguous simulated exam mode columns")
+    for name in ("mode", _PRESERVED):
+        if name in columns:
+            col = columns[name]
+            if (not isinstance(col["type"], sa.VARCHAR) or col["type"].length != 30
+                    or col["nullable"] or (col["default"] or "").split("::")[0] != "'standard'"):
+                raise RuntimeError("Incompatible simulated exam mode column")
+    return columns
+
+
 def upgrade() -> None:
-    bind = op.get_bind()
-    inspector = sa.inspect(bind)
-    columns = {col["name"] for col in inspector.get_columns("simulated_exams")}
-    if "mode" not in columns:
+    columns = _columns()
+    if _PRESERVED in columns:
+        op.alter_column("simulated_exams", _PRESERVED, new_column_name="mode")
+    elif "mode" not in columns:
         op.add_column(
             "simulated_exams",
             sa.Column("mode", sa.String(length=30), nullable=False, server_default="standard"),
@@ -28,8 +46,5 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    bind = op.get_bind()
-    inspector = sa.inspect(bind)
-    columns = {col["name"] for col in inspector.get_columns("simulated_exams")}
-    if "mode" in columns:
-        op.drop_column("simulated_exams", "mode")
+    if "mode" in _columns():
+        op.alter_column("simulated_exams", "mode", new_column_name=_PRESERVED)
