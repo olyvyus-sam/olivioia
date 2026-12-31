@@ -789,7 +789,7 @@ class CatalogPipelineService:
         notice = (await db.execute(
             select(Notification).where(Notification.job_id == job.id).order_by(Notification.created_at.asc()).limit(1)
         )).scalar_one_or_none()
-        if notice:
+        if notice and status_enum != ProcessingJobStatusEnum.COMPLETED:
             notice.message = ui_message
             updated_title = {
                 ProcessingJobStatusEnum.IDENTIFYING: "Identificando cargos e disciplinas",
