@@ -79,7 +79,7 @@ DIRETRIZES MANDATÓRIAS:
             sparse_stmt = (
                 select(DocumentChunk)
                 .join(Document, DocumentChunk.document_id == Document.id)
-                .where(private_document(user_id))
+                .where(private_document(user_id), Document.exam_id == exam_id, Document.official_notice_id.is_(None))
                 .where(or_(*keyword_conditions))
                 .limit(top_k * 2)
             )

@@ -1085,6 +1085,7 @@ async def save_didactic_rehearsal(
     ).scalar_one_or_none()
     if not theme:
         raise HTTPException(status_code=404, detail="Tema didático não encontrado.")
+    await _resolve_active_exam_id(db, current_user, theme.exam_id)
 
     ai_feedback: Dict[str, Any] = {
         "is_pedagogical_estimate": True,

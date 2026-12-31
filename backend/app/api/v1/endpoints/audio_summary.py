@@ -256,7 +256,7 @@ async def synthesize_audio_summary(
     if not speech_text:
         raise HTTPException(status_code=400, detail="Conteúdo vazio para geração de áudio.")
 
-    cache_key = hashlib.sha256(f"{voice_id}::{speech_text}".encode("utf-8")).hexdigest()[:24]
+    cache_key = hashlib.sha256(f"{current_user.id}::{voice_id}::{speech_text}".encode("utf-8")).hexdigest()[:24]
     mp3_path = AUDIO_CACHE_DIR / f"{cache_key}.mp3"
 
     if not mp3_path.exists() or mp3_path.stat().st_size < 500:

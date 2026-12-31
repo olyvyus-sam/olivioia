@@ -1221,7 +1221,8 @@ async def _build_board_xray_from_real_evidence(
                   AND q.review_status IN ('approved', 'validated')
                   AND jsonb_typeof(q.taxonomic_metadata) = 'object'
                   AND NOT (q.taxonomic_metadata ?| array['owner_user_id','generated_by_user_id','source_layer','engine',
-                      'external_id','license_expires_at','revoked_at','expires_at','revoked'])
+                      'external_id','license_expires_at','revoked_at','expires_at','revoked',
+                      'provider_code','visibility','license_status','is_private','user_id'])
                 LIMIT 400
             """),
             {"bpat": f"%{board_clean[:25]}%"},

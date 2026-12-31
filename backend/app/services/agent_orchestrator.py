@@ -181,7 +181,7 @@ class AgentOrchestratorService:
                 stmt_exact = (
                     select(DocumentChunk, Document.title)
                     .join(Document, DocumentChunk.document_id == Document.id)
-                    .where(private_document(user_uuid))
+                    .where(private_document(user_uuid), Document.exam_id.is_(None), Document.official_notice_id.is_(None))
                     .where(or_(*exact_conds))
                     .where(~Document.title.ilike("%Edital Completo%"))
                 )
@@ -211,7 +211,7 @@ class AgentOrchestratorService:
                 stmt = (
                     select(DocumentChunk, Document.title)
                     .join(Document, DocumentChunk.document_id == Document.id)
-                    .where(private_document(user_uuid))
+                    .where(private_document(user_uuid), Document.exam_id.is_(None), Document.official_notice_id.is_(None))
                     .where(or_(*conds))
                     .where(~Document.title.ilike("%Edital Completo%"))
                 )

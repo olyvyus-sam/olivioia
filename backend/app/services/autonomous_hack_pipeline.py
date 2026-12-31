@@ -285,7 +285,7 @@ async def run_autonomous_contest_pipeline(
     official_verif_status = prov_record["7_official_verification_status"]
     provenance_stage = "officially_verified" if official_verif_status == "verified" else "syllabus_validated"
     doc = (
-        await db.execute(select(Document).where(Document.exam_id == exam.id, Document.sha256_hash == edital_info["sha256"]).limit(1))
+        await db.execute(select(Document).where(Document.user_id.is_(None), Document.official_notice_id == notice.id, Document.exam_id == exam.id, Document.sha256_hash == edital_info["sha256"]).limit(1))
     ).scalar_one_or_none()
     if not doc:
         from datetime import datetime, timezone

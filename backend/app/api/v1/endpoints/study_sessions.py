@@ -481,7 +481,7 @@ async def get_study_session_detail(
     from app.models.question import Question
     from app.models.document import DocumentChunk
 
-    q_count_stmt = select(func.count(Question.id))
+    q_count_stmt = select(func.count(Question.id)).where(access.reusable_question(current_user.id), Question.exam_id == plan.exam_id, Question.ssot_snapshot_id == plan.ssot_snapshot_id)
     if item.discipline_id:
         q_count_stmt = q_count_stmt.where(Question.discipline_id == item.discipline_id)
     else:

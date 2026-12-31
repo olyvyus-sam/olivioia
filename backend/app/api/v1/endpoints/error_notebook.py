@@ -1,7 +1,7 @@
 from typing import Any, List, Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import HTTPException, APIRouter, Depends, Query, status
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -201,6 +201,11 @@ async def mark_error_reviewed(
     Marca que a questão já foi revisada sua ÚNICA vez permitida (review_served_count = 1),
     impedindo que volte a aparecer novamente em qualquer revisão futura.
     """
+    attempted = select(QuestionAttempt.id).join(Question, Question.id == QuestionAttempt.question_id).where(
+        QuestionAttempt.user_id == current_user.id, Question.id == question_id,
+        access.reusable_question(current_user.id))
+    if not await db.scalar(attempted):
+        raise HTTPException(404, "Questão indisponível.")
     now_utc = datetime.now(timezone.utc)
     res = await db.execute(
         select(UserQuestionExposure).where(

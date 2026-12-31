@@ -49,10 +49,11 @@ class StudyGuideGeneratorService:
                 f"[{official_source_title or 'Documento oficial verificado'} — pág. {official_source_page or 'n/i'}]\n"
                 f"{official_evidence_excerpt[:2400]}"
             ]
+        from app.services.content_access import private_document
         stmt = (
             select(DocumentChunk, Document.title)
             .join(Document, DocumentChunk.document_id == Document.id)
-            .where(Document.user_id == user_id)
+            .where(private_document(user_id), Document.exam_id.is_(None), Document.official_notice_id.is_(None))
             .where(~Document.title.ilike("%Edital Completo%"))
         )
         if discipline_id:

@@ -106,7 +106,7 @@ async def _ensure_verified_edital_document(
             select(Document).where(
                 Document.exam_id == exam_id,
                 Document.official_notice_id == notice_id,
-                Document.official_verification_status == "verified",
+                Document.user_id.is_(None), Document.official_verification_status == "verified",
             ).limit(1)
         )
     ).scalar_one_or_none()
@@ -180,8 +180,8 @@ async def _ensure_ssot_snapshot(
     where_q = "AND is_quarantined = FALSE" if has_quarantine else ""
     existing = (
         await db.execute(
-            sa_text(f"SELECT id FROM exam_ssot_snapshots WHERE exam_id = :exam_id {where_q} ORDER BY ssot_version DESC LIMIT 1"),
-            {"exam_id": str(exam_id)},
+            sa_text(f"SELECT id FROM exam_ssot_snapshots WHERE exam_id = :exam_id AND position_id IS NOT DISTINCT FROM :position AND notice_id IS NOT DISTINCT FROM :notice {where_q} ORDER BY ssot_version DESC LIMIT 1"),
+            {"exam_id": str(exam_id), "position": position_id, "notice": notice_id},
         )
     ).scalar_one_or_none()
     if existing:
@@ -637,6 +637,8 @@ async def import_ufrn_151_2026(
                 select(Question).where(
                     Question.exam_id == exam.id,
                     Question.content_hash == c_hash,
+                    access.reusable_question(None),
+                    Question.ssot_snapshot_id == ssot_snapshot_id,
                 )
             )
         ).scalar_one_or_none()
@@ -1348,14 +1350,12 @@ async def generate_grounded_simulation(
             "message": "Todas as questões candidatas foram bloqueadas na validação adversarial.",
         }
 
-    snap_id = await _ensure_ssot_snapshot(
-        db,
-        exam_id=exam_id,
-        notice_id=None,
-        position_id=profile.position_id,
-        validated_disciplines=[],
-        rules=profile.evaluation_rules or {},
-    )
+    snapshot = await access.authorial_snapshot(db, user_id, exam_id)
+    if (not snapshot or snapshot["position_id"] != str(profile.position_id)
+            or not snapshot["notice_id"] or snapshot["state"] != "VALIDATED"):
+        return {"ok": False, "blocked_reason": "SYLLABUS_PENDING_VALIDATION",
+                "message": "O contexto do cargo requer validação."}
+    snap_id = UUID(snapshot["snapshot_id"])
     sim_title = title or f"Simulado Fundamentado ({len(validated_ids)} questões) — {profile.edital_number}"
     sim = SimulatedExam(
         ssot_snapshot_id=snap_id,
@@ -1420,6 +1420,12 @@ async def generate_four_week_study_plan_ufrn(
     ]
 
     # Desativa planos anteriores do mesmo concurso/usuário para evitar duplicidade confusa
+    snapshot = await access.authorial_snapshot(db, user_id, exam_id)
+    if (not snapshot or snapshot["position_id"] != str(profile.position_id)
+            or not snapshot["notice_id"] or snapshot["state"] != "VALIDATED"):
+        return {"ok": False, "blocked_reason": "SYLLABUS_PENDING_VALIDATION",
+                "message": "O contexto do cargo requer validação."}
+    snap_id = UUID(snapshot["snapshot_id"])
     old_plans = (
         await db.execute(
             select(StudyPlan).where(
@@ -1432,20 +1438,9 @@ async def generate_four_week_study_plan_ufrn(
     for op_plan in old_plans:
         op_plan.is_active = False
 
-    snap_id = await _ensure_ssot_snapshot(
-        db,
-        exam_id=exam_id,
-        notice_id=None,
-        position_id=profile.position_id,
-        validated_disciplines=[],
-        rules=profile.evaluation_rules or {},
-    )
-    notice_row = (
-        await db.execute(select(ExamNotice).where(ExamNotice.exam_id == exam_id).limit(1))
-    ).scalar_one_or_none()
     plan = StudyPlan(
         ssot_snapshot_id=snap_id,
-        notice_id=notice_row.id if notice_row else None,
+        notice_id=UUID(snapshot["notice_id"]),
         user_id=user_id,
         exam_id=exam_id,
         position_id=profile.position_id,
@@ -1458,8 +1453,8 @@ async def generate_four_week_study_plan_ufrn(
     await db.flush()
 
     plan_discs = (
-        await db.execute(select(Discipline).where(Discipline.notice_id == notice_row.id).order_by(Discipline.order_index.asc()))
-    ).scalars().all() if notice_row else []
+        await db.execute(select(Discipline).where(Discipline.notice_id == UUID(snapshot["notice_id"])).order_by(Discipline.order_index.asc()))
+    ).scalars().all()
     plan_disc_topics = []
     for pd_row in plan_discs:
         ts = (await db.execute(select(Topic).where(Topic.discipline_id == pd_row.id).order_by(Topic.order_index.asc()))).scalars().all()

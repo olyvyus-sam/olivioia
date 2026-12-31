@@ -698,7 +698,11 @@ async def admin_stage_authorial_question(
     if payload.is_third_party_protected:
         raise HTTPException(status_code=403, detail="Proibido enviar questões ou conteúdo bibliográfico de terceiros.")
 
-    q = (await db.execute(select(Question).where(Question.id == payload.internal_question_id))).scalar_one_or_none()
+    from app.services.content_access import reusable_question
+    q = (await db.execute(select(Question).where(
+        Question.id == payload.internal_question_id, reusable_question(None),
+        Question.taxonomic_metadata["question_origin"].as_string() == "inedita_autoral"
+    ))).scalar_one_or_none()
     if q is None:
         raise HTTPException(status_code=404, detail="Questão interna não encontrada na base primária da MOY.")
 

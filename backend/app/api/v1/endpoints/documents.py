@@ -32,7 +32,12 @@ async def process_document_pipeline(
 ):
     """Pipeline assíncrona em background para parsing, chunking e indexação RAG (Qdrant + Postgres)."""
     async with AsyncSessionLocal() as session:
-        stmt = select(Document).where(Document.id == doc_id)
+        stmt = select(Document).where(
+            Document.id == doc_id, Document.user_id == user_id,
+            Document.status == DocumentStatusEnum.PROCESSING,
+            Document.exam_id == parsed_exam_id, Document.discipline_id == parsed_discipline_id,
+            Document.storage_path == str(dest_path), Document.file_type == file_type,
+        )
         res = await session.execute(stmt)
         doc = res.scalar_one_or_none()
         if not doc:
@@ -93,9 +98,9 @@ async def process_document_pipeline(
             logger.info(f"[process_document_pipeline] Documento {doc_id} concluído com sucesso ({len(chunks)} chunks).")
 
         except Exception as exc:
-            logger.exception(f"[process_document_pipeline] Falha na ingestão do documento {doc_id}: {exc}")
+            logger.error("Falha na ingestão (%s)", type(exc).__name__)
             doc.status = DocumentStatusEnum.FAILED
-            doc.error_message = str(exc)
+            doc.error_message = "Falha ao processar documento."
             await session.commit()
 
 

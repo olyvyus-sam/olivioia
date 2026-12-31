@@ -357,7 +357,7 @@ Foco exclusivo em:
                     Document.official_verification_status,
                 )
                 .join(Document, DocumentChunk.document_id == Document.id)
-                .where(private_document(user_id))
+                .where(private_document(user_id), Document.exam_id == exam_id, Document.official_notice_id.is_(None))
                 .where(or_(*exact_conds))
                 .where(~Document.title.ilike("%Edital Completo%"))
             )
@@ -405,7 +405,7 @@ Foco exclusivo em:
                     Document.official_verification_status,
                 )
                 .join(Document, DocumentChunk.document_id == Document.id)
-                .where(private_document(user_id))
+                .where(private_document(user_id), Document.exam_id == exam_id, Document.official_notice_id.is_(None))
                 .where(or_(*conditions))
             )
             if not is_edital_Query:

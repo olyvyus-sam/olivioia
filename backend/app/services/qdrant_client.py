@@ -141,7 +141,8 @@ class QdrantClientService:
         if not filters.get("user_id") or not hits:
             return []
         stmt = select(DocumentChunk, Document).join(Document, Document.id == DocumentChunk.document_id).where(
-            private_document(uuid.UUID(filters["user_id"])),
+            private_document(uuid.UUID(filters["user_id"])), Document.official_notice_id.is_(None),
+            Document.exam_id == (uuid.UUID(filters["exam_id"]) if filters.get("exam_id") else None),
             DocumentChunk.qdrant_point_id.in_([str(h["id"]) for h in hits]))
         for field in ("exam_id", "discipline_id"):
             if field in filters:

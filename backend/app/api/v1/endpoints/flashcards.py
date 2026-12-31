@@ -81,14 +81,14 @@ async def _generate_batch_cards_from_chunks(
     )
     if exam_id:
         chunk_stmt = chunk_stmt.where(
-            Document.id == evidence_document_id,
+            Document.id == evidence_document_id, access.shared_document(),
             Document.exam_id == exam_id,
             Document.official_verification_status == "verified",
             Document.official_notice_id.is_not(None),
         )
     else:
         # Free study uses only personal material outside any contest scope.
-        chunk_stmt = chunk_stmt.where(Document.exam_id.is_(None), Document.official_notice_id.is_(None))
+        chunk_stmt = chunk_stmt.where(access.private_document(user_id), Document.exam_id.is_(None), Document.official_notice_id.is_(None))
     if theme and len(theme.strip()) > 2:
         words = [w for w in re.findall(r"\w+", theme.lower()) if len(w) > 3]
         if words:
@@ -116,13 +116,13 @@ async def _generate_batch_cards_from_chunks(
         )
         if exam_id:
             fallback_stmt = fallback_stmt.where(
-                Document.id == evidence_document_id,
+                Document.id == evidence_document_id, access.shared_document(),
                 Document.exam_id == exam_id,
                 Document.official_notice_id.is_not(None),
                 Document.official_verification_status == "verified",
             )
         else:
-            fallback_stmt = fallback_stmt.where(Document.user_id == user_id, Document.exam_id.is_(None), Document.official_notice_id.is_(None))
+            fallback_stmt = fallback_stmt.where(access.private_document(user_id), Document.exam_id.is_(None), Document.official_notice_id.is_(None))
         rows = list((await db.execute(fallback_stmt)).all())
 
     random.shuffle(rows)

@@ -8,6 +8,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.content_access import reusable_question
 from app.models.question import Question, QuestionAttempt, UserQuestionExposure
 
 _FAKE_PREFIX_RE = re.compile(r"^\s*\[T[óo]pico:[^\]]*\]\s*", re.IGNORECASE)
@@ -44,6 +45,7 @@ async def get_user_excluded_ids_and_signatures(
     att_rows = (
         await db.execute(
             select(QuestionAttempt.question_id, Question.statement)
+            .where(reusable_question(user_id))
             .join(Question, Question.id == QuestionAttempt.question_id)
             .where(QuestionAttempt.user_id == user_id)
         )
@@ -56,6 +58,7 @@ async def get_user_excluded_ids_and_signatures(
     exp_rows = (
         await db.execute(
             select(UserQuestionExposure.question_id, Question.statement)
+            .where(reusable_question(user_id))
             .join(Question, Question.id == UserQuestionExposure.question_id)
             .where(UserQuestionExposure.user_id == user_id)
         )

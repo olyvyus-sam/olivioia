@@ -288,6 +288,42 @@ async def test_full_e2e_intelligence_engine_postgres():
         r_sim_cross = await client.get(f"/api/v1/intelligence/simulations/{sim_id}", headers=h2)
         assert r_sim_cross.status_code == 404
 
+        # Same preparation, another position and another exam, without changing the shared seed.
+        from app.models.catalog import UserExam
+        from app.models.exam import ExamPosition
+        from app.models.question import Question
+        from app.services.content_access import practice_scope, private_origin, reusable_question
+        from sqlalchemy import select as scope_select
+        exam_uuid = uuid.UUID(ufrn_exam_id)
+        async with SessionLocal() as scope_db:
+            enrollment = await scope_db.scalar(scope_select(UserExam).where(
+                UserExam.exam_id == exam_uuid, UserExam.user_id == u1_id))
+            position = await scope_db.get(ExamPosition, enrollment.position_id)
+            other = ExamPosition(notice_id=position.notice_id, title="QA", validation_status="VALIDATED")
+            peer = UserExam(user_id=u2_id, exam_id=exam_uuid, position_id=position.id)
+            scope_db.add_all([other, peer])
+            await scope_db.flush()
+            async def granted(exam):
+                policy = await practice_scope(scope_db, u2_id, exam, historical_bank=True)
+                return await scope_db.scalar(scope_select(Question.id).where(
+                    Question.id == uuid.UUID(sim_data["questions"][0]["id"]), policy))
+            assert await granted(exam_uuid)
+            source = await scope_db.get(Question, uuid.UUID(sim_data["questions"][0]["id"]))
+            private = Question(statement="QA", options_json=[], correct_option="A",
+                ssot_snapshot_id=source.ssot_snapshot_id, topic_id=source.topic_id, discipline_id=source.discipline_id,
+                justification="QA", source_reference="QA", exam_id=exam_uuid,
+                taxonomic_metadata=private_origin(u1_id))
+            scope_db.add(private)
+            await scope_db.flush()
+            for uid, allowed in ((u1_id, True), (u2_id, False)):
+                assert bool(await scope_db.scalar(scope_select(Question.id).where(
+                    Question.id == private.id, reusable_question(uid)))) == allowed
+            peer.position_id = other.id
+            await scope_db.flush()
+            assert not await granted(exam_uuid)
+            assert not await granted(uuid.uuid4())
+            await scope_db.rollback()
+
         # 5. Salvar rascunho (pausar/retomar) com questão de 16 opções (Q01) e de 8 opções (Q03)
         q1_id = sim_data["questions"][0]["id"]  # 16 opções, correta = H
         q2_id = sim_data["questions"][1]["id"]  # 16 opções, correta = D

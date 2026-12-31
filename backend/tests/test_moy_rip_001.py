@@ -663,6 +663,24 @@ async def test_private_material_and_derivatives(db_session):
         assert bool(docs) == expected
         items = await rip.search_internal_questions(db, user_id=student.id, query=token)
         assert {i.source.source_id for i in items} == ({str(public.id), str(own.id)} if expected else {str(public.id)})
+    from app.services.qdrant_client import QdrantClientService
+    from app.api.v1.endpoints.documents import process_document_pipeline
+    from pathlib import Path
+    from sqlalchemy import select
+    pid = await db.scalar(select(DocumentChunk.qdrant_point_id).where(DocumentChunk.document_id == doc.id))
+    await db.commit()
+    async def dense(uid):
+        return await QdrantClientService._authorized(
+            [{"id": pid, "payload": {"text_content": "stale"}}],
+            [{"key": "user_id", "match": {"value": str(uid)}}])
+    assert not await dense(b.id)
+    assert (await dense(a.id))[0]["payload"]["text_content"] == token
+    doc.status = DocumentStatusEnum.PROCESSING
+    await db.commit()
+    await process_document_pipeline(doc.id, Path(doc.storage_path), doc.file_type, None, None, b.id, doc.title)
+    await db.refresh(doc)
+    assert doc.status == DocumentStatusEnum.PROCESSING
+    assert not await dense(a.id)
     doc.status = DocumentStatusEnum.PENDING
     await db.flush()
     assert not await rip.search_internal_documents(db, user_id=a.id, query=token)

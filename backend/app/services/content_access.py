@@ -23,6 +23,8 @@ def reusable_question(user_id, *, attempt=False):
         & ~meta.has_key("revoked_at")
         & ~meta.has_key("expires_at")
         & ~meta.has_key("revoked")
+        & ~meta.has_key("visibility") & ~meta.has_key("license_status")
+        & ~meta.has_key("is_private") & ~meta.has_key("user_id")
     )
     public = (
         Q.is_ai_generated.is_(False)
@@ -30,10 +32,11 @@ def reusable_question(user_id, *, attempt=False):
         & ~meta.has_key("engine")
         & ~meta.has_key("source_layer")
     )
-    internal = public
+    internal = public & ~meta.has_key("provider_code")
     if user_id is not None:
         mine = (owner == str(user_id)) & (~meta.has_key("generated_by_user_id") | (legacy == str(user_id)))
-        internal = internal | (mine & (layer.in_(("internal", "ai_generated")) | ~meta.has_key("source_layer")))
+        private_layer = layer.in_(("internal", "ai_generated")) | ~meta.has_key("source_layer")
+        internal = internal | (mine & private_layer & ~meta.has_key("provider_code"))
     allowed = internal & ~meta.has_key("external_id") & ~meta.has_key("license_expires_at")
     if attempt and user_id is not None:
         # Mirrors are readable only within the owner's original attempt.
@@ -73,15 +76,21 @@ async def practice_scope(db, user_id, exam_id, *, historical_bank=False):
     if not exam_id:
         return (Q.exam_id.is_(None) & Q.ssot_snapshot_id.is_(None)
                 & Q.discipline_id.is_(None) & Q.topic_id.is_(None))
-    snapshot = await get_enrolled_snapshot(db, user_id, exam_id) if user_id else None
+    if historical_bank:
+        snapshot = await authorial_snapshot(db, user_id, exam_id)
+    else:
+        snapshot = await get_enrolled_snapshot(db, user_id, exam_id) if user_id else None
     # The Intelligence Engine also serves curated, non-SSOT historical papers.
     from app.models.catalog import UserExam
     enrolled = select(UserExam.id).where(
         UserExam.user_id == user_id, UserExam.exam_id == exam_id
     ).exists()
     scope = (Q.exam_id == exam_id) & enrolled
-    paper = Q.ssot_snapshot_id.is_(None) & reusable_question(None) if historical_bank else False
-    if not snapshot or not snapshot["readiness_matrix"]["questoes_contextuais"]["allowed"]:
+    paper = False
+    if historical_bank and snapshot and snapshot["state"] == "VALIDATED":
+        paper = (reusable_question(None) & (Q.ssot_snapshot_id == UUID(snapshot["snapshot_id"]))
+                         & (Q.taxonomic_metadata["question_origin"].as_string() == "inedita_autoral"))
+    if not snapshot or not snapshot.get("readiness_matrix", {}).get("questoes_contextuais", {}).get("allowed"):
         return scope & paper
     topics = [UUID(t["id"]) for d in snapshot["official_facts"]["validated_disciplines"]
               for t in d["topics"] if t.get("validation_status") == "VALIDATED"]
@@ -109,3 +118,34 @@ def private_document(user_id):
     return ((D.user_id == user_id) & D.user_id.is_not(None)
             & (D.status == DocumentStatusEnum.COMPLETED)
             & ~D.metadata_payload.has_key("revoked_at") & ~D.metadata_payload.has_key("expires_at"))
+
+
+async def authorial_snapshot(db, user_id, exam_id):
+    """Read-only binding for the pre-existing curated Intelligence Engine collection.
+
+    Never promote legacy material to official SSOT evidence. A newer pending
+    snapshot supersedes a previously approved collection for the same position.
+    """
+    from sqlalchemy import text
+    from app.api.v1.endpoints.context import resolve_user_exam_context, resolve_valid_position_for_notice
+    from app.models.exam import ExamNotice, ExamPosition
+    enrollment = await resolve_user_exam_context(db, user_id, exam_id)
+    if not enrollment or not enrollment.position_id:
+        return None
+    notice = await db.scalar(select(ExamNotice).where(ExamNotice.exam_id == exam_id)
+                             .order_by(ExamNotice.version_sequence.desc()).limit(1))
+    position = await db.get(ExamPosition, enrollment.position_id)
+    if not resolve_valid_position_for_notice(position, notice):
+        return None
+    row = (await db.execute(text("""
+        SELECT id, state, readiness_matrix_json, official_facts_json,
+               to_jsonb(s)->>'is_quarantined' AS quarantined
+        FROM exam_ssot_snapshots s
+        WHERE exam_id=:exam AND notice_id=:notice AND position_id=:position
+        ORDER BY ssot_version DESC LIMIT 1
+    """), dict(exam=exam_id, notice=notice.id, position=position.id))).mappings().first()
+    if not row or row["state"] != "VALIDATED" or row["quarantined"] == "true":
+        return None
+    return dict(snapshot_id=str(row["id"]), position_id=str(position.id), notice_id=str(notice.id),
+                state=row["state"], readiness_matrix=row["readiness_matrix_json"] or {},
+                official_facts=row["official_facts_json"] or {})
