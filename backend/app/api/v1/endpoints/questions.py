@@ -121,7 +121,9 @@ async def get_exams_summary(
 
         disciplines_summary: List[DisciplineSummary] = []
         exam_question_total = 0
+        from app.services.pedagogical_retrieval import reusable_question
         eligibility_filters = [
+            reusable_question(current_user.id),
             Question.exam_id == ex.id,
             Question.is_annulled == False,  # noqa: E712
             Question.answer_changed == False,  # noqa: E712

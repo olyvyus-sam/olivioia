@@ -486,6 +486,8 @@ async def test_simulated_exam_saved_progress_history_review_retry(client: AsyncC
     assert result["correct_count"] == 1
     assert result["incorrect_count"] == 4
     assert result["total_score"] == 20.0
+    duplicate = await client.post(f"/api/v1/simulated-exams/{sim_id}/submit", headers=headers, json={"answers": {str(q.id): "B"}, "time_spent_seconds": 50})
+    assert duplicate.status_code == 409
 
     # Sai dos salvos e entra no histórico
     listed_after = await client.get("/api/v1/simulated-exams", headers=headers)
@@ -545,3 +547,30 @@ async def test_simulated_exam_retry_requires_questions_and_ownership(client: Asy
         json={"answers": {}, "elapsed_seconds": 1},
     )
     assert missing_progress.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_private_pool_and_licensed_mirrors(db_session):
+    from app.api.v1.endpoints.simulated_exams import _base_simulator_question_query
+    from app.models.question import Question
+
+    owner = uuid.uuid4()
+    for layer in ("ai_generated", "external_licensed_cache"):
+        db_session.add(Question(
+            statement="Synthetic QA", options_json=[], correct_option="A",
+            justification="synthetic", source_reference="QA", review_status="validated",
+            taxonomic_metadata={"generated_by_user_id": str(owner), "source_layer": layer},
+        ))
+    await db_session.flush()
+    for uid, count in ((owner, 1), (uuid.uuid4(), 0), (None, 0)):
+        assert len((await db_session.execute(_base_simulator_question_query(None, user_id=uid))).all()) == count
+
+
+@pytest.mark.parametrize("expiry", [None, "invalid", "2000-01-01T00:00:00Z", "2099-01-01T00:00:00"])
+def test_licensed_mirror_requires_valid_expiry(expiry):
+    from fastapi import HTTPException
+    from app.api.v1.endpoints.simulated_exams import _require_available
+
+    with pytest.raises(HTTPException) as exc:
+        _require_available({"source_layer": "external_licensed_cache", "license_expires_at": expiry}, uuid.uuid4())
+    assert exc.value.status_code == 409

@@ -22,9 +22,10 @@ from app.schemas.question import (
 router = APIRouter()
 
 
-def _base_simulator_question_query(exam_id, snapshot_id=None, scoped_topic_ids=None):
+def _base_simulator_question_query(exam_id, snapshot_id=None, scoped_topic_ids=None, *, user_id=None):
     """Build a pool that cannot mix contest artifacts into free-study simulations."""
-    stmt = select(Question.id, Question.discipline_id, Question.statement).where(Question.is_annulled == False, Question.answer_changed == False)  # noqa: E712
+    from app.services.pedagogical_retrieval import reusable_question
+    stmt = select(Question.id, Question.discipline_id, Question.statement).where(reusable_question(user_id), Question.is_annulled == False, Question.answer_changed == False)  # noqa: E712
     if exam_id is not None:
         return stmt.where(
             Question.exam_id == exam_id,
@@ -49,8 +50,22 @@ async def _simulated_exam_context_status(db: AsyncSession, user: User, sim: Simu
     return "current" if snapshot and sim.ssot_snapshot_id == uuid.UUID(snapshot["snapshot_id"]) else "historical"
 
 
+def _require_available(meta, user_id):
+    owner = meta.get("generated_by_user_id")
+    if (owner is not None and owner != str(user_id)) or (meta.get("engine") == "MOY-RIP-001" and not owner):
+        raise HTTPException(409, "Questão indisponível para esta tentativa.")
+    if meta.get("source_layer") == "external_licensed_cache":
+        try:
+            expiry = datetime.fromisoformat(str(meta.get("license_expires_at")).replace("Z", "+00:00"))
+            if expiry.tzinfo is not None and expiry > datetime.now(timezone.utc):
+                return
+        except ValueError:
+            pass
+        raise HTTPException(409, "Licença indisponível para esta questão.")
+
+
 async def _load_questions_with_disciplines(
-    db: AsyncSession, question_ids: List[str]
+    db: AsyncSession, question_ids: List[str], user_id: uuid.UUID
 ) -> List[QuestionRead]:
     if not question_ids:
         return []
@@ -69,22 +84,12 @@ async def _load_questions_with_disciplines(
         .where(Question.id.in_(uuids))
     )
     rows = (await db.execute(stmt)).all()
-    now = datetime.now(timezone.utc)
+    if len(rows) != len(set(uuids)):
+        raise HTTPException(409, "Questão indisponível.")
     by_id = {}
     for q, disc_name in rows:
+        _require_available(q.taxonomic_metadata or {}, user_id)
         meta = q.taxonomic_metadata or {}
-        # Licença da API das Questões: conteúdo externo expirado (> 30 dias) não é servido.
-        if meta.get("source_layer") == "external_licensed_cache":
-            expires_raw = meta.get("license_expires_at")
-            if expires_raw:
-                try:
-                    expires = datetime.fromisoformat(str(expires_raw).replace("Z", "+00:00"))
-                    if expires.tzinfo is None:
-                        expires = expires.replace(tzinfo=timezone.utc)
-                    if expires <= now:
-                        continue
-                except ValueError:
-                    continue
         by_id[str(q.id)] = QuestionRead(
             id=q.id,
             statement=q.statement,
@@ -146,7 +151,7 @@ async def create_simulated_exam(
 
     excluded_ids, excluded_sigs = await get_user_excluded_ids_and_signatures(db, current_user.id)
 
-    base_stmt = _base_simulator_question_query(exam_in.exam_id, snapshot_id, scoped_topic_ids)
+    base_stmt = _base_simulator_question_query(exam_in.exam_id, snapshot_id, scoped_topic_ids, user_id=current_user.id)
     if exam_in.discipline_id:
         base_stmt = base_stmt.where(Question.discipline_id == exam_in.discipline_id)
     if exam_in.difficulty_level:
@@ -157,7 +162,7 @@ async def create_simulated_exam(
         # Fallback para o banco geral caso o filtro específico não tenha questões suficientes
         candidates = (
             await db.execute(
-                _base_simulator_question_query(None)
+                _base_simulator_question_query(None, user_id=current_user.id)
                 .order_by(func.random())
                 .limit(300)
             )
@@ -263,6 +268,7 @@ async def create_simulated_exam(
                     "source_layer": "external_licensed_cache" if is_external else ("ai_generated" if is_ai else "internal"),
                     "provenance": provenance,
                     "engine": "MOY-RIP-001",
+                    "generated_by_user_id": str(current_user.id),
                 }
                 if qitem.get("external_id"):
                     meta["external_id"] = qitem["external_id"]
@@ -270,6 +276,7 @@ async def create_simulated_exam(
                     meta["license_expires_at"] = provenance["license_expires_at"]
                 if is_ai:
                     meta["ai_provider"] = rip_result.ai_provider
+                _require_available(meta, current_user.id)
                 q_row = Question(
                     exam_id=None if (is_ai and exam_in.exam_id is None) else exam_in.exam_id,
                     discipline_id=target_discipline_id,
@@ -363,7 +370,7 @@ async def create_simulated_exam(
     await db.commit()
     await db.refresh(simulated)
 
-    questions_list = await _load_questions_with_disciplines(db, selected_ids)
+    questions_list = await _load_questions_with_disciplines(db, selected_ids, current_user.id)
 
     return SimulatedExamRead(
         id=simulated.id,
@@ -487,6 +494,8 @@ async def review_simulated_exam_attempt(
             .where(Question.id.in_(question_uuids))
         )
     ).all()
+    for question, _ in rows:
+        _require_available(question.taxonomic_metadata or {}, current_user.id)
     q_map = {str(q.id): (q, d_name or "Conhecimentos Gerais") for q, d_name in rows}
     attempt_rows = (
         await db.execute(
@@ -555,7 +564,7 @@ async def get_simulated_exam_for_test(
     if not sim:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Simulado não encontrado.")
 
-    questions_list = await _load_questions_with_disciplines(db, sim.question_ids or [])
+    questions_list = await _load_questions_with_disciplines(db, sim.question_ids or [], current_user.id)
     return SimulatedExamRead(
         id=sim.id,
         title=sim.title,
@@ -581,7 +590,7 @@ async def save_simulated_exam_progress(
     """Salva rascunho de respostas/tempo para retomada posterior (autosave)."""
     sim = (
         await db.execute(
-            select(SimulatedExam).where(
+            select(SimulatedExam).with_for_update().where(
                 SimulatedExam.id == simulated_id,
                 SimulatedExam.user_id == current_user.id,
             )
@@ -642,10 +651,13 @@ async def retry_simulated_exam(
     if not (original.question_ids or []):
         raise HTTPException(status_code=409, detail="Simulado original não possui questões para refazer.")
 
+    if await _simulated_exam_context_status(db, current_user, original) == "historical":
+        raise HTTPException(409, "Contexto histórico disponível somente para consulta.")
+    questions_list = await _load_questions_with_disciplines(db, original.question_ids, current_user.id)
     clone = SimulatedExam(
         user_id=current_user.id,
-        exam_id=None,  # treino pedagógico livre: não vincula a snapshot imutável de outro contexto
-        ssot_snapshot_id=None,
+        exam_id=original.exam_id,
+        ssot_snapshot_id=original.ssot_snapshot_id,
         title=f"{original.title} (Nova tentativa)",
         total_questions=len(original.question_ids),
         duration_minutes=original.duration_minutes,
@@ -656,7 +668,6 @@ async def retry_simulated_exam(
     db.add(clone)
     await db.commit()
     await db.refresh(clone)
-    questions_list = await _load_questions_with_disciplines(db, clone.question_ids or [])
     return SimulatedExamRead(
         id=clone.id,
         title=clone.title,
@@ -664,7 +675,7 @@ async def retry_simulated_exam(
         duration_minutes=clone.duration_minutes,
         questions=questions_list,
         created_at=clone.created_at,
-        context_status="free_study",
+        context_status=await _simulated_exam_context_status(db, current_user, clone),
         mode=clone.mode or "standard",
         status=clone.status,
         answers_draft={},
@@ -706,7 +717,7 @@ async def submit_simulated_exam(
     """
     sim = (
         await db.execute(
-            select(SimulatedExam).where(
+            select(SimulatedExam).with_for_update().where(
                 SimulatedExam.id == simulated_id,
                 SimulatedExam.user_id == current_user.id,
             )
@@ -715,6 +726,8 @@ async def submit_simulated_exam(
     if not sim:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Simulado não encontrado.")
     context_status = await _simulated_exam_context_status(db, current_user, sim)
+    if sim.status == "completed":
+        raise HTTPException(409, "Simulado já concluído.")
     if context_status == "historical":
         raise HTTPException(
             status_code=409,
@@ -728,12 +741,8 @@ async def submit_simulated_exam(
         except Exception:
             continue
 
-    if not sim_q_uuids:
-        for qid in submission.answers.keys():
-            try:
-                sim_q_uuids.append(uuid.UUID(str(qid)))
-            except Exception:
-                continue
+    if not sim_q_uuids or len(set(sim_q_uuids)) != len(sim.question_ids):
+        raise HTTPException(409, "Caderno inconsistente.")
 
     rows = (
         await db.execute(
@@ -742,6 +751,8 @@ async def submit_simulated_exam(
             .where(Question.id.in_(sim_q_uuids))
         )
     ).all()
+    for question, _ in rows:
+        _require_available(question.taxonomic_metadata or {}, current_user.id)
     q_map = {str(q.id): (q, d_name or "Conhecimentos Gerais") for q, d_name in rows}
 
     # Proteção contra distorção de cronômetro ocioso (máx 2x a duração oficial da prova)
@@ -753,6 +764,8 @@ async def submit_simulated_exam(
     breakdown: Dict[str, Dict[str, Any]] = {}
     review_items: List[Dict[str, Any]] = []
 
+    if len(q_map) != len(sim_q_uuids):
+        raise HTTPException(409, "Caderno incompleto.")
     ordered_ids = [str(u) for u in sim_q_uuids if str(u) in q_map]
     per_q_time = max(1, sanitized_time // max(1, len(ordered_ids)))
 

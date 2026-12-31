@@ -48,6 +48,16 @@ from app.models.document import Document, DocumentChunk
 from app.models.question import Question
 from app.services.pedagogical_reference_corpus import get_curated_pedagogical_evidence
 
+def reusable_question(user_id):
+    """General pools never redistribute licensed mirrors or orphaned RIP rows."""
+    owner = Question.taxonomic_metadata["generated_by_user_id"].as_string()
+    layer = Question.taxonomic_metadata["source_layer"].as_string()
+    engine = Question.taxonomic_metadata["engine"].as_string()
+    public = owner.is_(None) & engine.is_distinct_from("MOY-RIP-001")
+    allowed = public if user_id is None else public | (owner == str(user_id))
+    return allowed & layer.is_distinct_from("external_licensed_cache")
+
+
 logger = logging.getLogger(__name__)
 
 # Metadados de origem (MOY-RIP-001 §9) — valores canônicos exibidos na interface.
@@ -292,7 +302,7 @@ class PedagogicalRetrievalOrchestrator:
             snapshot = None
             if position_id is None and user_id is not None and notice_id is None:
                 snapshot = await get_enrolled_snapshot(db, user_id, exam_id)
-            if snapshot is None:
+            else:
                 snapshot = await get_latest_ssot_snapshot(
                     db,
                     exam_id,
@@ -516,11 +526,7 @@ class PedagogicalRetrievalOrchestrator:
             Question.review_status == "validated",
             Question.is_annulled == False,  # noqa: E712
         )
-        owner = Question.taxonomic_metadata["generated_by_user_id"].astext
-        if user_id is not None:
-            stmt = stmt.where(owner.is_(None) | (owner == str(user_id)))
-        else:
-            stmt = stmt.where(owner.is_(None))
+        stmt = stmt.where(reusable_question(user_id), Question.answer_changed.is_(False))
         if exam_id is not None:
             stmt = stmt.where(Question.exam_id == exam_id)
         if discipline_id is not None:
@@ -608,8 +614,15 @@ class PedagogicalRetrievalOrchestrator:
     ) -> PedagogicalRetrievalResult:
         """Pipeline níveis 1→4 para recursos conceituais (resumo/flashcard/guia)."""
         query = f"{topic_title} {discipline_name or ''}".strip()
+        context = await self.resolve_official_context(
+            db,
+            exam_id=exam_id,
+            user_id=user_id,
+            discipline_name=discipline_name,
+            topic_title=topic_title,
+        )
         cache_key = hashlib.sha256(
-            f"{user_id}|{exam_id}|{discipline_id}|{_fold(query)}".encode("utf-8")
+            f"{user_id}|{exam_id}|{context.get('snapshot_id')}|{discipline_id}|{official_topic!r}|{limit}|{_fold(query)}".encode("utf-8")
         ).hexdigest()
         cached = _study_cache.get(cache_key)
         if cached and (time.monotonic() - cached[0]) < _STUDY_CACHE_TTL_SECONDS:
@@ -626,13 +639,6 @@ class PedagogicalRetrievalOrchestrator:
             )
             return result
 
-        context = await self.resolve_official_context(
-            db,
-            exam_id=exam_id,
-            user_id=user_id,
-            discipline_name=discipline_name,
-            topic_title=topic_title,
-        )
         evidence: List[RetrievedEvidence] = []
         sources_used: List[str] = []
         warnings: List[str] = list(context.get("warnings") or [])
