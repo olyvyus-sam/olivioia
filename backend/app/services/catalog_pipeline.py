@@ -791,12 +791,14 @@ class CatalogPipelineService:
         )).scalar_one_or_none()
         if notice:
             notice.message = ui_message
-            notice.title = {
+            updated_title = {
                 ProcessingJobStatusEnum.IDENTIFYING: "Identificando cargos e disciplinas",
                 ProcessingJobStatusEnum.RESEARCHING: "Pesquisando documentos complementares oficiais",
                 ProcessingJobStatusEnum.VALIDATING_OUTPUT: "Validando conteúdo programático",
                 ProcessingJobStatusEnum.NEEDS_REVIEW: "Documento complementar necessário",
-            }.get(status_enum, "Edital recebido e em processamento")
+            }.get(status_enum)
+            if updated_title:
+                notice.title = updated_title
         db.add(
             ProcessingJobEvent(
                 job_id=job.id,
@@ -1384,13 +1386,6 @@ class CatalogPipelineService:
             }
             job.completed_at = datetime.now(timezone.utc)
 
-            await cls._record_stage(
-                db, job, ProcessingJobStatusEnum.COMPLETED, 8,
-                "Plano de estudos concluído." if user_plan else "Edital recebido. O conteúdo oficial aguarda validação.",
-                details=job.result_metadata,
-                duration_ms=elapsed_ms,
-            )
-
             if user_plan:
                 notification_title = "Seu plano de estudos está pronto!"
                 notification_message = "Seu plano de estudos está disponível para o cargo selecionado."
@@ -1435,7 +1430,13 @@ class CatalogPipelineService:
                     title=notification_title, message=notification_message,
                     action_label=action_label, action_url=action_url,
                 ))
-            await db.commit()
+            await db.flush()
+            await cls._record_stage(
+                db, job, ProcessingJobStatusEnum.COMPLETED, 8,
+                "Plano de estudos concluído." if user_plan else "Edital recebido. O conteúdo oficial aguarda validação.",
+                details=job.result_metadata,
+                duration_ms=elapsed_ms,
+            )
             return job
 
         except Exception as exc:

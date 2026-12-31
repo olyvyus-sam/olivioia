@@ -83,14 +83,19 @@ async def _register_and_login(client, prefix: str):
     return email, {"Authorization": f"Bearer {token}", "X-CSRF-Token": csrf}
 
 
-async def _seed_test_question() -> None:
+async def _seed_test_question(email: str) -> None:
     if not TEST_DATABASE_URL:
         raise RuntimeError("MOY_TEST_DATABASE_URL não configurada para o teste isolado de entitlements.")
     _assert_isolated_test_database(TEST_DATABASE_URL)
     eng = create_async_engine(TEST_DATABASE_URL, poolclass=NullPool)
     try:
         async with eng.begin() as conn:
-            await conn.execute(text("DELETE FROM questions WHERE source_reference = :source"), {"source": "fixture de teste isolada"})
+            uid = (await conn.execute(text("SELECT id FROM users WHERE email = :e"), {"e": email})).scalar_one()
+            await conn.execute(text("""
+                DELETE FROM questions
+                WHERE source_reference = :source
+                  AND taxonomic_metadata->>'owner_user_id' = :uid_text
+            """), {"source": "fixture de teste isolada", "uid_text": str(uid)})
             await conn.execute(text("""
                 INSERT INTO questions (
                     id, question_type, difficulty_level, statement, options_json,
@@ -103,10 +108,12 @@ async def _seed_test_question() -> None:
                     'Fixture isolada de teste: 2 + 2 = ?',
                     jsonb_build_array(jsonb_build_object('key', 'A', 'text', '3'), jsonb_build_object('key', 'B', 'text', '4')), 'B',
                     'Soma aritmética usada somente para validar o endpoint de simulados.',
-                    '{}'::jsonb, 'fixture de teste isolada', 'Aplicação', false,
-                    false, false, '{}'::jsonb, 'validated', NOW(), NOW()
+                    '{}'::jsonb, 'fixture de teste isolada', 'Aplicação', true,
+                    false, false,
+                    jsonb_build_object('owner_user_id', CAST(:uid_text AS text), 'source_layer', 'ai_generated'),
+                    'validated', NOW(), NOW()
                 )
-            """))
+            """), {"uid_text": str(uid)})
     finally:
         await eng.dispose()
 
@@ -150,10 +157,10 @@ def isolated_candidate_services():
 @pytest.mark.usefixtures("moy_test_legal_documents")
 @pytest.mark.asyncio
 async def test_plan_entitlements_trimestral_semestral_anual():
-    await _seed_test_question()
     async with AsyncClient(base_url=BASE_URL, timeout=20.0) as client:
         # 1. TRIMESTRAL enforcement
         email_tri, hdr_tri = await _register_and_login(client, "trimestral")
+        await _seed_test_question(email_tri)
         await _set_user_plan(email_tri, "TRIMESTRAL", 90)
 
         ent_r = await client.get("/api/v1/subscriptions/my-entitlements", headers=hdr_tri)
@@ -216,6 +223,7 @@ async def test_plan_entitlements_trimestral_semestral_anual():
 
         # 2. SEMESTRAL enforcement
         email_sem, hdr_sem = await _register_and_login(client, "semestral")
+        await _seed_test_question(email_sem)
         await _set_user_plan(email_sem, "SEMESTRAL", 180)
 
         ent_sem_r = await client.get("/api/v1/subscriptions/my-entitlements", headers=hdr_sem)
@@ -241,6 +249,7 @@ async def test_plan_entitlements_trimestral_semestral_anual():
 
         # 3. ANUAL enforcement + 30d pause/resume
         email_anu, hdr_anu = await _register_and_login(client, "anual")
+        await _seed_test_question(email_anu)
         await _set_user_plan(email_anu, "ANUAL", 365)
 
         ent_anu_r = await client.get("/api/v1/subscriptions/my-entitlements", headers=hdr_anu)
