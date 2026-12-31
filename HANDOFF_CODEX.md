@@ -1,3 +1,19 @@
+# C.R — NO-GO para D e E
+
+misscat · /home/olyvyus/moy/staging/rip002cr-bde3b39/work
+https://github.com/olyvyus-sam/olivioia.git · feat/moy-rip-002-d-universalizacao
+Referência publicada de C verificada em bde3b39d4af0c14af2742ed8f276c6cd10a0944b.
+O registro local pós-push de C permanece preservado no checkout de origem.
+467 testes existentes passaram; um cenário adicional de isolamento falhou.
+Relatório docs/moy/MOY_RIP_002_CR.md. Evidências, manifesto e backup na raiz pai.
+
+Prompt de retomada:
+Retome MOY-RIP-002-C.R no worktree indicado. Confira SHA256SUMS e leia
+review-private.md no misscat. Corrija o isolamento pedagógico identificado,
+execute o cenário adicional com dois alunos e a matriz completa, obtenha revisão
+independente e emita novo parecer. Não iniciar D nem E antes da liberação.
+Preserve produção, /gestao, branch C e trabalhos paralelos.
+
 # MOY-RIP-002-C — checkpoint de 31/12/2026
 
 misscat, /home/olyvyus/moy/staging/rip002c-6a0e565/work
