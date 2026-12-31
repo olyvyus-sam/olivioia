@@ -1217,6 +1217,7 @@ async def _build_board_xray_from_real_evidence(
                 JOIN exam_boards eb ON eb.id = q.board_id
                 LEFT JOIN disciplines d ON d.id = q.discipline_id
                 WHERE eb.name ILIKE :bpat
+                  AND (q.paper_id IS NOT NULL OR length(trim(q.official_exam_name)) > 0)
                   AND q.is_ai_generated IS FALSE AND NOT q.is_annulled AND NOT q.answer_changed
                   AND q.review_status IN ('approved', 'validated')
                   AND jsonb_typeof(q.taxonomic_metadata) = 'object'

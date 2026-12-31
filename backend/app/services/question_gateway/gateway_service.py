@@ -102,7 +102,7 @@ class MoyQuestionGatewayService:
         safe_params = {
             k: v
             for k, v in (query_params or {}).items()
-            if "key" not in k.lower() and "token" not in k.lower() and "secret" not in k.lower()
+            if k in {"size", "page", "certo_ou_errado", "anulada", "desatualizada"} and isinstance(v, (int, bool))
         }
         log = QuestionProviderAuditLog(
             provider_code=provider_code,

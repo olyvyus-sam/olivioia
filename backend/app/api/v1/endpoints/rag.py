@@ -1,5 +1,5 @@
 from typing import Annotated
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import get_current_user
@@ -26,20 +26,12 @@ async def query_tutor_rag(
     """
     await access_control_service.enforce_active_access(db, current_user)
 
-    target_exam_id = request.exam_id
-    target_pos_id = None
-
-    # Se não informado explicitamente, recupera o contexto ativo do estudante
-    if not target_exam_id:
-        active_ue = (
-            await db.execute(
-                select(UserExam)
-                .where(UserExam.user_id == current_user.id, UserExam.is_primary == True)
-            )
-        ).scalars().first()
-        if active_ue:
-            target_exam_id = active_ue.exam_id
-            target_pos_id = active_ue.position_id
+    from app.api.v1.endpoints.context import resolve_user_exam_context
+    active = await resolve_user_exam_context(db, current_user.id, request.exam_id)
+    if request.exam_id and not active:
+        raise HTTPException(404, "Concurso indisponível.")
+    target_exam_id = active.exam_id if active else None
+    target_pos_id = active.position_id if active else None
 
     result = await rag_engine.execute_hybrid_rag(
         db=db,

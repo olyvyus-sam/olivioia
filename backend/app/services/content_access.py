@@ -28,6 +28,7 @@ def reusable_question(user_id, *, attempt=False):
     )
     public = (
         Q.is_ai_generated.is_(False)
+        & (Q.paper_id.is_not(None) | (func.length(func.trim(Q.official_exam_name)) > 0))
         & ~meta.has_key("generated_by_user_id") & ~meta.has_key("owner_user_id")
         & ~meta.has_key("engine")
         & ~meta.has_key("source_layer")
@@ -102,6 +103,7 @@ async def practice_scope(db, user_id, exam_id, *, historical_bank=False):
 def shared_document():
     from app.models.document import Document as D
     return ((D.official_verification_status == "verified") & D.official_notice_id.is_not(None)
+            & D.metadata_payload["source_authority"].as_string().is_distinct_from("material_autoral_secundario_verificado")
             & D.metadata_payload["is_shared_catalog"].as_boolean().is_(True)
             & ~D.metadata_payload.has_key("revoked_at") & ~D.metadata_payload.has_key("expires_at"))
 

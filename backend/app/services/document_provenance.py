@@ -142,6 +142,10 @@ def is_document_pedagogically_eligible(
     """
     metadata = getattr(doc, "metadata_payload", None) or {}
     prov = metadata.get("provenance") or {}
+    if metadata.get("source_authority") == "material_autoral_secundario_verificado":
+        return False
+    if "revoked_at" in metadata or "expires_at" in metadata:
+        return False
     category = metadata.get("doc_category")
     doc_position = metadata.get("position_id")
 

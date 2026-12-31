@@ -654,7 +654,8 @@ async def test_private_material_and_derivatives(db_session):
     own = question(private_origin(a.id))
     assert "generated_by_user_id" not in own.taxonomic_metadata
     public = question({}, False)
-    db.add_all([public, own, question({}), question({"revoked_at":"QA"}, False),
+    public.official_exam_name = "QA"
+    db.add_all([public, own, question({}), question({}, False), question({"revoked_at":"QA"}, False),
                 question({"source_layer":"external_redacted"}, False)])
     await db.flush()
     rip = PedagogicalRetrievalOrchestrator()

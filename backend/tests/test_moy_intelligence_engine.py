@@ -318,6 +318,17 @@ async def test_full_e2e_intelligence_engine_postgres():
             for uid, allowed in ((u1_id, True), (u2_id, False)):
                 assert bool(await scope_db.scalar(scope_select(Question.id).where(
                     Question.id == private.id, reusable_question(uid)))) == allowed
+            from app.services.content_access import authorial_snapshot
+            from app.services.moy_intelligence_engine import _plan_topics
+            from app.models.exam import Topic
+            binding = await authorial_snapshot(scope_db, u2_id, exam_uuid)
+            pairs = await _plan_topics(scope_db, exam_uuid, binding)
+            assert pairs
+            foreign = Topic(discipline_id=pairs[0][0], title="QA", order_index=-1,
+                            scope_position_id=other.id, validation_status="VALIDATED")
+            scope_db.add(foreign)
+            await scope_db.flush()
+            assert await _plan_topics(scope_db, exam_uuid, binding) == pairs
             peer.position_id = other.id
             await scope_db.flush()
             assert not await granted(exam_uuid)

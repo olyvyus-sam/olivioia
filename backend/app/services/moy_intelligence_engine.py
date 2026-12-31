@@ -1386,6 +1386,35 @@ async def generate_grounded_simulation(
     }
 
 
+async def _plan_topics(db, exam_id, snapshot):
+    from sqlalchemy import or_, tuple_
+    from app.models.exam import PositionDiscipline as Link
+    pairs = [(UUID(d["id"]), UUID(t["id"]))
+             for d in snapshot["official_facts"].get("validated_disciplines", [])
+             for t in d.get("topics", []) if t.get("validation_status") == "VALIDATED"]
+    notice = UUID(snapshot["notice_id"])
+    position = UUID(snapshot["position_id"])
+    # An authorial revision plan may use only already approved questions in
+    # the enrolled collection. It does not consume a pending document.
+    approved = select(Question.id).where(
+        access.reusable_question(None), Question.exam_id == exam_id,
+        Question.ssot_snapshot_id == UUID(snapshot["snapshot_id"]),
+        Question.discipline_id == Discipline.id, Question.topic_id == Topic.id,
+        Question.taxonomic_metadata["question_origin"].as_string() == "inedita_autoral",
+        Question.review_status == "approved").correlate(Discipline, Topic).exists()
+    stmt = (select(Discipline.id, Topic.id)
+            .join(Topic, Topic.discipline_id == Discipline.id)
+            .join(Link, Link.discipline_id == Discipline.id)
+            .where(Link.exam_id == exam_id, Link.notice_id == notice, Link.position_id == position,
+                   Discipline.notice_id == notice, Discipline.validation_status == "VALIDATED",
+                   Topic.validation_status == "VALIDATED", approved,
+                   or_(Topic.scope_position_id == position,
+                       Topic.scope_position_id.is_(None) & (Link.validation_status == "VALIDATED")),
+                   tuple_(Discipline.id, Topic.id).in_(pairs))
+            .order_by(Discipline.order_index, Topic.order_index, Topic.id))
+    return (await db.execute(stmt)).all()
+
+
 async def generate_four_week_study_plan_ufrn(
     db: AsyncSession,
     *,
@@ -1426,6 +1455,10 @@ async def generate_four_week_study_plan_ufrn(
         return {"ok": False, "blocked_reason": "SYLLABUS_PENDING_VALIDATION",
                 "message": "O contexto do cargo requer validação."}
     snap_id = UUID(snapshot["snapshot_id"])
+    plan_disc_topics = await _plan_topics(db, exam_id, snapshot)
+    if not plan_disc_topics:
+        return {"ok": False, "blocked_reason": "SYLLABUS_PENDING_VALIDATION",
+                "message": "Nenhum tópico validado para o cargo."}
     old_plans = (
         await db.execute(
             select(StudyPlan).where(
@@ -1444,7 +1477,7 @@ async def generate_four_week_study_plan_ufrn(
         user_id=user_id,
         exam_id=exam_id,
         position_id=profile.position_id,
-        title=f"Plano Estratégico 4 Ciclos — {profile.edital_number}",
+        title=f"Plano autoral de 4 ciclos — {profile.edital_number}",
         hours_per_day=round(session_minutes / 60.0, 2),
         days_per_week=days_per_week,
         is_active=True,
@@ -1452,14 +1485,6 @@ async def generate_four_week_study_plan_ufrn(
     db.add(plan)
     await db.flush()
 
-    plan_discs = (
-        await db.execute(select(Discipline).where(Discipline.notice_id == UUID(snapshot["notice_id"])).order_by(Discipline.order_index.asc()))
-    ).scalars().all()
-    plan_disc_topics = []
-    for pd_row in plan_discs:
-        ts = (await db.execute(select(Topic).where(Topic.discipline_id == pd_row.id).order_by(Topic.order_index.asc()))).scalars().all()
-        for t_row in ts:
-            plan_disc_topics.append((pd_row.id, t_row.id))
     start_day = date.today()
     items_created = 0
     for c in cycles:
