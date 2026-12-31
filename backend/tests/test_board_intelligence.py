@@ -177,7 +177,7 @@ async def test_official_questions_exist_in_db():
 
 
 @pytest.mark.asyncio
-async def test_api_bancas_returns_200():
+async def test_api_bancas_returns_200(moy_test_legal_documents):
     from httpx import AsyncClient
     from test_plan_entitlements import (
         BASE_URL, _assert_isolated_test_api, _register_and_login, _seed_bancadna_usage,

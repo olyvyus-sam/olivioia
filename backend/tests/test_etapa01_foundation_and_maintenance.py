@@ -13,7 +13,7 @@ from app.core.database import AsyncSessionLocal
 from app.core.security import get_password_hash
 from app.main import app
 from app.models.admin_audit import AdminAuditLog
-from app.models.control_center import AdminSession, MaintenanceHistory, MaintenanceScopeState
+from app.models.control_center import AdminRoleAssignment, AdminSession, MaintenanceHistory, MaintenanceScopeState
 from app.models.user import User, UserRoleEnum
 from app.services.maintenance_service import invalidate_maintenance_cache
 
@@ -33,7 +33,14 @@ async def _create_user(role: UserRoleEnum, prefix: str = "etapa01") -> tuple[str
         db.add(u)
         await db.commit()
         await db.refresh(u)
-        return email, password, u.id
+        created_id = u.id
+        if role == UserRoleEnum.ADMIN and prefix in {"superadmin", "maint_admin", "prec_admin"}:
+            # RBAC now defaults to readonly, independently of the email prefix.
+            db.add(AdminRoleAssignment(
+                user_id=u.id, rbac_role="superadmin", reason="Isolated maintenance QA",
+            ))
+            await db.commit()
+        return email, password, created_id
 
 
 async def _reset_all_maintenance_scopes() -> None:

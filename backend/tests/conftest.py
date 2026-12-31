@@ -135,13 +135,11 @@ async def seeded_free_study_questions():
     from sqlalchemy import func, select
 
     async with AsyncSessionLocal() as db:
-        existing = int((await db.execute(
-            select(func.count()).select_from(Question).where(
-                Question.exam_id.is_(None),
-                Question.topic_id.is_(None),
-                Question.ssot_snapshot_id.is_(None),
-            )
-        )).scalar() or 0)
+        # The other tests may have left five private questions. Count only
+        # free, shared rows actually eligible for the new student's pool.
+        from app.api.v1.endpoints.simulated_exams import _base_simulator_question_query
+        pool = _base_simulator_question_query(None).subquery()
+        existing = await db.scalar(select(func.count()).select_from(pool))
         if existing < 5:
             for idx in range(existing, 5):
                 db.add(Question(

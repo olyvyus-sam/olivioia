@@ -7,6 +7,7 @@ from urllib.parse import urlparse
 import pytest
 from httpx import AsyncClient
 from sqlalchemy import text
+from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
@@ -52,9 +53,24 @@ async def _auth_request(client, path, **kwargs):
 async def _register_and_login(client, prefix: str):
     email = f"qa_{prefix}_{uuid.uuid4().hex[:8]}@olivio.com.br"
     password = "QaStrongPassword@2026"
-    reg = await _auth_request(client,
-        "/api/v1/auth/register",
-        json={"email": email, "password": password, "full_name": f"QA {prefix.upper()}", "cpf": _synthetic_valid_cpf(), "accepted_terms": True},
+    response = await client.get("/api/v1/privacy/documents/for-consent")
+    assert response.status_code == 200
+    documents = response.json()
+    assert set(documents) == {"terms_of_use", "privacy_policy"}
+    presented = {
+        kind: {field: doc[field] for field in ("id", "version", "content_sha256")}
+        for kind, doc in documents.items()
+    }
+    reg = await _auth_request(
+        client, "/api/v1/auth/register",
+        json={
+            "email": email,
+            "password": password,
+            "full_name": f"QA {prefix.upper()}",
+            "cpf": _synthetic_valid_cpf(),
+            "accepted_terms": True,
+            "presented_documents": presented,
+        },
     )
     assert reg.status_code in (200, 201), reg.text
     login = await _auth_request(client,
@@ -117,12 +133,23 @@ async def _set_user_plan(email: str, plan_code: str, days: int = 90):
         await eng.dispose()
 
 
+@pytest.fixture(autouse=True)
+def isolated_candidate_services():
+    if TEST_DATABASE_URL:
+        _assert_isolated_test_database(TEST_DATABASE_URL)
+    if BASE_URL:
+        _assert_isolated_test_api(BASE_URL)
+    if not BASE_URL or not TEST_DATABASE_URL:
+        pytest.skip("Requer API e banco PostgreSQL descartáveis.")
+    from app.core.database import engine
+
+    if engine.url != make_url(TEST_DATABASE_URL):
+        raise RuntimeError("A API de teste e as fixtures precisam compartilhar o banco isolado.")
+
+
+@pytest.mark.usefixtures("moy_test_legal_documents")
 @pytest.mark.asyncio
 async def test_plan_entitlements_trimestral_semestral_anual():
-    if not BASE_URL or not TEST_DATABASE_URL:
-        pytest.skip("Configure MOY_TEST_API_BASE_URL e MOY_TEST_DATABASE_URL para serviço PostgreSQL isolado.")
-    _assert_isolated_test_database(TEST_DATABASE_URL)
-    _assert_isolated_test_api(BASE_URL)
     await _seed_test_question()
     async with AsyncClient(base_url=BASE_URL, timeout=20.0) as client:
         # 1. TRIMESTRAL enforcement
@@ -363,12 +390,9 @@ async def _release_user_reservations(email: str) -> None:
         await eng.dispose()
 
 
+@pytest.mark.usefixtures("moy_test_legal_documents")
 @pytest.mark.asyncio
 async def test_plan_features_backend_matrix_intelligence_and_bancas():
-    if not BASE_URL or not TEST_DATABASE_URL:
-        pytest.skip("Configure MOY_TEST_API_BASE_URL e MOY_TEST_DATABASE_URL para serviço PostgreSQL isolado.")
-    _assert_isolated_test_database(TEST_DATABASE_URL)
-    _assert_isolated_test_api(BASE_URL)
     random_board = uuid.uuid4()
     async with AsyncClient(base_url=BASE_URL, timeout=30.0) as client:
         # Sem autenticação: bloqueado em /intelligence, /bancas e /banca-dna
@@ -494,12 +518,9 @@ async def test_plan_features_backend_matrix_intelligence_and_bancas():
         assert r.status_code == 404, r.text
 
 
+@pytest.mark.usefixtures("moy_test_legal_documents")
 @pytest.mark.asyncio
 async def test_bancadna_quota_consumption_exhaustion_isolation_and_concurrency():
-    if not BASE_URL or not TEST_DATABASE_URL:
-        pytest.skip("Configure MOY_TEST_API_BASE_URL e MOY_TEST_DATABASE_URL para serviço PostgreSQL isolado.")
-    _assert_isolated_test_database(TEST_DATABASE_URL)
-    _assert_isolated_test_api(BASE_URL)
     random_board = uuid.uuid4()
     async with (
         AsyncClient(base_url=BASE_URL, timeout=30.0) as client_a,
@@ -614,12 +635,9 @@ async def test_bancadna_quota_consumption_exhaustion_isolation_and_concurrency()
         assert await _pending_reservations(email_c) == 0
 
 
+@pytest.mark.usefixtures("moy_test_legal_documents")
 @pytest.mark.asyncio
 async def test_antigravity_audit_fixes_audio_mindmap_expired_and_stale_reservation():
-    if not BASE_URL or not TEST_DATABASE_URL:
-        pytest.skip("Configure MOY_TEST_API_BASE_URL e MOY_TEST_DATABASE_URL para serviço PostgreSQL isolado.")
-    _assert_isolated_test_database(TEST_DATABASE_URL)
-    _assert_isolated_test_api(BASE_URL)
     async with AsyncClient(base_url=BASE_URL, timeout=30.0) as client:
         # 1. audio_summaries: bloqueado em TRIAL, TRIMESTRAL e SEMESTRAL
         email_tri, hdr_tri = await _register_and_login(client, "audit_tri")
@@ -710,13 +728,10 @@ async def test_antigravity_audit_fixes_audio_mindmap_expired_and_stale_reservati
             await eng.dispose()
 
 
+@pytest.mark.usefixtures("moy_test_legal_documents")
 @pytest.mark.asyncio
 async def test_item27_full_history_preserved_across_expiration_and_reactivation():
     """Item 27: compara registros por aluno em todas as categorias antes da expiração e após reativação."""
-    if not BASE_URL or not TEST_DATABASE_URL:
-        pytest.skip("Configure MOY_TEST_API_BASE_URL e MOY_TEST_DATABASE_URL para serviço PostgreSQL isolado.")
-    _assert_isolated_test_database(TEST_DATABASE_URL)
-    _assert_isolated_test_api(BASE_URL)
 
     async with (
         AsyncClient(base_url=BASE_URL, timeout=30.0) as client_a,

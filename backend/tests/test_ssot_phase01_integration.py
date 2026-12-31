@@ -649,7 +649,11 @@ async def test_external_program_missing_or_not_pertinent_stays_pending_and_fails
                 "notice_id": str(notice_id), "title": "Não liberar plano",
             })
             assert blocked_plan.status_code == 422, blocked_plan.text
-            assert blocked_plan.json()["detail"]["code"] == "SYLLABUS_PENDING_VALIDATION"
+            detail = blocked_plan.json()["detail"]
+            assert detail["code"] == "CRITICAL_DEPENDENCY_OPEN"
+            assert detail["mode"] == "blocked_critical_dependency"
+            assert detail["position_id"] == str(position.id)
+            assert detail["notice_id"] == str(notice_id)
             notice = (await db.scalars(select(Notification).where(
                 Notification.user_id == _test_owner_id, Notification.exam_id == exam_id,
             ).order_by(Notification.created_at.desc()))).first()
@@ -1200,7 +1204,9 @@ async def test_t08_general_snapshot_does_not_authorize_pending_position():
             with pytest.raises(HTTPException) as exc_info:
                 await enforce_module_readiness(db, exam.id, "cronograma", position_id=pos_b.id)
             assert exc_info.value.status_code == 422
-            assert exc_info.value.detail["code"] == "SYLLABUS_PENDING_VALIDATION"
+            assert exc_info.value.detail["code"] == "POSITION_INVALIDATED"
+            assert exc_info.value.detail["position_id"] == str(pos_b.id)
+            assert exc_info.value.detail["notice_id"] == str(notice.id)
     finally:
         if exam_id:
             await _cleanup_exam(exam_id, board_id)
@@ -2258,6 +2264,11 @@ async def test_real_multipage_pdf_review_links_topics_to_each_position(monkeypat
                 Document.official_notice_id == notice_id
             ))).one()
             assert document.official_verification_status == "pending"
+            assert not _official_document_matches_scope(document, notice_id, None)
+            assert not await db.scalar(select(func.count()).select_from(PositionDiscipline).where(
+                PositionDiscipline.notice_id == notice_id,
+                PositionDiscipline.validation_status == "VALIDATED",
+            ))
             await catalog_pipeline_service.review_document_origin(
                 db, exam_id=exam_id, document_id=document.id,
                 reviewer_id=_test_owner_id,
@@ -2456,8 +2467,6 @@ async def test_real_multipage_pdf_review_links_topics_to_each_position(monkeypat
                 )
                 db.add(attempt)
                 await db.commit()
-                owner.role = UserRoleEnum.ADMIN
-                await db.commit()
                 supplement_pdf = _synthetic_pdf([
                     "UNIVERSIDADE TESTE", "EDITAL Nº 151/2026", "Programa de Prova",
                     "Conteúdo programático", "Cargo: Auditor", "Disciplina: Língua Portuguesa",
@@ -2488,10 +2497,21 @@ async def test_real_multipage_pdf_review_links_topics_to_each_position(monkeypat
                     document_security, "safe_fetch_pdf_from_url",
                     AsyncMock(return_value=(supplement_pdf, "https://universidade.example/programa.pdf")),
                 )
-                verified_response = await client.post(
-                    f"/api/v1/catalog/exams/{exam_id}/documents/{pending_id}/verify-origin",
-                    json={"source_url": "https://universidade.example/programa.pdf"},
-                )
+                from test_etapa02_essential_management import _mk_user, _complete_admin_mfa_and_csrf
+
+                route = f"/api/v1/catalog/exams/{exam_id}/documents/{pending_id}/verify-origin"
+                payload = {"source_url": "https://universidade.example/programa.pdf"}
+                assert (await client.post(route, json=payload)).status_code == 401
+                email, password, _ = await _mk_user(UserRoleEnum.ADMIN, "rip_review", rbac_role="academic_manager")
+                student_override = app.dependency_overrides.pop(get_current_user)
+                try:
+                    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as admin:
+                        login = await admin.post("/api/v1/auth/admin/login", json={"email": email, "password": password})
+                        assert login.status_code == 200
+                        headers = await _complete_admin_mfa_and_csrf(admin, login)
+                        verified_response = await admin.post(route, json=payload, headers=headers)
+                finally:
+                    app.dependency_overrides[get_current_user] = student_override
                 assert verified_response.status_code == 200, verified_response.text
                 assert verified_response.json()["validated_topics_from_document"] > 0, verified_response.json()
                 verified_snapshot = await get_latest_ssot_snapshot(
@@ -2532,8 +2552,6 @@ async def test_real_multipage_pdf_review_links_topics_to_each_position(monkeypat
                 assert refreshed_plan.json()["ssot_snapshot_id"] == verified_snapshot["snapshot_id"]
                 assert any("Amostragem de auditoria" in item["title"] for item in refreshed_plan.json()["items"])
 
-                owner.role = UserRoleEnum.STUDENT
-                await db.commit()
 
                 enrollment.position_id = analyst_position.id
                 await db.commit()
@@ -3385,7 +3403,12 @@ async def test_pre_etapa01_base_upgrade_preserves_commercial_and_academic_record
         after = await snapshot_rows()
         assert after == before
         async with engine.connect() as connection:
-            assert await connection.scalar(text("SELECT version_num FROM alembic_version")) == "015"
+            config = Config()
+            config.set_main_option("script_location", str(root / "backend" / "alembic"))
+            expected_head = ScriptDirectory.from_config(config).get_current_head()
+            assert expected_head == "027_contract_schema"
+            versions = (await connection.scalars(text("SELECT version_num FROM alembic_version"))).all()
+            assert versions == [expected_head]
             assert await connection.scalar(text("SELECT count(*) FROM subscription_plans")) == 1
             assert await connection.scalar(text("SELECT count(*) FROM subscriptions")) == 1
             assert await connection.scalar(text("SELECT count(*) FROM subscription_events")) == 1

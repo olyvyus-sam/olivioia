@@ -762,7 +762,7 @@ def _official_document_matches_scope(
     if doc.status != DocumentStatusEnum.COMPLETED:
         return False
     return is_document_pedagogically_eligible(
-        doc, notice_id=notice_id, position_id=position_id, require_official_shared=False
+        doc, notice_id=notice_id, position_id=position_id, require_official_shared=True
     )
 
 

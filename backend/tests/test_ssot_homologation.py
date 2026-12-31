@@ -393,6 +393,9 @@ async def test_contextual_simulated_exam_never_uses_the_general_pool(monkeypatch
     monkeypatch.setitem(app.dependency_overrides, get_current_user, lambda: user)
     monkeypatch.setitem(app.dependency_overrides, get_db, lambda: db)
 
+    # Model the empty provider boundary, not the SSOT or database scope checks.
+    rip = AsyncMock(return_value=SimpleNamespace(questions=[], blocked_reason="INSUFFICIENT_SOURCES"))
+    monkeypatch.setattr("app.services.pedagogical_retrieval.pedagogical_retrieval.retrieve_questions", rip)
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
         response = await client.post("/api/v1/simulated-exams", json={
             "exam_id": str(exam_id), "position_id": str(position_id), "notice_id": str(notice_id),
@@ -401,6 +404,11 @@ async def test_contextual_simulated_exam_never_uses_the_general_pool(monkeypatch
 
     assert response.status_code == 404
     assert readiness.await_args.kwargs["notice_id"] == notice_id
+    rip.assert_awaited_once()
+    assert rip.await_args.kwargs["exam_id"] == exam_id
+    assert str(rip.await_args.kwargs["snapshot_id"]) == snapshot["snapshot_id"]
+    assert rip.await_args.kwargs["user_id"] == user.id
+    assert rip.await_args.kwargs["internal_pool"] == []
     db.execute.assert_awaited_once()
     statement = db.execute.await_args.args[0]
     assert [topic_id] in statement.compile().params.values()

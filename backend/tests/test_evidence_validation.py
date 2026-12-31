@@ -346,7 +346,8 @@ def test_e02_public_reference_excerpts_have_independent_page_bound_oracles():
 
 def test_essential_fields_move_from_pending_to_evidence_backed_and_keep_other_tools_available():
     exam_id, notice_id = uuid4(), uuid4()
-    position = SimpleNamespace(id=uuid4(), title="Auditor Federal", specialty=None)
+    position = SimpleNamespace(id=uuid4(), title="Auditor Federal", specialty=None, test_stages={}, education_level=None,
+                               requirements=None, salary_raw=None, position_code=None, vacancies_direct=None)
     pending = _extract_essential_field_evidence([], {}, exam_id, None, notice_id, 1)
     assert pending["remuneracao"]["status"] == "PENDING"
     doc = SimpleNamespace(
@@ -389,7 +390,8 @@ def test_essential_fields_keep_unknown_position_scope_pending_and_isolate_same_p
     pages = {doc.id: {1: page}}
     unknown = _extract_essential_field_evidence([doc], pages, exam_id, None, notice_id, 1)
     assert unknown["remuneracao"]["status"] != "VALIDATED"
-    auditor = SimpleNamespace(id=uuid4(), title="Auditor Federal", specialty=None)
+    auditor = SimpleNamespace(id=uuid4(), title="Auditor Federal", specialty=None, test_stages={}, education_level=None,
+                               requirements=None, salary_raw=None, position_code=None, vacancies_direct=None)
     auditor_facts = _extract_essential_field_evidence([doc], pages, exam_id, auditor, notice_id, 1)
     assert auditor_facts["remuneracao"]["status"] == "VALIDATED"
     assert auditor_facts["remuneracao"]["value"] == "R$ 12.000,00"
@@ -466,7 +468,8 @@ def test_supported_modality_combinations_preserve_field_states_and_tool_specific
 
 def test_essential_fields_extract_workload_and_vacancies_only_with_position_evidence():
     exam_id, notice_id = uuid4(), uuid4()
-    position = SimpleNamespace(id=uuid4(), title="Técnico Administrativo", specialty=None)
+    position = SimpleNamespace(id=uuid4(), title="Técnico Administrativo", specialty=None, test_stages={}, education_level=None,
+                               requirements=None, salary_raw=None, position_code=None, vacancies_direct=None)
     doc = SimpleNamespace(
         id=uuid4(), sha256_hash="c" * 64, official_source_url="https://orgao.gov.br/edital.pdf",
         official_verification_status="verified", total_pages=1, metadata_payload={},

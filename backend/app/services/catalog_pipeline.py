@@ -2103,7 +2103,6 @@ class CatalogPipelineService:
             human_review_status="not_reviewed",
             is_synthetic=_is_syn_comp,
         )
-        doc.official_notice_id = target_notice.id
         doc.metadata_payload = {
             **doc.metadata_payload,
             "notice_id": str(target_notice.id),

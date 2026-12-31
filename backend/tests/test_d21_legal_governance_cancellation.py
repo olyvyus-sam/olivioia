@@ -4,12 +4,8 @@ import uuid
 import pytest
 import pytest_asyncio
 from sqlalchemy import select
-from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
-from sqlalchemy.ext.compiler import compiles
-from sqlalchemy.pool import StaticPool
-
-from app.core.database import Base
+from sqlalchemy.ext.asyncio import AsyncSession
+from app.core.database import engine
 from app.models.admin_audit import AdminAuditLog
 from app.models.subscription import (
     AccessEntitlement,
@@ -33,40 +29,18 @@ from app.services.legal_documents import (
 )
 
 
-# Este módulo usa um SQLite isolado apenas para as tabelas necessárias ao ciclo
-# de cancelamento; JSONB é mapeado para JSON somente neste banco de teste.
-@compiles(JSONB, "sqlite")
-def _compile_jsonb_sqlite(element, compiler, **kw):
-    return "JSON"
-
-
-_D21_TABLES = (
-    "users",
-    "subscription_plans",
-    "subscriptions",
-    "access_entitlements",
-    "subscription_events",
-    "admin_audit_logs",
-    "subscription_cancellation_requests",
-)
-
-
 @pytest_asyncio.fixture
 async def d21_db():
-    engine = create_async_engine(
-        "sqlite+aiosqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
-    tables = [Base.metadata.tables[name] for name in _D21_TABLES]
-    async with engine.begin() as conn:
-        await conn.run_sync(lambda sync_conn: Base.metadata.create_all(sync_conn, tables=tables))
-    factory = async_sessionmaker(bind=engine, class_=AsyncSession, expire_on_commit=False)
-    async with factory() as session:
-        yield session
-    async with engine.begin() as conn:
-        await conn.run_sync(lambda sync_conn: Base.metadata.drop_all(sync_conn, tables=tables))
-    await engine.dispose()
+    # Run commits inside savepoints. No table creation/drop against shared metadata.
+    if engine.url.host != "127.0.0.1" or engine.url.database != "olivio_ci":
+        pytest.fail("D21 requires disposable olivio_ci PostgreSQL on loopback")
+    async with engine.connect() as conn:
+        tx = await conn.begin()
+        try:
+            async with AsyncSession(bind=conn, expire_on_commit=False, join_transaction_mode="create_savepoint") as db:
+                yield db
+        finally:
+            await tx.rollback()
 
 
 def test_d21_legal_drafts_are_unpublished_hashed_and_preserve_moy_contract_sha():
