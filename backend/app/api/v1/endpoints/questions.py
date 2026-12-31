@@ -3,7 +3,7 @@ import re
 import unicodedata
 from typing import Annotated, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from app.api.deps import get_current_user
@@ -120,6 +120,13 @@ async def get_exams_summary(
         total_chunks = sum(d.total_chunks or 0 for d in docs)
 
         disciplines_summary: List[DisciplineSummary] = []
+        exam_question_total = 0
+        eligibility_filters = [
+            Question.exam_id == ex.id,
+            Question.is_annulled == False,  # noqa: E712
+            Question.answer_changed == False,  # noqa: E712
+            Question.review_status == "validated",
+        ]
         enrollment = (await db.scalars(select(UserExam).where(
             UserExam.user_id == current_user.id, UserExam.exam_id == ex.id,
         ))).one_or_none()
@@ -128,9 +135,36 @@ async def get_exams_summary(
             snapshot = await get_latest_ssot_snapshot(
                 db, ex.id, position_id=enrollment.position_id, auto_compute=True,
             )
-            for disc in snapshot["official_facts"]["validated_disciplines"]:
+            validated_disciplines = snapshot["official_facts"]["validated_disciplines"]
+            snapshot_uuid = uuid.UUID(str(snapshot["snapshot_id"]))
+            validated_topic_uuids = {
+                uuid.UUID(str(topic["id"]))
+                for disc in validated_disciplines
+                for topic in (disc.get("topics") or [])
+                if topic.get("validation_status") == "VALIDATED"
+            }
+            # Contagem real alinhada ao pool de criação de simulado (snapshot + tópicos validados).
+            count_rows = []
+            if validated_topic_uuids:
+                count_rows = (
+                    await db.execute(
+                        select(Question.discipline_id, func.count(Question.id))
+                        .where(
+                            *eligibility_filters,
+                            Question.ssot_snapshot_id == snapshot_uuid,
+                            Question.topic_id.in_(validated_topic_uuids),
+                        )
+                        .group_by(Question.discipline_id)
+                    )
+                ).all()
+            questions_by_discipline = {
+                str(disc_id): int(count) for disc_id, count in count_rows if disc_id is not None
+            }
+            for disc in validated_disciplines:
                 disc_docs = [d for d in docs if str(d.id) == disc["evidence_document_id"]]
                 d_chunks = sum(d.total_chunks or 0 for d in disc_docs)
+                disc_questions = questions_by_discipline.get(str(disc["id"]), 0)
+                exam_question_total += disc_questions
                 disciplines_summary.append(
                     DisciplineSummary(
                         id=uuid.UUID(disc["id"]),
@@ -140,8 +174,18 @@ async def get_exams_summary(
                         topics=[topic["title"] for topic in disc["topics"][:10]],
                         documents_count=len(disc_docs),
                         chunks_count=d_chunks,
+                        questions_count=disc_questions,
                     )
                 )
+        else:
+            exam_question_total = int(
+                (
+                    await db.execute(
+                        select(func.count(Question.id)).where(*eligibility_filters)
+                    )
+                ).scalar_one()
+                or 0
+            )
 
         result.append(
             ExamIngestedSummary(
@@ -154,6 +198,7 @@ async def get_exams_summary(
                 total_documents=total_docs,
                 total_chunks=total_chunks,
                 disciplines=disciplines_summary,
+                total_questions=exam_question_total,
             )
         )
 

@@ -32,6 +32,8 @@ class QuestionRead(BaseModel):
     official_exam_name: Optional[str] = None
     discipline_name: Optional[str] = None
     created_at: datetime
+    question_origin: Optional[str] = None
+    source_reference: Optional[str] = None
 
     class Config:
         from_attributes = True
@@ -79,9 +81,18 @@ class SimulatedExamRead(BaseModel):
     questions: List[QuestionRead] = []
     created_at: datetime
     context_status: str = "historical"
+    mode: str = "standard"
+    status: str = "in_progress"
+    answers_draft: Dict[str, str] = {}
+    elapsed_seconds: int = 0
 
     class Config:
         from_attributes = True
+
+
+class SimulatedExamProgressUpdate(BaseModel):
+    answers: Dict[str, str] = {}
+    elapsed_seconds: int = Field(0, ge=0, le=24 * 3600)
 
 
 class SimulatedExamSubmit(BaseModel):
@@ -133,6 +144,7 @@ class DisciplineSummary(BaseModel):
     topics: List[str]
     documents_count: int
     chunks_count: int
+    questions_count: int = 0
 
 
 class ExamIngestedSummary(BaseModel):
@@ -145,3 +157,5 @@ class ExamIngestedSummary(BaseModel):
     total_documents: int
     total_chunks: int
     disciplines: List[DisciplineSummary]
+    # Contagem real de questões elegíveis (mesmo critério do pool de simulados).
+    total_questions: int = 0

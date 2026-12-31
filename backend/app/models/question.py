@@ -114,6 +114,7 @@ class SimulatedExam(Base, UUIDMixin, TimestampMixin, SSOTArtifactMixin):
         UUID(as_uuid=True), ForeignKey("study_plan_items.id", ondelete="SET NULL"), nullable=True, index=True
     )
     question_format: Mapped[str] = mapped_column(String(30), default="multipla_escolha_5", nullable=False)
+    mode: Mapped[str] = mapped_column(String(30), default="standard", server_default="standard", nullable=False)
     answers_draft: Mapped[dict] = mapped_column(JSONB, default=dict, nullable=False)
     assertion_judgments_draft: Mapped[dict] = mapped_column(JSONB, default=dict, nullable=False)
     status: Mapped[str] = mapped_column(String(30), default="in_progress", nullable=False)

@@ -84,9 +84,41 @@ async def purge_expired_cache(db: AsyncSession, provider_code: str | None = None
     if provider_code:
         stmt = stmt.where(ExternalQuestionCache.provider_code == provider_code)
     result = await db.execute(stmt)
+    purged_cache = int(result.rowcount or 0)
+
+    # MOY-RIP-001 / Cláusula 2 (cache máximo 30 dias): questões externas espelhadas
+    # no banco interno para composição de simulados também são eliminadas ao expirar.
+    from app.models.question import Question
+
+    purged_mirrors = 0
+    try:
+        mirror_rows = (
+            await db.execute(
+                select(Question).where(
+                    Question.taxonomic_metadata["source_layer"].astext == "external_licensed_cache"
+                )
+            )
+        ).scalars().all()
+        for row in mirror_rows:
+            expires_raw = (row.taxonomic_metadata or {}).get("license_expires_at")
+            if not expires_raw:
+                continue
+            try:
+                expires = datetime.fromisoformat(str(expires_raw).replace("Z", "+00:00"))
+            except ValueError:
+                continue
+            if expires.tzinfo is None:
+                expires = expires.replace(tzinfo=timezone.utc)
+            if expires <= now:
+                await db.delete(row)
+                purged_mirrors += 1
+    except Exception:
+        purged_mirrors = 0
+
     await db.commit()
     return {
-        "purged_count": int(result.rowcount or 0),
+        "purged_count": purged_cache,
+        "purged_mirrored_questions": purged_mirrors,
         "purged_at": now.isoformat(),
         "scope": "expired_only",
         "provider_code": provider_code or "all",

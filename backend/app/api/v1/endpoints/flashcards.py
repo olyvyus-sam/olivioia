@@ -176,6 +176,35 @@ async def _generate_batch_cards_from_chunks(
             theme_label = topic_official_title
             context_block = wrap_untrusted_document_block(context_block)
 
+        # MOY-RIP-001: sem material didático suficiente no acervo imediato, recupera
+        # evidências autorizadas (acervo interno, questões comentadas e corpus público)
+        # antes de gerar os flashcards. O edital não é a única fonte possível.
+        if len(context_snippets) < 2:
+            try:
+                from app.services.pedagogical_retrieval import pedagogical_retrieval
+
+                rip_study = await pedagogical_retrieval.collect_study_evidence(
+                    db,
+                    user_id=user_id,
+                    topic_title=theme_label,
+                    discipline_name=None,
+                    exam_id=exam_id,
+                    discipline_id=discipline_id,
+                    official_topic=official_topic,
+                    limit=6,
+                )
+                if rip_study.evidence:
+                    rip_blocks = [f"[{ev.title}]\n{ev.text[:700]}" for ev in rip_study.evidence[:4]]
+                    base_block = "" if context_block.startswith("Tema do edital") else context_block
+                    combined_block = "\n\n".join(([base_block] if base_block else []) + rip_blocks)
+                    context_block = (
+                        wrap_untrusted_document_block(combined_block)
+                        if (exam_id and official_topic)
+                        else combined_block
+                    )
+            except Exception:
+                pass
+
         fc_system = (
             "Você é o especialista em repetição espaçada (FSRS) da MOY. "
             "Gere flashcards inéditos, objetivos, academicamente rigorosos e de alto valor para concursos públicos. "
