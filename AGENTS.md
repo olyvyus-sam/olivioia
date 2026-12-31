@@ -105,3 +105,13 @@ Antes de analisar ou alterar código, leia também `ARCHITECTURE_AND_UX_RULES.md
     e push tecnicamente seguros, confirme a sincronização e encerre preventivamente.
 30. É proibido esgotar a sessão até 0% sem preservação do trabalho; uma etapa parcial
     documentada e recuperável é preferível à perda de alterações.
+
+## Transferência operacional entre agentes
+
+31. Antes de operar, Codex, OpenCode e Antigravity registram host real, diretório
+    de trabalho, URL oficial, branch, SHA de referência e caminho persistente dos
+    artefatos. O misscat é a referência central de continuidade operacional da MOY.
+32. Em ambiente local ou isolado, transfira os artefatos ao misscat ou repositório
+    oficial antes de declarar conclusão. Registre no HANDOFF_CODEX.md os caminhos,
+    SHAs, checksums e instruções de verificação pelo destinatário. Se a transferência
+    falhar, preserve o checkpoint e declare o bloqueio. Mantêm-se as regras 25–30.

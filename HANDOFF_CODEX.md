@@ -1,3 +1,15 @@
+# MOY-RIP-002-B — continuidade no misscat
+
+- Origem oficial https://github.com/olyvyus-sam/olivioia.git. Recuperado em
+  /home/olyvyus/moy/staging/rip002b-verificacao-WOljYHoH/repo, misscat.
+- Pacote /home/olyvyus/moy/handoff/moy-rip-002-a, sha256sum -c SHA256SUMS
+  17/17, três bundles completos, git fsck --full limpo. 353 entradas conferidas.
+- fix/moy-rip-002-reconciliacao publicada em 3b0d7bdfc0efc1c940d85c0a7dc81a077594204d.
+  Correções em fix/moy-rip-002-b-isolation. Os caminhos e bloqueios abaixo são
+  históricos do Acer. Não usar o origin do bundle como destino de publicação.
+- NO-GO. A base 4ca9b9d não contém 022–025. C depende de integração revisada.
+  Evidências e worktree qa em ../ (relativo a repo). Não promover para main.
+
 # HANDOFF_CODEX.md — MOY-RIP-002-A (reconciliação Git + transferência)
 
 ## Estado atual (fonte da verdade)
