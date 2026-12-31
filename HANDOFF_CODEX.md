@@ -1,3 +1,38 @@
+# MOY-SEC-RIP-001 — checkpoint de segurança (31/12/2026)
+
+Worktree: `/home/olyvyus/moy/staging/sec-rip-001-c1494e0/work` (misscat)
+Branch: `fix/moy-sec-rip-001-isolamento-pedagogico`
+Base: `c1494e013c83af3008c52488a3cbce015f245ddd`
+SHA de implementação: `c51a603c29e212ef7a3982778dc2689368dc06be` (o commit de documentação é o HEAD seguinte da branch; confirmar com `git rev-parse HEAD`).
+Estado: worktree limpo, sem push/merge/deploy, sem alteração de produção; nenhuma outra branch/worktree modificada.
+
+## Entregas
+
+- 8 commits locais de segurança/documentação sobre a base (`ecf027d`, `d9e016f`, `909fc15`, `ae1921e`, `9166bd2`, `74918b7`, `c268807`, `c51a603`).
+- Itens 02, 03, 05, 06, 08, 09 e 11 corrigidos/testados; regressões da suíte anterior resolvidas.
+- `docs/moy/MOY_SEC_RIP_001.md` e `docs/moy/MOY_SEC_RIP_001_MATRIZ_SEGURANCA.md` criados.
+- `AGENTS.md` atualizado com regras permanentes de isolamento pedagógico.
+- Documentos de continuidade em `/home/olyvyus/moy/auditoria/MOY-SEC-RIP-001/` (local e misscat) atualizados.
+- Bundle inicial `sec-rip-001-ae1921e.bundle` (SHA-256 `11fb282648eb62d74bfb432c1a8deff7083bce66cae9ec14c97c3f92361a1ba4`) e bundle final `sec-rip-001-final.bundle` na raiz `/home/olyvyus/moy/staging/sec-rip-001-c1494e0/`; verificação em `MOY-SEC-RIP-001_EVIDENCIAS.md`.
+
+## Validação real
+
+- Backend oficial (`bash scripts/qa/rip002c.sh suite`): 473 coletados/executados/aprovados (core 364 + ssot 56 + commercial 53), 0 falhas, 0 ignorados. Duas execuções completas consecutivas passaram em `c268807`; execução final revalidada no HEAD após documentação.
+- Frontend: Vitest 59/59; `tsc --noEmit` exit 0.
+- Reconciliação 467 x 470 x 473 registrada em `docs/moy/MOY_SEC_RIP_001.md`.
+
+## Recomendação e próximo passo
+
+Implementação e evidências do executor estão prontas para auditoria independente. O executor NÃO declara homologação independente nem GO. O Codex deve revisar `c1494e0..HEAD`, conferir o bundle final, repetir os testes se necessário e emitir parecer GO/NO-GO antes de qualquer push, merge ou deploy.
+
+Prompt de retomada:
+
+```text
+Retome MOY-SEC-RIP-001 em /home/olyvyus/moy/staging/sec-rip-001-c1494e0/work (branch fix/moy-sec-rip-001-isolamento-pedagogico, HEAD atual da branch). Leia docs/moy/MOY_SEC_RIP_001.md, docs/moy/MOY_SEC_RIP_001_MATRIZ_SEGURANCA.md, HANDOFF_CODEX.md, AGENTS.md e os quatro documentos em /home/olyvyus/moy/auditoria/MOY-SEC-RIP-001/. Confira o bundle final e as evidências, faça auditoria independente de c1494e0..HEAD e emita parecer GO/NO-GO. Não faça push, merge ou deploy sem autorização explícita. Não reabra trabalho de outras branches/worktrees.
+```
+
+As seções abaixo são o histórico anterior preservado.
+
 # C.R — NO-GO para D e E
 
 misscat · /home/olyvyus/moy/staging/rip002cr-bde3b39/work

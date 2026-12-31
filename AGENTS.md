@@ -115,3 +115,14 @@ Antes de analisar ou alterar código, leia também `ARCHITECTURE_AND_UX_RULES.md
     oficial antes de declarar conclusão. Registre no HANDOFF_CODEX.md os caminhos,
     SHAs, checksums e instruções de verificação pelo destinatário. Se a transferência
     falhar, preserve o checkpoint e declare o bloqueio. Mantêm-se as regras 25–30.
+
+## MOY-SEC-RIP-001 — Isolamento pedagógico e segurança do acervo (regra permanente)
+
+33. Toda leitura, contagem, ranking ou geração de questões deve passar pela política central de `backend/app/services/content_access.py` (`reusable_question`, `authorial_question`, `simulation_question`, `practice_scope`, `require_available`, `shared_document`, `private_document`, `live_cache`). Não criar consultas paralelas que ignorem titularidade, licença, revogação ou escopo de concurso/cargo.
+34. Conteúdo autoral (`question_origin=inedita_autoral`, `is_official_exam_question=false`, `source_authority=material_autoral_secundario_verificado`) nunca é conteúdo público nem evidência oficial. Só pode ser servido em `practice_scope` histórico autorizado ou em simulado próprio vinculado ao snapshot correspondente; `shared_document`/`document_provenance` devem continuar rejeitando material autoral como oficial.
+35. `owner_user_id` é a titularidade canônica para conteúdo privado. O fallback legado `generated_by_user_id` só pode ser aceito quando não houver conflito com `owner_user_id`; não afrouxar filtros para acomodar fixture ou dado legado.
+36. Submissão de simulado/atividade deve validar todas as questões originais antes de persistir tentativa. Incompletude ou questão indisponível retorna conflito (409), sem gravar tentativa parcial nem consumir cota.
+37. A cota BancaDNA/Raio-X conta apenas gerações BancaDNA/IA com reserva (`generated_by_user_id` em questão de IA ou `GeneratedBancaQuestion`). Derivados de flashcard, prática comum e conteúdo apenas consultado não podem consumir essa cota.
+38. Caminhos de leitura do acervo/SSOT não podem consolidar, revalidar, criar snapshot ou alterar estado do concurso; operações de escrita devem ser explícitas em endpoints de comando.
+39. Vínculos documentais não verificados devem permanecer no PostgreSQL como `LEGACY_UNVERIFIED`/pendentes e não podem ser promovidos por material autoral. Falta de evidência oficial mantém comportamento fail-closed e transparente.
+40. Alterações nessa área exigem regressões em `backend/tests/test_moy_rip_001.py` (ou equivalente), execução em PostgreSQL descartável, documentação em `docs/moy/MOY_SEC_RIP_001*.md` e auditoria independente antes de homologação ou publicação.
