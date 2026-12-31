@@ -510,6 +510,7 @@ async def search_question_bank(
         .outerjoin(Exam, Exam.id == Question.exam_id)
         .where(Question.is_annulled == False)  # noqa: E712
     )
+    base = base.where(await access.practice_scope(db, current_user.id, exam_id))
     if q and q.strip():
         term = f"%{q.strip()}%"
         base = base.where(Question.statement.ilike(term))

@@ -111,8 +111,7 @@ async def select_questions_hybrid(
         Question.is_annulled == False,  # noqa: E712
         Question.review_status == "approved",
     )
-    if req.exam_id:
-        stmt = stmt.where(Question.exam_id == req.exam_id)
+    stmt = stmt.where(await access.practice_scope(db, req.user_id, req.exam_id, historical_bank=True))
     if req.ssot_snapshot_id:
         stmt = stmt.where(Question.ssot_snapshot_id == req.ssot_snapshot_id)
     if req.discipline_id:
@@ -214,7 +213,7 @@ async def select_questions_hybrid(
     need = req.quantity - len(result.items)
     cache_stmt = select(ExternalQuestionCache).where(
         ExternalQuestionCache.provider_code == req.provider_code,
-        ExternalQuestionCache.expires_at > now,
+        access.live_cache(),
         ExternalQuestionCache.validation_status == "valid",
         ExternalQuestionCache.is_annulled == False,  # noqa: E712
     )
@@ -285,7 +284,8 @@ async def select_questions_hybrid(
             for q in page_res.items:
                 if len(result.items) >= req.quantity:
                     break
-                if q.validation_status != "valid" or q.is_annulled:
+                if (q.validation_status != "valid" or q.is_annulled or q.is_rectified or q.is_outdated
+                        or not q.expires_at or q.expires_at <= now):
                     continue
                 if q.external_id in seen_external_ids or q.content_hash in seen_hashes:
                     continue

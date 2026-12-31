@@ -1220,7 +1220,7 @@ async def _build_board_xray_from_real_evidence(
                   AND q.is_ai_generated IS FALSE AND NOT q.is_annulled AND NOT q.answer_changed
                   AND q.review_status IN ('approved', 'validated')
                   AND jsonb_typeof(q.taxonomic_metadata) = 'object'
-                  AND NOT (q.taxonomic_metadata ?| array['generated_by_user_id','source_layer','engine',
+                  AND NOT (q.taxonomic_metadata ?| array['owner_user_id','generated_by_user_id','source_layer','engine',
                       'external_id','license_expires_at','revoked_at','expires_at','revoked'])
                 LIMIT 400
             """),

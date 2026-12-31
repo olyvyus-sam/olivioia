@@ -14,6 +14,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.content_access import private_document
 from app.services import content_access as access
 from app.models.adaptive import Flashcard, FlashcardStateEnum, StudyPlan, StudyPlanItem
 from app.models.document import Document, DocumentChunk
@@ -180,7 +181,7 @@ class AgentOrchestratorService:
                 stmt_exact = (
                     select(DocumentChunk, Document.title)
                     .join(Document, DocumentChunk.document_id == Document.id)
-                    .where(Document.user_id == user_uuid)
+                    .where(private_document(user_uuid))
                     .where(or_(*exact_conds))
                     .where(~Document.title.ilike("%Edital Completo%"))
                 )
@@ -210,7 +211,7 @@ class AgentOrchestratorService:
                 stmt = (
                     select(DocumentChunk, Document.title)
                     .join(Document, DocumentChunk.document_id == Document.id)
-                    .where(Document.user_id == user_uuid)
+                    .where(private_document(user_uuid))
                     .where(or_(*conds))
                     .where(~Document.title.ilike("%Edital Completo%"))
                 )

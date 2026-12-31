@@ -48,7 +48,7 @@ from app.models.document import Document, DocumentChunk
 from app.models.question import Question
 from app.services.pedagogical_reference_corpus import get_curated_pedagogical_evidence
 
-from app.services.content_access import reusable_question
+from app.services.content_access import reusable_question, practice_scope, shared_document
 
 
 logger = logging.getLogger(__name__)
@@ -127,11 +127,6 @@ class _SourceCircuitBreaker:
 
 
 rip_circuit_breaker = _SourceCircuitBreaker()
-
-# Cache curto (TTL) para evidências de estudo — evita chamadas externas desnecessárias.
-_STUDY_CACHE_TTL_SECONDS = 300.0
-_study_cache: Dict[str, Tuple[float, Dict[str, Any]]] = {}
-
 
 # =============================================================================
 # Modelos de domínio
@@ -442,19 +437,23 @@ class PedagogicalRetrievalOrchestrator:
             .join(Document, DocumentChunk.document_id == Document.id)
             .where(or_(*conditions))
         )
-        if user_id is not None:
-            shared = (
-                (Document.official_verification_status == "verified")
-                & (Document.official_notice_id.is_not(None) & Document.metadata_payload["is_shared_catalog"].as_boolean().is_(True))
-            )
-            stmt = stmt.where(or_(Document.user_id == user_id, shared))
-        else:
-            stmt = stmt.where(
-                Document.official_verification_status == "verified",
-                (Document.official_notice_id.is_not(None) & Document.metadata_payload["is_shared_catalog"].as_boolean().is_(True)),
-            )
+        from app.models.document import DocumentStatusEnum
+        stmt = stmt.where(Document.status == DocumentStatusEnum.COMPLETED,
+                          ~Document.metadata_payload.has_key("revoked_at"),
+                          ~Document.metadata_payload.has_key("expires_at"))
+        owned = Document.user_id == user_id if user_id else False
         if exam_id is not None:
-            stmt = stmt.where(Document.exam_id == exam_id)
+            from app.services.ssot_engine import get_enrolled_snapshot
+            snapshot = await get_enrolled_snapshot(db, user_id, exam_id) if user_id else None
+            if not snapshot or not snapshot.get("notice_id") or not snapshot.get("position_id"):
+                return []
+            position = Document.metadata_payload["position_id"].as_string()
+            stmt = stmt.where(Document.exam_id == exam_id,
+                              or_(position.is_(None), position == str(snapshot["position_id"])),
+                              or_(Document.official_notice_id.is_(None) & owned,
+                                  shared_document() & (Document.official_notice_id == UUID(snapshot["notice_id"]))))
+        else:
+            stmt = stmt.where(owned, Document.exam_id.is_(None), Document.official_notice_id.is_(None))
         if discipline_id is not None:
             stmt = stmt.where(Document.discipline_id == discipline_id)
         if "edital" not in clean.lower():
@@ -520,8 +519,7 @@ class PedagogicalRetrievalOrchestrator:
             Question.is_annulled == False,  # noqa: E712
         )
         stmt = stmt.where(reusable_question(user_id), Question.answer_changed.is_(False))
-        if exam_id is not None:
-            stmt = stmt.where(Question.exam_id == exam_id)
+        stmt = stmt.where(await practice_scope(db, user_id, exam_id))
         if discipline_id is not None:
             stmt = stmt.where(Question.discipline_id == discipline_id)
         try:
@@ -1145,7 +1143,7 @@ def get_rip_health_snapshot() -> Dict[str, Any]:
     return {
         "policy": RIP_POLICY_ID,
         "circuit_breaker": rip_circuit_breaker.snapshot(),
-        "study_cache_entries": len(_study_cache),
+        "study_cache_entries": 0,
         "levels": [
             "official_context_ssot",
             "internal_acervo",

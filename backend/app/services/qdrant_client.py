@@ -78,6 +78,8 @@ class QdrantClientService:
         """Realiza busca vetorial por similaridade de cosseno com filtros contextuais."""
         url = f"{self.base_url}/collections/{self.collection_name}/points/search"
 
+        if not filter_user_id:
+            return []
         filter_conditions = []
         if filter_user_id:
             filter_conditions.append({"key": "user_id", "match": {"value": str(filter_user_id)}})
@@ -102,14 +104,14 @@ class QdrantClientService:
                 if res.status_code == 200:
                     data = res.json()
                     results = data.get("result", [])
-                    return [
+                    return await self._authorized([
                         {
                             "id": r.get("id"),
                             "score": r.get("score", 0.0),
                             "payload": r.get("payload", {}),
                         }
                         for r in results
-                    ]
+                    ], filter_conditions)
         except Exception:
             pass
 
@@ -125,7 +127,32 @@ class QdrantClientService:
                 "score": 0.88,
                 "payload": p,
             })
-        return fallback_results
+        return await self._authorized(fallback_results, filter_conditions)
+
+    @staticmethod
+    async def _authorized(hits, conditions):
+        """Use the index for ranking only. Rehydrate surviving rows from PostgreSQL."""
+        from sqlalchemy import select
+        from app.core.database import AsyncSessionLocal
+        from app.models.document import Document, DocumentChunk
+        from app.services.content_access import private_document
+
+        filters = {c["key"]: c["match"]["value"] for c in conditions}
+        if not filters.get("user_id") or not hits:
+            return []
+        stmt = select(DocumentChunk, Document).join(Document, Document.id == DocumentChunk.document_id).where(
+            private_document(uuid.UUID(filters["user_id"])),
+            DocumentChunk.qdrant_point_id.in_([str(h["id"]) for h in hits]))
+        for field in ("exam_id", "discipline_id"):
+            if field in filters:
+                stmt = stmt.where(getattr(Document, field) == uuid.UUID(filters[field]))
+        if "position_id" in filters:
+            stmt = stmt.where(DocumentChunk.metadata_payload["position_id"].as_string() == filters["position_id"])
+        async with AsyncSessionLocal() as db:
+            payloads = {chunk.qdrant_point_id: dict(chunk.metadata_payload, text_content=chunk.text_content,
+                        document_title=doc.title, page_number=chunk.page_number, document_id=str(doc.id))
+                        for chunk, doc in await db.execute(stmt)}
+        return [dict(hit, payload=payloads[str(hit["id"])]) for hit in hits if str(hit["id"]) in payloads]
 
 
 qdrant_service = QdrantClientService()

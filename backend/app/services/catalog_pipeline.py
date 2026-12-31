@@ -598,7 +598,7 @@ class CatalogPipelineService:
                 Document.sha256_hash == sha256_hash,
                 Document.status == DocumentStatusEnum.COMPLETED,
                 Document.metadata_payload["doc_category"].astext == "EDITAL_PRINCIPAL",
-                or_(Document.user_id == user_id, Document.official_verification_status == "verified"),
+                or_(Document.user_id == user_id, access.shared_document()),
             )
             .limit(1)
         )
@@ -1908,7 +1908,7 @@ class CatalogPipelineService:
             Document.metadata_payload["notice_id"].astext == notice_key,
             Document.metadata_payload["position_id"].astext == position_key,
         )
-        duplicate = duplicate.where(or_(Document.user_id == user_id, Document.official_verification_status == "verified"))
+        duplicate = duplicate.where(or_(Document.user_id == user_id, access.shared_document()))
         existing_doc = (
             await db.execute(duplicate)
         ).scalars().first()

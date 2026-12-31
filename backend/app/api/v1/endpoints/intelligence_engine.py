@@ -66,6 +66,11 @@ async def _resolve_active_exam_id(db: AsyncSession, user: User, exam_id: Optiona
     if exam_id:
         stmt = stmt.where(UserExam.exam_id == exam_id)
     result = await db.scalar(stmt.order_by(desc(UserExam.is_primary), desc(UserExam.created_at)).limit(1))
+    if exam_id and not result and user.role == UserRoleEnum.ADMIN:
+        # Administrative preview of synthetic profiles does not grant student access.
+        result = await db.scalar(select(ContestIntelligenceProfile.exam_id).where(
+            ContestIntelligenceProfile.exam_id == exam_id,
+            ContestIntelligenceProfile.is_synthetic_fixture.is_(True)))
     if exam_id and not result:
         raise HTTPException(404, "Concurso indisponível.")
     return result
@@ -538,7 +543,7 @@ async def list_intelligence_questions(
     qs = (
         await db.execute(
             select(Question).where(access.reusable_question(current_user.id))
-            .where(Question.exam_id == resolved_exam_id)
+            .where(await access.practice_scope(db, current_user.id, resolved_exam_id, historical_bank=True))
             .order_by(Question.question_number_in_paper.asc(), Question.created_at.asc())
         )
     ).scalars().all()
@@ -567,6 +572,10 @@ async def answer_single_question(
     if not q:
         raise HTTPException(status_code=404, detail="Questão não encontrada.")
 
+    if q.exam_id is not None and not await db.scalar(select(Question.id).where(
+        Question.id == question_id, await access.practice_scope(db, current_user.id, q.exam_id, historical_bank=True)
+    )):
+        raise HTTPException(404, "Questão indisponível.")
     meta = q.taxonomic_metadata or {}
     diag = classify_student_answer(
         selected_option=payload.selected_option,
@@ -657,6 +666,8 @@ async def get_simulation_session(
 
     q_uuids = [UUID(qid) for qid in (sim.question_ids or [])]
     qs = (await db.execute(select(Question).where(access.reusable_question(current_user.id)).where(Question.id.in_(q_uuids)))).scalars().all() if q_uuids else []
+    if not q_uuids or len(qs) != len(q_uuids):
+        raise HTTPException(409, "Caderno indisponível.")
     q_map = {str(q.id): q for q in qs}
     ordered_qs = [q_map[qid] for qid in (sim.question_ids or []) if qid in q_map]
 
@@ -733,6 +744,8 @@ async def submit_simulation_session(
 
     q_uuids = [UUID(qid) for qid in (sim.question_ids or [])]
     qs = (await db.execute(select(Question).where(access.reusable_question(current_user.id)).where(Question.id.in_(q_uuids)))).scalars().all() if q_uuids else []
+    if not q_uuids or len(qs) != len(q_uuids):
+        raise HTTPException(409, "Caderno indisponível.")
     q_map = {str(q.id): q for q in qs}
     ordered_qs = [q_map[qid] for qid in (sim.question_ids or []) if qid in q_map]
 

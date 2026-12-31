@@ -3,6 +3,7 @@ import uuid
 from typing import Any, Dict, List, Optional
 from sqlalchemy import case, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from app.services.content_access import private_document
 from app.models.document import Document, DocumentChunk
 from app.models.summary import SummaryTypeEnum
 from app.services.ollama_client import ollama_service
@@ -356,7 +357,7 @@ Foco exclusivo em:
                     Document.official_verification_status,
                 )
                 .join(Document, DocumentChunk.document_id == Document.id)
-                .where(Document.user_id == user_id)
+                .where(private_document(user_id))
                 .where(or_(*exact_conds))
                 .where(~Document.title.ilike("%Edital Completo%"))
             )
@@ -404,7 +405,7 @@ Foco exclusivo em:
                     Document.official_verification_status,
                 )
                 .join(Document, DocumentChunk.document_id == Document.id)
-                .where(Document.user_id == user_id)
+                .where(private_document(user_id))
                 .where(or_(*conditions))
             )
             if not is_edital_Query:

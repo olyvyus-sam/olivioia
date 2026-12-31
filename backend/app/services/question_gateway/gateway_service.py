@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.models.question import Question
+from app.services.content_access import live_cache
 from app.models.question_gateway import (
     AuthorialQuestionSyncRegistry,
     ExternalQuestionCache,
@@ -135,6 +136,8 @@ class MoyQuestionGatewayService:
     ) -> ExternalQuestionCache:
         now = datetime.now(timezone.utc)
         expires_at = compute_licensed_expiry(now, ttl_days)
+        if q.expires_at is not None:
+            expires_at = min(expires_at, q.expires_at)
         existing = (
             await db.execute(
                 select(ExternalQuestionCache).where(
@@ -321,7 +324,13 @@ class MoyQuestionGatewayService:
             quota_headers=page.quota_headers,
         )
         await db.commit()
-        return page
+        from dataclasses import replace
+        visible = await db.scalars(select(ExternalQuestionCache).where(
+            ExternalQuestionCache.provider_code == provider_code,
+            ExternalQuestionCache.external_id.in_([item.external_id for item in page.items]), live_cache()))
+        rows = {row.external_id: row for row in visible}
+        return replace(page, items=[self._row_to_canonical(rows[item.external_id], cache_hit=coalesced)
+                                   for item in page.items if item.external_id in rows])
 
     async def get_question_by_id(
         self,
@@ -333,7 +342,9 @@ class MoyQuestionGatewayService:
         user_id: Optional[UUID] = None,
     ) -> Optional[CanonicalQuestion]:
         """Recupera questão priorizando cache técnico válido (<= 30d) para economizar cota."""
-        await ensure_provider_config(db, provider_code)  # Lock before checking the cache.
+        cfg = await ensure_provider_config(db, provider_code)
+        if not cfg.is_enabled:
+            raise ProviderError("provider_disabled", "Provedor indisponível.", 503)
         now = datetime.now(timezone.utc)
         cached = (
             await db.execute(
@@ -344,6 +355,10 @@ class MoyQuestionGatewayService:
                 )
             )
         ).scalar_one_or_none()
+        if cached is not None and not await db.scalar(select(ExternalQuestionCache.id).where(
+            ExternalQuestionCache.id == cached.id, live_cache()
+        )):
+            raise ProviderError("license_unavailable", "Questão indisponível.", 403)
         if cached is not None:
             await record_provider_consumption(
                 db, provider_code, cache_hit_delta=1, feature_origin=feature_origin, success=True
@@ -400,7 +415,12 @@ class MoyQuestionGatewayService:
             user_id=user_id,
         )
         await db.commit()
-        return q
+        if q is None:
+            return None
+        row = await db.scalar(select(ExternalQuestionCache).where(
+            ExternalQuestionCache.provider_code == provider_code,
+            ExternalQuestionCache.external_id == external_id, live_cache()))
+        return self._row_to_canonical(row, cache_hit=False) if row else None
 
     async def get_answer_key_on_demand(
         self,
@@ -415,7 +435,9 @@ class MoyQuestionGatewayService:
         Consulta gabarito sob demanda. Prioriza cache válido <= 30d (economia real de cota, pois
         cada chamada a /gabarito consome 1 requisição + 1 questão!).
         """
-        await ensure_provider_config(db, provider_code)  # Lock before checking the cache.
+        cfg = await ensure_provider_config(db, provider_code)
+        if not cfg.is_enabled:
+            raise ProviderError("provider_disabled", "Provedor indisponível.", 503)
         now = datetime.now(timezone.utc)
         cached = (
             await db.execute(
@@ -426,6 +448,10 @@ class MoyQuestionGatewayService:
                 )
             )
         ).scalar_one_or_none()
+        if cached is not None and not await db.scalar(select(ExternalQuestionCache.id).where(
+            ExternalQuestionCache.id == cached.id, live_cache()
+        )):
+            raise ProviderError("license_unavailable", "Questão indisponível.", 403)
         if cached is not None and (cached.answer_key is not None or cached.answer_anulada is True):
             await record_provider_consumption(
                 db, provider_code, cache_hit_delta=1, feature_origin=feature_origin, success=True

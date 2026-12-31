@@ -628,3 +628,75 @@ async def test_cr_question_visibility(client, db_session):
         r = await client.get("/api/v1/questions/search", headers=headers)
         assert r.status_code == 200
         assert (str(q.id) in r.text) == expected
+
+
+@pytest.mark.asyncio
+async def test_private_material_and_derivatives(db_session):
+    from app.models.document import Document, DocumentChunk, DocumentStatusEnum
+    from app.models.question import Question
+    from app.services.content_access import private_origin
+    from app.services.pedagogical_retrieval import PedagogicalRetrievalOrchestrator
+    db = db_session
+    _, a = await _make_student_headers(db, f"{uuid.uuid4().hex}@example.invalid")
+    _, b = await _make_student_headers(db, f"{uuid.uuid4().hex}@example.invalid")
+    doc = Document(user_id=a.id, title="QA", original_filename="qa.txt", storage_path="qa",
+                   file_type="text/plain", file_size_bytes=1, sha256_hash="a"*64,
+                   status=DocumentStatusEnum.COMPLETED)
+    db.add(doc)
+    await db.flush()
+    token = "isolamentopedagogico"
+    db.add(DocumentChunk(document_id=doc.id, qdrant_point_id=str(uuid.uuid4()),
+                         chunk_index=0, text_content=token))
+    def question(meta, ai=True):
+        return Question(statement=token, options_json=[], correct_option="A", justification="QA",
+                        source_reference="QA", review_status="validated", taxonomic_metadata=meta,
+                        is_ai_generated=ai)
+    own = question(private_origin(a.id))
+    assert "generated_by_user_id" not in own.taxonomic_metadata
+    public = question({}, False)
+    db.add_all([public, own, question({}), question({"revoked_at":"QA"}, False),
+                question({"source_layer":"external_redacted"}, False)])
+    await db.flush()
+    rip = PedagogicalRetrievalOrchestrator()
+    for student, expected in [(a, True), (b, False)]:
+        docs = await rip.search_internal_documents(db, user_id=student.id, query=token)
+        assert bool(docs) == expected
+        items = await rip.search_internal_questions(db, user_id=student.id, query=token)
+        assert {i.source.source_id for i in items} == ({str(public.id), str(own.id)} if expected else {str(public.id)})
+    doc.status = DocumentStatusEnum.PENDING
+    await db.flush()
+    assert not await rip.search_internal_documents(db, user_id=a.id, query=token)
+
+
+@pytest.mark.asyncio
+async def test_mirror_requires_live_grant(db_session):
+    from datetime import datetime, timezone, timedelta
+    from sqlalchemy import select
+    from app.models.question import Question
+    from app.models.question_gateway import QuestionProviderConfig, ExternalQuestionCache
+    from app.services.content_access import reusable_question
+    now = datetime.now(timezone.utc)
+    uid = uuid.uuid4()
+    cfg = QuestionProviderConfig(provider_code="qa_test", display_name="QA", base_url="https://example.invalid")
+    cache = ExternalQuestionCache(provider_code="qa_test", external_id=1, content_hash="a"*64,
+        statement_html_raw="QA", statement_html_sanitized="QA", statement_text_plain="QA",
+        fetched_at=now, expires_at=now+timedelta(hours=1))
+    q = Question(statement="QA", options_json=[], correct_option="A", justification="QA",
+        source_reference="QA", taxonomic_metadata={"source_layer":"external_licensed_cache",
+        "generated_by_user_id":str(uid), "provider_code":"qa_test", "external_id":"1",
+        "license_expires_at":cache.expires_at.isoformat()})
+    db_session.add_all([cfg, cache, q])
+    async def visible(user, attempt=True):
+        await db_session.flush()
+        return await db_session.scalar(select(Question.id).where(
+            Question.id == q.id, reusable_question(user, attempt=attempt)))
+    assert await visible(uid) == q.id
+    assert not await visible(uid, False)
+    assert not await visible(uuid.uuid4())
+    for obj, key, value in [(cfg,"is_enabled",False), (cache,"license_allows_commercial",False),
+                            (cache,"validation_status","pending"), (cache,"is_rectified",True),
+                            (cache,"expires_at",now-timedelta(minutes=1))]:
+        previous = getattr(obj, key)
+        setattr(obj, key, value)
+        assert not await visible(uid)
+        setattr(obj, key, previous)

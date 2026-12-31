@@ -1,3 +1,4 @@
+from app.services.content_access import private_document
 from app.models.exam import Exam, ExamPosition
 import re
 import time
@@ -78,7 +79,7 @@ DIRETRIZES MANDATÓRIAS:
             sparse_stmt = (
                 select(DocumentChunk)
                 .join(Document, DocumentChunk.document_id == Document.id)
-                .where(Document.user_id == user_id)
+                .where(private_document(user_id))
                 .where(or_(*keyword_conditions))
                 .limit(top_k * 2)
             )
