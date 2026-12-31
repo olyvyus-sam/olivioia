@@ -5,6 +5,7 @@ from typing import Annotated, Any, Dict, List
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from app.services import content_access as access
 from app.api.deps import get_current_user
 from app.core.database import get_db
 from app.models.exam import Discipline
@@ -50,20 +51,7 @@ async def _simulated_exam_context_status(db: AsyncSession, user: User, sim: Simu
     return "current" if snapshot and sim.ssot_snapshot_id == uuid.UUID(snapshot["snapshot_id"]) else "historical"
 
 
-def _require_available(meta, user_id):
-    owner = meta.get("generated_by_user_id")
-    if (owner is not None and owner != str(user_id)) or (meta.get("engine") == "MOY-RIP-001" and not owner):
-        raise HTTPException(409, "Questão indisponível para esta tentativa.")
-    if meta.get("source_layer") == "external_redacted":
-        raise HTTPException(409, "Licença encerrada.")
-    if meta.get("source_layer") == "external_licensed_cache":
-        try:
-            expiry = datetime.fromisoformat(str(meta.get("license_expires_at")).replace("Z", "+00:00"))
-            if expiry.tzinfo is not None and expiry > datetime.now(timezone.utc):
-                return
-        except ValueError:
-            pass
-        raise HTTPException(409, "Licença indisponível para esta questão.")
+_require_available = access.require_available
 
 
 async def _load_questions_with_disciplines(
@@ -81,7 +69,7 @@ async def _load_questions_with_disciplines(
         return []
 
     stmt = (
-        select(Question, Discipline.name)
+        select(Question, Discipline.name).where(access.reusable_question(user_id, attempt=True))
         .outerjoin(Discipline, Discipline.id == Question.discipline_id)
         .where(Question.id.in_(uuids))
     )
@@ -497,11 +485,13 @@ async def review_simulated_exam_attempt(
             continue
     rows = (
         await db.execute(
-            select(Question, Discipline.name)
+            select(Question, Discipline.name).where(access.reusable_question(current_user.id, attempt=True))
             .outerjoin(Discipline, Discipline.id == Question.discipline_id)
             .where(Question.id.in_(question_uuids))
         )
     ).all()
+    if len(rows) != len(set(question_uuids)):
+        raise HTTPException(409, "Questão indisponível.")
     for question, _ in rows:
         _require_available(question.taxonomic_metadata or {}, current_user.id)
     q_map = {str(q.id): (q, d_name or "Conhecimentos Gerais") for q, d_name in rows}
@@ -754,11 +744,13 @@ async def submit_simulated_exam(
 
     rows = (
         await db.execute(
-            select(Question, Discipline.name)
+            select(Question, Discipline.name).where(access.reusable_question(current_user.id, attempt=True))
             .outerjoin(Discipline, Discipline.id == Question.discipline_id)
             .where(Question.id.in_(sim_q_uuids))
         )
     ).all()
+    if len(rows) != len(set(sim_q_uuids)):
+        raise HTTPException(409, "Questão indisponível.")
     for question, _ in rows:
         _require_available(question.taxonomic_metadata or {}, current_user.id)
     q_map = {str(q.id): (q, d_name or "Conhecimentos Gerais") for q, d_name in rows}

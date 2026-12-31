@@ -13,6 +13,7 @@ from sqlalchemy import delete, func, or_, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.services import content_access as access
 from app.services.admin_rbac import get_current_admin_context, require_admin_permission, require_admin_user
 from app.api.deps import get_current_user
 from app.core.database import get_db
@@ -1059,7 +1060,7 @@ async def get_admin_catalog_diagnostics(
     recent_questions = list(
         (
             await db.execute(
-                select(Question).order_by(Question.created_at.desc()).limit(15)
+                select(Question).where(access.reusable_question(None)).order_by(Question.created_at.desc()).limit(15)
             )
         ).scalars().all()
     )

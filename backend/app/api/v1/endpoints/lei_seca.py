@@ -6,6 +6,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services import content_access as access
 from app.api.v1.endpoints.auth import get_current_user
 from app.core.database import get_db
 from app.models.adaptive import Flashcard, FlashcardStateEnum
@@ -578,6 +579,7 @@ async def convert_article_to_question(
         correct_opt = "A"
 
     q = Question(
+        taxonomic_metadata=access.private_origin(current_user.id),
         question_type=QuestionTypeEnum.MULTIPLA_ESCOLHA_5,
         difficulty_level=3,
         statement=str(parsed["statement"]).strip(),

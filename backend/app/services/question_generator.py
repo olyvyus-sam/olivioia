@@ -5,6 +5,7 @@ from typing import Any, Dict, List, Optional
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
+from app.services import content_access as access
 from app.models.exam import Discipline, Exam, ExamBoard, ExamNotice, Topic
 from app.models.catalog import UserExam
 from app.models.question import Question, QuestionTypeEnum
@@ -1281,6 +1282,7 @@ Gere o JSON com as seguintes chaves:
             )
 
             q_entity = Question(
+                taxonomic_metadata=access.private_origin(user_id),
                 exam_id=exam.id,
                 ssot_snapshot_id=uuid.UUID(ssot["snapshot_id"]),
                 discipline_id=disc.id if disc else None,

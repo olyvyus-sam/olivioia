@@ -19,6 +19,7 @@ from sqlalchemy import func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.services import content_access as access
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal
 from app.models.adaptive import StudyPlan, StudyPlanItem
@@ -235,7 +236,7 @@ class CatalogPipelineService:
                 })
 
         # 1. Consulta questões existentes na base permanente
-        q_stmt = select(Question).where(Question.exam_id == exam.id)
+        q_stmt = select(Question).where(access.reusable_question(user_id)).where(Question.exam_id == exam.id)
         if discipline_id:
             q_stmt = q_stmt.where(Question.discipline_id == discipline_id)
         if scoped_topics is not None:
@@ -405,6 +406,7 @@ class CatalogPipelineService:
                     all_known_sigs.add(sig)
 
                     q_entity = Question(
+                        taxonomic_metadata=access.private_origin(user_id),
                         exam_id=exam.id,
                         discipline_id=disc.id if disc else None,
                         topic_id=top_obj.id if top_obj else None,

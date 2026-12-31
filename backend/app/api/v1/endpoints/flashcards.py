@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services import content_access as access
 from app.api.deps import get_current_user
 from app.core.database import get_db
 from app.models.adaptive import (
@@ -899,6 +900,7 @@ async def convert_flashcard_to_question(
             raise HTTPException(status_code=422, detail={"code": "QUESTION_VALIDATION_FAILED", "message": "A questão não comprovou aderência ao conteúdo e à evidência do cargo."})
 
     q = Question(
+        taxonomic_metadata=access.private_origin(current_user.id),
         exam_id=card.exam_id,
         discipline_id=card.discipline_id,
         topic_id=card.topic_id,

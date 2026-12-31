@@ -6,6 +6,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services import content_access as access
 from app.api.v1.endpoints.auth import get_current_user
 from app.core.database import get_db
 from app.models.adaptive import Flashcard, FlashcardStateEnum
@@ -35,7 +36,7 @@ async def get_error_notebook(
     """
     stmt = (
         select(QuestionAttempt, Question, Discipline.name.label("discipline_name"))
-        .join(Question, QuestionAttempt.question_id == Question.id)
+        .join(Question, QuestionAttempt.question_id == Question.id).where(access.reusable_question(current_user.id))
         .outerjoin(Discipline, Question.discipline_id == Discipline.id)
         .where(QuestionAttempt.user_id == current_user.id)
         .order_by(QuestionAttempt.created_at.desc())

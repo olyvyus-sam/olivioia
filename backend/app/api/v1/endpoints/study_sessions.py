@@ -23,6 +23,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.services import content_access as access
 from app.api.deps import get_current_user
 from app.core.database import get_db
 from app.models.adaptive import (
@@ -995,13 +996,22 @@ async def create_session_simulado(
             "distractor_explanations": q.distractor_explanations,
             "source_reference": q.source_reference,
             "question_origin": q.question_origin,
+            "external_id": q.id,
+            "expiry": q.license_expires_at,
         }
         for q in _ue_res.questions
     ]
 
     created_q_objs: List[Question] = []
     for q_data in ai_questions:
+        meta = access.private_origin(current_user.id)
+        external = q_data["question_origin"] == "external_licensed"
+        if external:
+            meta.update(source_layer="external_licensed_cache", external_id=str(q_data["external_id"]),
+                        license_expires_at=q_data["expiry"].isoformat() if q_data["expiry"] else None)
+            access.require_available(meta, current_user.id)
         q_obj = Question(
+            taxonomic_metadata=meta,
             exam_id=plan.exam_id,
             discipline_id=item.discipline_id,
             topic_id=item.topic_id,
@@ -1015,7 +1025,7 @@ async def create_session_simulado(
             justification=q_data["justification"],
             distractor_explanations=q_data["distractor_explanations"],
             source_reference=q_data["source_reference"],
-            is_ai_generated=True,
+            is_ai_generated=not external,
         )
         db.add(q_obj)
         created_q_objs.append(q_obj)
@@ -1025,7 +1035,7 @@ async def create_session_simulado(
     # Fallback para questões existentes no banco caso a IA retorne menos questões que o pedido
     if len(created_q_objs) < payload.quantity:
         missing = payload.quantity - len(created_q_objs)
-        stmt_fb = select(Question).where(
+        stmt_fb = select(Question).where(access.reusable_question(current_user.id)).where(
             Question.is_annulled == False,  # noqa: E712
             Question.exam_id == plan.exam_id,
             Question.ssot_snapshot_id == plan.ssot_snapshot_id,
@@ -1104,6 +1114,7 @@ async def get_session_simulado(
         await db.execute(
             select(SimulatedExam).where(
                 SimulatedExam.id == simulado_id,
+                SimulatedExam.study_session_id == session_id,
                 SimulatedExam.user_id == current_user.id,
             )
         )
@@ -1112,7 +1123,11 @@ async def get_session_simulado(
         raise HTTPException(status_code=404, detail="Simulado não encontrado.")
 
     q_uuids = [uuid.UUID(str(qid)) for qid in (sim.question_ids or [])]
-    q_rows = (await db.execute(select(Question).where(Question.id.in_(q_uuids)))).scalars().all()
+    q_rows = (await db.execute(select(Question).where(access.reusable_question(current_user.id, attempt=True)).where(Question.id.in_(q_uuids)))).scalars().all()
+    if len(q_rows) != len(set(q_uuids)):
+        raise HTTPException(409, "Questão indisponível.")
+    for row in q_rows:
+        access.require_available(row.taxonomic_metadata, current_user.id)
     q_map = {str(q.id): q for q in q_rows}
     draft = sim.answers_draft or {}
 
@@ -1166,6 +1181,7 @@ async def answer_session_simulado_question(
         await db.execute(
             select(SimulatedExam).where(
                 SimulatedExam.id == simulado_id,
+                SimulatedExam.study_session_id == session_id,
                 SimulatedExam.user_id == current_user.id,
             )
         )
@@ -1173,9 +1189,12 @@ async def answer_session_simulado_question(
     if not sim:
         raise HTTPException(status_code=404, detail="Simulado não encontrado.")
 
-    q = (await db.execute(select(Question).where(Question.id == payload.question_id))).scalar_one_or_none()
+    if str(payload.question_id) not in (sim.question_ids or []):
+        raise HTTPException(404, "Questão indisponível.")
+    q = (await db.execute(select(Question).where(access.reusable_question(current_user.id, attempt=True)).where(Question.id == payload.question_id))).scalar_one_or_none()
     if not q:
         raise HTTPException(status_code=404, detail="Questão não encontrada.")
+    access.require_available(q.taxonomic_metadata, current_user.id)
 
     selected_clean = payload.selected_option.strip().upper()
     correct_clean = (q.correct_option or "").strip().upper()
@@ -1228,6 +1247,7 @@ async def finish_session_simulado(
         await db.execute(
             select(SimulatedExam).where(
                 SimulatedExam.id == simulado_id,
+                SimulatedExam.study_session_id == session_id,
                 SimulatedExam.user_id == current_user.id,
             )
         )
@@ -1239,7 +1259,11 @@ async def finish_session_simulado(
     merged_answers.update({k: v for k, v in payload.answers.items() if v})
 
     q_uuids = [uuid.UUID(str(qid)) for qid in (sim.question_ids or [])]
-    q_rows = (await db.execute(select(Question).where(Question.id.in_(q_uuids)))).scalars().all()
+    q_rows = (await db.execute(select(Question).where(access.reusable_question(current_user.id, attempt=True)).where(Question.id.in_(q_uuids)))).scalars().all()
+    if len(q_rows) != len(set(q_uuids)):
+        raise HTTPException(409, "Questão indisponível.")
+    for row in q_rows:
+        access.require_available(row.taxonomic_metadata, current_user.id)
     q_map = {str(q.id): q for q in q_rows}
 
     correct = 0

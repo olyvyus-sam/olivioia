@@ -35,6 +35,7 @@ from pypdf import PdfReader
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services import content_access as access
 from app.models.document import Document, DocumentStatusEnum
 from app.models.exam import Discipline, Exam, ExamBoard, ExamNotice, ExamPosition, PositionDiscipline, Topic
 from app.models.intelligence_engine import (
@@ -598,7 +599,7 @@ async def generate_new_ai_questions(
     ).scalar_one_or_none()
 
     # Existing statements for textual + semantic dedup
-    existing_qs = (await db.execute(select(Question).where(Question.exam_id == exam_id))).scalars().all()
+    existing_qs = (await db.execute(select(Question).where(access.reusable_question(None)).where(Question.exam_id == exam_id))).scalars().all()
     existing_hashes = {q.content_hash for q in existing_qs if q.content_hash}
     existing_embeddings: List[List[float]] = []
     for eq in existing_qs[:15]:

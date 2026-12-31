@@ -25,6 +25,7 @@ import uuid as _uuid
 from sqlalchemy import and_, delete, func, select, text as sa_text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services import content_access as access
 from app.models.adaptive import StudyPlan, StudyPlanItem
 from app.models.catalog import UserExam
 from app.models.document import Document, DocumentStatusEnum
@@ -1290,7 +1291,7 @@ async def generate_grounded_simulation(
         }
 
     # Seleciona questões aprovadas e não anuladas do banco do concurso (priorizando eixos pedidos e questões com erro recente)
-    q_stmt = select(Question).where(
+    q_stmt = select(Question).where(access.reusable_question(user_id)).where(
         Question.exam_id == exam_id,
         Question.is_annulled == False,  # noqa: E712
         Question.review_status == "approved",

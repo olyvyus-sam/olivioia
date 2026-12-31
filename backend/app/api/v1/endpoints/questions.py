@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
+from app.services import content_access as access
 from app.api.deps import get_current_user
 from app.core.database import get_db
 from app.models.document import Document
@@ -349,6 +350,7 @@ async def generate_question(
             board_id = board_obj.id
 
     question = Question(
+        taxonomic_metadata=access.private_origin(current_user.id),
         exam_id=request.exam_id,
         discipline_id=discipline_id,
         topic_id=topic_id,
@@ -413,7 +415,7 @@ async def list_questions(
             detail={"code": "OFFICIAL_CONTEXT_REQUIRED", "message": "Selecione o concurso e o cargo para listar questões por disciplina."},
         )
 
-    stmt = select(Question).order_by(Question.created_at.desc())
+    stmt = select(Question).where(access.reusable_question(current_user.id)).order_by(Question.created_at.desc())
     if exam_id:
         stmt = stmt.where(
             Question.exam_id == exam_id,
@@ -503,7 +505,7 @@ async def search_question_bank(
     }
 
     base = (
-        select(Question, Discipline.name.label("disc_name"), Exam.title.label("exam_title"))
+        select(Question, Discipline.name.label("disc_name"), Exam.title.label("exam_title")).where(access.reusable_question(current_user.id))
         .outerjoin(Discipline, Discipline.id == Question.discipline_id)
         .outerjoin(Exam, Exam.id == Question.exam_id)
         .where(Question.is_annulled == False)  # noqa: E712
@@ -576,7 +578,7 @@ async def get_question(
     db: AsyncSession = Depends(get_db),
 ):
     """Retorna uma questão específica (sem expor o gabarito)."""
-    res = await db.execute(select(Question).where(Question.id == question_id))
+    res = await db.execute(select(Question).where(access.reusable_question(current_user.id)).where(Question.id == question_id))
     q = res.scalar_one_or_none()
     if not q:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Questão não encontrada.")
@@ -606,7 +608,7 @@ async def submit_question_attempt(
     Submete a resposta do estudante para a questão, registra a tentativa,
     avalia acerto/erro e retorna a justificativa e explicação detalhada de cada distrator.
     """
-    res = await db.execute(select(Question).where(Question.id == question_id))
+    res = await db.execute(select(Question).where(access.reusable_question(current_user.id)).where(Question.id == question_id))
     question = res.scalar_one_or_none()
     if not question:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Questão não encontrada.")

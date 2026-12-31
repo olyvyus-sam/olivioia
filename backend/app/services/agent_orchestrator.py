@@ -14,6 +14,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services import content_access as access
 from app.models.adaptive import Flashcard, FlashcardStateEnum, StudyPlan, StudyPlanItem
 from app.models.document import Document, DocumentChunk
 from app.models.exam import Discipline, Exam, Topic, ExamBoard
@@ -422,6 +423,7 @@ class AgentOrchestratorService:
                 new_question_entities = []
                 for idx, q_data in enumerate(validated_candidates):
                     q_entity = Question(
+                        taxonomic_metadata=access.private_origin(user_uuid),
                         ssot_snapshot_id=ssot_snapshot_id,
                         exam_id=active_exam.id if active_exam else None,
                         discipline_id=disc_obj.id if disc_obj else None,

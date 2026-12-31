@@ -597,3 +597,34 @@ async def test_partial_pool_requests_only_gap(client, db_session, monkeypatch):
         Question.statement == "Questão nova somente para o titular"))).scalars().all()
     assert len(items) == 1
     assert items[0].taxonomic_metadata["generated_by_user_id"] == str(user.id)
+
+
+@pytest.mark.asyncio
+async def test_cr_question_visibility(client, db_session):
+    from app.models.question import Question
+    from app.api.v1.endpoints.simulated_exams import _base_simulator_question_query
+
+    a, first = await _make_student_headers(db_session, f"{uuid.uuid4().hex}@example.invalid")
+    b, second = await _make_student_headers(db_session, f"{uuid.uuid4().hex}@example.invalid")
+    q = Question(statement="Synthetic QA", options_json=[{"letter":"A","text":"QA"}],
+        correct_option="A", justification="QA", source_reference="QA", review_status="validated",
+        taxonomic_metadata={"engine":"MOY-RIP-001","source_layer":"ai_generated",
+                            "generated_by_user_id":str(first.id)})
+    db_session.add(q)
+    await db_session.commit()
+    assert await db_session.scalar(_base_simulator_question_query(None, user_id=second.id)) is None
+    async def visible(headers):
+        r = await client.get("/api/v1/questions", headers=headers)
+        assert r.status_code == 200
+        return any(item["id"] == str(q.id) for item in r.json())
+    assert await visible(a)
+    assert not await visible(b), "Private item visible across synthetic accounts"
+    path = f"/api/v1/questions/{q.id}"
+    assert (await client.get(path, headers=a)).status_code == 200
+    assert (await client.get(path, headers=b)).status_code == 404
+    for headers, code in ((b, 404), (a, 200)):
+        assert (await client.post(path + "/attempt", headers=headers, json={"selected_option": "A"})).status_code == code
+    for headers, expected in ((a, True), (b, False)):
+        r = await client.get("/api/v1/questions/search", headers=headers)
+        assert r.status_code == 200
+        assert (str(q.id) in r.text) == expected

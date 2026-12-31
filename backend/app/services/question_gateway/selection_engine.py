@@ -10,6 +10,7 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services import content_access as access
 from app.models.question import Question, QuestionTypeEnum
 from app.models.question_gateway import ExternalQuestionCache, ExternalQuestionUserHistory
 from app.services.question_gateway.base import (
@@ -106,7 +107,7 @@ async def select_questions_hybrid(
     }
 
     # 2. Consultar acervo interno autorizado da MOY
-    stmt = select(Question).where(
+    stmt = select(Question).where(access.reusable_question(req.user_id)).where(
         Question.is_annulled == False,  # noqa: E712
         Question.review_status == "approved",
     )
@@ -199,6 +200,14 @@ async def select_questions_hybrid(
             )
         ).scalars().all()
     )
+
+    from app.models.question_gateway import QuestionProviderConfig
+    enabled = await db.scalar(select(QuestionProviderConfig.is_enabled).where(
+        QuestionProviderConfig.provider_code == req.provider_code))
+    if enabled is not True:
+        result.provider_status = "unavailable"
+        result.missing_for_ai_complement = max(0, req.quantity - len(result.items))
+        return result
 
     # 3. Consultar cache externo VÁLIDO (expires_at > now, validation_status == 'valid', não anulada)
     now = datetime.now(timezone.utc)

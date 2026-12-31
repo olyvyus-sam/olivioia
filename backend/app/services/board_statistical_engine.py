@@ -6,6 +6,7 @@ from typing import Any, Dict, List, Optional
 from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from app.services import content_access as access
 from app.models.banca_dna import BancaDNAProfile
 from app.models.board_intelligence import BoardIntelligenceProfile, ExamPaper
 from app.models.exam import Discipline, ExamBoard, Topic
@@ -63,7 +64,7 @@ class BoardStatisticalEngineService:
 
         # Busca questões reais com JOIN relacional em Discipline e Topic
         q_stmt = (
-            select(Question, Discipline.name, Topic.title)
+            select(Question, Discipline.name, Topic.title).where(access.reusable_question(None))
             .outerjoin(Discipline, Question.discipline_id == Discipline.id)
             .outerjoin(Topic, Question.topic_id == Topic.id)
             .where(

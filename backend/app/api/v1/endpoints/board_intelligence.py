@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, desc, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
+from app.services import content_access as access
 from app.services.admin_rbac import require_admin_user
 from app.api.deps import get_current_user
 from app.core.database import get_db
@@ -49,7 +50,7 @@ async def _get_board_available_disciplines(db: AsyncSession, board_id: uuid.UUID
     """Combina disciplinas reais vinculadas via Discipline.id e taxonomic_metadata['disciplina']."""
     rel_stmt = (
         select(func.distinct(Discipline.name))
-        .join(Question, Question.discipline_id == Discipline.id)
+        .join(Question, Question.discipline_id == Discipline.id).where(access.reusable_question(None))
         .where(Question.board_id == board_id, Question.is_annulled == False)
     )
     meta_stmt = (
@@ -297,7 +298,7 @@ async def get_official_questions(
 ):
     """Retorna questões reais da banca com filtros relacionais em Discipline, Topic e metadados."""
     stmt = (
-        select(Question, Discipline.name, Topic.title)
+        select(Question, Discipline.name, Topic.title).where(access.reusable_question(None))
         .outerjoin(Discipline, Question.discipline_id == Discipline.id)
         .outerjoin(Topic, Question.topic_id == Topic.id)
         .where(

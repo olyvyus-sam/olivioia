@@ -11,6 +11,7 @@ from fastapi import HTTPException
 from sqlalchemy import delete, desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services import content_access as access
 from app.models.banca_dna import (
     BancaDistractorPattern,
     BancaDNAProfile,
@@ -930,7 +931,7 @@ class BancaDNAEngineService:
         Aplica o EvidenceGate (CONSOLIDADO, PROVISORIO, INSUFICIENTE).
         """
         # 1. Recupera questões da banca
-        q_stmt = select(Question).where(
+        q_stmt = select(Question).where(access.reusable_question(None)).where(
             Question.board_id == board_id,
             Question.is_annulled == False,
         )

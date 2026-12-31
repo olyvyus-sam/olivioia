@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import and_, desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services import content_access as access
 from app.services.admin_rbac import require_admin_user
 from app.api.deps import get_current_user, require_active_access
 from app.core.database import get_db
@@ -61,28 +62,13 @@ router = APIRouter(dependencies=[Depends(require_active_access)])
 
 
 async def _resolve_active_exam_id(db: AsyncSession, user: User, exam_id: Optional[UUID]) -> Optional[UUID]:
+    stmt = select(UserExam.exam_id).where(UserExam.user_id == user.id)
     if exam_id:
-        return exam_id
-    primary = (
-        await db.execute(
-            select(UserExam.exam_id)
-            .where(UserExam.user_id == user.id)
-            .order_by(desc(UserExam.is_primary), desc(UserExam.created_at))
-            .limit(1)
-        )
-    ).scalar_one_or_none()
-    if primary:
-        return primary
-    # Fallback to first profile if user hasn't explicitly bound one yet
-    first_prof = (
-        await db.execute(
-            select(ContestIntelligenceProfile.exam_id)
-            .where(ContestIntelligenceProfile.is_synthetic_fixture == False)  # noqa: E712
-            .order_by(desc(ContestIntelligenceProfile.created_at))
-            .limit(1)
-        )
-    ).scalar_one_or_none()
-    return first_prof
+        stmt = stmt.where(UserExam.exam_id == exam_id)
+    result = await db.scalar(stmt.order_by(desc(UserExam.is_primary), desc(UserExam.created_at)).limit(1))
+    if exam_id and not result:
+        raise HTTPException(404, "Concurso indisponível.")
+    return result
 
 
 def _strip_answer_keys_from_question(q: Question, include_solution: bool = False) -> Dict[str, Any]:
@@ -551,7 +537,7 @@ async def list_intelligence_questions(
 
     qs = (
         await db.execute(
-            select(Question)
+            select(Question).where(access.reusable_question(current_user.id))
             .where(Question.exam_id == resolved_exam_id)
             .order_by(Question.question_number_in_paper.asc(), Question.created_at.asc())
         )
@@ -577,7 +563,7 @@ async def answer_single_question(
     current_user: User = Depends(get_current_user),
 ):
     """Submete resposta individual, classifica erro conceitual vs combinatório e registra no Caderno de Erros."""
-    q = (await db.execute(select(Question).where(Question.id == question_id))).scalar_one_or_none()
+    q = (await db.execute(select(Question).where(access.reusable_question(current_user.id)).where(Question.id == question_id))).scalar_one_or_none()
     if not q:
         raise HTTPException(status_code=404, detail="Questão não encontrada.")
 
@@ -670,7 +656,7 @@ async def get_simulation_session(
         raise HTTPException(status_code=404, detail="Simulado não encontrado ou acesso negado.")
 
     q_uuids = [UUID(qid) for qid in (sim.question_ids or [])]
-    qs = (await db.execute(select(Question).where(Question.id.in_(q_uuids)))).scalars().all() if q_uuids else []
+    qs = (await db.execute(select(Question).where(access.reusable_question(current_user.id)).where(Question.id.in_(q_uuids)))).scalars().all() if q_uuids else []
     q_map = {str(q.id): q for q in qs}
     ordered_qs = [q_map[qid] for qid in (sim.question_ids or []) if qid in q_map]
 
@@ -746,7 +732,7 @@ async def submit_simulation_session(
         raise HTTPException(status_code=404, detail="Simulado não encontrado ou acesso negado.")
 
     q_uuids = [UUID(qid) for qid in (sim.question_ids or [])]
-    qs = (await db.execute(select(Question).where(Question.id.in_(q_uuids)))).scalars().all() if q_uuids else []
+    qs = (await db.execute(select(Question).where(access.reusable_question(current_user.id)).where(Question.id.in_(q_uuids)))).scalars().all() if q_uuids else []
     q_map = {str(q.id): q for q in qs}
     ordered_qs = [q_map[qid] for qid in (sim.question_ids or []) if qid in q_map]
 
@@ -1161,7 +1147,7 @@ async def get_real_dashboard_metrics(
     q_attempts = (
         await db.execute(
             select(QuestionAttempt, Question)
-            .join(Question, QuestionAttempt.question_id == Question.id)
+            .join(Question, QuestionAttempt.question_id == Question.id).where(access.reusable_question(current_user.id))
             .where(
                 QuestionAttempt.user_id == current_user.id,
                 Question.exam_id == resolved_exam_id,

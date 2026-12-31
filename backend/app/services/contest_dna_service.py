@@ -1217,7 +1217,11 @@ async def _build_board_xray_from_real_evidence(
                 JOIN exam_boards eb ON eb.id = q.board_id
                 LEFT JOIN disciplines d ON d.id = q.discipline_id
                 WHERE eb.name ILIKE :bpat
-                  AND COALESCE(q.is_ai_generated, FALSE) = FALSE
+                  AND q.is_ai_generated IS FALSE AND NOT q.is_annulled AND NOT q.answer_changed
+                  AND q.review_status IN ('approved', 'validated')
+                  AND jsonb_typeof(q.taxonomic_metadata) = 'object'
+                  AND NOT (q.taxonomic_metadata ?| array['generated_by_user_id','source_layer','engine',
+                      'external_id','license_expires_at','revoked_at','expires_at','revoked'])
                 LIMIT 400
             """),
             {"bpat": f"%{board_clean[:25]}%"},

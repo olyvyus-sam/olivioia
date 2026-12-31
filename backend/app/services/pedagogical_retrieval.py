@@ -48,14 +48,7 @@ from app.models.document import Document, DocumentChunk
 from app.models.question import Question
 from app.services.pedagogical_reference_corpus import get_curated_pedagogical_evidence
 
-def reusable_question(user_id):
-    """General pools never redistribute licensed mirrors or orphaned RIP rows."""
-    owner = Question.taxonomic_metadata["generated_by_user_id"].as_string()
-    layer = Question.taxonomic_metadata["source_layer"].as_string()
-    engine = Question.taxonomic_metadata["engine"].as_string()
-    public = owner.is_(None) & engine.is_distinct_from("MOY-RIP-001")
-    allowed = public if user_id is None else public | (owner == str(user_id))
-    return allowed & layer.is_distinct_from("external_licensed_cache")
+from app.services.content_access import reusable_question
 
 
 logger = logging.getLogger(__name__)
@@ -452,13 +445,13 @@ class PedagogicalRetrievalOrchestrator:
         if user_id is not None:
             shared = (
                 (Document.official_verification_status == "verified")
-                & Document.official_notice_id.is_not(None)
+                & (Document.official_notice_id.is_not(None) & Document.metadata_payload["is_shared_catalog"].as_boolean().is_(True))
             )
             stmt = stmt.where(or_(Document.user_id == user_id, shared))
         else:
             stmt = stmt.where(
                 Document.official_verification_status == "verified",
-                Document.official_notice_id.is_not(None),
+                (Document.official_notice_id.is_not(None) & Document.metadata_payload["is_shared_catalog"].as_boolean().is_(True)),
             )
         if exam_id is not None:
             stmt = stmt.where(Document.exam_id == exam_id)
@@ -621,24 +614,6 @@ class PedagogicalRetrievalOrchestrator:
             discipline_name=discipline_name,
             topic_title=topic_title,
         )
-        cache_key = hashlib.sha256(
-            f"{user_id}|{exam_id}|{context.get('snapshot_id')}|{discipline_id}|{official_topic!r}|{limit}|{_fold(query)}".encode("utf-8")
-        ).hexdigest()
-        cached = _study_cache.get(cache_key)
-        if cached and (time.monotonic() - cached[0]) < _STUDY_CACHE_TTL_SECONDS:
-            data = cached[1]
-            result = PedagogicalRetrievalResult(
-                resource_type="study_content",
-                strategy=data["strategy"],
-                scenario=data["scenario"],
-                sources_used=list(data["sources_used"]),
-                provenance=list(data["provenance"]),
-                evidence=[RetrievedEvidence(**e) for e in data["evidence"]],
-                warnings=list(data["warnings"]),
-                context=data["context"],
-            )
-            return result
-
         evidence: List[RetrievedEvidence] = []
         sources_used: List[str] = []
         warnings: List[str] = list(context.get("warnings") or [])
@@ -733,16 +708,6 @@ class PedagogicalRetrievalOrchestrator:
         else:
             strategy = "requires_ai_generation"
 
-        data = {
-            "strategy": strategy,
-            "scenario": scenario,
-            "sources_used": sources_used,
-            "provenance": [e.source.to_dict() for e in evidence],
-            "evidence": [e.__dict__ for e in evidence],
-            "warnings": warnings,
-            "context": context,
-        }
-        _study_cache[cache_key] = (time.monotonic(), data)
         return PedagogicalRetrievalResult(
             resource_type="study_content",
             strategy=strategy,
