@@ -55,7 +55,7 @@ async def _get_board_available_disciplines(db: AsyncSession, board_id: uuid.UUID
     )
     meta_stmt = (
         select(func.distinct(Question.taxonomic_metadata["disciplina"].astext))
-        .where(Question.board_id == board_id, Question.is_annulled == False)
+        .where(Question.board_id == board_id, access.reusable_question(None))
     )
     rel_discs = [d.strip() for (d,) in (await db.execute(rel_stmt)).all() if d and d.strip()]
     meta_discs = [d.strip() for (d,) in (await db.execute(meta_stmt)).all() if d and d.strip()]
@@ -116,7 +116,7 @@ async def list_exam_boards(
             await db.execute(
                 select(func.count(Question.id)).where(
                     Question.board_id == b.id,
-                    Question.is_annulled == False,
+                    access.reusable_question(None),
                 )
             )
         ).scalar_one()
@@ -198,7 +198,7 @@ async def get_board_profile(
                 await db.execute(
                     select(func.count(Question.id)).where(
                         Question.board_id == board_id,
-                        Question.is_annulled == False,
+                        access.reusable_question(None),
                     )
                 )
             ).scalar_one()
