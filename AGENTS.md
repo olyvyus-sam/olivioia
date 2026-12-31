@@ -62,3 +62,22 @@ Antes de analisar ou alterar código, leia também `ARCHITECTURE_AND_UX_RULES.md
     avisos, testes ignorados e bloqueios devem ser apresentados separadamente.
 20. Homologação exige revisão independente após evidência reproduzível. Quantidade de
     testes aprovados, isoladamente, não constitui homologação.
+
+## MOY-RIP-001 (regra permanente)
+
+19. Todo módulo pedagógico (simulados, banco de questões, flashcards, resumos, guias,
+    tutor, plano de estudos, raio-x, prova didática, correção, vade mecum, revisões,
+    sessões) deve recuperar/enriquecer conteúdo pela política MOY-RIP-001
+    (`backend/app/services/pedagogical_retrieval.py`): L1 SSOT → L2 acervo interno →
+    L3 API das Questões via QG-01 → L4 fontes externas autorizadas → L5 geração por IA
+    validada, com proveniência explícita e falha transparente. Isso é política de
+    backend, não apenas instrução de prompt.
+20. A ausência de material didático ou de questões dentro do edital nunca bloqueia a
+    produção pedagógica; porém nenhum conteúdo gerado pode ser apresentado como fonte
+    oficial, e dados oficiais (estrutura da prova, tópicos, banca) jamais são inventados.
+21. Não introduzir novos serviços pagos. Reutilizar QG-01/cache 30 dias/cotas,
+    `ai_orchestrator`, `UniversalQuestionEngine`, `ssot_engine`, `RAGEngineService`.
+    Nunca usar Grok/xAI.
+22. Mudanças em simulados/RIP devem vir acompanhadas de testes em
+    `backend/tests/test_moy_rip_001.py` (ou equivalente) e atualização dos documentos
+    em `docs/moy/`.
