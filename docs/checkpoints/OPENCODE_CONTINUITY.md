@@ -94,3 +94,5 @@ Guia e Tutor com escopo apto, IA real e proveniência. Etapa H pendente.
 - 3 PASS parcial. Qwen 7B local em rede interna, modelos somente leitura, duas respostas corretas em 9,89 e 0,78 s e timeout controlado pelo cliente. local.sh e local.log. Falta persistência pela UI.
 - 8 NVIDIA Parse — ADIADO POR DECISÃO ESTRATÉGICA DO PROPRIETÁRIO. Desativado e fora dos critérios G/H. Reavaliar após 30 dias de operação comercial efetiva pelos indicadores existentes de volume, sucesso, qualidade, digitalização, tempo, reprocessamento, recursos, custos e experiência. Preservar demais serviços NVIDIA.
 - Próxima ação em 2. Vincular PDF oficial com origem verificada pelo fluxo normal da conta QA. Conferir matrícula, cargo, tópico e evidências.
+
+G/H · e1c6f0a · NO-GO. Runner Firefox ratificado e ensaio persistido. Evidências privadas gh-next-review, incluindo comparação reproduzível do backend. Ver matriz incremental. Próxima ação vincular edital TCU pelo fluxo oficial e conferir tópico da matrícula de QA. Contrato Pro com proprietário. Preservar cache Firefox.

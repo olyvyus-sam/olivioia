@@ -58,3 +58,17 @@ Sem alterações de aplicação nesta retomada; produção permaneceu somente le
 |9 BLOCKED|Manifesto incremental SHA256SUMS privado e checkpoint|Revisão independente do Antigravity e CI final|
 
 Prevalece esta matriz sobre os registros históricos de Parse. Parecer comercial NO-GO.
+
+## Revisão incremental e1c6f0a · NO-GO
+
+|Microetapa|Estado e evidência privada gh-next-review|Próxima ação|
+|---|---|---|
+|1 PASS|Manifesto original e três PASS conferidos. browser.log, Firefox 162 headless via wrapper, login 200, dashboard e sessão, zero erros|Preservar PLAYWRIGHT_BROWSERS_PATH e pw-libs. Logs dinâmicos como next.private ficam fora do manifesto estático|
+|2 BLOCKED|Edital TCU íntegro no checkpoint anterior|Confirmar ingestão, autorização documental e escopo da matrícula|
+|3 BLOCKED|Cargas reais anteriores preservadas|Validar armazenamento do resultado após recarga|
+|4 BLOCKED|Dependência do contexto oficial|Exercitar Guia e Tutor nos dois formatos de tela|
+|5 BLOCKED|did.log confirma salvamento e timeout posterior de seletor. did-read.log confirma dois ensaios após recarga. regression.log registra CSRF por cookie e coalescência, dois aprovados|Conferir nota conhecida, sessão e proteção no fluxo real|
+|6 BLOCKED|Contrato Pro sob responsabilidade do proprietário|Revisar permissões antes de alterar cache|
+|7 BLOCKED|identity.log e runtime.txt confirmam backend 135/135 na base antiga. SEC fora da ancestralidade. Risco alto até ratificação comportamental|Reconstruir release em QA, reconciliar 18 commits exclusivos em cópia do candidato, validar isolamento e rollback com dados sintéticos, conferir digest e revisão independente|
+|8 PASS escopo|NVIDIA Parse desativado, ADIADO POR DECISÃO ESTRATÉGICA DO PROPRIETÁRIO|Reavaliar após 30 dias de operação comercial efetiva|
+|9 BLOCKED|SHA256SUMS incremental e pacote privado disponíveis|Ratificar CI e encaminhar para auditoria independente|
