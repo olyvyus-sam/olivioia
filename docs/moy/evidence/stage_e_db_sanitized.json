@@ -1,0 +1,141 @@
+{
+  "stage": "MOY-RIP-002-E-DB",
+  "executed_at": "2027-01-01T15:25:55.954162+00:00",
+  "database": "postgresql-16-disposable",
+  "real_calls": true,
+  "checks": [
+    {
+      "check": "internal_document_isolation_between_users",
+      "ok": true,
+      "user_a_docs": 1,
+      "user_b_docs": 0
+    },
+    {
+      "check": "internal_question_isolation_between_users",
+      "ok": true,
+      "user_a_question_ids": [
+        "3c471930-be09-4c9e-a236-4908cd99efba",
+        "9d116b94-f6b5-4896-bd7f-22d9988666fa"
+      ],
+      "user_b_question_ids": [
+        "3c471930-be09-4c9e-a236-4908cd99efba"
+      ]
+    },
+    {
+      "check": "study_evidence_provenance_complete",
+      "ok": true,
+      "sources_used": [
+        "internal_acervo"
+      ],
+      "strategy": "retrieved_authorized_sources",
+      "provenance_count": 3,
+      "source_types": [
+        "internal_document",
+        "internal_question_bank"
+      ]
+    },
+    {
+      "check": "study_evidence_does_not_leak_other_user_material",
+      "ok": true,
+      "evidence_count": 3
+    },
+    {
+      "check": "study_evidence_user_b_does_not_receive_user_a_private",
+      "ok": true,
+      "evidence_count": 1
+    },
+    {
+      "check": "rip_internal_question_composition_provenance",
+      "ok": true,
+      "strategy": "internal_bank_sufficient",
+      "origin": "questao_acervo_autorizado",
+      "sources_used": [
+        "internal_acervo"
+      ]
+    },
+    {
+      "check": "api_das_questoes_real_search_structure_and_provenance",
+      "ok": true,
+      "items_returned": 2,
+      "total_elements": 12191,
+      "provider_code": "api_das_questoes",
+      "origin_classifications": [
+        "ContentOrigin.EXTERNAL_COMMERCIAL"
+      ],
+      "latency_ms_reported": 223,
+      "wall_latency_ms": 271,
+      "requests_consumed": 1,
+      "questions_consumed": 2,
+      "cache_hit": false,
+      "sample_metadata": [
+        {
+          "external_id": 161233,
+          "board": "IBADE",
+          "year": 2025,
+          "subject": "Direito Penal",
+          "validation_status": "valid",
+          "question_format": "multipla_escolha_5"
+        },
+        {
+          "external_id": 161232,
+          "board": "SELECON",
+          "year": 2025,
+          "subject": "Direito Penal",
+          "validation_status": "valid",
+          "question_format": "multipla_escolha_4"
+        }
+      ]
+    },
+    {
+      "check": "api_das_questoes_30d_license_cache_persisted",
+      "ok": true,
+      "cache_rows": 2,
+      "license_ttl_days": [
+        30
+      ],
+      "license_allows_commercial": true
+    },
+    {
+      "check": "rip_level5_real_ai_grounded_question",
+      "ok": true,
+      "strategy": "ai_grounded_from_empty_bank",
+      "ai_provider": "gemini:gemini-flash-lite-latest",
+      "questions_returned": 1,
+      "wall_latency_ms": 49663,
+      "origin": "questao_inedita_ia",
+      "options_count": 5,
+      "correct_option": "A",
+      "provenance": [
+        {
+          "source_type": "questao_inedita_ia",
+          "source_id": null,
+          "provider": "MOY geração por IA (Nível 5)",
+          "original_board": "Banca Sintética QA",
+          "original_contest": null,
+          "year": null,
+          "reference_url": null,
+          "retrieved_at": "2027-01-01T15:26:46.197961+00:00",
+          "ai_model": "gemini:gemini-flash-lite-latest",
+          "validation_status": "validated",
+          "curriculum_classification": {},
+          "license_expires_at": null
+        }
+      ],
+      "warnings": [
+        "Nenhuma fonte externa autorizada homologada para este tema; limitação registrada sem simular consultas."
+      ],
+      "statement_chars": 286
+    }
+  ],
+  "api_das_questoes_db_metrics": {
+    "audit_rows": 1,
+    "consumption_requests": 1,
+    "consumption_questions": 2,
+    "consumption_cache_hits": 0,
+    "cache_rows": 2
+  },
+  "summary": {
+    "checks_total": 9,
+    "checks_ok": 9
+  }
+}

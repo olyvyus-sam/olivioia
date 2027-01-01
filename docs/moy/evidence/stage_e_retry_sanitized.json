@@ -1,0 +1,26 @@
+{
+  "executed_at": "2027-01-01T15:28:20.464990+00:00",
+  "probes": [
+    {
+      "probe": "ollama_qwen_7b_direct",
+      "ok": true,
+      "wall_latency_ms": 9875,
+      "response": "OK",
+      "load_duration_ns": 3367283936,
+      "eval_count": 2
+    },
+    {
+      "probe": "litellm_olivio_local_7b_retry",
+      "ok": true,
+      "http_status": 200,
+      "wall_latency_ms": 9219,
+      "response": "OK"
+    },
+    {
+      "probe": "nvidia_parse_retry",
+      "ok": false,
+      "wall_latency_ms": 30407,
+      "error": "NvidiaParseTimeoutError: Timeout ao aguardar resposta do NVIDIA Nemotron 3.5 Parse."
+    }
+  ]
+}

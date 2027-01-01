@@ -32,3 +32,17 @@ Atualizado em 2027-01-01.
 - Push apenas em branches de desenvolvimento/homologação; sem force push, sem
   reescrita de histórico, sem merge/deploy em produção.
 - Sem mocks/fake data para declarar conclusão; sem desabilitar testes.
+
+## Etapa E — validação real (2027-01-01)
+
+- Ambiente isolado em `moy-ai-shared-net` com PostgreSQL 16 descartável; sem
+  produção e sem segredos em evidências.
+- Verificados com chamadas reais: Ollama, BGE-M3, Qwen, Gemini, Groq via
+  LiteLLM, LiteLLM gateway, NVIDIA Lightning, API das Questões (4 requisições,
+  6 questões consumidas).
+- NVIDIA Parse: timeout em tentativas de até 120 s; permanece desativado em
+  staging (bloqueio registrado).
+- Isolamento, proveniência, roteamento privado local e falhas/fallback: 9/9
+  verificações em banco descartável + 4/4 verificações de isolamento/falha.
+- Evidências em `docs/moy/evidence/stage_e_*_sanitized.json` e relatório em
+  `docs/moy/MOY_RIP_002_E_VALIDACAO_REAL.md`.

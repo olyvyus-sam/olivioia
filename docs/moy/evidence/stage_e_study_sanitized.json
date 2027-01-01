@@ -1,0 +1,14 @@
+{
+  "stage": "MOY-RIP-002-E-STUDY",
+  "executed_at": "2027-01-01T15:27:46.587692+00:00",
+  "real_call": true,
+  "wall_latency_ms": 45086,
+  "ok": false,
+  "provider": null,
+  "model": null,
+  "grounded": null,
+  "origin": null,
+  "code": "AI_PROVIDER_UNAVAILABLE",
+  "text_chars": 0,
+  "text_excerpt": ""
+}

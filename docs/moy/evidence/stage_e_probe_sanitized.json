@@ -1,0 +1,308 @@
+{
+  "stage": "MOY-RIP-002-E",
+  "executed_at": "2027-01-01T15:23:08.044251+00:00",
+  "environment": "staging",
+  "network_mode": "isolated-container-on-moy-ai-shared-net",
+  "real_calls": true,
+  "mocks_used": false,
+  "probes": [
+    {
+      "probe": "ollama_runtime_tags",
+      "ok": true,
+      "models": [
+        "bge-m3:latest",
+        "qwen2.5:1.5b",
+        "qwen2.5:7b-instruct-q4_K_M"
+      ],
+      "wall_latency_ms": 48
+    },
+    {
+      "probe": "bge_m3_embeddings",
+      "ok": true,
+      "dimensions": 1024,
+      "wall_latency_ms": 1651
+    },
+    {
+      "probe": "qwen_local",
+      "ok": true,
+      "provider": "qwen_local",
+      "model": "qwen2.5:1.5b",
+      "fallback_used": false,
+      "reported_latency_ms": 11311,
+      "wall_latency_ms": 11311,
+      "attempts": [
+        {
+          "provider": "qwen_local",
+          "model": "qwen2.5:1.5b",
+          "ok": true,
+          "latency_ms": 11311
+        }
+      ],
+      "response_chars": 90,
+      "json_structured": true,
+      "response_excerpt": "{\"status\":\"ok\",\"disciplina\":\"Direito Constitucional\",\"conceito\":\"princípio da legalidade\"}"
+    },
+    {
+      "probe": "gemini",
+      "ok": true,
+      "provider": "gemini",
+      "model": "gemini-flash-lite-latest",
+      "fallback_used": false,
+      "reported_latency_ms": 774,
+      "wall_latency_ms": 774,
+      "attempts": [
+        {
+          "provider": "gemini",
+          "model": "gemini-flash-lite-latest",
+          "ok": true,
+          "latency_ms": 774
+        }
+      ],
+      "response_chars": 90,
+      "json_structured": true,
+      "response_excerpt": "{\"status\":\"ok\",\"disciplina\":\"Direito Constitucional\",\"conceito\":\"princípio da legalidade\"}"
+    },
+    {
+      "probe": "groq_free_via_litellm",
+      "ok": true,
+      "provider": "groq_free",
+      "model": "olivio-groq",
+      "fallback_used": false,
+      "reported_latency_ms": 582,
+      "wall_latency_ms": 582,
+      "attempts": [
+        {
+          "provider": "groq_free",
+          "model": "olivio-groq",
+          "ok": true,
+          "latency_ms": 582
+        }
+      ],
+      "response_chars": 90,
+      "json_structured": true,
+      "response_excerpt": "{\"status\":\"ok\",\"disciplina\":\"Direito Constitucional\",\"conceito\":\"princípio da legalidade\"}"
+    },
+    {
+      "probe": "nvidia_lightning",
+      "ok": true,
+      "provider": "nvidia_lightning",
+      "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "fallback_used": false,
+      "reported_latency_ms": 3685,
+      "wall_latency_ms": 3685,
+      "attempts": [
+        {
+          "provider": "nvidia_lightning",
+          "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+          "ok": true,
+          "latency_ms": 3685
+        }
+      ],
+      "response_chars": 622,
+      "json_structured": false,
+      "response_excerpt": "Here's a thinking process:\n\n1.  **Analyze User Input:**\n   - User says: \"Teste sintético de homologação. Responda APENAS com JSON válido no formato {\"status\":\"ok\",\"disciplina\":\"Direito Constitucional\",\"conceito\":\"princípio da legalidade\"} sem texto adicional.\"\n   - Key constraints: \n     - Respond ONLY with valid JSON\n     - Format must be exactly: `{\"status\":\"ok\",\"disciplina\":\"Direito Constitucio"
+    },
+    {
+      "probe": "litellm_models",
+      "ok": true,
+      "models": [
+        "olivio-cerebras",
+        "olivio-fast",
+        "olivio-groq",
+        "olivio-local-7b"
+      ],
+      "wall_latency_ms": 20
+    },
+    {
+      "probe": "litellm_olivio_local_7b",
+      "ok": false,
+      "http_status": 408,
+      "response_chars": 0,
+      "response_excerpt": "",
+      "wall_latency_ms": 79649
+    },
+    {
+      "probe": "nvidia_parse",
+      "ok": false,
+      "error": "NvidiaParseTimeoutError: Timeout ao aguardar resposta do NVIDIA Nemotron 3.5 Parse."
+    },
+    {
+      "probe": "api_das_questoes_health_check",
+      "ok": true,
+      "status": "healthy",
+      "reachable": true,
+      "authenticated": true,
+      "latency_ms": 187,
+      "message": "Autenticação real validada (0 questões consumidas; total 2025=12191).",
+      "quota_headers": {
+        "monthly_remaining": null,
+        "monthly_limit": null,
+        "rate_remaining": null
+      },
+      "wall_latency_ms": 187,
+      "questions_consumed": 0,
+      "requests_consumed": 1
+    }
+  ],
+  "isolation_checks": [
+    {
+      "check": "private_material_routes_only_to_local_runtime",
+      "ok": true,
+      "provider": "qwen_local",
+      "model": "qwen2.5:1.5b",
+      "attempts": [
+        {
+          "provider": "qwen_local",
+          "model": "qwen2.5:1.5b",
+          "ok": true,
+          "latency_ms": 22642
+        }
+      ],
+      "response_chars": 90
+    }
+  ],
+  "error_handling_checks": [
+    {
+      "check": "real_timeout_handled_without_crash",
+      "ok": true,
+      "exception": "ConnectTimeout",
+      "wall_latency_ms": 25
+    },
+    {
+      "check": "real_provider_unavailable_falls_back_to_next_real_provider",
+      "ok": true,
+      "provider": "gemini",
+      "model": "gemini-flash-lite-latest",
+      "fallback_used": true,
+      "attempts": [
+        {
+          "provider": "qwen_local",
+          "ok": false,
+          "error": "All connection attempts failed",
+          "latency_ms": 10
+        },
+        {
+          "provider": "gemini",
+          "model": "gemini-flash-lite-latest",
+          "ok": true,
+          "latency_ms": 3344
+        }
+      ],
+      "response_chars": 90
+    },
+    {
+      "check": "unknown_provider_falls_back_to_real_local",
+      "ok": true,
+      "provider": "qwen_local",
+      "attempts": [
+        {
+          "provider": "provedor_inexistente_qa",
+          "ok": false,
+          "error": "UNSUPPORTED_PROVIDER:provedor_inexistente_qa",
+          "latency_ms": 0
+        },
+        {
+          "provider": "qwen_local",
+          "model": "qwen2.5:1.5b",
+          "ok": true,
+          "latency_ms": 12798
+        }
+      ]
+    }
+  ],
+  "ecosystem_configured": [
+    {
+      "id": "ollama",
+      "kind": "local_runtime",
+      "configured": true,
+      "enabled_in_staging": null,
+      "models": [
+        "qwen2.5:7b-instruct-q4_K_M",
+        "qwen2.5:1.5b",
+        "bge-m3:latest"
+      ]
+    },
+    {
+      "id": "qwen_local",
+      "kind": "llm_local",
+      "configured": true,
+      "enabled_in_staging": null,
+      "models": [
+        "qwen2.5:7b-instruct-q4_K_M",
+        "qwen2.5:1.5b"
+      ]
+    },
+    {
+      "id": "bge_m3",
+      "kind": "embedding_local",
+      "configured": true,
+      "enabled_in_staging": null,
+      "models": [
+        "bge-m3:latest"
+      ]
+    },
+    {
+      "id": "gemini",
+      "kind": "llm_cloud",
+      "configured": true,
+      "enabled_in_staging": null,
+      "models": [
+        "gemini-flash-lite-latest"
+      ]
+    },
+    {
+      "id": "groq_free",
+      "kind": "llm_cloud_free_tier",
+      "configured": true,
+      "enabled_in_staging": null,
+      "models": [
+        "olivio-groq"
+      ]
+    },
+    {
+      "id": "nvidia_lightning",
+      "kind": "llm_cloud_nvidia",
+      "configured": true,
+      "enabled_in_staging": false,
+      "models": [
+        "nvidia/nemotron-3.5-lightning-30b-a3b"
+      ]
+    },
+    {
+      "id": "nvidia_parse",
+      "kind": "document_parser_nvidia",
+      "configured": true,
+      "enabled_in_staging": true,
+      "models": [
+        "nvidia/nemotron-3.5-parse"
+      ]
+    },
+    {
+      "id": "litellm_gateway",
+      "kind": "llm_gateway",
+      "configured": true,
+      "enabled_in_staging": null,
+      "models": [
+        "olivio-fast",
+        "olivio-groq",
+        "olivio-local-7b"
+      ]
+    }
+  ],
+  "env_presence": {
+    "GEMINI_API_KEY": true,
+    "NVIDIA_API_KEY": true,
+    "LITELLM_MASTER_KEY": true,
+    "GROQ_API_KEY": false,
+    "API_DAS_QUESTOES_API_KEY": true,
+    "CONCURSO_OLLAMA_BASE_URL": true
+  },
+  "summary": {
+    "probes_total": 10,
+    "probes_ok": 8,
+    "isolation_checks_total": 1,
+    "isolation_checks_ok": 1,
+    "error_handling_total": 3,
+    "error_handling_ok": 3
+  }
+}
