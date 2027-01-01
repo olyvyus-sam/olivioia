@@ -31,6 +31,28 @@ Prompt de retomada:
 Retome MOY-SEC-RIP-001 em /home/olyvyus/moy/staging/sec-rip-001-c1494e0/work (branch fix/moy-sec-rip-001-isolamento-pedagogico, HEAD atual da branch). Leia docs/moy/MOY_SEC_RIP_001.md, docs/moy/MOY_SEC_RIP_001_MATRIZ_SEGURANCA.md, HANDOFF_CODEX.md, AGENTS.md e os quatro documentos em /home/olyvyus/moy/auditoria/MOY-SEC-RIP-001/. Confira o bundle final e as evidências, faça auditoria independente de c1494e0..HEAD e emita parecer GO/NO-GO. Não faça push, merge ou deploy sem autorização explícita. Não reabra trabalho de outras branches/worktrees.
 ```
 
+# MOY-SEC-RIP-001 — auditoria independente e publicação (01/01/2027)
+
+Worktree: `/home/olyvyus/moy/staging/sec-rip-001-c1494e0/work` (misscat)
+Branch: `fix/moy-sec-rip-001-isolamento-pedagogico`
+Base: `c1494e013c83af3008c52488a3cbce015f245ddd`
+HEAD auditado: `0d151a32b8f15153a35317181a0ac51079dd3f41`
+Parecer: **GO** para publicação da branch dedicada e início de D em staging; **NO-GO** para merge em `main`, deploy ou liberação comercial.
+Relatório: `docs/moy/MOY_SEC_RIP_001_AUDITORIA.md`.
+
+## Auditoria independente (OpenCode)
+
+- Worktree limpo; bundle final conferido (`8fc170c42be852ec0ee06f092018c378f962b6ba1cda3ec3a01f6104cde5216c`) e `git bundle verify` OK.
+- Suíte oficial reexecutada em `0d151a3` (PostgreSQL 16 descartável, sem rede): `rip002c-suite-GSwV3gcH` — core 364/364, ssot 56/56, commercial 53/53 (473 aprovados, 0 falhas, 0 ignorados).
+- Frontend reexecutado: Vitest 10 arquivos / 59 testes aprovados; `tsc --noEmit` exit 0; diff frontend vazio.
+- Revisão estática dos leitores de questões e dos pontos apontados no C.R sem regressão identificada; sem segredos reais no diff.
+- Riscos residuais e ressalvas registrados no relatório de auditoria.
+
+## Publicação e próximo passo
+
+- Branch publicada em `origin/fix/moy-sec-rip-001-isolamento-pedagogico` (sem force push, sem merge/deploy; SHA remoto conferido no fechamento).
+- Próxima ação: iniciar MOY-RIP-002-D em branch própria derivada desta branch, conectando os módulos restantes da matriz ao `pedagogical_retrieval` com testes PostgreSQL descartável e sem novos serviços pagos.
+
 As seções abaixo são o histórico anterior preservado.
 
 # C.R — NO-GO para D e E
