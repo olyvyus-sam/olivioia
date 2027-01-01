@@ -498,7 +498,7 @@ def test_simulated_exams_wires_universal_question_engine():
     from app.services import pedagogical_retrieval as rip_module
     assert "pedagogical_retrieval.retrieve_questions(" in sim_src
     assert "UniversalQuestionEngine.select_questions(" in inspect.getsource(rip_module)
-    assert "UniversalQuestionEngine" in sess_src
+    assert "pedagogical_retrieval.retrieve_questions(" in sess_src
     assert "answer_changed" in sim_src
     assert "is_annulled" in sim_src
 

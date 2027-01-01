@@ -48,7 +48,18 @@ Status incremental por módulo (branch `feat/moy-rip-002-d1-guia-tutor`, derivad
 - A resposta do lote expõe `pedagogical_provenance` (campo opcional retrocompatível).
 - Teste dedicado em `tests/test_moy_rip_001.py` valida a coleta e a proveniência.
 
-## Pendente na universalização
+## D4 — Sessões de Estudo (implementado)
 
-- D4 — Sessões de Estudo (questões via orquestrador).
+- `POST /study-sessions/{session_id}/simulado` passou a compor questões via
+  `pedagogical_retrieval.retrieve_questions` (mesmo contrato de níveis 2→5,
+  validação, deduplicação, QG-01 e proveniência), com `feature_origin="simulado_sessao"`.
+- A resposta mantém `question_gateway_summary` e acrescenta `policy` e `provenance`.
+- Teste dedicado em `tests/test_moy_rip_001.py` cobre o repasse de parâmetros,
+  a serialização e o resumo de origens.
 - Demais itens inventariados na matriz (avaliar necessidade caso a caso).
+
+## Evidência final da suíte (branch D completa)
+
+- Execução `rip002c-suite-EJVN7zJq` (PostgreSQL 16 descartável, sem rede externa):
+  core 368/368, ssot 56/56, commercial 53/53 — **477 aprovados, 0 falhas, 0 ignorados**.
+- Sem alteração de frontend nesta branch (`frontend/` inalterado).

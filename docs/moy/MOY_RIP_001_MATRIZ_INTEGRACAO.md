@@ -18,7 +18,7 @@ Status real nesta entrega (não presumir o que não foi conectado).
 | Correção de Redação/Discursivas | avaliação por IA existente | n/a | existente | existente | Inventariado |
 | Vade Mecum | corpus legal/legislação | n/a | existente | existente | Inventariado |
 | Revisões Inteligentes | derivadas de desempenho | n/a | n/a | n/a | Inventariado |
-| Sessões de Estudo | `UniversalQuestionEngine` já usa gateway | interno + QG-01 | existente | parcial | Reutiliza mesma base; migração para o orquestrador RIP planejada |
+| Sessões de Estudo | `pedagogical_retrieval.retrieve_questions` no simulado da sessão | interno + QG-01 + IA | existente | Sim (provenance no resumo) | **Implementado (D4)** |
 | Outros (Caderno de Erros, Desempenho, Ranking, Simulado Comentado) | consomem resultados | n/a | n/a | via tentativa | Inventariados |
 
 ## Contrato único para novos módulos

@@ -18,9 +18,11 @@ Atualizado em 2027-01-01.
 - D1 (Guia de Estudo + Tutor Virtual) implementado, testado (475 aprovados) e
   publicado no SHA `b6164c6e23a1a975eeac03315474a54f8bd1b638`.
 - D2 (Prova Didática) implementado e publicado no SHA `0b2d4e9967a7ebe867536f6f37c5dfbf6c8aec39`.
-- D3 (Banco de Questões) implementado nesta branch.
-- Próxima microetapa: D4 Sessões de Estudo, com testes PostgreSQL descartável e
-  sem serviços pagos novos.
+- D3 (Banco de Questões) implementado e publicado no SHA `5c8853e1464cd7431789144cc222943e8aee19a8`.
+- D4 (Sessões de Estudo) implementado nesta branch; suíte final
+  `rip002c-suite-EJVN7zJq` com 477 aprovados, 0 falhas. Universalização D dos
+  módulos pedagógicos prioritários concluída; pendente apenas revisão/homologação
+  de produto em etapa própria.
 
 ## Regras operacionais
 

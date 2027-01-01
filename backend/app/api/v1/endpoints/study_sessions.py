@@ -937,6 +937,70 @@ Retorne APENAS JSON no formato:
     return generated
 
 
+async def _retrieve_session_questions(
+    db: AsyncSession,
+    *,
+    user_id: UUID,
+    exam_id: UUID,
+    snapshot_id: Optional[UUID],
+    topic_name: str,
+    disc_name: str,
+    board_name: str,
+    position_title: Optional[str],
+    difficulty: str,
+    question_format: str,
+    quantity: int,
+    official_evidence_excerpt: str,
+):
+    """MOY-RIP-002-D4: Sessões de Estudo consomem o orquestrador único RIP-001."""
+    from app.services.pedagogical_retrieval import pedagogical_retrieval
+
+    return await pedagogical_retrieval.retrieve_questions(
+        db,
+        user_id=user_id,
+        quantity=quantity,
+        topic_title=topic_name,
+        discipline_name=disc_name,
+        board_name=board_name,
+        position_title=position_title,
+        exam_id=exam_id,
+        snapshot_id=snapshot_id,
+        difficulty=difficulty,
+        question_format=question_format,
+        internal_pool=[],
+        official_evidence_excerpt=official_evidence_excerpt,
+        feature_origin="simulado_sessao",
+    )
+
+
+def _serialize_rip_session_questions(rip_result: Any) -> List[Dict[str, Any]]:
+    serialized: List[Dict[str, Any]] = []
+    for q in rip_result.questions or []:
+        provenance = q.get("provenance") or {}
+        serialized.append(
+            {
+                "statement": q["statement"],
+                "options": q["options"],
+                "correct_option": q["correct_option"],
+                "justification": q["justification"],
+                "distractor_explanations": q.get("distractor_explanations") or {},
+                "source_reference": q.get("source_reference") or "",
+                "question_origin": q.get("origin"),
+                "external_id": q.get("external_id"),
+                "expiry": provenance.get("license_expires_at"),
+            }
+        )
+    return serialized
+
+
+def _origins_breakdown(questions: List[Dict[str, Any]]) -> Dict[str, int]:
+    breakdown: Dict[str, int] = {}
+    for q in questions or []:
+        origin = str(q.get("origin") or "unknown")
+        breakdown[origin] = breakdown.get(origin, 0) + 1
+    return breakdown
+
+
 @router.post("/{session_id}/simulado", status_code=status.HTTP_201_CREATED)
 async def create_session_simulado(
     session_id: UUID,
@@ -954,62 +1018,32 @@ async def create_session_simulado(
     q_format = payload.question_format if payload.question_format in ("certo_errado", "multipla_escolha_4", "multipla_escolha_5", "multipla_escolha_8", "multipla_escolha_16", "combinatoria") else "multipla_escolha_5"
     diff_lvl = _difficulty_label_to_level(payload.difficulty)
 
-    from app.services.universal_question_engine import (
-        ExternalQuestionQuery,
-        MoyQuestionGatewayPortAdapter,
-        UniversalQuestionEngine,
-    )
-    _ue_res = await UniversalQuestionEngine.select_questions(
-        quantity=payload.quantity,
-        modality="balanced",
-        internal_pool=[],
-        external_query=ExternalQuestionQuery(
-            discipline=disc_name,
-            topic=topic_name,
-            board_name=board_name,
-            quantity=payload.quantity,
-            difficulty=payload.difficulty,
-            question_format=q_format,
-            exam_id=str(plan.exam_id),
-            position_title=position_title,
-        ),
-        gateway=MoyQuestionGatewayPortAdapter(
-            db=db,
-            user_id=current_user.id,
-            exam_id=plan.exam_id,
-            ssot_snapshot_id=plan.ssot_snapshot_id,
-            feature_origin="simulado_sessao",
-        ),
-        topic_title=topic_name,
-        discipline_name=disc_name,
+    _ue_res = await _retrieve_session_questions(
+        db,
+        user_id=current_user.id,
+        exam_id=plan.exam_id,
+        snapshot_id=plan.ssot_snapshot_id,
+        topic_name=topic_name,
+        disc_name=disc_name,
         board_name=board_name,
         position_title=position_title,
         difficulty=payload.difficulty,
         question_format=q_format,
+        quantity=payload.quantity,
         official_evidence_excerpt=official_context["excerpt"],
     )
-    ai_questions = [
-        {
-            "statement": q.statement,
-            "options": q.options,
-            "correct_option": q.correct_option,
-            "justification": q.justification,
-            "distractor_explanations": q.distractor_explanations,
-            "source_reference": q.source_reference,
-            "question_origin": q.question_origin,
-            "external_id": q.id,
-            "expiry": q.license_expires_at,
-        }
-        for q in _ue_res.questions
-    ]
+    ai_questions = _serialize_rip_session_questions(_ue_res)
 
     created_q_objs: List[Question] = []
     for q_data in ai_questions:
         meta = access.private_origin(current_user.id)
         external = q_data["question_origin"] == "external_licensed"
         if external:
+            expiry = q_data.get("expiry")
+            if expiry is not None and not isinstance(expiry, str):
+                expiry = expiry.isoformat()
             meta.update(source_layer="external_licensed_cache", external_id=str(q_data["external_id"]),
-                        license_expires_at=q_data["expiry"].isoformat() if q_data["expiry"] else None)
+                        license_expires_at=expiry)
             access.require_available(meta, current_user.id)
         q_obj = Question(
             taxonomic_metadata=meta,
@@ -1080,11 +1114,16 @@ async def create_session_simulado(
         "question_format": sim.question_format,
         "answers_draft": {},
         "question_gateway_summary": {
-            "strategy_used": _ue_res.strategy_used,
-            "origins_breakdown": _ue_res.origins_breakdown,
-            "qg01_status": _ue_res.qg01_status,
-            "ai_provider_used": _ue_res.ai_provider_used,
+            "policy": _ue_res.policy,
+            "strategy_used": _ue_res.strategy,
+            "origins_breakdown": _origins_breakdown(_ue_res.questions),
+            "qg01_status": (
+                "used" if "api_das_questoes" in _ue_res.sources_used
+                else "not_used"
+            ),
+            "ai_provider_used": _ue_res.ai_provider,
             "warnings": _ue_res.warnings,
+            "provenance": _ue_res.provenance,
         },
         "questions": [
             {

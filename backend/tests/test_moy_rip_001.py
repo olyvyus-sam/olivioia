@@ -1030,3 +1030,69 @@ async def test_question_bank_consumes_rip_evidence_and_exposes_provenance(monkey
     assert "DOCUMENTO_OFICIAL_DADOS_NAO_CONFIAVEIS" in blocks[0]
     assert "Edital Oficial QA" in blocks[0]
     assert prov and prov[0]["source_type"] == "official_notice"
+
+
+@pytest.mark.asyncio
+async def test_study_session_simulado_consumes_rip_orchestrator(monkeypatch):
+    """MOY-RIP-002-D4: Sessões de Estudo usam pedagogical_retrieval.retrieve_questions."""
+    from types import SimpleNamespace
+    from app.api.v1.endpoints import study_sessions as ss
+
+    captured = {}
+    known_uuid = uuid.uuid4()
+
+    async def fake_retrieve(db, **kwargs):
+        captured.update(kwargs)
+        return SimpleNamespace(
+            policy="MOY-RIP-001",
+            strategy="internal_bank_sufficient",
+            scenario="OK",
+            ai_provider=None,
+            warnings=[],
+            sources_used=["internal_acervo"],
+            provenance=[{"source_type": "questao_acervo_autorizado", "source_id": "q-1"}],
+            questions=[
+                {
+                    "statement": "Enunciado sintético validado do simulado da sessão.",
+                    "options": [
+                        {"letter": "A", "text": "Alternativa A"},
+                        {"letter": "B", "text": "Alternativa B"},
+                    ],
+                    "correct_option": "A",
+                    "justification": "Justificativa sintética validada.",
+                    "distractor_explanations": {"B": "Incorreta"},
+                    "source_reference": "Edital QA, pág. 1",
+                    "origin": "questao_acervo_autorizado",
+                    "external_id": None,
+                    "provenance": {"source_type": "questao_acervo_autorizado", "license_expires_at": None},
+                }
+            ],
+        )
+
+    monkeypatch.setattr(
+        "app.services.pedagogical_retrieval.pedagogical_retrieval.retrieve_questions",
+        fake_retrieve,
+    )
+    result = await ss._retrieve_session_questions(
+        object(),
+        user_id=known_uuid,
+        exam_id=known_uuid,
+        snapshot_id=known_uuid,
+        topic_name="Tema QA",
+        disc_name="Disciplina QA",
+        board_name="Banca QA",
+        position_title="Cargo QA",
+        difficulty="mista",
+        question_format="multipla_escolha_5",
+        quantity=3,
+        official_evidence_excerpt="Trecho oficial validado da sessão.",
+    )
+    assert captured["user_id"] == known_uuid
+    assert captured["exam_id"] == known_uuid
+    assert captured["snapshot_id"] == known_uuid
+    assert captured["feature_origin"] == "simulado_sessao"
+    assert captured["official_evidence_excerpt"] == "Trecho oficial validado da sessão."
+    serialized = ss._serialize_rip_session_questions(result)
+    assert serialized[0]["question_origin"] == "questao_acervo_autorizado"
+    assert serialized[0]["statement"].startswith("Enunciado sintético")
+    assert ss._origins_breakdown(result.questions) == {"questao_acervo_autorizado": 1}
