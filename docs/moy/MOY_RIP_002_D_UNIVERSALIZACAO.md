@@ -39,8 +39,16 @@ Status incremental por módulo (branch `feat/moy-rip-002-d1-guia-tutor`, derivad
   `auto_compute=False`, impedindo que uma consulta de recuperação dispare
   revalidação/novo snapshot SSOT e bloqueie o plano de estudos do aluno.
 
+## D3 — Banco de Questões (implementado)
+
+- Fluxo de geração em lote (`catalog_pipeline_service.get_or_generate_permanent_questions`)
+  passou a coletar evidências por `pedagogical_retrieval.collect_study_evidence` para
+  cada tópico validado (trecho oficial do snapshot + acervo interno autorizado +
+  questões internas + fontes externas autorizadas), com blocos documentais delimitados.
+- A resposta do lote expõe `pedagogical_provenance` (campo opcional retrocompatível).
+- Teste dedicado em `tests/test_moy_rip_001.py` valida a coleta e a proveniência.
+
 ## Pendente na universalização
 
-- D3 — Banco de Questões.
 - D4 — Sessões de Estudo (questões via orquestrador).
 - Demais itens inventariados na matriz (avaliar necessidade caso a caso).

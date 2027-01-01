@@ -157,6 +157,52 @@ class CatalogPipelineService:
         return False, None, None
 
     @classmethod
+    async def _collect_question_evidence(
+        cls,
+        db: AsyncSession,
+        *,
+        user_id: Optional[uuid.UUID],
+        exam_id: uuid.UUID,
+        topic_title: str,
+        discipline_name: Optional[str],
+        topic_evidence: Optional[Dict[str, Any]],
+    ) -> Tuple[List[str], List[Dict[str, Any]]]:
+        """MOY-RIP-001/002-D3: evidências oficiais e complementares para o Banco de Questões."""
+        from app.services.document_security import wrap_untrusted_document_block
+        from app.services.pedagogical_retrieval import pedagogical_retrieval
+
+        official_topic = None
+        if topic_evidence and (topic_evidence.get("evidence_excerpt") or "").strip():
+            official_topic = {
+                "title": topic_title,
+                "evidence_excerpt": topic_evidence.get("evidence_excerpt"),
+                "evidence_document_title": topic_evidence.get("evidence_document_title"),
+                "evidence_page": topic_evidence.get("evidence_page"),
+                "evidence_document_id": topic_evidence.get("evidence_document_id"),
+            }
+        rip = await pedagogical_retrieval.collect_study_evidence(
+            db,
+            user_id=user_id,
+            topic_title=topic_title,
+            discipline_name=discipline_name,
+            exam_id=exam_id,
+            official_topic=official_topic,
+        )
+        blocks: List[str] = []
+        for ev in (rip.evidence or [])[:4]:
+            text = (ev.text or "").strip()
+            if len(text) < 40:
+                continue
+            page = f", pág. {ev.page}" if ev.page else ""
+            label = ev.source.provider or ev.source.source_type
+            blocks.append(
+                wrap_untrusted_document_block(
+                    f"Fonte: {ev.title}{page} ({label}; MOY-RIP-001).\n{text[:1200]}"
+                )
+            )
+        return blocks, list(rip.provenance)
+
+    @classmethod
     async def get_or_generate_permanent_questions(
         cls,
         db: AsyncSession,
@@ -262,6 +308,7 @@ class CatalogPipelineService:
         selected_questions: List[Question] = filter_unseen_unique_questions(
             existing_pool, excluded_ids, excluded_sigs, quantity
         )
+        batch_provenance: List[Dict[str, Any]] = []
         reused_count = len(selected_questions)
         missing_count = max(0, quantity - reused_count)
         newly_generated_count = 0
@@ -350,16 +397,29 @@ class CatalogPipelineService:
                     if content and len(content.strip()) > 40
                 ]
                 if scoped_topics is not None:
-                    from app.services.document_security import wrap_untrusted_document_block
+                    topic_ev = scoped_topics[top_obj.id]
+                    real_excerpts, rip_prov = await cls._collect_question_evidence(
+                        db,
+                        user_id=user_id,
+                        exam_id=exam.id,
+                        topic_title=top_title,
+                        discipline_name=disc.name if disc else discipline_label,
+                        topic_evidence=topic_ev,
+                    )
+                    for item in rip_prov:
+                        if item not in batch_provenance:
+                            batch_provenance.append(item)
+                    if not real_excerpts:
+                        from app.services.document_security import wrap_untrusted_document_block
 
-                    real_excerpts = [
-                        wrap_untrusted_document_block(
-                            f"Documento oficial: {scoped_topics[top_obj.id].get('evidence_document_title') or 'título não disponível'}; "
-                            f"página {scoped_topics[top_obj.id].get('evidence_page')}; "
-                            f"SHA-256 {scoped_topics[top_obj.id].get('evidence_document_sha256') or 'não disponível'}.\n"
-                            f"{scoped_topics[top_obj.id]['evidence_excerpt']}"
-                        )
-                    ]
+                        real_excerpts = [
+                            wrap_untrusted_document_block(
+                                f"Documento oficial: {topic_ev.get('evidence_document_title') or 'título não disponível'}; "
+                                f"página {topic_ev.get('evidence_page')}; "
+                                f"SHA-256 {topic_ev.get('evidence_document_sha256') or 'não disponível'}.\n"
+                                f"{topic_ev['evidence_excerpt']}"
+                            )
+                        ]
 
                 header_ctx = (
                     f"CONCURSO: {exam.title} | BANCA: {b_name} | DISCIPLINA OBRIGATÓRIA: {disc.name if disc else discipline_label}. "
@@ -481,6 +541,7 @@ class CatalogPipelineService:
             "shortfall": max(0, quantity - len(questions_read)),
             "reused_questions_count": reused_count,
             "newly_generated_count": newly_generated_count,
+            "pedagogical_provenance": batch_provenance,
             "questions": questions_read,
         }
 

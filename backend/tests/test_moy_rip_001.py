@@ -975,3 +975,58 @@ async def test_tutor_rag_uses_rip_cross_sources_and_returns_provenance(db_sessio
     assert result["provenance"]
     assert result["answer"]
     assert result["citations"]
+
+
+@pytest.mark.asyncio
+async def test_question_bank_consumes_rip_evidence_and_exposes_provenance(monkeypatch):
+    """MOY-RIP-002-D3: Banco de Questões coleta evidências pelo pedagogical_retrieval."""
+    from types import SimpleNamespace
+    from app.services.catalog_pipeline import catalog_pipeline_service
+    from app.services.pedagogical_retrieval import RetrievedEvidence, SourceMetadata, _now_iso
+
+    captured = {}
+
+    async def fake_collect(db, **kwargs):
+        captured.update(kwargs)
+        ev = RetrievedEvidence(
+            title="Edital Oficial QA",
+            text="Conteúdo oficial validado sobre o tema sintético do Banco de Questões.",
+            page=12,
+            source=SourceMetadata(
+                source_type="official_notice",
+                source_id="qa-doc",
+                provider="Edital / SSOT oficial",
+                retrieved_at=_now_iso(),
+                validation_status="validated",
+            ),
+            score=1.0,
+        )
+        return SimpleNamespace(
+            evidence=[ev],
+            provenance=[ev.source.to_dict()],
+        )
+
+    monkeypatch.setattr(
+        "app.services.pedagogical_retrieval.pedagogical_retrieval.collect_study_evidence",
+        fake_collect,
+    )
+    blocks, prov = await catalog_pipeline_service._collect_question_evidence(
+        object(),
+        user_id=uuid.uuid4(),
+        exam_id=uuid.uuid4(),
+        topic_title="Tema Sintético D3",
+        discipline_name="Disciplina QA",
+        topic_evidence={
+            "evidence_excerpt": "Trecho oficial validado do edital.",
+            "evidence_document_title": "Edital QA",
+            "evidence_page": 12,
+            "evidence_document_id": "doc-qa",
+        },
+    )
+    assert captured["topic_title"] == "Tema Sintético D3"
+    assert captured["official_topic"]["evidence_excerpt"] == "Trecho oficial validado do edital."
+    assert captured["user_id"] is not None
+    assert len(blocks) == 1
+    assert "DOCUMENTO_OFICIAL_DADOS_NAO_CONFIAVEIS" in blocks[0]
+    assert "Edital Oficial QA" in blocks[0]
+    assert prov and prov[0]["source_type"] == "official_notice"

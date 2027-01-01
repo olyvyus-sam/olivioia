@@ -7,7 +7,7 @@ Status real nesta entrega (não presumir o que não foi conectado).
 | Simulados Inteligentes (adaptativo) | RIP L1–L5 quando pool insuficiente | L2 interno + L3 API + L5 IA | Sim | Sim (metadata + resposta) | **Implementado** |
 | Simulados Padrão | idem | idem | Sim | Sim | **Implementado** |
 | Combinatório (8/16) | herda Simulados/Question Gateway | via QG-01 (formatos suportados pelo adapter) | Sim | Sim | Parcial (formatos combinatórios dependem do adapter/QG) |
-| Banco de Questões | serviços existentes de geração/filtro | interno + IA | Sim (validator existente) | parcial | Planejado para consumir `pedagogical_retrieval` diretamente |
+| Banco de Questões | `collect_study_evidence` no lote oficial (snapshot + acervo + fontes) | interno + IA validada | Sim (validator existente) | Sim (`pedagogical_provenance`) | **Implementado (D3)** |
 | Flashcards | `collect_study_evidence` no `/generate-from-rag` | n/a | conteúdo gerado revisado pelo fluxo existente | Sim (fontes no contexto) | **Implementado** |
 | Resumos | `collect_study_evidence` em `generate_summary`; fallback interpretativo rotulado | n/a | conteúdo gerado | Sim (`provenance` por fonte) | **Implementado** |
 | Guia de Estudo | `collect_study_evidence` via `StudyGuideGeneratorService` | n/a | existente | Sim (`rip_provenance`) | **Implementado (D1)** |

@@ -133,6 +133,7 @@ class QuestionBatchGenerateResponse(BaseModel):
     shortfall: int = 0
     reused_questions_count: int = 0
     newly_generated_count: int = 0
+    pedagogical_provenance: List[Dict[str, Any]] = []
     questions: List[QuestionDetailRead]
 
 
