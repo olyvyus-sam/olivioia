@@ -6,6 +6,7 @@ do MOY Intelligence Engine (Etapas 02–10).
 import os
 import random
 import uuid
+from typing import Any, Dict
 import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
@@ -152,7 +153,7 @@ def test_ai_matrix_distinguishes_ollama_runtime_and_both_nvidia_tools():
 # --- 2. Testes de integração reais em PostgreSQL (End-to-End via ASGI) ---
 
 @pytest.mark.asyncio
-async def test_full_e2e_intelligence_engine_postgres():
+async def test_full_e2e_intelligence_engine_postgres(monkeypatch):
     db_url = os.environ.get("DATABASE_URL")
     if not db_url or "postgresql" not in db_url:
         pytest.skip("DATABASE_URL PostgreSQL não configurada")
@@ -428,6 +429,17 @@ async def test_full_e2e_intelligence_engine_postgres():
         assert r_did.status_code == 200
         themes = r_did.json()["themes"]
         assert len(themes) == 6
+        captured_didactic: Dict[str, Any] = {}
+
+        async def _fake_didactic_ai(*, prompt, system_prompt, max_tokens=500, public_source_only=True, **kwargs):
+            captured_didactic["prompt"] = prompt
+            captured_didactic["public_source_only"] = public_source_only
+            return {"ok": True, "text": "Devolutiva pedagógica estimada (não oficial).", "provider": "qa_fake"}
+
+        monkeypatch.setattr(
+            "app.api.v1.endpoints.intelligence_engine.generate_with_fallback",
+            _fake_didactic_ai,
+        )
         r_reh = await client.post(
             "/api/v1/intelligence/didactic/rehearsals",
             headers=h1,
@@ -436,12 +448,18 @@ async def test_full_e2e_intelligence_engine_postgres():
                 "duration_seconds": 3000,
                 "target_minutes": 50,
                 "lesson_plan_notes": "Comparação Marx, Durkheim e Weber sobre Estado.",
-                "request_ai_estimate": False,
+                "request_ai_estimate": True,
             },
         )
         assert r_reh.status_code == 200
-        assert r_reh.json()["ai_estimated_feedback"]["is_pedagogical_estimate"] is True
-        assert r_reh.json()["ai_estimated_feedback"]["not_official_grade"] is True
+        reh_feedback = r_reh.json()["ai_estimated_feedback"]
+        assert reh_feedback["is_pedagogical_estimate"] is True
+        assert reh_feedback["not_official_grade"] is True
+        assert reh_feedback["rip_provenance"]["policy"] == "MOY-RIP-001"
+        assert reh_feedback["rip_provenance"]["grounded"] is False
+        assert reh_feedback["rip_provenance"]["content_origin"] == "conteudo_interpretativo"
+        assert themes[0]["title"] in captured_didactic["prompt"]
+        assert reh_feedback["feedback_text"]
 
         # 11. Plano de estudos 4 ciclos (120 min: 45/30/30/15)
         r_plan = await client.post(

@@ -1094,6 +1094,28 @@ async def save_didactic_rehearsal(
     }
     if payload.request_ai_estimate:
         duration_min = round(payload.duration_seconds / 60.0, 1)
+        from app.services.pedagogical_retrieval import pedagogical_retrieval
+
+        rip = await pedagogical_retrieval.collect_study_evidence(
+            db,
+            user_id=current_user.id,
+            topic_title=theme.title,
+            discipline_name="Prova Didática",
+            exam_id=theme.exam_id,
+        )
+        evidence_lines: List[str] = []
+        for ev in (rip.evidence or [])[:4]:
+            text = (ev.text or "").strip()
+            if len(text) >= 40:
+                evidence_lines.append(f"[{ev.title}]\n{text[:800]}")
+        evidence_block = ""
+        if evidence_lines:
+            from app.services.document_security import wrap_untrusted_document_block
+
+            evidence_block = (
+                "\n\nEVIDÊNCIAS PEDAGÓGICAS RECUPERADAS (use apenas como apoio; não invente citações):\n"
+                + wrap_untrusted_document_block("\n\n".join(evidence_lines))
+            )
         prompt = (
             f"Tema da aula: {theme.title}\n"
             f"Duração ensaiada: {duration_min} min (faixa oficial 45-60 min, meta 50 min).\n"
@@ -1101,12 +1123,28 @@ async def save_didactic_rehearsal(
             f"Respostas à arguição: {payload.arguicao_responses}\n"
             "Forneça uma devolutiva pedagógica objetiva baseada na rubrica (Plano 1pt, Didática/Metodologia 6pts, Recursos 1pt, Arguição 2pts), "
             "destacando pontos fortes e melhorias práticas."
+            + evidence_block
+        )
+        private_source_types = {"internal_document", "internal_question_bank"}
+        public_source_only = not any(
+            (p.get("source_type") in private_source_types) for p in rip.provenance
         )
         ai_res = await generate_with_fallback(
             prompt=prompt,
             system_prompt="Você é um mentor pedagógico de concursos docentes. Deixe explícito que sua avaliação é estimativa formativa, nunca nota oficial.",
             max_tokens=500,
+            public_source_only=public_source_only,
         )
+        ai_feedback["rip_provenance"] = {
+            "policy": "MOY-RIP-001",
+            "strategy": rip.strategy,
+            "scenario": rip.scenario,
+            "sources_used": list(rip.sources_used),
+            "sources": list(rip.provenance),
+            "warnings": list(rip.warnings),
+            "grounded": bool(rip.evidence),
+            "content_origin": "conteudo_fonte_oficial" if rip.evidence else "conteudo_interpretativo",
+        }
         ai_feedback["feedback_text"] = (
             ai_res["text"]
             if ai_res["ok"]

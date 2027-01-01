@@ -2350,6 +2350,7 @@ async def enforce_module_readiness(
 
 async def get_enrolled_snapshot(
     db: AsyncSession, user_id: uuid.UUID, exam_id: Optional[uuid.UUID] = None,
+    *, auto_compute: bool = True,
 ) -> Optional[Dict[str, Any]]:
     from app.api.v1.endpoints.context import (
         resolve_user_exam_context,
@@ -2376,6 +2377,7 @@ async def get_enrolled_snapshot(
         enrollment.exam_id,
         position_id=valid_position.id,
         notice_id=latest_notice.id,
+        auto_compute=auto_compute,
     )
 
 

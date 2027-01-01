@@ -23,9 +23,24 @@ Status incremental por módulo (branch `feat/moy-rip-002-d1-guia-tutor`, derivad
 - Suíte oficial em `rip002c-suite-iqUezNwc`: core 366/366, ssot 56/56,
   commercial 53/53 (**475 aprovados, 0 falhas, 0 ignorados**).
 
+## D2 — Prova Didática (implementado)
+
+- `POST /api/v1/intelligence/didactic/rehearsals`: quando solicitada estimativa de IA,
+  coleta evidências por `pedagogical_retrieval.collect_study_evidence` (tema + concurso
+  do usuário), injeta até 4 trechos em bloco documental delimitado e registra
+  `rip_provenance` no `ai_estimated_feedback` (política, estratégia, cenário, fontes,
+  avisos, grounded e origem do conteúdo). Evidências de acervo privado/questões
+  internas forçam `public_source_only=False` no orquestrador para nunca enviar
+  material privado a provedores externos. A natureza formativa (nunca nota oficial)
+  permanece explícita.
+- Teste E2E PostgreSQL atualizado em `tests/test_moy_intelligence_engine.py`.
+- Correção de apoio: `get_enrolled_snapshot` aceita `auto_compute` (default preservado);
+  os caminhos de leitura do `pedagogical_retrieval` e `practice_scope` passam
+  `auto_compute=False`, impedindo que uma consulta de recuperação dispare
+  revalidação/novo snapshot SSOT e bloqueie o plano de estudos do aluno.
+
 ## Pendente na universalização
 
-- D2 — Prova Didática.
 - D3 — Banco de Questões.
 - D4 — Sessões de Estudo (questões via orquestrador).
 - Demais itens inventariados na matriz (avaliar necessidade caso a caso).

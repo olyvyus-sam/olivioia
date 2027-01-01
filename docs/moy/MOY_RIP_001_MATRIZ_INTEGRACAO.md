@@ -14,7 +14,7 @@ Status real nesta entrega (não presumir o que não foi conectado).
 | Tutor Virtual | `collect_study_evidence` integrado ao RRF em `RAGEngineService.execute_hybrid_rag` | n/a | existente | Sim (proveniência + resposta) | **Implementado (D1)** |
 | Plano de Estudos | usa diagnóstico/desempenho | n/a | n/a | n/a | Inventariado |
 | Raio-X da Banca | usa SSOT/desempenho | n/a | n/a | n/a | Inventariado |
-| Prova Didática | geração existente | n/a | existente | parcial | Planejado |
+| Prova Didática | `collect_study_evidence` no ensaio/estimativa pedagógica | n/a | existente | Sim (`rip_provenance` no feedback) | **Implementado (D2)** |
 | Correção de Redação/Discursivas | avaliação por IA existente | n/a | existente | existente | Inventariado |
 | Vade Mecum | corpus legal/legislação | n/a | existente | existente | Inventariado |
 | Revisões Inteligentes | derivadas de desempenho | n/a | n/a | n/a | Inventariado |

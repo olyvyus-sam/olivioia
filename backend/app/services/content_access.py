@@ -108,7 +108,7 @@ async def practice_scope(db, user_id, exam_id, *, historical_bank=False):
     if historical_bank:
         snapshot = await authorial_snapshot(db, user_id, exam_id)
     else:
-        snapshot = await get_enrolled_snapshot(db, user_id, exam_id) if user_id else None
+        snapshot = await get_enrolled_snapshot(db, user_id, exam_id, auto_compute=False) if user_id else None
     # The Intelligence Engine also serves curated, non-SSOT historical papers.
     from app.models.catalog import UserExam
     enrolled = select(UserExam.id).where(

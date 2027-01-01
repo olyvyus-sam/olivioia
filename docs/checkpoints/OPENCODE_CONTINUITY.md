@@ -15,10 +15,11 @@ Atualizado em 2027-01-01.
 ## Branch em andamento
 
 - `feat/moy-rip-002-d1-guia-tutor` derivada da branch de segurança auditada.
-- D1 (Guia de Estudo + Tutor Virtual) implementado e testado; suíte
-  `rip002c-suite-iqUezNwc` (475 aprovados, 0 falhas).
-- Próximas microetapas: D2 Prova Didática, D3 Banco de Questões, D4 Sessões de
-  Estudo, sempre com testes PostgreSQL descartável e sem serviços pagos novos.
+- D1 (Guia de Estudo + Tutor Virtual) implementado, testado (475 aprovados) e
+  publicado no SHA `b6164c6e23a1a975eeac03315474a54f8bd1b638`.
+- D2 (Prova Didática) implementado nesta branch.
+- Próximas microetapas: D3 Banco de Questões, D4 Sessões de Estudo, sempre com
+  testes PostgreSQL descartável e sem serviços pagos novos.
 
 ## Regras operacionais
 

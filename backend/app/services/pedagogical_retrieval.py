@@ -289,14 +289,14 @@ class PedagogicalRetrievalOrchestrator:
 
             snapshot = None
             if position_id is None and user_id is not None and notice_id is None:
-                snapshot = await get_enrolled_snapshot(db, user_id, exam_id)
+                snapshot = await get_enrolled_snapshot(db, user_id, exam_id, auto_compute=False)
             else:
                 snapshot = await get_latest_ssot_snapshot(
                     db,
                     exam_id,
                     position_id=position_id,
                     notice_id=notice_id,
-                    auto_compute=True,
+                    auto_compute=False,
                 )
             if not snapshot:
                 context["warnings"].append("Nenhum snapshot SSOT disponível para o concurso informado.")
@@ -444,7 +444,7 @@ class PedagogicalRetrievalOrchestrator:
         owned = Document.user_id == user_id if user_id else False
         if exam_id is not None:
             from app.services.ssot_engine import get_enrolled_snapshot
-            snapshot = await get_enrolled_snapshot(db, user_id, exam_id) if user_id else None
+            snapshot = await get_enrolled_snapshot(db, user_id, exam_id, auto_compute=False) if user_id else None
             if not snapshot or not snapshot.get("notice_id") or not snapshot.get("position_id"):
                 return []
             position = Document.metadata_payload["position_id"].as_string()
