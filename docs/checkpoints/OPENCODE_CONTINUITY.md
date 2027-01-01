@@ -60,3 +60,6 @@ com PostgreSQL e Redis antes de liberar G/H.
 checkout raso impediu git archive da base histórica. Base confirmada
 como ancestral e 187 entradas recuperadas localmente. Alinhar checkout
 backend à homologação SSOT e validar novamente até a suíte comercial.
+
+1d529ce · 53163026962 falhou antes dos jobs. Consolidar as opções
+do checkout no mesmo bloco, mantendo persist-credentials desativado.
