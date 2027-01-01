@@ -70,6 +70,9 @@ jobs:
       - name: Checkout Código
         uses: actions/checkout@v4
         with:
+          # The migration rehearsal archives the original pre-SSOT revision.
+          fetch-depth: 0
+        with:
           persist-credentials: false
 
       - name: Setup Python

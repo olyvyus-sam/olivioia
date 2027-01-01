@@ -54,3 +54,9 @@ Execução 53159941088 aprovada. Clientes isolados por cenário, mantendo
 o limite real. Verificação local com transporte ASGI e contador sintético
 reproduziu a colisão e confirmou o isolamento. Validar a suíte no Actions
 com PostgreSQL e Redis antes de liberar G/H.
+
+9fc2a56 · Actions 53162558222 aprovado (160 SSOT, 59 frontend).
+53162558174 passou paridade e 368 testes principais. SSOT 55/56,
+checkout raso impediu git archive da base histórica. Base confirmada
+como ancestral e 187 entradas recuperadas localmente. Alinhar checkout
+backend à homologação SSOT e validar novamente até a suíte comercial.
