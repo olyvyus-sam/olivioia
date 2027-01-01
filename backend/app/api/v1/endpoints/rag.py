@@ -50,6 +50,11 @@ async def query_tutor_rag(
         retrieved_chunks=result["retrieved_chunks"],
         execution_time_ms=result["execution_time_ms"],
         study_mode=result["study_mode"],
+        provenance=result.get("provenance", []),
+        rip_strategy=result.get("rip_strategy"),
+        rip_scenario=result.get("rip_scenario"),
+        sources_used=result.get("sources_used", []),
+        warnings=result.get("warnings", []),
     )
 
 

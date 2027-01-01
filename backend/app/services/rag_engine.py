@@ -88,6 +88,17 @@ DIRETRIZES MANDATÓRIAS:
             sparse_res = await db.execute(sparse_stmt)
             sparse_chunks = list(sparse_res.scalars().all())
 
+        # 2b. MOY-RIP-001 — evidências oficiais/acervo/questões/fontes autorizadas
+        from app.services.pedagogical_retrieval import pedagogical_retrieval
+        rip = await pedagogical_retrieval.collect_study_evidence(
+            db,
+            user_id=user_id,
+            topic_title=clean_query,
+            exam_id=exam_id,
+            discipline_id=discipline_id,
+            limit=top_k,
+        )
+
         # 3. Reciprocal Rank Fusion (RRF) combinando os rankings
         rrf_scores: Dict[str, float] = {}
         chunks_map: Dict[str, Dict[str, Any]] = {}
@@ -117,6 +128,25 @@ DIRETRIZES MANDATÓRIAS:
                     "chapter": chunk.chapter_or_section,
                 }
 
+        # Evidências MOY-RIP-001 (SSOT, acervo interno, questões e fontes autorizadas)
+        for rank, ev in enumerate(rip.evidence or [], start=1):
+            cid = f"rip:{ev.source.source_type}:{ev.source.source_id or rank}"
+            if cid in chunks_map:
+                continue
+            text = (ev.text or "").strip()
+            if not text:
+                continue
+            rrf_scores[cid] = rrf_scores.get(cid, 0.0) + (1.0 / (60 + rank))
+            chunks_map[cid] = {
+                "chunk_id": cid,
+                "text": text,
+                "page": ev.page or 1,
+                "title": ev.title,
+                "chapter": ev.source.provider or ev.source.source_type,
+                "source_type": ev.source.source_type,
+                "validation_status": ev.source.validation_status,
+            }
+
         # Ordena pelo RRF score final
         sorted_chunk_ids = sorted(rrf_scores.keys(), key=lambda x: rrf_scores[x], reverse=True)[:top_k]
         top_chunks = [chunks_map[cid] for cid in sorted_chunk_ids if cid in chunks_map]
@@ -125,8 +155,9 @@ DIRETRIZES MANDATÓRIAS:
         context_blocks = []
         for c in top_chunks:
             title_clean = c["title"].replace('"', "")
+            origin_attr = f' fonte="{c.get("chapter") or "documento"}"' if c.get("source_type") else ""
             context_blocks.append(
-                f'<contexto_documento titulo="{title_clean}" pagina="{c["page"]}">\n'
+                f'<contexto_documento titulo="{title_clean}" pagina="{c["page"]}"{origin_attr}>\n'
                 f'{c["text"]}\n'
                 f'</contexto_documento>'
             )
@@ -166,15 +197,19 @@ DIRETRIZES MANDATÓRIAS:
         exec_time_ms = int((time.time() - start_time) * 1000)
 
         # 7. Gravação no Histórico de RAG
+        provenance = list(rip.provenance)
         log_entry = RAGQueryLog(
             user_id=user_id,
             exam_id=exam_id,
             discipline_id=discipline_id,
             query_text=clean_query,
             study_mode=study_mode,
-            retrieved_chunks_json={"chunks": top_chunks},
+            retrieved_chunks_json={"chunks": top_chunks, "rip": {
+                "strategy": rip.strategy, "scenario": rip.scenario,
+                "sources_used": list(rip.sources_used), "warnings": list(rip.warnings),
+            }},
             generated_answer=generated_answer,
-            citations_json={"citations": citations_data},
+            citations_json={"citations": citations_data, "provenance": provenance},
             execution_time_ms=exec_time_ms,
         )
         db.add(log_entry)
@@ -185,6 +220,11 @@ DIRETRIZES MANDATÓRIAS:
             "answer": generated_answer,
             "citations": citations_data,
             "retrieved_chunks": top_chunks,
+            "provenance": provenance,
+            "rip_strategy": rip.strategy,
+            "rip_scenario": rip.scenario,
+            "sources_used": list(rip.sources_used),
+            "warnings": list(rip.warnings),
             "execution_time_ms": exec_time_ms,
             "study_mode": study_mode,
         }

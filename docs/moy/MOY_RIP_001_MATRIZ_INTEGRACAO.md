@@ -10,8 +10,8 @@ Status real nesta entrega (não presumir o que não foi conectado).
 | Banco de Questões | serviços existentes de geração/filtro | interno + IA | Sim (validator existente) | parcial | Planejado para consumir `pedagogical_retrieval` diretamente |
 | Flashcards | `collect_study_evidence` no `/generate-from-rag` | n/a | conteúdo gerado revisado pelo fluxo existente | Sim (fontes no contexto) | **Implementado** |
 | Resumos | `collect_study_evidence` em `generate_summary`; fallback interpretativo rotulado | n/a | conteúdo gerado | Sim (`provenance` por fonte) | **Implementado** |
-| Guia de Estudo | `StudyGuideGeneratorService._fetch_rag_context` | n/a | existente | existente | Planejado (reutilizar `collect_study_evidence`) |
-| Tutor Virtual | `RAGEngineService.execute_hybrid_rag` | n/a | existente | existente | Planejado (enriquecer contexto via RIP) |
+| Guia de Estudo | `collect_study_evidence` via `StudyGuideGeneratorService` | n/a | existente | Sim (`rip_provenance`) | **Implementado (D1)** |
+| Tutor Virtual | `collect_study_evidence` integrado ao RRF em `RAGEngineService.execute_hybrid_rag` | n/a | existente | Sim (proveniência + resposta) | **Implementado (D1)** |
 | Plano de Estudos | usa diagnóstico/desempenho | n/a | n/a | n/a | Inventariado |
 | Raio-X da Banca | usa SSOT/desempenho | n/a | n/a | n/a | Inventariado |
 | Prova Didática | geração existente | n/a | existente | parcial | Planejado |

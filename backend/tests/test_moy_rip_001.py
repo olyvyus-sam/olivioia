@@ -892,3 +892,86 @@ async def test_unverified_authorial_document_links_remain_unverified_and_separat
     await db_session.refresh(link)
     assert topic.validation_status == "LEGACY_UNVERIFIED"
     assert link.validation_status == "LEGACY_UNVERIFIED"
+
+
+@pytest.mark.asyncio
+async def test_study_guide_uses_rip_evidence_and_exposes_provenance(db_session, monkeypatch):
+    """MOY-RIP-002-D1: Guia de Estudo consome evidências MOY-RIP-001 do acervo do aluno."""
+    from app.models.document import Document, DocumentChunk, DocumentStatusEnum
+    from app.services.study_guide_generator import study_guide_generator
+
+    _, student = await _make_student_headers(db_session, f"{uuid.uuid4().hex}@example.invalid")
+    token = f"guiarip{uuid.uuid4().hex[:10]}"
+    doc = Document(user_id=student.id, title="Material Particular QA", original_filename="qa.txt",
+                   storage_path="qa", file_type="text/plain", file_size_bytes=1,
+                   sha256_hash="b" * 64, status=DocumentStatusEnum.COMPLETED)
+    db_session.add(doc)
+    await db_session.flush()
+    db_session.add(DocumentChunk(document_id=doc.id, qdrant_point_id=str(uuid.uuid4()),
+                                 chunk_index=0, text_content=f"Conteúdo particular {token} para o guia."))
+    await db_session.commit()
+
+    captured = {}
+
+    async def fake_generate_chat_response(*, user_prompt, system_prompt, **kwargs):
+        captured["user_prompt"] = user_prompt
+        return ('{"overview_paragraphs": ["Síntese pedagógica do tema."], '
+                '"essential_points": [], "practical_actions": ["a", "b", "c"]}')
+
+    from app.services import study_guide_generator as sg_module
+    monkeypatch.setattr(sg_module.ollama_service, "generate_chat_response", fake_generate_chat_response)
+    guide = await study_guide_generator.generate_guide(
+        db=db_session, user_id=student.id, topic_title=f"tema {token}",
+        discipline_name="QA", board_name="Banca QA", exam_title="Concurso QA",
+        discipline_id=None, exam_id=None,
+    )
+    assert token in captured["user_prompt"]
+    assert guide["rip_provenance"]["policy"] == "MOY-RIP-001"
+    assert guide["rip_provenance"]["grounded"] is True
+    assert guide["rip_provenance"]["content_origin"] == "conteudo_fonte_oficial"
+    assert any(p.get("source_type") == "private_document" or p.get("source_id") for p in guide["rip_provenance"]["sources"])
+
+
+@pytest.mark.asyncio
+async def test_tutor_rag_uses_rip_cross_sources_and_returns_provenance(db_session, monkeypatch):
+    """MOY-RIP-002-D1: Tutor Virtual integra evidências RIP e devolve proveniência explícita."""
+    from app.models.document import Document, DocumentChunk, DocumentStatusEnum
+    from app.services.rag_engine import rag_engine
+
+    _, student = await _make_student_headers(db_session, f"{uuid.uuid4().hex}@example.invalid")
+    token = f"tutorrip{uuid.uuid4().hex[:10]}"
+    doc = Document(user_id=student.id, title="Apostila Particular QA", original_filename="qa.txt",
+                   storage_path="qa", file_type="text/plain", file_size_bytes=1,
+                   sha256_hash="d" * 64, status=DocumentStatusEnum.COMPLETED)
+    db_session.add(doc)
+    await db_session.flush()
+    db_session.add(DocumentChunk(document_id=doc.id, qdrant_point_id=str(uuid.uuid4()),
+                                 chunk_index=0, text_content=f"Explicação privada {token} sobre o conceito."))
+    await db_session.commit()
+
+    captured = {}
+
+    async def fake_embedding(text):
+        return [0.0, 0.0, 0.0]
+
+    async def fake_search(**kwargs):
+        return []
+
+    async def fake_chat(*, user_prompt, system_prompt, **kwargs):
+        captured["user_prompt"] = user_prompt
+        return "Resposta ancorada no material [Fonte: Apostila Particular QA, pág. 1]."
+
+    from app.services import rag_engine as rag_module
+    monkeypatch.setattr(rag_module.ollama_service, "get_embedding", fake_embedding)
+    monkeypatch.setattr(rag_module.qdrant_service, "search_similar_chunks", fake_search)
+    monkeypatch.setattr(rag_module.ollama_service, "generate_chat_response", fake_chat)
+    result = await rag_engine.execute_hybrid_rag(
+        db=db_session, user_id=student.id, query=f"Explique {token}", exam_id=None,
+        discipline_id=None, position_id=None, study_mode="intermediario", top_k=5,
+    )
+    assert token in captured["user_prompt"]
+    assert any(token in c["text"] for c in result["retrieved_chunks"])
+    assert result["rip_strategy"] in ("retrieved_authorized_sources", "requires_ai_generation")
+    assert result["provenance"]
+    assert result["answer"]
+    assert result["citations"]

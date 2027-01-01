@@ -59,3 +59,8 @@ class RAGQueryResponse(BaseModel):
     retrieved_chunks: List[ChunkExcerpt]
     execution_time_ms: int
     study_mode: str
+    provenance: List[Dict[str, Any]] = []
+    rip_strategy: Optional[str] = None
+    rip_scenario: Optional[str] = None
+    sources_used: List[str] = []
+    warnings: List[str] = []

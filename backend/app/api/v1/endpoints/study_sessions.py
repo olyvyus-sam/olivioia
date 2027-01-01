@@ -732,6 +732,7 @@ async def get_or_generate_session_guide(
         exam_title=exam.title if exam else plan.title,
         position_title=position_title,
         discipline_id=item.discipline_id,
+        exam_id=plan.exam_id,
         official_evidence_excerpt=official_context["excerpt"],
         official_source_title=official_context["title"],
         official_source_page=official_context["page"],

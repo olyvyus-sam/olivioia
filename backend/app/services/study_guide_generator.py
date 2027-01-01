@@ -34,6 +34,51 @@ def normalize_topic_key(topic_title: str, discipline_name: str = "") -> str:
 
 
 class StudyGuideGeneratorService:
+    async def _collect_rip_evidence(
+        self,
+        db: AsyncSession,
+        user_id: UUID,
+        topic_title: str,
+        discipline_name: str = "",
+        exam_id: Optional[UUID] = None,
+        discipline_id: Optional[UUID] = None,
+        official_evidence_excerpt: Optional[str] = None,
+        official_source_title: Optional[str] = None,
+        official_source_page: Optional[int] = None,
+    ):
+        """MOY-RIP-001: níveis 1→4 de evidência para o Guia de Estudo."""
+        from app.services.pedagogical_retrieval import pedagogical_retrieval
+
+        official_topic = None
+        if official_evidence_excerpt:
+            official_topic = {
+                "title": topic_title,
+                "evidence_excerpt": official_evidence_excerpt,
+                "evidence_document_title": official_source_title,
+                "evidence_page": official_source_page,
+            }
+        return await pedagogical_retrieval.collect_study_evidence(
+            db,
+            user_id=user_id,
+            topic_title=topic_title,
+            discipline_name=discipline_name or None,
+            exam_id=exam_id,
+            discipline_id=discipline_id,
+            official_topic=official_topic,
+        )
+
+    @staticmethod
+    def _evidence_to_snippets(rip_result) -> List[str]:
+        snippets: List[str] = []
+        for ev in (rip_result.evidence or [])[:8]:
+            text = (ev.text or "").strip()
+            if len(text) < 40:
+                continue
+            label = ev.source.provider or ev.source.source_type
+            page = f" — pág. {ev.page}" if ev.page else ""
+            snippets.append(f"[{ev.title}{page} | {label}]\n{text[:900]}")
+        return snippets
+
     async def _fetch_rag_context(
         self,
         db: AsyncSession,
@@ -43,12 +88,17 @@ class StudyGuideGeneratorService:
         official_evidence_excerpt: Optional[str] = None,
         official_source_title: Optional[str] = None,
         official_source_page: Optional[int] = None,
+        discipline_name: str = "",
+        exam_id: Optional[UUID] = None,
     ) -> List[str]:
-        if official_evidence_excerpt:
-            return [
-                f"[{official_source_title or 'Documento oficial verificado'} — pág. {official_source_page or 'n/i'}]\n"
-                f"{official_evidence_excerpt[:2400]}"
-            ]
+        rip = await self._collect_rip_evidence(
+            db, user_id, topic_title, discipline_name, exam_id, discipline_id,
+            official_evidence_excerpt, official_source_title, official_source_page,
+        )
+        snippets = self._evidence_to_snippets(rip)
+        if snippets:
+            return snippets
+        # Fallback legado restrito ao acervo privado do próprio aluno.
         from app.services.content_access import private_document
         stmt = (
             select(DocumentChunk, Document.title)
@@ -86,11 +136,13 @@ class StudyGuideGeneratorService:
         official_evidence_excerpt: Optional[str] = None,
         official_source_title: Optional[str] = None,
         official_source_page: Optional[int] = None,
+        exam_id: Optional[UUID] = None,
     ) -> Dict[str, Any]:
-        snippets = await self._fetch_rag_context(
-            db, user_id, topic_title, discipline_id,
+        rip = await self._collect_rip_evidence(
+            db, user_id, topic_title, discipline_name, exam_id, discipline_id,
             official_evidence_excerpt, official_source_title, official_source_page,
         )
+        snippets = self._evidence_to_snippets(rip)
         context_block = (
             "\n\n".join(snippets)
             if snippets
@@ -200,11 +252,31 @@ Inclua de 3 a 5 itens em "essential_points" (alternando priority entre "essencia
                 match = re.search(r"\{[\s\S]*\}", raw)
                 if match:
                     parsed = json.loads(match.group(0))
-                    return self._sanitize_guide(parsed, topic_title, discipline_name, board_name)
+                    return self._attach_rip(
+                        self._sanitize_guide(parsed, topic_title, discipline_name, board_name), rip
+                    )
         except Exception as err:
             logger.warning(f"[study_guide_generator] Falha na geração IA, usando estrutura fallback: {err}")
 
-        return self._build_fallback_guide(topic_title, discipline_name, board_name, exam_title, snippets)
+        return self._attach_rip(
+            self._build_fallback_guide(topic_title, discipline_name, board_name, exam_title, snippets), rip
+        )
+
+    @staticmethod
+    def _attach_rip(guide: Dict[str, Any], rip) -> Dict[str, Any]:
+        """Proveniência explícita MOY-RIP-001 sem apresentar IA como fonte oficial."""
+        grounded = bool(rip.evidence)
+        guide["rip_provenance"] = {
+            "policy": "MOY-RIP-001",
+            "strategy": rip.strategy,
+            "scenario": rip.scenario,
+            "sources_used": list(rip.sources_used),
+            "sources": list(rip.provenance),
+            "warnings": list(rip.warnings),
+            "grounded": grounded,
+            "content_origin": "conteudo_fonte_oficial" if grounded else "conteudo_interpretativo",
+        }
+        return guide
 
     def _sanitize_guide(
         self,
