@@ -60,7 +60,7 @@ jobs:
       PAYMENTS_ENABLED: "false"
       CHECKOUT_ENABLED: "false"
       BRAND_NAME: MOY
-      STORAGE_DIR: ${{ runner.temp }}/moy-ci-storage
+      STORAGE_DIR: /tmp/moy-ci-storage
       ALLOWED_ORIGINS: '["http://moy-test:8000","http://test","http://127.0.0.1:8000"]'
       DATABASE_URL: postgresql+asyncpg://olivio_ci:ci-disposable-${{ github.run_id }}-${{ github.run_number }}@127.0.0.1:5432/olivio_ci
       SSOT_TEST_DATABASE_URL: postgresql+asyncpg://olivio_ci:ci-disposable-${{ github.run_id }}-${{ github.run_number }}@127.0.0.1:5432/olivio_ci
