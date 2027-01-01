@@ -1,7 +1,7 @@
 # MOY-RIP-002 G/H — ratificação de checkpoint e pendências
 
 Data: 2027-01-01. Branch `qa/moy-rip-002-gh-evidencias`.
-Referência testada: `52300edb7c83e2705b695e094a10fb831befa02d`.
+Referência de código testada: `52300edb7c83e2705b695e094a10fb831befa02d`. Commit documental: `10d924beba1ab131bc6e1b76cd014dc50fd3d207`.
 Sem alterações de aplicação nesta retomada; produção permaneceu somente leitura.
 
 ## Resultado por microetapa
@@ -18,6 +18,8 @@ Sem alterações de aplicação nesta retomada; produção permaneceu somente le
 | 8. Etapa H | Sem pacote integral para auditoria final: IA contextual real e jornada visual completa do simulado continuam sem prova; versão de segurança produtiva inconclusiva. | NO-GO |
 
 ## CI obrigatório
+
+- Após o commit documental `10d924beba1ab131bc6e1b76cd014dc50fd3d207`, Actions Platform `53204227979` e Homologação SSOT `53204227883` também concluíram com sucesso; todos os quatro jobs obrigatórios passaram.
 
 - `CI Concurso Platform`, run `53167554631`: sucesso. Frontend e backend; etapas de migrations Alembic/PostgreSQL, paridade ORM, regressões principal/SSOT/comercial e build/testes frontend concluídas.
 - `Homologação SSOT`, run `53167554629`: sucesso. Integração SSOT/PostgreSQL e frontend (Vitest, TypeScript, lint, build) concluídos.
@@ -36,6 +38,7 @@ Sem alterações de aplicação nesta retomada; produção permaneceu somente le
 1. Provar a origem oficial/autorizada do documento ligado ao snapshot validado e sua correspondência com a conta sintética/tópico; depois executar Guia e Tutor ponta a ponta no browser com provedor real autorizado e sem custo novo.
 2. Disponibilizar browser runner Playwright funcional na rede isolada (Firefox compatível ou Chromium autenticado), sem publicar portas; verificar resultado/correção do simulado na interface.
 3. Reconciliar por evidência o image ID do container backend ativo com o artefato de release e o candidato SEC; não inferir versão por tag local.
-4. NVIDIA Parse continua opcional bloqueado por timeout. Não reativar até êxito real sem custo.
+4. QG-01 mantém singleflight apenas enquanto buscas idênticas estão concorrentes; chamadas idênticas sequenciais voltam ao provedor apesar do cache de questões por item. A ressalva foi confirmada no código/testes e não foi alterada nesta rodada; requer decisão/teste de cache por consulta sem violar licença ou freshness.
+5. NVIDIA Parse continua opcional bloqueado por timeout. Não reativar até êxito real sem custo.
 
 **Parecer:** CI PASS; staging visual/fluxos parciais PASS; prontidão integral G/H **NO-GO**; lançamento comercial **NO-GO**. Revisão independente ainda necessária.
