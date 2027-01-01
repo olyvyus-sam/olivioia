@@ -88,3 +88,9 @@ Guia e Tutor com escopo apto, IA real e proveniência. Etapa H pendente.
 - Inspeção somente leitura encontrou identidade do container backend ativo diferente da tag local `moy-prod-backend:9c6657b`; a correspondência da versão SEC em produção não está ratificada. Evidência restrita sob `staging/rip002gh-evidence/PRODUCTION_READONLY.md`.
 - Relatório: `docs/moy/MOY_RIP_002_GH_HOMOLOGACAO.md`. Parecer G/H NO-GO; não alterar produção nem iniciar cobrança/publicação.
 - Próxima ação exata: revisar a origem do snapshot validado na fixture autorizada; preparar runner browser na rede de QA e testar Guia/Tutor com caminho de custo zero; depois consultar a leitura do simulado na UI. Manter produção somente leitura e encaminhar relatório para auditor independente.
+
+### G/H · base 2a52f76 · NO-GO
+- 1 PASS. Wrapper run-e2e-firefox.sh com verify-runner.cjs, Firefox 162 headless, autenticação 200, dashboard e sessão visíveis, zero pageerrors. Conservar cache PLAYWRIGHT_BROWSERS_PATH indicado no wrapper e pw-libs. Evidência privada retomada-ff/run.log. Manifesto próprio para capturas e logs fechados. next.private é dinâmico.
+- 3 PASS parcial. Qwen 7B local em rede interna, modelos somente leitura, duas respostas corretas em 9,89 e 0,78 s e timeout controlado pelo cliente. local.sh e local.log. Falta persistência pela UI.
+- 8 NVIDIA Parse — ADIADO POR DECISÃO ESTRATÉGICA DO PROPRIETÁRIO. Desativado e fora dos critérios G/H. Reavaliar após 30 dias de operação comercial efetiva pelos indicadores existentes de volume, sucesso, qualidade, digitalização, tempo, reprocessamento, recursos, custos e experiência. Preservar demais serviços NVIDIA.
+- Próxima ação em 2. Vincular PDF oficial com origem verificada pelo fluxo normal da conta QA. Conferir matrícula, cargo, tópico e evidências.
