@@ -1,0 +1,41 @@
+# MOY-RIP-002 G/H — ratificação de checkpoint e pendências
+
+Data: 2027-01-01. Branch `qa/moy-rip-002-gh-evidencias`.
+Referência testada: `52300edb7c83e2705b695e094a10fb831befa02d`.
+Sem alterações de aplicação nesta retomada; produção permaneceu somente leitura.
+
+## Resultado por microetapa
+
+| Microetapa | Resultado verificado | Estado |
+|---|---|---|
+| 1. Checkpoint e CI | HEAD/upstream iguais a `52300ed`; worktree limpa; manifesto original 116/116. Actions Platform `53167554631` e SSOT `53167554629` concluídos com sucesso. Jobs de backend, migrações/paridade, regressões/comercial e frontend/SSOT concluídos. | PASS |
+| 2. Ambiente | PostgreSQL descartável 16.16 responde a consultas; `moygh01-db`, `moygh01-api` e `moygh01-api3` em execução na rede privada `internal`; Next em `127.0.0.1:49397` responde 200. Os serviços não têm portas Docker publicadas. | PASS parcial: runtime atual confirmado; reprodução exige fixture/configuração privada já existente. |
+| 3. Guia/Tutor com IA | UI manteve 422 fail-closed no cenário sem evidência elegível. Há 5 snapshots agregados, 1 marcado `VALIDATED` em todas as flags consultadas e 1 matrícula agregada de escopo coincidente; vínculo com a conta QA e proveniência do arquivo oficial não foram comprovados. Não houve geração real pelo navegador nesta retomada. Qwen 7B frio não foi repetido; a evidência E anterior registra timeout. A rede isolada não contém Ollama. Nenhuma chamada externa/custeada foi feita. | BLOQUEADA |
+| 4. Experiência do assinante | Evidências anteriores: matriz 66/66, sessão iniciar/pausar/retomar/reset/autosave/reload/concluir; pular sessão; ensaio didático salvo 200 e redirect do Tutor; simulado de 30 questões, draft salvo e lido após reload, envio 200 via `fetch` autenticado no contexto do navegador. Não há prova de envio pelo controle visual nem leitura da correção/resultados na interface. Harness tinha `ReferenceError btn is not defined` depois da conclusão (HTTP 200) e `NS_BINDING_ABORTED` numa navegação não relacionada após redirect. Cópias corrigidas passam `node --check`; gravações não foram repetidas. Firefox não está instalado no cache atual; Chromium autenticado não completou o login e a validação read-only ficou inconclusiva. | PARCIAL / NO-GO para experiência integral |
+| 5. Versão de segurança em produção | Leitura do container ativo mostra identidade de imagem diferente da tag local `moy-prod-backend:9c6657b`. A comparação reproduzível das fontes Python do container ativo com árvores Git não mostra correspondência integral. O relatório privado detalha contagens e IDs; não comprova ausência de exposição nem permite afirmar que todas as correções SEC estão implantadas. Nenhuma alteração foi feita em produção. | NÃO RATIFICADA |
+| 6. NVIDIA Parse | Permanece desativado. Timeout e tentativas anteriores constam em `MOY_RIP_002_E_VALIDACAO_REAL.md`; não houve nova tentativa nem custo. | BLOQUEADA, não impede fluxos sem Parse |
+| 7. Evidências | Baseline original preservada. Manifesto atualizado e verificado; cabeçalhos de sessão foram removidos dos logs que os continham. Scripts privados read-only e harness corrigido foram adicionados à pasta de evidências. | PASS |
+| 8. Etapa H | Sem pacote integral para auditoria final: IA contextual real e jornada visual completa do simulado continuam sem prova; versão de segurança produtiva inconclusiva. | NO-GO |
+
+## CI obrigatório
+
+- `CI Concurso Platform`, run `53167554631`: sucesso. Frontend e backend; etapas de migrations Alembic/PostgreSQL, paridade ORM, regressões principal/SSOT/comercial e build/testes frontend concluídas.
+- `Homologação SSOT`, run `53167554629`: sucesso. Integração SSOT/PostgreSQL e frontend (Vitest, TypeScript, lint, build) concluídos.
+- Ambos correspondem ao SHA `52300edb7c83e2705b695e094a10fb831befa02d`. Não foi necessário reexecutar suites locais.
+
+## Evidências e limites
+
+- Checkpoint anterior: `/home/olyvyus/moy/staging/rip002gh-evidence/CHECKPOINT.md`.
+- Manifesto atual: mesma pasta, `SHA256SUMS`; verificação integral registrada em `sha256-check.log`. Baseline inicial em `SHA256SUMS.initial-116`.
+- Matriz visual: `final.log` (66 verificações; 11 rotas × 6 larguras), capturas existentes; detalhes funcionais em `interaction.log`, `complete.log`, `skip.log`, `didactic.log` e `exam2.log`.
+- Falhas do runner atual estão preservadas e sanitizadas em `auth-path-check.log` e `post-submit-readonly.log`; não são evidência de falha do produto nem de aprovação.
+- Diferença da imagem em execução: evidência somente leitura em `prod-runtime-hash-summary.log`; reprodução em `compare-prod-runtime.sh`. Não contém dados de usuários nem detalhes exploráveis.
+
+## Pendências impeditivas
+
+1. Provar a origem oficial/autorizada do documento ligado ao snapshot validado e sua correspondência com a conta sintética/tópico; depois executar Guia e Tutor ponta a ponta no browser com provedor real autorizado e sem custo novo.
+2. Disponibilizar browser runner Playwright funcional na rede isolada (Firefox compatível ou Chromium autenticado), sem publicar portas; verificar resultado/correção do simulado na interface.
+3. Reconciliar por evidência o image ID do container backend ativo com o artefato de release e o candidato SEC; não inferir versão por tag local.
+4. NVIDIA Parse continua opcional bloqueado por timeout. Não reativar até êxito real sem custo.
+
+**Parecer:** CI PASS; staging visual/fluxos parciais PASS; prontidão integral G/H **NO-GO**; lançamento comercial **NO-GO**. Revisão independente ainda necessária.

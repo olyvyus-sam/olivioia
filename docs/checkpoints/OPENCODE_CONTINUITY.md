@@ -77,3 +77,14 @@ na rede do teste. Guia sem escopo liberado recebeu 422 e faltava aviso visível.
 Correção local validada com Firefox, tsc e 59 testes Vitest. Evidências
 restritas no misscat em staging/rip002gh-evidence. Validar CI desse commit,
 Guia e Tutor com escopo apto, IA real e proveniência. Etapa H pendente.
+
+## RIP-002 G/H — retomada Codex (2027-01-01)
+
+- Confirmação: worktree Misscat `staging/rip002gh-01b154d`, branch `qa/moy-rip-002-gh-evidencias`, local/upstream `52300edb7c83e2705b695e094a10fb831befa02d`, sem diff rastreado.
+- Manifesto inicial validado 116/116; após harness e evidências novas, manifesto em `staging/rip002gh-evidence/SHA256SUMS` validado integralmente. Logs com cabeçalhos de sessão foram redigidos. Ambiente QA: PG 16.16, 3 containers da rede `moygh01`, Next loopback 49397.
+- CI: Actions `53167554631` Platform e `53167554629` SSOT concluídos com sucesso para `52300ed`.
+- Matriz visual e interações anteriores preservadas. Harness corrigido em cópias privadas e validado sintaticamente; login read-only do runner atual não concluiu. Simulado teve draft/reload e submit via API chamada no contexto do navegador, mas não prova de correção pela UI.
+- Existe 1 snapshot integralmente marcado VALIDATED e 1 matrícula agregada de escopo compatível; não foi confirmado que essa matrícula pertence à conta QA. A proveniência oficial e o tópico da conta ainda precisam ser verificados antes de usar IA. Nenhuma chamada real de IA/custo foi feita nesta retomada. NVIDIA Parse continua indisponível.
+- Inspeção somente leitura encontrou identidade do container backend ativo diferente da tag local `moy-prod-backend:9c6657b`; a correspondência da versão SEC em produção não está ratificada. Evidência restrita sob `staging/rip002gh-evidence/PRODUCTION_READONLY.md`.
+- Relatório: `docs/moy/MOY_RIP_002_GH_HOMOLOGACAO.md`. Parecer G/H NO-GO; não alterar produção nem iniciar cobrança/publicação.
+- Próxima ação exata: revisar a origem do snapshot validado na fixture autorizada; preparar runner browser na rede de QA e testar Guia/Tutor com caminho de custo zero; depois consultar a leitura do simulado na UI. Manter produção somente leitura e encaminhar relatório para auditor independente.
