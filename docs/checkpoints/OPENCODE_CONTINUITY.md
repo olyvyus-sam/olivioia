@@ -63,3 +63,17 @@ backend à homologação SSOT e validar novamente até a suíte comercial.
 
 1d529ce · 53163026962 falhou antes dos jobs. Consolidar as opções
 do checkout no mesmo bloco, mantendo persist-credentials desativado.
+
+## RIP-002 G/H · homologação isolada
+Branch qa/moy-rip-002-gh-evidencias, base 01b154d aprovada nos dois workflows.
+PostgreSQL 16 temporário e API em rede interna, dados sintéticos. Firefox
+autenticado mediu 11 rotas em 6 larguras (320, 360, 390, 768, 1366, 1920),
+incluindo redirecionamento do tutor. 66 verificações de largura e renderização,
+26 capturas. Foco inicial e nomes de botões em oito rotas. Sessão, gravação,
+recarga, conclusão, salto, ensaio didático e rascunho de simulado exercitados.
+O simulado utilizou fetch autenticado no navegador. Primeiro PATCH sem CSRF
+foi recusado. Com CSRF, retomada e envio aprovados. Nenhum provedor externo
+na rede do teste. Guia sem escopo liberado recebeu 422 e faltava aviso visível.
+Correção local validada com Firefox, tsc e 59 testes Vitest. Evidências
+restritas no misscat em staging/rip002gh-evidence. Validar CI desse commit,
+Guia e Tutor com escopo apto, IA real e proveniência. Etapa H pendente.

@@ -75,6 +75,7 @@ export default function StudySessionPage() {
   const [menuOpen, setMenuOpen] = useState(false);
 
   // Guia de Estudo com IA
+  const [guideError, setGuideError] = useState<{ id: string; message: string } | null>(null);
   const [guideLoading, setGuideLoading] = useState(false);
   const [guideStepIdx, setGuideStepIdx] = useState(0);
   const [actionsExpanded, setActionsExpanded] = useState(false);
@@ -152,6 +153,7 @@ export default function StudySessionPage() {
 
   const generateGuide = async (force = false) => {
     if (!session || guideLoading) return;
+    setGuideError(null);
     setGuideLoading(true);
     try {
       const res = await fetchApi<{ cached: boolean; guide: StudySessionGuideEnvelope }>(
@@ -163,7 +165,13 @@ export default function StudySessionPage() {
       );
       setSession((prev) => (prev ? { ...prev, guide: res.guide } : prev));
     } catch (err) {
-      console.error("Erro ao gerar guia:", err);
+      const pending = err instanceof Error && "code" in err && err.code === "SYLLABUS_PENDING_VALIDATION";
+      setGuideError({
+        id: session.id,
+        message: pending
+          ? "O guia estará disponível quando o conteúdo do edital for validado para o seu cargo."
+          : "Não foi possível gerar o guia agora. Tente novamente em alguns instantes.",
+      });
     } finally {
       setGuideLoading(false);
     }
@@ -803,6 +811,11 @@ export default function StudySessionPage() {
             </div>
 
             {/* Estado 1: Carregando Guia (Pipeline transparente 6 etapas) */}
+            {guideError?.id === session.id && (
+              <p role="alert" className="text-sm text-[#142B45]">
+                {guideError.message}
+              </p>
+            )}
             {guideLoading ? (
               <div className="py-10 max-w-md mx-auto space-y-5">
                 <div className="text-center space-y-1">
