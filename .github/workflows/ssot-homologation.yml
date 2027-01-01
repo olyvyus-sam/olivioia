@@ -2,9 +2,22 @@ name: Homologação SSOT
 
 on:
   push:
-    branches: [fix/phase01a-ssot-hardening, feat/phase02-evidence-validation]
+    branches:
+      - main
+      - develop
+      - "feat/**"
+      - "fix/**"
+      - "qa/**"
+      - "release/**"
   pull_request:
-    branches: [fix/phase01a-ssot-hardening, feat/branding-academic-tech-premium]
+    branches:
+      - main
+      - develop
+      - "feat/**"
+      - "fix/**"
+      - "qa/**"
+      - "release/**"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -46,7 +59,17 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-por poppler-utils
-          python -m pip install -r backend/requirements.txt aiosqlite pytesseract pdf2image Pillow
+          python -m pip install -r backend/requirements.txt aiosqlite pytesseract pdf2image Pillow reportlab
+
+      - name: Executar migrações oficiais em banco descartável
+        working-directory: backend
+        env:
+          ENVIRONMENT: test
+          PYTHONPATH: "."
+          DATABASE_URL: "postgresql+asyncpg://olivio_ci:ci-${{ github.run_id }}-${{ github.run_attempt }}@127.0.0.1:5432/olivio_ci"
+        run: |
+          alembic upgrade head
+          alembic current
 
       - name: Executar as suítes SSOT com PostgreSQL descartável
         working-directory: backend
@@ -56,12 +79,12 @@ jobs:
           DATABASE_URL: "postgresql+asyncpg://olivio_ci:ci-${{ github.run_id }}-${{ github.run_attempt }}@127.0.0.1:5432/olivio_ci"
         run: |
           export SSOT_TEST_DATABASE_URL="$DATABASE_URL"
-          python -m pytest tests/test_evidence_validation.py tests/test_catalog_and_pipeline.py tests/test_ssot_homologation.py tests/test_ssot_phase01_integration.py -q --tb=short
+          python -m pytest -p no:cacheprovider tests/test_evidence_validation.py tests/test_catalog_and_pipeline.py tests/test_ssot_homologation.py tests/test_ssot_phase01_integration.py -q --tb=short -o asyncio_mode=auto
 
   frontend-checks:
     name: Frontend — tipos, lint, testes e build
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
 
     steps:
       - uses: actions/checkout@v4
