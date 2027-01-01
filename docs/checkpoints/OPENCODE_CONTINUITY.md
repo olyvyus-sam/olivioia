@@ -46,3 +46,11 @@ Atualizado em 2027-01-01.
   verificações em banco descartável + 4/4 verificações de isolamento/falha.
 - Evidências em `docs/moy/evidence/stage_e_*_sanitized.json` e relatório em
   `docs/moy/MOY_RIP_002_E_VALIDACAO_REAL.md`.
+
+## RIP-002-F · regressão de CI
+Base f1dc1a5, branch fix/moy-rip-002-f-ci-isolation. Execução 53159941009
+com 365 aprovações e três falhas de limitação de requisições na fase 5.
+Execução 53159941088 aprovada. Clientes isolados por cenário, mantendo
+o limite real. Verificação local com transporte ASGI e contador sintético
+reproduziu a colisão e confirmou o isolamento. Validar a suíte no Actions
+com PostgreSQL e Redis antes de liberar G/H.

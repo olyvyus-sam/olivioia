@@ -5,6 +5,8 @@ from app.main import app
 
 
 
+# Each scenario has a dedicated TEST-NET peer. Requests within a scenario
+# share the same production rate limit, including both students in the first case.
 async def _register_temp_student(client: AsyncClient, presented_documents: dict) -> tuple[str, str]:
     suffix = uuid.uuid4().hex[:8]
     email = f"qa_phase5_{suffix}@olivio.com.br"
@@ -47,7 +49,7 @@ async def _register_temp_student(client: AsyncClient, presented_documents: dict)
 @pytest.mark.asyncio
 async def test_simulated_exams_idor_and_unauthenticated_protection(moy_test_legal_documents, seeded_free_study_questions):
     """Garante que simulados exigem autenticação e bloqueiam leitura/submissão cruzada (IDOR)."""
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test", timeout=20.0) as client:
+    async with AsyncClient(transport=ASGITransport(app=app, client=("192.0.2.1", 12345)), base_url="http://test", timeout=20.0) as client:
         fake_id = str(uuid.uuid4())
         unauth = await client.get(f"/api/v1/simulated-exams/{fake_id}")
         assert unauth.status_code == 401
@@ -111,7 +113,7 @@ async def test_simulated_exams_idor_and_unauthenticated_protection(moy_test_lega
 @pytest.mark.asyncio
 async def test_question_bank_multifilter_search(moy_test_legal_documents, seeded_free_study_questions):
     """Valida a busca multi-filtro e recomendação inteligente no banco de 1.587+ questões."""
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test", timeout=20.0) as client:
+    async with AsyncClient(transport=ASGITransport(app=app, client=("192.0.2.2", 12345)), base_url="http://test", timeout=20.0) as client:
         token, _ = await _register_temp_student(client, moy_test_legal_documents)
         headers = {"Authorization": f"Bearer {token}"}
 
@@ -130,7 +132,7 @@ async def test_question_bank_multifilter_search(moy_test_legal_documents, seeded
 @pytest.mark.asyncio
 async def test_profile_preferences_goals_and_password_security(moy_test_legal_documents):
     """Valida leitura/atualização de metas diárias, perfil e troca segura de senha."""
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test", timeout=20.0) as client:
+    async with AsyncClient(transport=ASGITransport(app=app, client=("192.0.2.3", 12345)), base_url="http://test", timeout=20.0) as client:
         token, old_pw = await _register_temp_student(client, moy_test_legal_documents)
         headers = {"Authorization": f"Bearer {token}"}
 
@@ -182,7 +184,7 @@ async def test_profile_preferences_goals_and_password_security(moy_test_legal_do
 @pytest.mark.asyncio
 async def test_analytics_dashboard_predictive_and_vade_mecum_routes(moy_test_legal_documents):
     """Valida previsão com limitações explícitas em /analytics/dashboard e rota /vade-mecum."""
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test", timeout=20.0) as client:
+    async with AsyncClient(transport=ASGITransport(app=app, client=("192.0.2.4", 12345)), base_url="http://test", timeout=20.0) as client:
         token, _ = await _register_temp_student(client, moy_test_legal_documents)
         headers = {"Authorization": f"Bearer {token}"}
 
