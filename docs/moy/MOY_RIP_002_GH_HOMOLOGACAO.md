@@ -42,3 +42,19 @@ Sem alterações de aplicação nesta retomada; produção permaneceu somente le
 5. NVIDIA Parse continua opcional bloqueado por timeout. Não reativar até êxito real sem custo.
 
 **Parecer:** CI PASS; staging visual/fluxos parciais PASS; prontidão integral G/H **NO-GO**; lançamento comercial **NO-GO**. Revisão independente ainda necessária.
+
+## Matriz incremental para revisão independente · base 2a52f76 · checkpoint 6eb07e9
+
+|Etapa|Resultado e prova restrita em retomada-ff|Pendência e ação|
+|---|---|---|
+|1 PASS|run.log e capturas, Firefox headless, sessão real|Preservar cache e wrapper|
+|2 BLOCKED|tcu.pdf obtido do Cebraspe e SHA igual ao corpus, pdf.log com 3 testes aprovados|Ingerir pelo fluxo documental QA e validar escopo por matrícula|
+|3 BLOCKED|local.log, carga fria e quente reais e timeout do cliente|Comprovar persistência na aplicação com contexto elegível|
+|4 BLOCKED|Dependência da matrícula e evidência validada|Testar geração, fontes e recarga desktop e mobile|
+|5 BLOCKED|exam-ui.log geração 422. ui3.log e score.png, clique real, persist.log com 30 questões e uma tentativa concluída em fixture QA preexistente duplicada para treino|Conferir pontuação com respostas conhecidas, CSRF, sessão e ensaio|
+|6 BLOCKED|Política interna de 30 dias e coalescência concorrente|Conferir contrato vigente antes de reutilizar buscas|
+|7 BLOCKED|SEC ancestral do candidato. Comparação anterior da imagem requer identificação do serviço MOY pelo roteamento|Reconciliar release por digest, aplicar controles em cópia isolada e validar regressões antes de revisão|
+|8 PASS escopo|NVIDIA Parse — ADIADO POR DECISÃO ESTRATÉGICA DO PROPRIETÁRIO. Fora dos critérios G/H. Extração de dois PDFs oficiais aprovada|Reavaliar após 30 dias de operação comercial efetiva|
+|9 BLOCKED|Manifesto incremental SHA256SUMS privado e checkpoint|Revisão independente do Antigravity e CI final|
+
+Prevalece esta matriz sobre os registros históricos de Parse. Parecer comercial NO-GO.
