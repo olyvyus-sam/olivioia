@@ -108,7 +108,7 @@ O código revisado possui limpeza por endpoint administrativo. Falta provar agen
 - Antes de qualquer release autorizado, preservar digests anterior e novo, conferir configurações obrigatórias por presença, aprovações legais, sessão e MFA. Ensaiar em cópia o upgrade, fazer backup verificado, congelar escritas na janela autorizada, reconciliar eventos externos e conferir integridade antes de abrir tráfego. Monitorar disponibilidade, filas, erros, autenticação, latência e pagamentos por 72 horas reais. Reverter para o par anterior somente com schema compatível ou base separada restaurada com delta ratificado. Não usar downgrade destrutivo para restaurar dados.
 - Riscos secundários incluem avisos do build, logs rotativos e desempenho da IA local. Riscos impeditivos incluem ausência de comprovação visual integral, política de expurgo operacional, privacidade em derivados e recuperação financeira integral.
 
-Parecer por área. Segurança PARTIAL. Integridade PARTIAL. G/H FAIL quanto à comprovação exclusivamente visual. Prontidão técnica NO-GO. Comercial sujeito a revisão independente e decisão expressa. NVIDIA Parse DEFERRED por decisão estratégica até 30 dias efetivos de operação. Nenhuma ação sobre Parse.
+Parecer por área. Segurança PARTIAL. Integridade PARTIAL. G/H FAIL quanto à comprovação exclusivamente visual. Prontidão técnica NO-GO. Comercial sujeito a revisão independente e decisão expressa. NVIDIA Parse descartado definitivamente pelo proprietário. Decisão de revisão em 30 dias revogada. Nenhuma ação sobre Parse.
 
 Reprodução da matriz com matrix.py no clone. Hashes de pacote em SHA256SUMS no diretório privado irmão do clone. scan.log verificou padrões de chave privada, token GitHub, JWT e atribuições literais em 89 blobs das 25 alterações, zero correspondências. Escopo limitado aos padrões. git fsck e diff --check limpos. Nenhum arquivo privado deve ser publicado.
 
@@ -120,3 +120,64 @@ Reprodução da matriz com matrix.py no clone. Hashes de pacote em SHA256SUMS no
 - 19dc21b 19dc21bae6fa544bf80d12de676191d2d175996b
 
 O exame funcional do Firefox e o ensaio independente do índice estão PENDENTES por execução. A classificação PARTIAL dessas áreas limita-se à revisão de artefatos.
+
+## Adendo de ratificação independente após e9c03dd
+
+Este adendo prevalece sobre o parecer anterior nas atividades retomadas. **NO-GO TÉCNICO.** Comercial sujeito ao proprietário. Plano Pro ativo por confirmação expressa. NVIDIA Parse definitivamente descartado da arquitetura futura. Revogada a reavaliação em 30 dias. Código preservado nesta auditoria. NVIDIA Nemotron preservado. MinerU e MOY Math Engine pertencem a operações posteriores.
+
+### Integridade e repetição
+
+O SHA da referência integrada e o da auditoria anterior coincidiram localmente e em ls-remote. A diferença é o relatório. O manifesto privado anterior passou integralmente em 28 entradas. Regressão 482/59, tipos, lint, build e dois workflows preservados. Novo lote privado resume em audit-final-0b3144f. Conferir SHA256SUMS nessa pasta incremental. Execução com checkout backend somente leitura, frontend compilado da revisão anterior, loopback e rede Docker interna ratgh96 sem portas publicadas. images.txt contém IDs, components.txt identifica build, parser, serviço e wrapper. A identidade do código é a da montagem Git, não a da imagem base. Usuários e registros sintéticos. Fiscalizar também o processo Next por diretório e PID. Os recursos de ensaio foram parados ao concluir. Manter cache externo do Firefox e nunca incluir arquivos de acesso no pacote.
+
+### Matriz de impeditivos e testes incrementais
+
+|Microetapa|Classificação|Evidência e risco|Ação e responsável|
+|---|---|---|---|
+|1|FAIL na elegibilidade TCU, BLOCKED na tentativa dependente|Firefox 162 headless autenticou na UI, dashboard e seletor de 30 disponíveis. Geração 422. Zero simulado gravado. Somente um concurso matriculado na conta, sem prova da troca explícita de cargo. ff7.log, fixture.txt, reproduction.log|OpenCode deve corrigir o vínculo descrito abaixo. QA deve retomar na matrícula elegível com 30 questões autorizadas|
+|2|PARTIAL|scope.log e reg2.log. Quatro consumidores diretos testados e material privado revogado. Falta regressão direta dos demais controles|Segurança deve completar por artefato e escopo|
+|3|PARTIAL|ret.log, expiração e simulação de cancelamento com serviço real em PostgreSQL. Falta comprovar execução agendada e descarte distribuído|Operações e responsável por licenciamento devem fornecer agendamento e recibos de limpeza|
+|4|PARTIAL|Ensaio físico independente recuperou até marca nomeada com concorrência. Falta conciliação da aplicação com lote de eventos fora de ordem e evento distinto para mesmo pagamento|Dados e financeiro devem repetir com processador da aplicação em modo local|
+|5|PARTIAL|index2.log, revoke.log e offline.log. Vetores reais com Qdrant exclusivo. Falta ciclo completo do orquestrador, exclusão física e derivados|IA deve testar o documento no Guia e Tutor após a elegibilidade|
+|6|PARTIAL|reg3.log e reg4.log, catálogo, contratos e B1. Fluxos de wizard, textos e upload requerem paridade visual|QA deve percorrer os quatro conflitos no mesmo build|
+
+#### Defeito localizado para OpenCode
+
+Documento TCU no corpus, SHA-256 96a62df769b4be7f5d74c393526dd0ebd6f9a0c8872df6c328af6d3c71fb6e9b. Revisão por review_document_origin com obtenção HTTPS, verificação de bytes e pertinência. A fonte foi verificada e tem 53 páginas. O parser apresenta cargo, área e orientação combinados com travessões. O trecho da página 1 contém os três componentes em forma textual diferente. A comparação de inclusão do título composto em catalog_pipeline.py na revisão de origem falha embora o excerto normalizado esteja na página. A posição ficou LEGACY_UNVERIFIED, sem tópicos, com snapshot aguardando complementação e posterior PENDING. O erro de preparo posterior foi ausência de tópico validado. A hipótese de que esta seja a única causa do 422 requer contraprova após correção.
+
+A intervenção mínima deve verificar os componentes individualmente na mesma janela documental com correspondência inequívoca, preservar localização, ano, versão e cargo e recusar cargo vizinho ou ambiguidade. Exigir comparação positiva no PDF inalterado e negativa com outra orientação. Nenhuma promoção manual de status. A fixture de QA preparou o contexto pelo serviço e a jornada iniciou via login e seleção visual. Preservar os erros de seletor das primeiras versões do roteiro. O clique de geração retornou 422 na execução corrigida. As fases posteriores continuam sem comprovação. Confirmar elegibilidade pelo fluxo oficial completo antes de atribuir o diagnóstico a todos os editais.
+
+#### Complemento à matriz de 32 controles
+
+Manter as 32 linhas anteriores. Resultado consolidado de cada caminho segue a linha original salvo qualificação abaixo. A extensão amplia a prova dos consumidores específicos sem promover automaticamente outros usos do mesmo serviço.
+
+|Consumidor|Titular A e titular B com contexto semelhante|Evidência|Parecer delimitado|
+|---|---|---|---|
+|E documents|1 documento próprio e 0 alheios|scope.py list_documents|PASS listagem|
+|E flashcards|1 cartão próprio e 0 alheios|list_all_flashcards|PASS listagem pessoal|
+|Resumos|1 próprio, 0 alheios e item de outro titular recusado 404|list_summaries e get_summary|PASS leitura, geração separada|
+|E rag|1 histórico próprio e 0 alheios|get_rag_history|PASS histórico, geração PARTIAL|
+|S qdrant_client|4 trechos do dono e zero para outro usuário, outro concurso e outro cargo. Revogação bloqueou leitura|vectors.py|PASS no contexto privado testado|
+|S content_access|licença vencida, autorização vigente e tentativa preservada|test_moy_rip_001.py|PASS nessas condições|
+|S question_gateway/gateway_service|guarda de expiração e coalescência testadas|test_question_gateway.py e ret.py|PARTIAL ciclo operacional|
+
+scope.py utilizou funções reais, sessão SQLAlchemy e duas contas sintéticas. Os objetos de resumo, cartão e histórico foram criados em transação revertida. A autenticação HTTP foi comprovada separadamente. A matriz 32/32 é inventário de controles. Permanecem lacunas de comportamento diretamente observado em áudio, metadados, documentos compartilhados, Guia, Tutor, questões vinculadas a cargos diferentes, pipelines de derivados e demais linhas PARTIAL.
+
+#### Licença e preservação
+
+O ensaio de limite pediu 90 dias e verificou teto de 30, rejeição no instante exato, duas linhas novas com 31 e 29 dias. A rotina removeu a vencida, preservou a vigente e removeu o saldo após cancelamento sintético. A suíte testou preservação de tentativa. A busca dirigida localizou rotas administrativas e ferramentas MCP. Falta comprovar disparo periódico e propagação de invalidação entre processos, arquivos e restauração. Um bloqueio de leitura deixa a prova de apagamento físico em aberto. Registrar recibos antes e após expurgo de espelhos, índices, temporários, derivados e logs. Restaurar cópia anterior em quarentena, reaplicar revogações antes da leitura e verificar ausência do conteúdo e manutenção da pontuação própria. Zero consumo externo de questões.
+
+#### Recuperação com gravações concorrentes
+
+finance.sh usou PostgreSQL 16 exclusivo, dump da fixture sintética desta retomada, base física anterior às dez inserções de delta.sql e pg_verifybackup. cut.sh iniciou cancelamento em transação com espera e executou em paralelo repetição de identificação de pagamento e estorno sob serialização do registro de assinatura. A consulta de duplicata usou a restrição única de evento e ON CONFLICT. O direito foi revogado. Criado ponto rat96cut seguido por evento sentinela posterior e troca de WAL. A segunda instância usou somente socket privado e pausou no fim da recuperação. confirm.sh registra uma assinatura refunded, um paid, um refund, um direito revoked e um aceite vinculado a titular e hash de contrato. Apenas o sentinela divergiu, um na origem e zero no destino. Preservar os dois resultados.
+
+Este ensaio é de PostgreSQL. O cancelamento intermediário é uma atualização, sem evento autônomo no lote. O teste D21 usa substituições, savepoints e estorno manual. O risco de processamento fora de ordem e idempotência do webhook da aplicação precisa de teste adicional com o mesmo pagamento e eventos distintos. Antes do corte exigir cobertura de todas as assinaturas e comparação de cada vínculo comercial, incluindo privilégios anteriores.
+
+#### Índice e inferência
+
+Qdrant 1.9.2 exclusivo e Ollama privado com BGE-M3 local, cópia apenas de pesos públicos. PDF TCU processado pelo extrator real. Inserção de quatro páginas na camada particular de QA com o mesmo PDF oficial. Busca semântica sobre remuneração retornou quatro trechos, página 1 em primeiro lugar e valor presente. Três filtros negativos passaram. Após reinício do Qdrant, quatro recuperados novamente. A revogação em PostgreSQL eliminou resultados para o titular. Mantiveram-se quatro chunks físicos. Serviço parado devolveu lista vazia. O ensaio de recuperação após reinício ocorreu antes da revogação. O último teste de indisponibilidade usou usuário aleatório e portanto exige repetição com controle positivo antes e após falha. Falta provar exclusão, processamento idempotente, material licenciado ausente e geração fundamentada persistida. Os vetores vieram do runtime local via HTTP interno e a leitura utilizou o cliente do candidato sem substituição do índice.
+
+#### Regressões e retomada
+
+Reg2 teve 48 aprovados em PostgreSQL descartável loopback nas suítes D21, RIP-001 e question_gateway. A primeira tentativa externa ao loopback foi recusada pela proteção de fixture. Catálogo, contratos administrativos e B1 deram 13 aprovados e uma falha por volume frontend ausente. reg4 montou os fontes somente leitura e o único teste afetado passou. Totais dirigidos 62 sem duplicar a regressão histórica. Quatro conflitos continuam vinculados ao inventário anterior. Os testes reforçam contratos e pipeline. Falta ratificar no navegador o wizard por edital, gestão e resumos.
+
+Próxima ação exata para OpenCode. Reproduzir o vínculo de cargo TCU com reproduction.py e PDF conferido, corrigir a prova de escopo em branch funcional separada, entregar testes de associação inequívoca e isolamento e devolver SHA para auditoria. Repetir apenas jornadas impactadas. O plano de release e reversão anterior continua válido. NO-GO TÉCNICO e comercial até saneamento e autorização do proprietário.
