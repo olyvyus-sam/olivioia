@@ -28,7 +28,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { fetchApi } from "@/lib/api";
+import { fetchApi, getCsrfHeaders } from "@/lib/api";
 import { formatDateBR, slugifyExamTitle } from "@/lib/utils";
 
 interface ExamDetail {
@@ -335,7 +335,10 @@ export default function ExamDetailPage() {
       const resp = await fetch(`/api/v1/exams/${targetExamId}/notices/upload`, {
         method: "POST",
         credentials: "include",
-        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        headers: {
+          ...getCsrfHeaders(),
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: formData,
       });
 

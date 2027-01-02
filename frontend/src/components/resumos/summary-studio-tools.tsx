@@ -17,7 +17,7 @@ import {
   SkipForward,
   Volume2,
 } from "lucide-react";
-import { fetchApi } from "@/lib/api";
+import { fetchApi, getCsrfHeaders } from "@/lib/api";
 import { useEntitlements } from "@/contexts/entitlements-context";
 
 interface MindMapBranch {
@@ -171,6 +171,7 @@ export function AudioSummaryPlayer({
         credentials: "include",
         headers: {
           "Content-Type": "application/json",
+          ...getCsrfHeaders(),
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
