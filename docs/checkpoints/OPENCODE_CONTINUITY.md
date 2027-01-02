@@ -96,3 +96,9 @@ Guia e Tutor com escopo apto, IA real e proveniência. Etapa H pendente.
 - Próxima ação em 2. Vincular PDF oficial com origem verificada pelo fluxo normal da conta QA. Conferir matrícula, cargo, tópico e evidências.
 
 G/H · e1c6f0a · NO-GO. Runner Firefox ratificado e ensaio persistido. Evidências privadas gh-next-review, incluindo comparação reproduzível do backend. Ver matriz incremental. Próxima ação vincular edital TCU pelo fluxo oficial e conferir tópico da matrícula de QA. Contrato Pro com proprietário. Preservar cache Firefox.
+
+### G/H · Antigravity candidate `feat/moy-rip-002-gh-antigravity` · NO-GO (aguardando auditoria Codex)
+- Branch isolada criada a partir de `19dc21b` (`qa/moy-rip-002-gh-evidencias` preservada intacta).
+- Correções publicadas: `37936b8` (SSOT TCU Cebraspe + `parsed.year` + rollback seguro), `447d80f` (QG-01 dedup sequencial 60s), `b719d20` (reconciliação CSRF `32d7b86`).
+- SSOT TCU AUFC 2025 legitimamente `VALIDATED` (16 disciplinas, 284+ tópicos, origem HTTPS Cebraspe verificada), Guia/Tutor/Simulado/Sessão validados em Firefox, API das Questões Pro validada (4/250 reqs, 33/200 questões, limite oficial 20.000 confirmado), NVIDIA Parse `DEFERRED`.
+- Qualidade: `tsc`, `eslint`, `vitest`, `next build` e pytest aprovados. Evidências privadas em `/home/olyvyus/moy/staging/rip002gh-antigravity-evidence/` com `SHA256SUMS`. Próxima ação: auditoria independente pelo Codex.
