@@ -102,3 +102,14 @@ G/H · e1c6f0a · NO-GO. Runner Firefox ratificado e ensaio persistido. Evidênc
 - Correções publicadas: `37936b8` (SSOT TCU Cebraspe + `parsed.year` + rollback seguro), `447d80f` (QG-01 dedup sequencial 60s), `b719d20` (reconciliação CSRF `32d7b86`).
 - SSOT TCU AUFC 2025 legitimamente `VALIDATED` (16 disciplinas, 284+ tópicos, origem HTTPS Cebraspe verificada), Guia/Tutor/Simulado/Sessão validados em Firefox, API das Questões Pro validada (4/250 reqs, 33/200 questões, limite oficial 20.000 confirmado), NVIDIA Parse `DEFERRED`.
 - Qualidade: `tsc`, `eslint`, `vitest`, `next build` e pytest aprovados. Evidências privadas em `/home/olyvyus/moy/staging/rip002gh-antigravity-evidence/` com `SHA256SUMS`. Próxima ação: auditoria independente pelo Codex.
+
+## RIP-002 G/H — correção QG-01 (OpenCode, 2027-01-02)
+
+- Branch isolada `fix/moy-rip-002-gh-opencode` a partir de `69a4a2e`; worktree `staging/rip002gh-opencode`; branches/evidências Antigravity e Codex preservadas.
+- Commit de código `6fb6c7c`: admissão de cota antes do reuso do cache sequencial (TTL 60s/128 entradas), `reserve_burst=False` apenas no acerto de cache sem chamada externa, contabilização de cache hit/falha e isolamento por processo preservados; testes de expiração, cota de questões, instâncias distintas e concorrência.
+- Suítes obrigatórias locais em PostgreSQL/Redis descartáveis: `test_commercial_access.py` 34 passed; `test_moy_rip_001.py` + `test_question_gateway.py` 41 passed; `test_evidence_validation.py` + `test_ssot_phase01_integration.py` 128 passed. Total 203 passed, 0 failed, 0 skipped. Evidências restritas em `staging/rip002gh-opencode-evidence` com `SHA256SUMS`.
+- Actions no SHA `6fb6c7c`: Platform run 53287437531 **success**; SSOT run 53287437608 **success**.
+- Log antigo `m9_backend_pytest.log`: 48 erros (32 commercial + 13 RIP-001 + 3 D21) e 5 falhas por ambiente sem banco/API/frontend/`ENVIRONMENT=test`; 5 skips eram os 5 testes de `test_plan_entitlements.py` sem env. Reexecutados com ambiente correto.
+- Segurança: 32 caminhos backend — 23 idênticos ao SEC e 9 divergentes (8 da base + gateway QG-01); 24/8 era o estado em `37936b8`. 18 commits produtivos preservados na branch de produção; `merge-tree` aponta 4 conflitos (`contracts.py`, `catalog_pipeline.py`, contratos/page.tsx, summary-studio-tools.tsx). Equivalência produtiva e integração seguem pendentes.
+- NVIDIA Parse continua DEFERRED. Status comercial NO-GO até auditoria independente Codex e autorização do proprietário. Relatório: `docs/moy/MOY_RIP_002_GH_CORRECAO_OPENCODE.md`.
+- Próxima ação: auditar o tip com os dois workflows do mesmo SHA; proprietário confirmar contrato de cache Pro/30 dias e autorizar ensaio isolado dos 18 commits/restauração. Não fazer merge/deploy.
