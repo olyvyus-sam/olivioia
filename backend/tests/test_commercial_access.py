@@ -300,6 +300,126 @@ async def test_one_provider_request_per_concurrent_search(candidate_user, failur
     assert cycle.local_cache_hits == int(not failure)
 
 
+async def test_sequential_dedup_reuse_admission_expiry_and_question_quota(candidate_user):
+    import asyncio
+    from types import SimpleNamespace
+    from app.services.question_gateway.base import (
+        CanonicalOption, CanonicalPage, CanonicalQuestion, CanonicalSearchFilters,
+        ContentOrigin, ProviderError,
+    )
+    from app.services.question_gateway.gateway_service import MoyQuestionGatewayService
+    from app.services.question_gateway.quota_manager import ensure_current_quota_cycle, ensure_provider_config
+
+    db, _ = candidate_user
+    code = "fixture_" + uuid.uuid4().hex
+    cfg = await ensure_provider_config(db, code)
+    cfg.is_enabled = cfg.enforce_homolog_budget = True
+    cfg.homolog_request_budget = 10
+    cfg.homolog_question_budget = 2
+    cycle = await ensure_current_quota_cycle(db, code, cfg)
+    await db.commit()
+    gateway = MoyQuestionGatewayService()
+    gateway.SEQUENTIAL_DEDUP_TTL_SECONDS = 0.05
+    calls = []
+    question = CanonicalQuestion(
+        provider_code=code,
+        external_id=1,
+        source_code="FIXTURE-1",
+        origin_classification=ContentOrigin.EXTERNAL_COMMERCIAL,
+        is_officially_verified=False,
+        statement_html_raw="<p>Fixture isolada.</p>",
+        statement_html_sanitized="<p>Fixture isolada.</p>",
+        statement_text_plain="Fixture isolada.",
+        options=[
+            CanonicalOption(key="A", text_html_sanitized="<p>A</p>", text_plain="A"),
+            CanonicalOption(key="B", text_html_sanitized="<p>B</p>", text_plain="B"),
+        ],
+        question_format="multipla_escolha_4",
+        content_hash="fixture-content-hash",
+    )
+
+    async def provider(filters):
+        calls.append(filters)
+        return CanonicalPage([question], 0, 1, 1, 1, True, True)
+
+    gateway.register_adapter(SimpleNamespace(provider_code=code, search_questions=provider))
+
+    async def search():
+        async with AsyncSession(db.bind, expire_on_commit=False, autoflush=False) as worker:
+            try:
+                await gateway.search_questions(worker, CanonicalSearchFilters(size=1), provider_code=code)
+                return 200
+            except ProviderError as exc:
+                return exc.http_status
+
+    assert await search() == 200
+    assert await search() == 200  # Reuso sequencial autorizado: sem nova chamada externa.
+    assert len(calls) == 1
+    await db.refresh(cycle)
+    assert cycle.local_requests_used == 1
+    assert cycle.local_questions_delivered == 1
+    assert cycle.local_cache_hits == 1
+
+    await asyncio.sleep(0.06)  # Janela expirada: exige nova admissão e chamada externa.
+    assert await search() == 200
+    assert len(calls) == 2
+    await db.refresh(cycle)
+    assert cycle.local_requests_used == 2
+    assert cycle.local_questions_delivered == 2
+
+    # Cota de questões esgotada: nem o cache sequencial pode admitir nova busca.
+    assert await search() == 429
+    assert len(calls) == 2
+    await db.refresh(cycle)
+    assert cycle.local_requests_used == 2
+    assert cycle.local_questions_delivered == 2
+
+
+async def test_sequential_dedup_is_process_local_and_respects_global_quota(candidate_user):
+    from types import SimpleNamespace
+    from app.services.question_gateway.base import CanonicalPage, CanonicalSearchFilters, ProviderError
+    from app.services.question_gateway.gateway_service import MoyQuestionGatewayService
+    from app.services.question_gateway.quota_manager import ensure_current_quota_cycle, ensure_provider_config
+
+    db, _ = candidate_user
+    code = "fixture_" + uuid.uuid4().hex
+    cfg = await ensure_provider_config(db, code)
+    cfg.is_enabled = cfg.enforce_homolog_budget = True
+    cfg.homolog_request_budget = cfg.homolog_question_budget = 2
+    cycle = await ensure_current_quota_cycle(db, code, cfg)
+    await db.commit()
+    calls = []
+
+    async def provider(filters):
+        calls.append(filters)
+        return CanonicalPage([], 0, 1, 0, 0, True, True)
+
+    adapter = SimpleNamespace(provider_code=code, search_questions=provider)
+    process_a = MoyQuestionGatewayService()
+    process_b = MoyQuestionGatewayService()
+    process_a.register_adapter(adapter)
+    process_b.register_adapter(adapter)
+
+    async def search(gateway):
+        async with AsyncSession(db.bind, expire_on_commit=False, autoflush=False) as worker:
+            try:
+                await gateway.search_questions(worker, CanonicalSearchFilters(size=1), provider_code=code)
+                return 200
+            except ProviderError as exc:
+                return exc.http_status
+
+    assert await search(process_a) == 200
+    assert await search(process_b) == 200  # Cache é local ao processo; não há bypass entre processos.
+    assert len(calls) == 2
+    await db.refresh(cycle)
+    assert cycle.local_requests_used == 2
+    assert cycle.local_cache_hits == 0
+
+    # Mesmo com página em memória no processo A, o ledger global esgotado bloqueia.
+    assert await search(process_a) == 429
+    assert len(calls) == 2
+
+
 async def test_essay_invalid_retry_and_deletion(candidate_user, monkeypatch):
     from app.api.v1.endpoints.essays import EssayEvaluateRequest, delete_essay, evaluate_essay, ollama_service
 

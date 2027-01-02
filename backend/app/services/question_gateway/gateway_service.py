@@ -62,6 +62,9 @@ logger = logging.getLogger(__name__)
 class MoyQuestionGatewayService:
     """Camada centralizada única para todo consumo de questões externas na MOY."""
 
+    SEQUENTIAL_DEDUP_TTL_SECONDS = 60.0
+    SEQUENTIAL_DEDUP_MAX_ENTRIES = 128
+
     def __init__(self) -> None:
         self._adapters: Dict[str, QuestionProviderAdapter] = {}
         self._reference_mem_cache: Dict[str, tuple[float, List[Dict[str, Any]]]] = {}
@@ -265,14 +268,30 @@ class MoyQuestionGatewayService:
         now_mono = time.monotonic()
         cached_entry = recent_cache.get(coalesce_key)
         if cached_entry is not None and cached_entry[0] > now_mono:
+            # Reuso sequencial somente é autorizado após revalidar a admissão comercial
+            # e as cotas aplicáveis (requisições e questões). Não há chamada externa
+            # nem consumo de burst/quotas do provedor neste caminho.
+            await check_and_reserve_capacity(
+                db,
+                provider_code,
+                estimated_requests=1,
+                estimated_questions=min(max(1, filters.size), 25),
+                feature_origin=feature_origin,
+                reserve_burst=False,
+            )
             page, ttl = cached_entry[1], 0
             coalesced = True
         else:
+            if cached_entry is not None:
+                recent_cache.pop(coalesce_key, None)
             try:
                 (page, ttl), coalesced = await request_coalescer.run(coalesce_key, fetch)
-                if len(recent_cache) >= 128:
+                if len(recent_cache) >= self.SEQUENTIAL_DEDUP_MAX_ENTRIES:
                     recent_cache.pop(next(iter(recent_cache)))
-                recent_cache[coalesce_key] = (now_mono + 60.0, page)
+                recent_cache[coalesce_key] = (
+                    time.monotonic() + self.SEQUENTIAL_DEDUP_TTL_SECONDS,
+                    page,
+                )
             except ProviderError as err:
                 if not requested:  # Admission denied or another session made the request.
                     raise

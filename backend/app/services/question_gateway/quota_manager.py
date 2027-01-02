@@ -222,6 +222,7 @@ async def check_and_reserve_capacity(
     estimated_requests: int = 1,
     estimated_questions: int = 0,
     feature_origin: str = "gateway",
+    reserve_burst: bool = True,
 ) -> Tuple[QuestionProviderConfig, QuestionProviderQuotaCycle]:
     """
     Valida circuit breaker, estado ativo do provedor, orçamento de homologação,
@@ -333,8 +334,9 @@ async def check_and_reserve_capacity(
                 retryable=False,
             )
 
-    # 4. Proteção local de rajada (120 req/min)
-    await get_burst_limiter(provider_code, cfg.rate_limit_per_min).acquire()
+    # 4. Proteção local de rajada (120 req/min) — somente quando haverá chamada externa
+    if reserve_burst:
+        await get_burst_limiter(provider_code, cfg.rate_limit_per_min).acquire()
     return cfg, cycle
 
 
