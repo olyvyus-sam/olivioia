@@ -127,7 +127,6 @@ export default function AdminContratosPage() {
         method,
         body: JSON.stringify({
           version: newVersionLabel.trim(),
-          version: newVersionLabel.trim(),
           version_label: newVersionLabel.trim(),
           title: newTitle.trim(),
           change_summary: newSummary.trim(),

@@ -2312,7 +2312,6 @@ class CatalogPipelineService:
             human_review_status="not_reviewed",
             is_synthetic=_is_syn_comp,
         )
-        doc.official_notice_id = target_notice.id
         _complete_positions = [str(selected_position.id)] if _has_ai_comp_syllabus else []
         doc.metadata_payload = {
             **doc.metadata_payload,

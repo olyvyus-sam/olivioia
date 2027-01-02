@@ -39,6 +39,7 @@ async def test_admin_contracts_dashboard_exposes_kpis_and_metrics_with_compatibl
             "contract_number": "MOY-2026-000001",
             "verification_code": "VERIFY123456789",
             "contract_version_label": "1.0-MOY",
+            "content_sha256": "contract-sha-123",
             "contract_status": "active",
             "payment_status": "paid",
             "subscription_status": "active",
@@ -55,8 +56,10 @@ async def test_admin_contracts_dashboard_exposes_kpis_and_metrics_with_compatibl
         }
     ]
 
+    r_events = MagicMock()
+    r_events.mappings.return_value.all.return_value = []
     db = AsyncMock()
-    db.execute = AsyncMock(side_effect=[r_versions, r_contracts])
+    db.execute = AsyncMock(side_effect=[r_versions, r_contracts, r_events])
 
     with patch("app.api.v1.endpoints.contracts.ensure_contracts_schema", new=AsyncMock()):
         res = await get_admin_contracts_dashboard(current_user=admin_user, db=db, search=None, status_filter=None)
@@ -71,6 +74,7 @@ async def test_admin_contracts_dashboard_exposes_kpis_and_metrics_with_compatibl
     c = res["contracts"][0]
     assert c["contract_version"] == "1.0-MOY"
     assert c["contract_version_label"] == "1.0-MOY"
+    assert c["content_sha256"] == "contract-sha-123"
     assert c["final_price_cents"] == 12340
     assert c["final_price_formatted"] == c["amount_formatted"] == "R$ 123,40"
 
@@ -90,7 +94,7 @@ async def test_admin_contracts_dashboard_empty_state_returns_zeroed_metrics():
     r_empty = MagicMock()
     r_empty.mappings.return_value.all.return_value = []
     db = AsyncMock()
-    db.execute = AsyncMock(side_effect=[r_empty, r_empty])
+    db.execute = AsyncMock(side_effect=[r_empty, r_empty, r_empty])
 
     with patch("app.api.v1.endpoints.contracts.ensure_contracts_schema", new=AsyncMock()):
         res = await get_admin_contracts_dashboard(current_user=admin_user, db=db, search=None, status_filter=None)
@@ -101,6 +105,7 @@ async def test_admin_contracts_dashboard_empty_state_returns_zeroed_metrics():
         "awaiting_payment": 0,
         "cancelled_or_refunded": 0,
     }
+    assert res["audit_events"] == []
     assert res["contracts"] == []
     assert res["versions"] == []
 

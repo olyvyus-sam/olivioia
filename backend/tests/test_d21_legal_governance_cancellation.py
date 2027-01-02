@@ -55,7 +55,9 @@ def test_d21_legal_drafts_are_unpublished_hashed_and_preserve_moy_contract_sha()
         # Rascunhos ainda possuem decisões abertas e não podem ser publicados.
         assert has_unresolved_markers(draft["content_markdown"])
     contract_sha = compute_document_sha256(contracts_service.STANDARD_CONTRACT_MOY_V1_TEMPLATE)
-    assert contract_sha == "b82d4f10fa16904b825cea3d4c525af1415837c800112ad4db91d62c2d0ed349"
+    assert contract_sha == "ea6f9b03762c21ed3aef4ecf50880976663bd4415de29fc86d94220bbeb7cfa8"
+    assert "Comarca de João Pessoa/PB" in contracts_service.STANDARD_CONTRACT_MOY_V1_TEMPLATE
+    assert "Gemini" not in contracts_service.STANDARD_CONTRACT_MOY_V1_TEMPLATE
     # Rascunho 1.1-MOY-DRAFT é nova versão (não sobrescreve 1.0-MOY), tem hash próprio e marcador bloqueante.
     draft_contract = contracts_service.MOY_CONTRACT_V1_1_DRAFT_TEMPLATE
     assert contracts_service.MOY_CONTRACT_V1_1_DRAFT_VERSION == "1.1-MOY-DRAFT"

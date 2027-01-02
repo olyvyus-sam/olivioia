@@ -162,7 +162,7 @@ async def list_catalog_exams(
     position: Optional[str] = Query(None, description="Filtrar por cargo"),
     year: Optional[int] = Query(None, description="Filtrar por ano"),
     state: Optional[str] = Query(None, description="Filtrar por UF/estado"),
-    exam_id: Optional[uuid.UUID] = Query(None, description="Carregar um concurso específico por ID"),
+    exam_id: Annotated[Optional[uuid.UUID], Query(description="Carregar um concurso específico por ID")] = None,
 ):
     """
     Lista todos os concursos disponíveis na seção 'CONCURSOS DISPONÍVEIS'
