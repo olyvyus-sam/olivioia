@@ -266,7 +266,7 @@ function NovoPlanoWizardInner() {
   const loadExamAndPositions = useCallback(async (examId: string) => {
     setPositionsLoading(true);
     try {
-      const list = await fetchApi<any[]>("/catalog/exams");
+      const list = await fetchApi<any[]>(`/catalog/exams?exam_id=${encodeURIComponent(examId)}`);
       const found = (list || []).find((e) => e.id === examId) || null;
       if (found) {
         setExamDetail(found);
@@ -546,9 +546,17 @@ function NovoPlanoWizardInner() {
     try {
       const token =
         typeof window !== "undefined" ? null : null;
+      const subtypeMap: Record<string, string> = {
+        syllabus: "PROGRAMA_PROVA",
+        exam_blueprint: "QUADRO_PROVAS",
+        rectification: "RETIFICACAO",
+      };
       const fd = new FormData();
       fd.append("file", compFile);
+      fd.append("doc_category", "EDITAL_COMPLEMENTAR");
+      fd.append("doc_subtype", subtypeMap[compRole] || "PROGRAMA_PROVA");
       fd.append("document_role", compRole);
+      fd.append("extract_syllabus", "true");
       if (draft.positionId) fd.append("position_id", draft.positionId);
 
       const resp = await fetch(`/api/v1/catalog/exams/${draft.examId}/documents`, {
@@ -564,10 +572,20 @@ function NovoPlanoWizardInner() {
         const errBody = await resp.json().catch(() => ({}));
         throw new Error(errBody?.detail?.message || errBody?.detail || `Erro HTTP ${resp.status}`);
       }
-      setCompFeedback("Documento enviado e vinculado ao edital com sucesso.");
+      const resultBody = await resp.json().catch(() => ({}));
+      const pagesCount = Number(resultBody?.total_pages ?? 0);
+      const chunksCount = Number(resultBody?.total_chunks ?? 0);
+      const discCount = Number(resultBody?.extracted_disciplines_count ?? 0);
+      const topicsCount = Number(resultBody?.extracted_topics_count ?? 0);
+      setCompFeedback(
+        `Documento vinculado e indexado (${pagesCount} pág., ${chunksCount} trechos, ${discCount} disciplina(s), ${topicsCount} tópico(s)). Atualizando cargos e programa...`
+      );
       setCompFile(null);
       await loadExamAndPositions(draft.examId);
       await loadSyllabusAndReadiness(draft.examId);
+      setTimeout(() => {
+        setCompModalOpen(false);
+      }, 1200);
     } catch (err: any) {
       setCompFeedback(err?.message || "Erro ao enviar documento complementar.");
     } finally {
@@ -682,13 +700,28 @@ function NovoPlanoWizardInner() {
   const officialBoardName = examDetail?.board_name || "Banca não informada";
 
   const jobStatus = String(jobData?.status || "QUEUED").toUpperCase();
+  const stageLabelMap: Record<string, string> = {
+    QUEUED: "Na fila de análise",
+    PENDING: "Na fila de análise",
+    VALIDATING: "Verificando documento",
+    EXTRACTING: "Lendo o edital",
+    IDENTIFYING: "Identificando cargos e vagas",
+    RESEARCHING: "Consultando informações oficiais",
+    VALIDATING_OUTPUT: "Organizando resultados",
+    COMPLETED: "Análise concluída",
+    NEEDS_COMPLEMENTARY_DOC: "Aguardando anexo complementar",
+    FAILED: "Não foi possível concluir",
+    CANCELLED: "Análise cancelada",
+    RETRYING: "Retomando análise",
+  };
+  const stageLabelPt = stageLabelMap[jobStatus] || "Em andamento";
   const jobIsTerminal = ["COMPLETED", "FAILED", "CANCELLED"].includes(jobStatus);
 
   const processingStages = [
     { key: "UPLOAD", label: "Envio do arquivo recebido", done: true, active: false },
     {
       key: "EXTRACTING",
-      label: "Extraindo texto e metadados do edital",
+      label: "Lendo o conteúdo e as informações do edital",
       done: ["IDENTIFYING", "RESEARCHING", "VALIDATING_OUTPUT", "COMPLETED"].includes(jobStatus),
       active: ["QUEUED", "VALIDATING", "EXTRACTING", "RETRYING"].includes(jobStatus),
     },
@@ -700,7 +733,7 @@ function NovoPlanoWizardInner() {
     },
     {
       key: "VALIDATING_OUTPUT",
-      label: "Validando estrutura e prontidão documental",
+      label: "Organizando disciplinas e estrutura de estudo",
       done: jobStatus === "COMPLETED",
       active: ["VALIDATING_OUTPUT", "INDEXING", "BUILDING_STUDY_PLAN"].includes(jobStatus),
     },
@@ -999,7 +1032,7 @@ function NovoPlanoWizardInner() {
                 </p>
                 <p className="text-xs text-[#082446]/65">
                   {draft.fileSizeKb ? `${draft.fileSizeKb} KB · ` : ""}
-                  Job: {draft.jobId?.slice(0, 8)}
+                  Documento em análise
                 </p>
               </div>
               <FileText className="w-6 h-6 text-[#EA731A] shrink-0" />
@@ -1011,12 +1044,19 @@ function NovoPlanoWizardInner() {
                   Processando seu edital
                 </h1>
                 <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-[#082446]/8 text-[#082446]">
-                  Fase atual: {jobStatus}
+                  {stageLabelPt}
                 </span>
               </div>
 
               {jobData?.current_stage_message && (
-                <p className="text-xs text-[#082446]/75">{jobData.current_stage_message}</p>
+                <p className="text-xs text-[#082446]/75">
+                  {jobData.current_stage_message
+                    .replace(/\bcom IA\b/gi, "")
+                    .replace(/\bIA\b/g, "a MOY")
+                    .replace(/\bmetadados\b/gi, "informações")
+                    .replace(/\s{2,}/g, " ")
+                    .trim()}
+                </p>
               )}
 
               <div className="space-y-3">
@@ -1618,9 +1658,13 @@ function NovoPlanoWizardInner() {
             data-testid="step-review"
           >
             <div className="text-center space-y-1">
-              <h1 className="text-2xl font-extrabold text-[#082446]">Tudo pronto!</h1>
+              <h1 className="text-2xl font-extrabold text-[#082446]">
+                {hasValidatedSyllabus ? "Tudo pronto!" : "Quase pronto!"}
+              </h1>
               <p className="text-sm text-[#082446]/75">
-                Confira o resumo e finalize para gerar seu plano de estudos personalizado.
+                {hasValidatedSyllabus
+                  ? "Confira o resumo e finalize para gerar seu plano de estudos personalizado."
+                  : "Seu cargo e sua disponibilidade já foram salvos. Envie o conteúdo programático oficial para liberar a geração do plano."}
               </p>
             </div>
 
@@ -1778,7 +1822,7 @@ function NovoPlanoWizardInner() {
                   href="/dashboard"
                   className="w-full py-3.5 rounded-xl bg-[#082446] text-white font-bold text-sm flex items-center justify-center transition"
                 >
-                  Ir para o Dashboard com cargo salvo
+                  Continuar minha preparação
                 </Link>
               )}
 

@@ -162,14 +162,17 @@ async def list_catalog_exams(
     position: Optional[str] = Query(None, description="Filtrar por cargo"),
     year: Optional[int] = Query(None, description="Filtrar por ano"),
     state: Optional[str] = Query(None, description="Filtrar por UF/estado"),
+    exam_id: Optional[uuid.UUID] = Query(None, description="Carregar um concurso específico por ID"),
 ):
     """
     Lista todos os concursos disponíveis na seção 'CONCURSOS DISPONÍVEIS'
     com filtros combinados e contagens reais do banco de dados.
+    Quando exam_id é informado explicitamente, retorna esse concurso mesmo se oculto da vitrine pública.
     """
+    base_filter = (Exam.id == exam_id) if exam_id is not None else (Exam.is_active == True)
     stmt = (
         select(Exam)
-        .where(Exam.is_active == True)
+        .where(base_filter)
         .options(
             selectinload(Exam.board),
             selectinload(Exam.notices).selectinload(ExamNotice.positions),
@@ -276,9 +279,23 @@ async def list_catalog_exams(
         disciplines_list: List[Dict[str, Any]] = []
 
         from app.api.v1.endpoints.context import _is_selectable_position, _position_context_fields
+        ordered_notices = sorted(ex.notices, key=lambda n: n.version_sequence, reverse=True) if ex.notices else []
         for p in (latest_notice.positions if latest_notice else []):
             if _is_selectable_position(p):
                 positions_list.append(_position_context_fields(p))
+        if not positions_list and len(ordered_notices) > 1:
+            for fallback_notice in ordered_notices[1:]:
+                fb_positions = [
+                    _position_context_fields(p)
+                    for p in (fallback_notice.positions or [])
+                    if _is_selectable_position(p)
+                ]
+                if fb_positions:
+                    latest_notice = fallback_notice
+                    notice_number = fallback_notice.notice_number
+                    version_seq = fallback_notice.version_sequence
+                    positions_list = fb_positions
+                    break
 
         edu_label = "Não informado"
         job_info = latest_job_by_exam.get(ex.id)
@@ -598,6 +615,7 @@ async def upload_exam_document(
     db: AsyncSession = Depends(get_db),
     doc_category: Annotated[str, Form()] = "EDITAL_COMPLEMENTAR",
     doc_subtype: Annotated[str, Form()] = "PROGRAMA_PROVA",
+    document_role: Annotated[Optional[str], Form()] = None,
     title: Annotated[Optional[str], Form()] = None,
     position_id: Annotated[Optional[uuid.UUID], Form()] = None,
     notice_id: Annotated[Optional[uuid.UUID], Form()] = None,
@@ -610,6 +628,18 @@ async def upload_exam_document(
     - doc_category='MATERIAL_ESTUDO': livro em PDF, apostila, resumo, legislação para ingestão RAG.
     """
     await access_control_service.enforce_active_access(db, current_user)
+    if document_role:
+        role_map = {
+            "syllabus": "PROGRAMA_PROVA",
+            "exam_blueprint": "QUADRO_PROVAS",
+            "rectification": "RETIFICACAO",
+            "study_material": "MATERIAL_ESTUDO",
+        }
+        mapped = role_map.get(document_role.strip().lower())
+        if mapped == "MATERIAL_ESTUDO":
+            doc_category = "MATERIAL_ESTUDO"
+        elif mapped:
+            doc_subtype = mapped
     file_bytes = await file.read()
     try:
         return await catalog_pipeline_service.ingest_exam_document(
@@ -728,6 +758,17 @@ async def remove_exam_from_my_studies(
         )
     except Exception:
         pass
+
+    # Oculta o card de Concursos Disponíveis quando não restar aluno vinculado (ou ação admin),
+    # preservando 100% do banco de dados, documentos, questões e embeddings.
+    remaining_links = (
+        await db.execute(select(func.count(UserExam.id)).where(UserExam.exam_id == exam_id))
+    ).scalar() or 0
+    if remaining_links == 0 or _is_admin_user(current_user):
+        exam_obj = (await db.execute(select(Exam).where(Exam.id == exam_id))).scalar_one_or_none()
+        if exam_obj:
+            exam_obj.is_active = False
+
     await db.commit()
 
     remaining_questions = (

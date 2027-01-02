@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, Download, Edit3, FileCheck2, FilePlus2, Power, RefreshCw, Search } from "lucide-react";
+import { Check, Download, Edit3, Eye, FileCheck2, FilePlus2, Power, RefreshCw, Search, X } from "lucide-react";
 import { fetchAdminApi } from "@/lib/admin-api";
 import { downloadAuthenticatedContractPdf } from "@/components/contracts/my-contracts-section";
 
@@ -9,16 +9,19 @@ interface AdminContractRow {
   id: string;
   contract_number: string;
   verification_code: string;
-  contract_version: string;
+  contract_version_label?: string;
+  contract_version?: string;
   contract_status: string;
   payment_status: string;
   subscription_status: string;
-  content_sha256: string;
+  content_sha256?: string;
   external_payment_id: string | null;
   plan_code: string;
   plan_name: string;
-  amount_formatted: string;
-  payment_method: string;
+  final_price_cents?: number;
+  final_price_formatted?: string;
+  amount_formatted?: string;
+  payment_method?: string;
   user_email: string;
   user_name: string;
   accepted_at: string | null;
@@ -27,28 +30,36 @@ interface AdminContractRow {
 
 interface ContractVersionRow {
   id: string;
-  version: string;
+  version_label?: string;
+  version?: string;
   title: string;
-  content_template: string;
-  content_sha256: string;
-  change_summary: string | null;
-  status: string;
-  is_active: boolean;
+  content_template?: string | null;
+  content_sha256?: string | null;
+  summary_of_changes?: string | null;
+  change_summary?: string | null;
+  is_active?: boolean;
+  status?: string;
   published_at: string | null;
   effective_at: string | null;
   created_at: string | null;
 }
 
 interface AdminDashboardResponse {
-  kpis: {
-    total_contracts: number;
-    active: number;
-    awaiting_payment: number;
-    cancelled_or_closed: number;
-    refunded: number;
+  kpis?: {
+    total_contracts?: number;
+    active?: number;
+    awaiting_payment?: number;
+    cancelled_or_closed?: number;
+    refunded?: number;
   };
-  contracts: AdminContractRow[];
-  versions: ContractVersionRow[];
+  metrics?: {
+    total_contracts?: number;
+    active_contracts?: number;
+    awaiting_payment?: number;
+    cancelled_or_refunded?: number;
+  };
+  contracts?: AdminContractRow[];
+  versions?: ContractVersionRow[];
   commercial_runtime_enabled?: boolean;
   active_version?: string | null;
   audit_events?: Array<{ id: string; admin_email: string; action: string; target_id: string | null; details: Record<string, unknown>; created_at: string | null }>;
@@ -70,6 +81,7 @@ export default function AdminContratosPage() {
   const [newBody, setNewBody] = useState("");
   const [savingVersion, setSavingVersion] = useState(false);
   const [versionMsg, setVersionMsg] = useState<string | null>(null);
+  const [readingVersion, setReadingVersion] = useState<ContractVersionRow | null>(null);
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
@@ -115,9 +127,13 @@ export default function AdminContratosPage() {
         method,
         body: JSON.stringify({
           version: newVersionLabel.trim(),
+          version: newVersionLabel.trim(),
+          version_label: newVersionLabel.trim(),
           title: newTitle.trim(),
           change_summary: newSummary.trim(),
+          summary_of_changes: newSummary.trim(),
           content_template: newBody.trim(),
+          body_template: newBody.trim(),
         }),
       });
       setVersionMsg(editingVersionId ? `Rascunho ${newVersionLabel} atualizado.` : `Rascunho ${newVersionLabel} criado; permanece inativo até publicação explícita.`);
@@ -137,11 +153,11 @@ export default function AdminContratosPage() {
 
   const runVersionAction = async (version: ContractVersionRow, action: "publish" | "activate" | "deactivate") => {
     const descriptions = { publish: "Publicar e ativar", activate: "Reativar", deactivate: "Desativar" };
-    if (!window.confirm(`${descriptions[action]} a versão ${version.version}? Versões já aceitas por consumidores continuarão preservadas.`)) return;
+    if (!window.confirm(`${descriptions[action]} a versão ${version.version_label || version.version || "--"}? Versões já aceitas por consumidores continuarão preservadas.`)) return;
     setError(null);
     try {
       await fetchAdminApi(`/contracts/admin/versions/${version.id}/${action}`, { method: "POST" });
-      setVersionMsg(`Versão ${version.version}: operação concluída.`);
+      setVersionMsg(`Versão ${version.version_label || version.version || "--"}: operação concluída.`);
       await loadDashboard();
     } catch (err: any) {
       setError(err?.message || "Não foi possível alterar o estado da versão.");
@@ -150,10 +166,10 @@ export default function AdminContratosPage() {
 
   const editDraft = (version: ContractVersionRow) => {
     setEditingVersionId(version.id);
-    setNewVersionLabel(version.version);
+    setNewVersionLabel(version.version_label || version.version || "");
     setNewTitle(version.title);
-    setNewSummary(version.change_summary || "");
-    setNewBody(version.content_template);
+    setNewSummary(version.change_summary || version.summary_of_changes || "");
+    setNewBody(version.content_template || "");
     setShowVersionForm(true);
   };
 
@@ -198,13 +214,20 @@ export default function AdminContratosPage() {
       {versionMsg && <div className="alert alert-success small mb-0">{versionMsg}</div>}
 
       {/* KPIs */}
-      {data && (
+      {data && (() => {
+        const totalContracts = data.metrics?.total_contracts ?? data.kpis?.total_contracts ?? 0;
+        const activeContracts = data.metrics?.active_contracts ?? data.kpis?.active ?? 0;
+        const awaitingPayment = data.metrics?.awaiting_payment ?? data.kpis?.awaiting_payment ?? 0;
+        const cancelledOrRefunded =
+          data.metrics?.cancelled_or_refunded ??
+          ((data.kpis?.cancelled_or_closed ?? 0) + (data.kpis?.refunded ?? 0));
+        return (
         <div className="row g-3">
           {[
-            { label: "Total Emitidos", val: data.kpis.total_contracts },
-            { label: "Ativos / Formalizados", val: data.kpis.active },
-            { label: "Aguardando Pagamento", val: data.kpis.awaiting_payment },
-            { label: "Cancelados / Reembolsados", val: data.kpis.cancelled_or_closed + data.kpis.refunded },
+            { label: "Total Emitidos", val: totalContracts },
+            { label: "Ativos / Formalizados", val: activeContracts },
+            { label: "Aguardando Pagamento", val: awaitingPayment },
+            { label: "Cancelados / Reembolsados", val: cancelledOrRefunded },
           ].map((k) => (
             <div className="col-6 col-md-3" key={k.label}>
               <div className="card bg-white border border-gold rounded-4 p-3 shadow-sm h-100">
@@ -214,7 +237,8 @@ export default function AdminContratosPage() {
             </div>
           ))}
         </div>
-      )}
+        );
+      })()}
 
       {/* Formulário de Nova Versão */}
       {showVersionForm && (
@@ -303,7 +327,7 @@ export default function AdminContratosPage() {
 
         {loading ? (
           <div className="small text-secondary py-4 text-center">Carregando contratos...</div>
-        ) : !data || data.contracts.length === 0 ? (
+        ) : !data || !Array.isArray(data.contracts) || data.contracts.length === 0 ? (
           <div className="small text-secondary py-4 text-center">
             Nenhum contrato encontrado para os filtros aplicados.
           </div>
@@ -333,7 +357,7 @@ export default function AdminContratosPage() {
                     </td>
                     <td>
                       <div className="fw-semibold">{c.plan_name}</div>
-                      <div className="text-secondary">{c.amount_formatted}</div>
+                      <div className="text-secondary">{c.final_price_formatted || c.amount_formatted || "--"}</div>
                     </td>
                     <td>
                       <span
@@ -348,7 +372,7 @@ export default function AdminContratosPage() {
                         {c.contract_status}
                       </span>
                     </td>
-                    <td>{c.contract_version}</td>
+                    <td>{c.contract_version_label || c.contract_version || "--"}</td>
                     <td>{c.accepted_at ? new Date(c.accepted_at).toLocaleString("pt-BR") : "--"}</td>
                     <td className="text-end">
                       <button
@@ -370,7 +394,7 @@ export default function AdminContratosPage() {
       </div>
 
       {/* Histórico de Versões */}
-      {data && data.versions.length > 0 && (
+      {data && Array.isArray(data.versions) && data.versions.length > 0 && (
         <div className="card bg-white border border-gold rounded-4 p-4 shadow-sm">
           <h2 className="h6 fw-extrabold text-navy mb-3">Histórico de Versões da Minuta Padrão</h2>
           <div className="alert alert-info small mb-3">
@@ -383,17 +407,31 @@ export default function AdminContratosPage() {
                 className="p-3 rounded-3 bg-cream border d-flex flex-wrap justify-content-between align-items-center gap-2"
               >
                 <div>
-                  <span className="fw-bold text-navy">Versão {v.version}</span>{" "}
-                  {v.is_active && <span className="badge bg-success ms-1">Ativa no catálogo</span>}
-                  <span className={`badge ms-1 ${v.status === "draft" ? "bg-warning text-dark" : v.status === "active" ? "bg-success" : "bg-secondary"}`}>{v.status}</span>
-                  <div className="text-secondary">{v.change_summary || v.title}</div>
-                  <div className="text-secondary font-monospace" style={{ fontSize: "0.72rem" }}>SHA-256 {v.content_sha256}</div>
+                  <span className="fw-bold text-navy">Versão {v.version_label || v.version || "--"}</span>{" "}
+                  {(v.is_active ?? String(v.status || "").toLowerCase() === "active") && <span className="badge bg-success ms-1">Ativa no catálogo</span>}
+                  <span className={`badge ms-1 ${v.status === "draft" ? "bg-warning text-dark" : v.status === "active" ? "bg-success" : "bg-secondary"}`}>{v.status || "archived"}</span>
+                  <div className="text-secondary">{v.summary_of_changes || v.change_summary || v.title}</div>
+                  <div className="text-secondary font-monospace" style={{ fontSize: "0.72rem" }}>SHA-256 {v.content_sha256 || "--"}</div>
                   <div className="text-secondary" style={{ fontSize: "0.75rem" }}>Vigência: {v.effective_at ? new Date(v.effective_at).toLocaleString("pt-BR") : "na publicação"} · Publicada: {v.published_at ? new Date(v.published_at).toLocaleString("pt-BR") : "não publicada"}</div>
                 </div>
-                <div className="d-flex gap-2">
-                  {v.status === "draft" && <><button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => editDraft(v)}><Edit3 className="w-3 h-3 me-1" />Editar rascunho</button><button type="button" className="btn btn-sm btn-success" onClick={() => runVersionAction(v, "publish")}><Check className="w-3 h-3 me-1" />Publicar</button></>}
-                  {v.status === "archived" && <button type="button" className="btn btn-sm btn-outline-success" onClick={() => runVersionAction(v, "activate")}><Check className="w-3 h-3 me-1" />Ativar</button>}
-                  {v.is_active && <button type="button" className="btn btn-sm btn-outline-danger" onClick={() => runVersionAction(v, "deactivate")}><Power className="w-3 h-3 me-1" />Desativar</button>}
+                <div className="d-flex align-items-center gap-3">
+                  <span className="text-secondary">
+                    {v.published_at ? new Date(v.published_at).toLocaleDateString("pt-BR") : "--"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setReadingVersion(v)}
+                    className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1 fw-semibold"
+                    data-testid={`read-contract-version-${v.version_label || v.version || v.id}`}
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>Ler minuta</span>
+                  </button>
+                  <div className="d-flex gap-2">
+                    {v.status === "draft" && <><button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => editDraft(v)}><Edit3 className="w-3 h-3 me-1" />Editar rascunho</button><button type="button" className="btn btn-sm btn-success" onClick={() => runVersionAction(v, "publish")}><Check className="w-3 h-3 me-1" />Publicar</button></>}
+                    {v.status === "archived" && <button type="button" className="btn btn-sm btn-outline-success" onClick={() => runVersionAction(v, "activate")}><Check className="w-3 h-3 me-1" />Ativar</button>}
+                    {(v.is_active ?? String(v.status || "").toLowerCase() === "active") && <button type="button" className="btn btn-sm btn-outline-danger" onClick={() => runVersionAction(v, "deactivate")}><Power className="w-3 h-3 me-1" />Desativar</button>}
+                  </div>
                 </div>
               </div>
             ))}
@@ -401,6 +439,85 @@ export default function AdminContratosPage() {
         </div>
       )}
 
+      {/* Modal de Leitura Integral da Minuta (qualquer versão) */}
+      {readingVersion && (
+        <div
+          className="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center p-3"
+          style={{ backgroundColor: "rgba(8, 36, 70, 0.72)", zIndex: 1200 }}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="contract-reader-title"
+          onClick={() => setReadingVersion(null)}
+        >
+          <div
+            className="bg-white rounded-4 shadow-lg border d-flex flex-column w-100"
+            style={{ maxWidth: "860px", maxHeight: "88vh" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-4 border-bottom d-flex align-items-start justify-content-between gap-3">
+              <div>
+                <div className="d-flex align-items-center gap-2 mb-1">
+                  <span className="badge rounded-pill" style={{ backgroundColor: "#082446", color: "#fff" }}>
+                    Versão {readingVersion.version_label || readingVersion.version || "--"}
+                  </span>
+                  {(readingVersion.is_active ?? String(readingVersion.status || "").toLowerCase() === "active") ? (
+                    <span className="badge bg-success">Ativa</span>
+                  ) : (
+                    <span className="badge bg-secondary">{readingVersion.status || "Arquivada"}</span>
+                  )}
+                  <span className="small text-secondary">
+                    {readingVersion.published_at
+                      ? `Publicada em ${new Date(readingVersion.published_at).toLocaleString("pt-BR")}`
+                      : ""}
+                  </span>
+                </div>
+                <h3 id="contract-reader-title" className="h5 fw-extrabold text-navy mb-1">
+                  {readingVersion.title || "Minuta Contratual MOY"}
+                </h3>
+                {readingVersion.content_sha256 && (
+                  <div className="small text-secondary font-monospace" style={{ fontSize: "0.72rem" }}>
+                    SHA-256: {readingVersion.content_sha256}
+                  </div>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setReadingVersion(null)}
+                className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center justify-content-center"
+                aria-label="Fechar leitura do contrato"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div
+              className="p-4 overflow-auto"
+              style={{
+                whiteSpace: "pre-wrap",
+                lineHeight: 1.65,
+                fontSize: "0.92rem",
+                color: "#1b2a3d",
+                backgroundColor: "#F4F1E8",
+              }}
+            >
+              {readingVersion.content_template?.trim()
+                ? readingVersion.content_template
+                : "Texto integral da minuta indisponível para esta versão."}
+            </div>
+
+            <div className="p-3 border-top d-flex justify-content-end">
+              <button
+                type="button"
+                onClick={() => setReadingVersion(null)}
+                className="btn btn-sm fw-bold px-4"
+                style={{ backgroundColor: "#082446", color: "#fff" }}
+              >
+                Fechar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {data && (data.audit_events || []).length > 0 && (
         <section className="card bg-white border border-gold rounded-4 p-4 shadow-sm" aria-labelledby="contract-audit-heading">
           <h2 id="contract-audit-heading" className="h6 fw-extrabold text-navy mb-3">Auditoria de versões contratuais</h2>

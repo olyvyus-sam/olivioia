@@ -114,7 +114,7 @@ export default function GestaoCatalogoPage() {
     setBusy(true);
     try {
       await fetchAdminApi(`/catalog/jobs/${jobId}/retry`, { method: "POST" });
-      setFeedback({ type: "success", text: "Job reenfileirado para processamento." });
+      setFeedback({ type: "success", text: "Análise reenfileirada para processamento." });
       await loadCatalog();
     } catch (err: any) {
       setFeedback({ type: "error", text: err?.message || "Erro ao reprocessar job." });
@@ -132,7 +132,7 @@ export default function GestaoCatalogoPage() {
             Catálogo de Concursos, Editais &amp; Fila de Processamento
           </h1>
           <p className="mb-0" style={{ fontSize: "0.95rem", color: "var(--muted-text)" }}>
-            Controle os concursos visíveis no catálogo, faça fusão segura de duplicidades e monitore jobs de ingestão de PDFs.
+            Controle os concursos visíveis no catálogo, faça fusão segura de duplicidades e acompanhe as análises de PDFs.
           </p>
         </div>
         <button
@@ -161,8 +161,8 @@ export default function GestaoCatalogoPage() {
           {[
             { label: "Concursos no Catálogo", value: diag.metrics.total_catalog_exams || 0 },
             { label: "Base Permanente de Questões", value: diag.metrics.total_permanent_questions || 0 },
-            { label: "Jobs de Processamento", value: diag.metrics.total_processing_jobs || 0 },
-            { label: "Jobs com Falha", value: diag.metrics.failed_jobs_count || 0 },
+            { label: "Análises em Processamento", value: diag.metrics.total_processing_jobs || 0 },
+            { label: "Análises com Falha", value: diag.metrics.failed_jobs_count || 0 },
           ].map((k) => (
             <div key={k.label} className="col-6 col-lg-3">
               <div className="rounded-4 p-3 shadow-sm" style={surfaceCard}>
@@ -263,11 +263,11 @@ export default function GestaoCatalogoPage() {
         <div className="col-12 col-lg-7">
           <div className="rounded-4 p-4 shadow-sm h-100" style={surfaceCard}>
             <h2 className="h6 fw-extrabold mb-3 pb-2" style={{ borderBottom: "1px solid var(--border-subtle)" }}>
-              Fila de Jobs de Processamento IA ({diag?.recent_jobs?.length || 0})
+              Fila de Análises de Editais (IA) ({diag?.recent_jobs?.length || 0})
             </h2>
             {(diag?.recent_jobs?.length || 0) === 0 ? (
               <p className="mb-0" style={{ fontSize: "0.925rem", color: "var(--muted-text)" }}>
-                Nenhum job recente registrado.
+                Nenhuma análise recente registrada.
               </p>
             ) : (
               <div className="d-flex flex-column gap-2">
