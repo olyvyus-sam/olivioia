@@ -257,37 +257,51 @@ class MoyQuestionGatewayService:
             json.dumps({"p": provider_code, "f": filters.__dict__}, sort_keys=True, default=str).encode()
         ).hexdigest()
 
-        try:
-            (page, ttl), coalesced = await request_coalescer.run(coalesce_key, fetch)
-        except ProviderError as err:
-            if not requested:  # Admission denied or another session made the request.
+        # QG-01: Ephemeral in-memory sequential dedup window (60s, bounded, no extra persistent retention)
+        recent_cache = getattr(self, "_recent_search_pages", None)
+        if recent_cache is None:
+            recent_cache = {}
+            self._recent_search_pages = recent_cache
+        now_mono = time.monotonic()
+        cached_entry = recent_cache.get(coalesce_key)
+        if cached_entry is not None and cached_entry[0] > now_mono:
+            page, ttl = cached_entry[1], 0
+            coalesced = True
+        else:
+            try:
+                (page, ttl), coalesced = await request_coalescer.run(coalesce_key, fetch)
+                if len(recent_cache) >= 128:
+                    recent_cache.pop(next(iter(recent_cache)))
+                recent_cache[coalesce_key] = (now_mono + 60.0, page)
+            except ProviderError as err:
+                if not requested:  # Admission denied or another session made the request.
+                    raise
+                await record_provider_consumption(
+                    db,
+                    provider_code,
+                    requests_delta=1,
+                    failed_delta=1,
+                    feature_origin=feature_origin,
+                    quota_headers=err.quota_headers,
+                    success=False,
+                )
+                await self._write_audit_log(
+                    db,
+                    provider_code=provider_code,
+                    endpoint="/questoes",
+                    query_params=filters.__dict__,
+                    http_status=err.http_status,
+                    requests_charged=1,
+                    feature_origin=feature_origin,
+                    user_id=user_id,
+                    exam_id=exam_id,
+                    ssot_snapshot_id=ssot_snapshot_id,
+                    error_code=err.code,
+                    error_message=err.message,
+                    quota_headers=err.quota_headers,
+                )
+                await db.commit()
                 raise
-            await record_provider_consumption(
-                db,
-                provider_code,
-                requests_delta=1,
-                failed_delta=1,
-                feature_origin=feature_origin,
-                quota_headers=err.quota_headers,
-                success=False,
-            )
-            await self._write_audit_log(
-                db,
-                provider_code=provider_code,
-                endpoint="/questoes",
-                query_params=filters.__dict__,
-                http_status=err.http_status,
-                requests_charged=1,
-                feature_origin=feature_origin,
-                user_id=user_id,
-                exam_id=exam_id,
-                ssot_snapshot_id=ssot_snapshot_id,
-                error_code=err.code,
-                error_message=err.message,
-                quota_headers=err.quota_headers,
-            )
-            await db.commit()
-            raise
 
         # Persistir no cache técnico 30d
         if not coalesced:
