@@ -1041,7 +1041,7 @@ class CatalogPipelineService:
             year_in_notice = re.search(r"\b(?:19|20)\d{2}\b", notice_num or "")
             exam_year_text = (
                 year_in_notice.group(0) if year_in_notice
-                else _evidenced_value(ai_header.get("year"), parsed.year)
+                else _evidenced_value(parsed.year, ai_header.get("year"))
             )
             if not org_name or not notice_num or not exam_year_text or not re.fullmatch(r"(?:19|20)\d{2}", exam_year_text):
                 raise ValueError("Identificação oficial incompleta no edital. São necessários órgão, número e ano.")
@@ -1378,7 +1378,7 @@ class CatalogPipelineService:
                 exam_id=exam_obj.id,
                 notice_id=notice_obj.id,
                 position_id=created_position.id if created_position else None,
-                title=f"Plano-Base: {exam_obj.title} ({created_position.title if created_position else 'Geral'})",
+                title=(f"Plano-Base: {exam_obj.title} ({created_position.title if created_position else 'Geral'})")[:255],
                 structure_json=template_structure,
                 total_disciplines=len(validated_disciplines),
                 total_topics=validated_topics,
@@ -1502,6 +1502,15 @@ class CatalogPipelineService:
 
         except Exception as exc:
             logger.error(f"[CatalogPipelineService] Falha no job {job_id}: {exc}")
+            await db.rollback()
+            job = (await db.execute(select(ProcessingJob).where(ProcessingJob.id == job_id))).scalar_one_or_none()
+            if not job:
+                raise
+            doc = (
+                (await db.execute(select(Document).where(Document.id == job.document_id))).scalar_one_or_none()
+                if job.document_id
+                else None
+            )
             job.retry_count += 1
             job.error_message = str(exc)
             job.status = ProcessingJobStatusEnum.FAILED.value

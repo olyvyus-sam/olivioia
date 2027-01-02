@@ -81,6 +81,37 @@ class ExamNoticeParserService:
         explicit_scope_positions: set[str] = set()
         section_specific_topic_positions: set[str] = set()
         full_name = ""
+        cebraspe_mode = False
+        cebraspe_buf: List[tuple[str, int]] = []
+
+        def flush_cebraspe() -> None:
+            nonlocal cebraspe_buf
+            if current is None or not cebraspe_buf:
+                cebraspe_buf = []
+                return
+            # Join wrapped lines while keeping approximate start page per numbered topic
+            joined_segments: List[tuple[str, int]] = []
+            for seg_text, seg_page in cebraspe_buf:
+                # Split inline top-level numbered items like "1 Foo. 2 Bar." (avoiding subitems like "1.1")
+                parts = re.split(r"(?:(?<=^)|(?<=[\.\;\s]))(?=(?:\d+)\s+[A-ZÁÉÍÓÚÂÊÔÃÕÇ])", seg_text)
+                for part in parts:
+                    part = part.strip()
+                    if not part:
+                        continue
+                    if re.match(r"^\d+\s+[A-ZÁÉÍÓÚÂÊÔÃÕÇ]", part) and not re.match(r"^\d+\.\d+", part):
+                        joined_segments.append((part, seg_page))
+                    elif joined_segments:
+                        prev_t, prev_p = joined_segments[-1]
+                        joined_segments[-1] = (f"{prev_t} {part}", prev_p)
+                    else:
+                        joined_segments.append((part, seg_page))
+            for item_text, item_page in joined_segments:
+                clean = re.sub(r"\s+", " ", item_text).strip(" .")
+                if len(clean) >= 4:
+                    current.topics.append((clean[:450], item_page))
+                    if not current.common_all or (cebraspe_mode and len(all_positions) == 1):
+                        section_specific_topic_positions.update(current.positions)
+            cebraspe_buf = []
 
         def selected(value: str) -> tuple[str, ...]:
             # A plain title resolves only if it is unambiguous in this version of the notice.
@@ -115,8 +146,37 @@ class ExamNoticeParserService:
                     active, scope, current, table_header = False, (), None, None
                     continue
                 if key in {"conteudo programatico", "programa de prova", "conteudo programatico do edital"}:
+                    flush_cebraspe()
+                    cebraspe_mode = False
                     active, scope, is_common, current, table_header = True, (), False, None, None
                     section_specific_topic_positions.clear()
+                    continue
+                if re.match(r"^(?:\d+(?:\.\d+)*\s+)?dos objetos de avaliacao\b", key):
+                    flush_cebraspe()
+                    cebraspe_mode = True
+                    single_pos = len(all_positions) == 1
+                    active, is_common, current, table_header = True, single_pos, None, None
+                    if single_pos:
+                        scope = all_positions
+                        explicit_scope_positions.update(scope)
+                    continue
+                if cebraspe_mode and active and (
+                    re.match(r"^anexo\s+[ivxlcdm\d]+\b", key)
+                    or re.match(r"^(?:diretor|diretora|presidente do concurso|assinado)", key)
+                ):
+                    flush_cebraspe()
+                    completed.update(section_specific_topic_positions)
+                    section_specific_topic_positions.clear()
+                    cebraspe_mode = False
+                    active, scope, current, table_header = False, (), None, None
+                    continue
+                if cebraspe_mode and active and re.match(r"^(?:\d+(?:\.\d+)*\s+)?conhecimentos (?:basicos|especificos)\b", key):
+                    flush_cebraspe()
+                    current = None
+                    is_common = len(all_positions) == 1
+                    if not scope and len(all_positions) == 1:
+                        scope = all_positions
+                        explicit_scope_positions.update(scope)
                     continue
                 if re.fullmatch(r"(?:conteudo programatico |conteudos |conhecimentos )?comuns? a todos os cargos", key):
                     scope, active, is_common, current, table_header = all_positions, True, True, None, None
@@ -172,6 +232,34 @@ class ExamNoticeParserService:
                 topic = re.match(r"^(?:t[oó]picos?\s*:\s*|[-•]\s+)(.+)$", line, re.I)
                 if topic:
                     add_topic(topic.group(1), page)
+                    continue
+                if cebraspe_mode:
+                    if re.match(r"^\(Retificado\b|^https?://|^\d+(?:\.\d+)*\s+", line, re.I) and current is None:
+                        continue
+                    if re.match(r"^\(Retificado\b|^https?://", line, re.I):
+                        continue
+                    if re.fullmatch(r"\d{1,3}", line):
+                        continue
+                    cebraspe_disc = re.match(
+                        r"^([A-ZÁÉÍÓÚÂÊÔÃÕÇ][A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9\s,/()–-]{2,80}):\s*(1\s+.+)$",
+                        line,
+                    )
+                    if cebraspe_disc:
+                        flush_cebraspe()
+                        disc_name = re.sub(r"\s+", " ", cebraspe_disc.group(1)).strip(" .")
+                        current = ScopedSyllabusBlock(scope, is_common, disc_name, page, [])
+                        blocks.append(current)
+                        cebraspe_buf.append((cebraspe_disc.group(2).strip(), page))
+                        continue
+                    if current is not None:
+                        if re.match(r"^\d+(?:\.\d+)+\s+[A-ZÁÉÍÓÚÂÊÔÃÕÇ]", line):
+                            flush_cebraspe()
+                            current = None
+                            continue
+                        cebraspe_buf.append((line, page))
+        flush_cebraspe()
+        if cebraspe_mode:
+            completed.update(section_specific_topic_positions)
         return blocks, completed.intersection(explicit_scope_positions)
 
     @classmethod
