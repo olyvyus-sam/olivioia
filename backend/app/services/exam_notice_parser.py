@@ -55,11 +55,184 @@ class ParsedNoticeData:
 
 
 class ExamNoticeParserService:
+    _POSITION_COMPONENT_LABELS = frozenset({
+        "area", "subarea", "especialidade", "orientacao", "enfase",
+        "habilitacao", "formacao", "cargo", "funcao",
+    })
+    _POSITION_LABEL_CONNECTORS = frozenset({"de", "da", "do", "das", "dos", "em", "na", "no"})
+    _POSITION_GAP_TOKENS = frozenset({
+        "de", "da", "do", "das", "dos", "em", "na", "no", "nas", "nos",
+        "e", "ou", "para", "a", "o", "as", "os",
+        "area", "subarea", "especialidade", "orientacao", "enfase",
+        "habilitacao", "formacao",
+    })
+    _POSITION_LEADING_CONTEXT = frozenset({
+        "cargo", "funcao", "do", "da", "de", "dos", "das", "em",
+        "concurso", "processo", "seletivo",
+    })
+    _POSITION_TRAILING_CONTEXT = frozenset({
+        "requisito", "requisitos", "descricao", "sumaria", "atividades",
+        "atribuicoes", "vagas", "vaga", "salario", "vencimento", "vencimentos",
+        "lotacao", "carga", "horaria", "remuneracao", "retificado", "retificacao",
+        "edital", "anexo", "disposicoes", "inscricoes", "prova", "provas",
+        "data", "taxa", "formacao", "habilitacao", "escolaridade", "experiencia",
+        "localidade", "local", "numero", "conteudo", "programatico",
+        "observacao", "observacoes", "nota", "notas", "total", "cr",
+        "cadastro", "reserva", "regime", "jornada", "horario",
+        "superior", "medio", "fundamental", "completo", "incompleto",
+        "graduacao", "pos", "magisterio", "licenciatura", "bacharelado",
+        "cargo", "funcao",
+    })
+    _POSITION_TRAILING_CONNECTORS = frozenset({
+        "de", "da", "do", "das", "dos", "em", "e", "ou", "a", "o", "as", "os", "para",
+    })
+    _POSITION_BOUNDARY_RE = re.compile(r"[\n\r|;:.,()\[\]{},]+")
+
     @staticmethod
     def scope_key(value: str) -> str:
         plain = unicodedata.normalize("NFKD", value.casefold())
         plain = "".join(char for char in plain if not unicodedata.combining(char))
         return " ".join(re.findall(r"\w+", plain))
+
+    @staticmethod
+    def _plain_with_offsets(value: str) -> str:
+        """Casefold/remove accents per character so spans remain aligned with the source."""
+        return "".join(
+            "".join(char for char in unicodedata.normalize("NFKD", original.casefold())
+                    if not unicodedata.combining(char))
+            for original in (value or "")
+        )
+
+    @classmethod
+    def _position_component_tokens(cls, value: str) -> List[str]:
+        return re.findall(r"[a-z0-9]+", cls._plain_with_offsets(value))
+
+    @classmethod
+    def position_components(cls, title: str, specialty: str = "") -> List[List[str]]:
+        """Split a position label into ordered semantic components without board-specific rules."""
+        def split_components(value: str) -> List[List[str]]:
+            components: List[List[str]] = []
+            for segment in re.split(r"[\n\r—–/;:\-]+", value or ""):
+                tokens = cls._position_component_tokens(segment)
+                while tokens and tokens[0] in cls._POSITION_COMPONENT_LABELS:
+                    tokens = tokens[1:]
+                    if tokens and tokens[0] in cls._POSITION_LABEL_CONNECTORS:
+                        tokens = tokens[1:]
+                if tokens:
+                    components.append(tokens)
+            return components
+
+        components = split_components(title)
+        title_tokens = cls._position_component_tokens(title)
+        specialty_components = split_components(specialty)
+
+        def _contains_tokens(needle: List[str]) -> bool:
+            return any(
+                title_tokens[index:index + len(needle)] == needle
+                for index in range(0, max(0, len(title_tokens) - len(needle) + 1))
+            )
+
+        if specialty_components and not all(
+            component in components or _contains_tokens(component)
+            for component in specialty_components
+        ):
+            components.extend(specialty_components)
+        return components
+
+    @classmethod
+    def _position_leading_boundary_ok(cls, plain: str, start: int) -> bool:
+        tail = cls._POSITION_BOUNDARY_RE.split(plain[:start])[-1]
+        words = re.findall(r"[a-z0-9]+", tail)
+        return all(word.isdigit() or word in cls._POSITION_LEADING_CONTEXT for word in words)
+
+    @classmethod
+    def _position_trailing_boundary_ok(cls, plain: str, end: int) -> bool:
+        # Inspect the next non-empty documentary segment after the match, not only
+        # text before the first delimiter: a following line may be another cargo.
+        segment = next(
+            (part for part in cls._POSITION_BOUNDARY_RE.split(plain[end:]) if part.strip()),
+            "",
+        )
+        words = re.findall(r"[a-z0-9]+", segment)
+        while words and words[0].isdigit():
+            words = words[1:]
+        if not words:
+            return True
+        if words[0] in cls._POSITION_TRAILING_CONTEXT:
+            return True
+        return (
+            words[0] in cls._POSITION_TRAILING_CONNECTORS
+            and len(words) > 1
+            and words[1] in cls._POSITION_TRAILING_CONTEXT
+        )
+
+    @classmethod
+    def position_evidence_matches(
+        cls, title: str, specialty: str, excerpt: str, page_text: Optional[str] = None,
+    ) -> bool:
+        """Require every position component to appear in order inside one bounded documentary unit.
+
+        The match is exact after typography normalization (accents, case, dashes, slashes,
+        colons, line breaks and spacing). Only explicit component labels/connectors may appear
+        between components; partial, neighboring, dispersed or ambiguous matches are rejected.
+        """
+        if not excerpt or not excerpt.strip():
+            return False
+        if page_text is not None:
+            excerpt_key = cls.scope_key(excerpt)
+            if not excerpt_key or excerpt_key not in cls.scope_key(page_text):
+                return False
+        components = cls.position_components(title, specialty)
+        if not components:
+            return False
+        plain = cls._plain_with_offsets(excerpt)
+        token_spans = [(match.group(0), match.start(), match.end()) for match in re.finditer(r"[a-z0-9]+", plain)]
+        tokens = [token for token, _, _ in token_spans]
+        occurrences: List[List[int]] = []
+        for component in components:
+            found = [
+                index for index in range(0, len(tokens) - len(component) + 1)
+                if tokens[index:index + len(component)] == component
+            ]
+            if not found:
+                return False
+            occurrences.append(found)
+        valid_starts = {
+            index for index in occurrences[0]
+            if cls._position_leading_boundary_ok(plain, token_spans[index][1])
+        }
+        if not valid_starts:
+            return False
+        last_len = len(components[-1])
+        valid_ends = {
+            index for index in occurrences[-1]
+            if cls._position_trailing_boundary_ok(plain, token_spans[index + last_len - 1][2])
+        }
+        if not valid_ends:
+            return False
+        matches = 0
+
+        def walk(component_index: int, previous_end: int, final_start: Optional[int]) -> None:
+            nonlocal matches
+            if matches > 1:
+                return
+            if component_index == len(components):
+                if final_start in valid_ends:
+                    matches += 1
+                return
+            component_len = len(components[component_index])
+            for occurrence in occurrences[component_index]:
+                if occurrence < previous_end:
+                    continue
+                if component_index == 0:
+                    if occurrence not in valid_starts:
+                        continue
+                elif any(token not in cls._POSITION_GAP_TOKENS for token in tokens[previous_end:occurrence]):
+                    continue
+                walk(component_index + 1, occurrence + component_len, occurrence)
+
+        walk(0, 0, None)
+        return matches == 1
 
     @classmethod
     def extract_scoped_syllabus(

@@ -1824,8 +1824,10 @@ class CatalogPipelineService:
                     and cls.normalize_text(item.specialty or "") == cls.normalize_text(position.specialty or "")
                     and item.source_excerpt
                     and item.source_page in page_texts
-                    and cls.normalize_text(item.source_excerpt) in cls.normalize_text(page_texts[item.source_page])
-                    and cls.normalize_text(item.title) in cls.normalize_text(item.source_excerpt)
+                    and ExamNoticeParserService.position_evidence_matches(
+                        position.title, position.specialty or "",
+                        item.source_excerpt, page_texts[item.source_page],
+                    )
                 ), None)
                 if candidate is None:
                     continue

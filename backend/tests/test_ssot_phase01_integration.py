@@ -3422,3 +3422,387 @@ async def test_pre_etapa01_base_upgrade_preserves_commercial_and_academic_record
                     await connection.execute(text(f"DROP DATABASE {name}"))
         finally:
             await admin.dispose()
+
+
+# ---------------------------------------------------------------------------
+# RIP-002 — Composite position eligibility (TCU/AUFC original PDF)
+# ---------------------------------------------------------------------------
+
+@pytest.mark.asyncio
+async def test_composite_position_review_promotes_legacy_ssot_and_allows_30_question_exam(monkeypatch):
+    """Real TCU PDF: semantic component match validates LEGACY position, links own topics,
+    consolidates SSOT through official services and removes the 422 for an authorized 30-question exam."""
+    from app.services import contest_dna_service
+    from app.services import document_security
+    from app.services.catalog_pipeline import catalog_pipeline_service as pipeline
+    from app.services.document_parser import DocumentParserService
+    from app.services.exam_notice_parser import ExamNoticeParserService
+    from app.services.qdrant_client import qdrant_service
+
+    pdf_path = Path(__file__).parent / "fixtures" / "reference_pdfs" / "tcu-aufc-edital-2025.pdf"
+    pdf_bytes = pdf_path.read_bytes()
+    assert hashlib.sha256(pdf_bytes).hexdigest() == "96a62df769b4be7f5d74c393526dd0ebd6f9a0c8872df6c328af6d3c71fb6e9b"
+    source_url = "https://cdn.cebraspe.org.br/concursos/TCU_25_AUFC/arquivos/E759D201D30A445B934F33FFDEB14868F911821C8674F7C54D91DCC372FF278A.pdf"
+    pages = DocumentParserService.extract_text_from_file(pdf_path, "application/pdf")
+    parsed_role = ExamNoticeParserService.parse_notice_text(pages).positions[0]
+    assert len(pages) == 53
+    assert parsed_role.source_page == 1
+    assert "auditoria de tecnologia da informação" in parsed_role.specialty.casefold()
+
+    exam_id, board_id = uuid.uuid4(), uuid.uuid4()
+    created_question_ids: List[uuid.UUID] = []
+    previous_overrides = dict(app.dependency_overrides)
+    monkeypatch.setattr(contest_dna_service, "_extract_header_metadata_with_gemini", AsyncMock(return_value=({}, 0)))
+    monkeypatch.setattr(contest_dna_service, "_extract_positions_and_syllabus_with_gemini", AsyncMock(return_value=([], [], 0)))
+    monkeypatch.setattr(qdrant_service, "ensure_collection_exists", AsyncMock())
+    monkeypatch.setattr(document_research_agent, "investigate_exam_official_sources", AsyncMock(return_value={"status": "not-needed-test-seam"}))
+    monkeypatch.setattr(document_security, "safe_fetch_pdf_from_url", AsyncMock(return_value=(pdf_bytes, source_url)))
+    try:
+        async with AsyncSessionLocal() as db:
+            owner = await db.get(User, _test_owner_id)
+            board = ExamBoard(id=board_id, name="CEBRASPE")
+            exam = Exam(
+                id=exam_id, title="Concurso TCU AUFC 2025",
+                organization="TRIBUNAL DE CONTAS DA UNIÃO", year=2025,
+                state="DF", board_id=board_id, is_active=True,
+            )
+            notice = ExamNotice(
+                exam_id=exam_id, notice_number="1", version_sequence=1,
+                original_file_path=str(pdf_path),
+            )
+            db.add_all([board, exam, notice])
+            await db.flush()
+            position = ExamPosition(
+                notice_id=notice.id,
+                title=parsed_role.title[:250],
+                specialty=parsed_role.specialty[:100] or None,
+                area=parsed_role.specialty[:100] or None,
+                validation_status="LEGACY_UNVERIFIED",
+            )
+            db.add(position)
+            document = Document(
+                user_id=_test_owner_id,
+                exam_id=exam_id,
+                title="Edital TCU/AUFC 2025",
+                original_filename=pdf_path.name,
+                storage_path=str(pdf_path),
+                file_type="application/pdf",
+                file_size_bytes=len(pdf_bytes),
+                sha256_hash=hashlib.sha256(pdf_bytes).hexdigest(),
+                status=DocumentStatusEnum.COMPLETED,
+                total_pages=len(pages),
+                total_chunks=len(pages),
+                metadata_payload={
+                    "doc_category": "EDITAL_PRINCIPAL",
+                    "requested_shared_catalog": True,
+                    "notice_id": str(notice.id),
+                },
+                official_notice_id=notice.id,
+            )
+            db.add(document)
+            await db.flush()
+            for page_number, page_text in pages:
+                db.add(DocumentChunk(
+                    document_id=document.id,
+                    qdrant_point_id=str(uuid.uuid4()),
+                    chunk_index=page_number - 1,
+                    page_number=page_number,
+                    text_content=page_text,
+                    token_count_estimate=len(page_text.split()),
+                    metadata_payload={
+                        "document_id": str(document.id), "exam_id": str(exam_id),
+                        "notice_id": str(notice.id), "page_number": page_number,
+                    },
+                ))
+            db.add(UserExam(user_id=_test_owner_id, exam_id=exam_id, position_id=position.id, is_primary=True))
+            await db.commit()
+
+            async def db_override():
+                yield db
+
+            app.dependency_overrides[get_current_user] = lambda: owner
+            app.dependency_overrides[get_db] = db_override
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+                # Before the official review, the legacy position must remain ineligible.
+                assert position.validation_status == "LEGACY_UNVERIFIED"
+                pre = await client.post(
+                    "/api/v1/simulated-exams",
+                    json={
+                        "title": "Simulado TCU antes da revisão",
+                        "exam_id": str(exam_id), "position_id": str(position.id),
+                        "notice_id": str(notice.id), "total_questions": 5,
+                        "duration_minutes": 10, "mode": "standard",
+                    },
+                )
+                assert pre.status_code == 422, pre.text
+
+                reviewed = await pipeline.review_document_origin(
+                    db, exam_id=exam_id, document_id=document.id,
+                    reviewer_id=_test_owner_id, source_url=source_url,
+                )
+                assert reviewed["verification_status"] == "verified"
+                assert reviewed["positions_total"] == 1
+                assert reviewed["validated_topics_from_document"] > 0
+                await db.refresh(position)
+                await db.refresh(notice)
+                assert position.validation_status == "VALIDATED"
+                evidence = (notice.parsed_metadata or {}).get("validated_position_evidence") or []
+                assert len(evidence) == 1
+                assert evidence[0]["position_id"] == str(position.id)
+                assert evidence[0]["page"] == 1
+                assert evidence[0]["document_sha256"] == document.sha256_hash
+                assert evidence[0]["method"] == "verified_official_notice_deterministic_match"
+                assert "auditoria de tecnologia da informação" in evidence[0]["excerpt"].casefold()
+
+                validated_topics = (await db.execute(
+                    select(Topic, Discipline).join(Discipline, Discipline.id == Topic.discipline_id)
+                    .where(Discipline.notice_id == notice.id, Topic.validation_status == "VALIDATED")
+                )).all()
+                initial_topic_count = len(validated_topics)
+                assert initial_topic_count == reviewed["validated_topics_from_document"]
+                assert initial_topic_count >= 100
+                for topic, discipline in validated_topics:
+                    assert topic.evidence_document_id == document.id
+                    # A single-position notice may publish shared topics (scope None);
+                    # it must never be scoped to a different persisted position.
+                    assert topic.scope_position_id in (None, position.id)
+                    assert discipline.evidence_document_id == document.id
+                    assert 1 <= topic.evidence_page <= 53
+                position_links = (await db.execute(
+                    select(PositionDiscipline).where(PositionDiscipline.notice_id == notice.id)
+                )).scalars().all()
+                assert position_links
+                assert {link.position_id for link in position_links} == {position.id}
+                assert any(topic.evidence_page == 43 for topic, _ in validated_topics)
+
+                # Reprocessing is idempotent and does not duplicate topics or provenance.
+                reviewed_again = await pipeline.review_document_origin(
+                    db, exam_id=exam_id, document_id=document.id,
+                    reviewer_id=_test_owner_id, source_url=source_url,
+                )
+                assert reviewed_again["validated_topics_from_document"] == initial_topic_count
+                again_topics = (await db.execute(
+                    select(func.count(Topic.id)).join(Discipline, Discipline.id == Topic.discipline_id)
+                    .where(Discipline.notice_id == notice.id, Topic.validation_status == "VALIDATED")
+                )).scalar_one()
+                assert again_topics == initial_topic_count
+
+                snapshot = await validate_and_consolidate_ssot(
+                    db, exam_id, position_id=position.id, notice_id=notice.id,
+                )
+                assert snapshot["official_facts"]["validated_disciplines"]
+                assert snapshot["readiness_matrix"]["simulados_edital"]["allowed"] is True
+                official_topics = [
+                    topic
+                    for discipline in snapshot["official_facts"]["validated_disciplines"]
+                    for topic in discipline["topics"]
+                    if topic.get("validation_status") == "VALIDATED"
+                ]
+                official_ids = {topic["id"] for topic in official_topics}
+                validated_ids = {str(topic.id) for topic, _ in validated_topics}
+                assert official_ids <= validated_ids
+                assert len(official_topics) >= 100
+                assert all(topic.get("validation_status") == "VALIDATED" for topic in official_topics)
+                assert all(topic.get("evidence_page") for topic in official_topics)
+
+                first_discipline = snapshot["official_facts"]["validated_disciplines"][0]
+                first_topic = next(
+                    topic for topic in first_discipline["topics"]
+                    if topic.get("validation_status") == "VALIDATED"
+                )
+                snapshot_id = uuid.UUID(snapshot["snapshot_id"])
+                expected_answers: Dict[str, str] = {}
+                for index in range(1, 31):
+                    correct = "ABCDE"[(index - 1) % 5]
+                    question = Question(
+                        exam_id=exam_id,
+                        discipline_id=uuid.UUID(first_discipline["id"]),
+                        topic_id=uuid.UUID(first_topic["id"]),
+                        ssot_snapshot_id=snapshot_id,
+                        statement=f"Questão autorizada {index}: item de conhecimentos do edital TCU/AUFC 2025.",
+                        options_json=[
+                            {"letter": letter, "text": f"Alternativa {letter} da questão {index}."}
+                            for letter in "ABCDE"
+                        ],
+                        correct_option=correct,
+                        justification="Gabarito conhecido da fixture authorization de 30 questões.",
+                        distractor_explanations={letter: "Alternativa incorreta." for letter in "ABCDE" if letter != correct},
+                        source_reference="TCU/AUFC 2025 — item autorizado para contraprova",
+                        review_status="validated",
+                        is_ai_generated=False,
+                        official_exam_name="TCU AUFC 2025",
+                        taxonomic_metadata={
+                            "question_origin": "questao_oficial",
+                            "is_official_exam_question": True,
+                        },
+                    )
+                    db.add(question)
+                    await db.flush()
+                    created_question_ids.append(question.id)
+                    expected_answers[str(question.id)] = correct
+                await db.commit()
+
+                created = await client.post(
+                    "/api/v1/simulated-exams",
+                    json={
+                        "title": "Simulado TCU AUFC autorizado",
+                        "exam_id": str(exam_id), "position_id": str(position.id),
+                        "notice_id": str(notice.id), "total_questions": 30,
+                        "duration_minutes": 60, "mode": "standard",
+                    },
+                )
+                assert created.status_code == 201, created.text
+                created_data = created.json()
+                assert created_data["total_questions"] == 30
+                assert len(created_data["questions"]) == 30
+                assert {str(item["id"]) for item in created_data["questions"]} == set(expected_answers)
+                assert created_data["context_status"] == "current"
+
+                submitted = await client.post(
+                    f"/api/v1/simulated-exams/{created_data['id']}/submit",
+                    json={"answers": expected_answers, "time_spent_seconds": 1800},
+                )
+                assert submitted.status_code == 200, submitted.text
+                result = submitted.json()
+                assert result["correct_count"] == 30
+                assert result["incorrect_count"] == 0
+                assert result["total_score"] == 100.0
+    finally:
+        app.dependency_overrides.clear()
+        app.dependency_overrides.update(previous_overrides)
+        async with AsyncSessionLocal() as db:
+            if created_question_ids:
+                await db.execute(delete(Question).where(Question.id.in_(created_question_ids)))
+            await db.execute(delete(SimulatedExam).where(SimulatedExam.exam_id == exam_id))
+            await db.execute(delete(UserExam).where(UserExam.exam_id == exam_id))
+            await db.commit()
+        await _cleanup_exam(exam_id, board_id)
+
+
+@pytest.mark.asyncio
+async def test_composite_position_review_does_not_validate_or_link_neighboring_position(monkeypatch):
+    """A neighboring same-cargo/different-area position must remain LEGACY_UNVERIFIED,
+    receive no syllabus links/topics, and keep returning HTTP 422 after review."""
+    from app.services import contest_dna_service
+    from app.services import document_security
+    from app.services.catalog_pipeline import catalog_pipeline_service as pipeline
+    from app.services.document_parser import DocumentParserService
+    from app.services.exam_notice_parser import ExamNoticeParserService
+    from app.services.qdrant_client import qdrant_service
+
+    pdf_path = Path(__file__).parent / "fixtures" / "reference_pdfs" / "tcu-aufc-edital-2025.pdf"
+    pdf_bytes = pdf_path.read_bytes()
+    source_url = "https://cdn.cebraspe.org.br/concursos/TCU_25_AUFC/arquivos/E759D201D30A445B934F33FFDEB14868F911821C8674F7C54D91DCC372FF278A.pdf"
+    pages = DocumentParserService.extract_text_from_file(pdf_path, "application/pdf")
+    parsed_role = ExamNoticeParserService.parse_notice_text(pages).positions[0]
+
+    exam_id, board_id = uuid.uuid4(), uuid.uuid4()
+    previous_overrides = dict(app.dependency_overrides)
+    monkeypatch.setattr(contest_dna_service, "_extract_header_metadata_with_gemini", AsyncMock(return_value=({}, 0)))
+    monkeypatch.setattr(contest_dna_service, "_extract_positions_and_syllabus_with_gemini", AsyncMock(return_value=([], [], 0)))
+    monkeypatch.setattr(qdrant_service, "ensure_collection_exists", AsyncMock())
+    monkeypatch.setattr(document_research_agent, "investigate_exam_official_sources", AsyncMock(return_value={"status": "not-needed-test-seam"}))
+    monkeypatch.setattr(document_security, "safe_fetch_pdf_from_url", AsyncMock(return_value=(pdf_bytes, source_url)))
+    try:
+        async with AsyncSessionLocal() as db:
+            owner = await db.get(User, _test_owner_id)
+            board = ExamBoard(id=board_id, name="CEBRASPE")
+            exam = Exam(
+                id=exam_id, title="Concurso TCU AUFC 2025 — vizinho",
+                organization="TRIBUNAL DE CONTAS DA UNIÃO", year=2025,
+                state="DF", board_id=board_id, is_active=True,
+            )
+            notice = ExamNotice(
+                exam_id=exam_id, notice_number="1", version_sequence=1,
+                original_file_path=str(pdf_path),
+            )
+            db.add_all([board, exam, notice])
+            await db.flush()
+            valid_position = ExamPosition(
+                notice_id=notice.id,
+                title=parsed_role.title[:250],
+                specialty=parsed_role.specialty[:100] or None,
+                area=parsed_role.specialty[:100] or None,
+                validation_status="LEGACY_UNVERIFIED",
+            )
+            neighbor = ExamPosition(
+                notice_id=notice.id,
+                title="Auditor Federal de Controle Externo — Controle Interno — Auditoria de Tecnologia da Informação",
+                specialty="Controle Interno — Auditoria de Tecnologia da Informação",
+                area="Controle Interno — Auditoria de Tecnologia da Informação",
+                validation_status="LEGACY_UNVERIFIED",
+            )
+            document = Document(
+                user_id=_test_owner_id, exam_id=exam_id,
+                title="Edital TCU/AUFC 2025", original_filename=pdf_path.name,
+                storage_path=str(pdf_path), file_type="application/pdf",
+                file_size_bytes=len(pdf_bytes),
+                sha256_hash=hashlib.sha256(pdf_bytes).hexdigest(),
+                status=DocumentStatusEnum.COMPLETED, total_pages=len(pages),
+                total_chunks=len(pages),
+                metadata_payload={
+                    "doc_category": "EDITAL_PRINCIPAL",
+                    "requested_shared_catalog": True,
+                    "notice_id": str(notice.id),
+                },
+                official_notice_id=notice.id,
+            )
+            db.add_all([valid_position, neighbor, document])
+            await db.flush()
+            for page_number, page_text in pages:
+                db.add(DocumentChunk(
+                    document_id=document.id,
+                    qdrant_point_id=str(uuid.uuid4()),
+                    chunk_index=page_number - 1, page_number=page_number,
+                    text_content=page_text, token_count_estimate=len(page_text.split()),
+                    metadata_payload={
+                        "document_id": str(document.id), "exam_id": str(exam_id),
+                        "notice_id": str(notice.id), "page_number": page_number,
+                    },
+                ))
+            db.add(UserExam(user_id=_test_owner_id, exam_id=exam_id, position_id=neighbor.id, is_primary=True))
+            await db.commit()
+
+            reviewed = await pipeline.review_document_origin(
+                db, exam_id=exam_id, document_id=document.id,
+                reviewer_id=_test_owner_id, source_url=source_url,
+            )
+            assert reviewed["positions_total"] == 2
+            await db.refresh(valid_position)
+            await db.refresh(neighbor)
+            assert valid_position.validation_status == "VALIDATED"
+            assert neighbor.validation_status == "LEGACY_UNVERIFIED"
+            evidence = (notice.parsed_metadata or {}).get("validated_position_evidence") or []
+            assert {entry["position_id"] for entry in evidence} == {str(valid_position.id)}
+            neighbor_links = (await db.execute(
+                select(PositionDiscipline).where(PositionDiscipline.position_id == neighbor.id)
+            )).scalars().all()
+            assert neighbor_links == []
+            neighbor_topics = (await db.execute(
+                select(func.count(Topic.id)).where(Topic.scope_position_id == neighbor.id)
+            )).scalar_one()
+            assert neighbor_topics == 0
+
+            async def db_override():
+                yield db
+
+            app.dependency_overrides[get_current_user] = lambda: owner
+            app.dependency_overrides[get_db] = db_override
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+                blocked = await client.post(
+                    "/api/v1/simulated-exams",
+                    json={
+                        "title": "Simulado cargo vizinho",
+                        "exam_id": str(exam_id), "position_id": str(neighbor.id),
+                        "notice_id": str(notice.id), "total_questions": 5,
+                        "duration_minutes": 10, "mode": "standard",
+                    },
+                )
+                assert blocked.status_code == 422, blocked.text
+    finally:
+        app.dependency_overrides.clear()
+        app.dependency_overrides.update(previous_overrides)
+        async with AsyncSessionLocal() as db:
+            await db.execute(delete(UserExam).where(UserExam.exam_id == exam_id))
+            await db.commit()
+        await _cleanup_exam(exam_id, board_id)
