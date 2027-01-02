@@ -113,3 +113,10 @@ G/H · e1c6f0a · NO-GO. Runner Firefox ratificado e ensaio persistido. Evidênc
 - Segurança: 32 caminhos backend — 23 idênticos ao SEC e 9 divergentes (8 da base + gateway QG-01); 24/8 era o estado em `37936b8`. 18 commits produtivos preservados na branch de produção; `merge-tree` aponta 4 conflitos (`contracts.py`, `catalog_pipeline.py`, contratos/page.tsx, summary-studio-tools.tsx). Equivalência produtiva e integração seguem pendentes.
 - NVIDIA Parse continua DEFERRED. Status comercial NO-GO até auditoria independente Codex e autorização do proprietário. Relatório: `docs/moy/MOY_RIP_002_GH_CORRECAO_OPENCODE.md`.
 - Próxima ação: auditar o tip com os dois workflows do mesmo SHA; proprietário confirmar contrato de cache Pro/30 dias e autorizar ensaio isolado dos 18 commits/restauração. Não fazer merge/deploy.
+
+## RIP-002 G/H — reconciliação dos 18 commits produtivos (2027-01-02)
+
+- Branch isolada `fix/moy-rip-002-integrated-candidate` a partir de `713b8fb`; merge controlado de `9c6657b` em `513fe04`; correções de integração em `5f3f7b7`; branch aprovada `fix/moy-rip-002-gh-opencode` preservada.
+- Quatro conflitos resolvidos semanticamente (`contracts.py`, `catalog_pipeline.py`, `summary-studio-tools.tsx`, `contratos/page.tsx`); matriz dos 18 commits e dos 32 caminhos de segurança no relatório `docs/moy/MOY_RIP_002_GH_RECONCILIACAO_INTEGRADA.md`.
+- Regressão local no SHA `5f3f7b7` em PostgreSQL 16/Redis descartáveis: 482 testes backend aprovados (371 principal + 56 SSOT + 55 comercial/plataforma), paridade ORM PASS, migrações `027_contract_schema`, frontend `tsc`/lint/59 Vitest/build PASS. Ensaio `021`→`027` com MFA/assinaturas sintéticas, dump/restauração de 117 tabelas e downgrade para `021` aprovados.
+- Relatório publicado na branch; produção intocada; NVIDIA Parse `DEFERRED`; status comercial **NO-GO** até auditoria independente do Codex e autorização do proprietário. Confirmar workflows Platform/SSOT no SHA final.
